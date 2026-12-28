@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -54,8 +55,8 @@ internal fun SchematicScreen(document: DesignDocument, modifier: Modifier) {
 private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val places = open.schematic.hierarchy.places
     val place = places.find { it.path == document.sheets.path } ?: places.firstOrNull() ?: return
+    // The sheet as it was stays until it is read again after an edit.
     val sheet by produceState<OpenSheet?>(null, open, place.path) {
-        value = null
         value = withContext(Dispatchers.Default) { open.sheet(place.path)?.also { it.painting.triangles() } }
     }
     val sight = document.sheets[place.path]
@@ -67,6 +68,8 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     } else {
         FlatSheet(shown, sight, open.parts[place.path].orEmpty())
     }
+    val part = remember(open, sight.part) { sight.part?.let(open::part) }
+    LaunchedEffect(part) { document.sheets.lit = part }
     StatusLine(
         listOf(
             Fact(
@@ -87,7 +90,7 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         listOf(
             PanelSpec(SHEETS, "Sheets", onRename = null) { Sheets(open, document.sheets, place) },
             PanelSpec(NETS, "Nets", onRename = null) { Nets(open.netNames) },
-        ),
+        ) + listOfNotNull(part).map { PanelSpec(PART, it.reference, onRename = null) { PartPanel(it, document) } },
     )
 }
 

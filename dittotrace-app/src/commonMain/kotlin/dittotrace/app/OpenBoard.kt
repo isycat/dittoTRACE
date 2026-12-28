@@ -4,7 +4,9 @@ import dittotrace.board.Board
 import dittotrace.board.lengths.NetList
 import dittotrace.board.rules.RuleBook
 import dittotrace.board.view.BoardView
+import dittotrace.board.view.FootprintItem
 import dittotrace.board.zones.ZoneFiller
+import dittotrace.model.UuidPath
 import dittotrace.painting.BoardPainting
 import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
@@ -26,6 +28,13 @@ internal class OpenBoard private constructor(
 
     /** How far each net is, which takes a while on a large board when it is first asked for. */
     val nets: NetList by netsKnown
+
+    /** The handles of the footprints for a part that the schematic has at one of [paths]. */
+    fun footprintsOf(paths: Set<UuidPath>): Set<Int> = if (paths.isEmpty()) {
+        emptySet()
+    } else {
+        buildSet { view.forEach { if ((it as? FootprintItem)?.item?.origin?.path in paths) add(it.key.handle) } }
+    }
 
     /** This with [rules] for a later state of the board, saved in the project. Areas keep the copper of before until it is [filled]. */
     fun with(rules: RuleBook): OpenBoard = OpenBoard(project.withBoard(board, rules.facts.board, filled = false), board, rules, netsKnown)

@@ -92,7 +92,11 @@ private fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
 private fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modifier) {
     val sight = document.sight
     val painting = open.painting
-    val triangles = remember(painting, sight.showing) { OverlayVertices(painting.triangles(sight.showing), version = nextVersion()) }
+    val lit = document.sheets.lit
+    val triangles = remember(painting, sight.showing, lit) {
+        val footprints = open.footprintsOf(lit?.onBoard.orEmpty())
+        OverlayVertices(painting.triangles(sight.showing, footprints), version = nextVersion())
+    }
     val sketch = document.tools.route?.sketch
     FlatView(
         painting,

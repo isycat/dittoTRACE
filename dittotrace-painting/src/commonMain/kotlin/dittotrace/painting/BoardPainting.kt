@@ -46,23 +46,34 @@ class BoardPainting(private val view: BoardView) : FlatPainting {
     }
     private val holes by lazy { flat(allDrilled()) { item, into -> item.hole?.addTo(into, ERROR, ErrorSide.INSIDE) } }
 
-    /** What [showing] asks for as triangles that lie one over the other: seven numbers a corner, for its place and its colour. */
-    fun triangles(showing: Showing): FloatArray {
+    /**
+     * What [showing] asks for as triangles that lie one over the other: seven numbers a corner, for its place and its colour. The
+     * pads and the print of the footprints with the handles in [lit] stand out.
+     */
+    fun triangles(showing: Showing, lit: Set<Int> = emptySet()): FloatArray {
         val stack = if (showing.isFromBack) copper else copper.reversed()
         val (far, near) = with(Showing) { if (showing.isFromBack) ON_FRONT to ON_BACK else ON_BACK to ON_FRONT }
         val pieces = ArrayList<Pair<FloatArray, Int>>()
         for (layer in far.reversed() + stack) if (layer !in showing.hidden) pieces += flat(layer) to showing.colours[layer]
         pieces += rings to LayerColours.RING
+        if (lit.isNotEmpty()) for (layer in stack) if (layer !in showing.hidden) pieces += flat(layer, lit) to SheetColours.CHOSEN
         pieces += holes to LayerColours.HOLE
         for (layer in near + Layer.EDGE_CUTS) if (layer !in showing.hidden) pieces += flat(layer) to showing.colours[layer]
+        if (lit.isNotEmpty()) for (layer in near) if (layer !in showing.hidden) pieces += flat(layer, lit) to SheetColours.CHOSEN
         return coloured(pieces)
     }
 
-    private fun flat(layer: Layer): FloatArray = flats.getOrPut(layer) {
+    private fun flat(layer: Layer): FloatArray = flats.getOrPut(layer) { flat(layer, null) }
+
+    /** What is on [layer], or only what belongs to the [footprints]. */
+    private fun flat(layer: Layer, footprints: Set<Int>?): FloatArray {
         val items = ArrayList<PlacedItem>()
-        view.forEach(layer, view.box) { if ((it as? DrawnItem)?.isVisible != false) items += it }
+        view.forEach(layer, view.box) {
+            val isWanted = footprints == null || it.parent?.key?.handle in footprints
+            if (isWanted && (it as? DrawnItem)?.isVisible != false) items += it
+        }
         // Areas lie under the tracks and pads that they flow around.
-        flat(items.sortedBy { it !is ZoneItem }) { item, into -> item.addTo(into, layer) }
+        return flat(items.sortedBy { it !is ZoneItem }) { item, into -> item.addTo(into, layer) }
     }
 
     private fun allDrilled(): List<PlacedItem> = buildList { view.forEachDrilled(view.box) { add(it) } }

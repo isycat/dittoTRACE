@@ -27,6 +27,9 @@ internal class OpenSchematic private constructor(val schematic: Schematic, priva
     /** The parts on each sheet, by its path, in the order that a person would sort them. Symbols for power are none. */
     val parts: Map<UuidPath, List<SheetPart>> = partsOf(schematic)
 
+    /** What [key] names, or null where that is gone. */
+    fun part(key: PartKey): ChosenPart? = schematic.part(key, nets)
+
     /** The sheet at [path], or null where the schematic has none there. */
     fun sheet(path: UuidPath): OpenSheet? =
         SheetView(path, ComputerClock, nets = facts).takeIf { it.update(schematic) }?.let { OpenSheet(it, SheetPainting(it)) }
@@ -63,6 +66,9 @@ private fun partsOf(schematic: Schematic): Map<UuidPath, List<SheetPart>> {
 
 /** Which sheet is looked at, and where each was last looked at from. */
 internal class SheetSights {
+    /** The part that was chosen last and still is, on whichever sheet: the board lights it too. */
+    var lit: ChosenPart? by mutableStateOf(null)
+
     /** The sheet in the view, or null for the first one. */
     var path: UuidPath? by mutableStateOf(null)
     private val sights = HashMap<UuidPath, SheetSight>()

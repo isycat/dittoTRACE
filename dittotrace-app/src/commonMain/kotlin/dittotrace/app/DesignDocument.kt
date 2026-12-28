@@ -66,7 +66,7 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     internal val sheets = SheetSights()
     internal val tools = BoardTools(this)
     internal val boardPanels = PanelPlaces(listOf(LAYERS, BOARD_NETS), listOf(ROUTE), emptySet())
-    internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS), emptyList(), setOf(NETS))
+    internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS), listOf(PART), setOf(NETS))
 
     override val title: String get() = project.head.name
     override val dirty: Boolean get() = project !== saved
@@ -119,3 +119,4 @@ internal const val BOARD_NETS = "board-nets"
 internal const val ROUTE = "route"
 internal const val SHEETS = "sheets"
 internal const val NETS = "nets"
+internal const val PART = "part"
