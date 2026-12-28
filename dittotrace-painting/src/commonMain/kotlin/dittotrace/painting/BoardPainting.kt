@@ -48,7 +48,7 @@ class BoardPainting(private val view: BoardView) : FlatPainting {
 
     /**
      * What [showing] asks for as triangles that lie one over the other: seven numbers a corner, for its place and its colour. The
-     * pads and the print of the footprints with the handles in [lit] stand out.
+     * items with the handles in [lit] stand out, footprints with their pads and print. An area does not, because it would hide the board.
      */
     fun triangles(showing: Showing, lit: Set<Int> = emptySet()): FloatArray {
         val stack = if (showing.isFromBack) copper else copper.reversed()
@@ -65,11 +65,11 @@ class BoardPainting(private val view: BoardView) : FlatPainting {
 
     private fun flat(layer: Layer): FloatArray = flats.getOrPut(layer) { flat(layer, null) }
 
-    /** What is on [layer], or only what belongs to the [footprints]. */
-    private fun flat(layer: Layer, footprints: Set<Int>?): FloatArray {
+    /** What is on [layer], or only what the handles in [only] name or is in a footprint that they do. */
+    private fun flat(layer: Layer, only: Set<Int>?): FloatArray {
         val items = ArrayList<PlacedItem>()
         view.forEach(layer, view.box) {
-            val isWanted = footprints == null || it.parent?.key?.handle in footprints
+            val isWanted = only == null || (it.key.handle in only && it !is ZoneItem)
             if (isWanted && (it as? DrawnItem)?.isVisible != false) items += it
         }
         // Areas lie under the tracks and pads that they flow around.

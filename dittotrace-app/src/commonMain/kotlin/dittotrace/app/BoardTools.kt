@@ -12,7 +12,10 @@ import toolkit.appshell.keys.KeyChord
 import toolkit.appshell.keys.KeyCodes
 
 /** The tools of the board of [document], of which one is in the hand. */
-internal class BoardTools(private val document: DesignDocument) {
+internal class BoardTools(private val document: DesignDocument) : FlatHand {
+    /** What is chosen, by the tool that is there when no other is in the hand. */
+    val choice = BoardChoice(document)
+
     /** Routes a track, while that is the tool in the hand. */
     var route: RouteTool? by mutableStateOf(null)
         private set
@@ -34,9 +37,12 @@ internal class BoardTools(private val document: DesignDocument) {
         action("push", "Push tracks aside", "Moves tracks and vias that are in the way of the one being routed", KeyCodes.P, {
             route != null
         }) { route?.run { change(settings.withPush(!settings.pushes)) } },
-        action("drop", "Stop", "Drops the track under way, then puts the tool away", KeyCodes.ESCAPE, { route != null }) {
-            if (route?.drop() == false) route = null
-        },
+        action("drop", "Stop", "Drops the track under way, then puts the tool away", KeyCodes.ESCAPE, {
+            route != null || choice.items.isNotEmpty() || choice.frame != null
+        }) { stop() },
+        action("delete", "Delete", "Takes what is chosen off the board", KeyCodes.DELETE, {
+            route == null && choice.items.isNotEmpty()
+        }) { choice.delete() },
     )
 
     fun bar(): List<List<Tool>> = listOf(
@@ -45,6 +51,15 @@ internal class BoardTools(private val document: DesignDocument) {
             Tool("Route a track", TraceIcons.Route, keys = keysOf("route"), on = route != null) { takeRoute() },
         ),
     )
+
+    /** One step back: from what is under way, then from the tool, then from what is chosen. */
+    private fun stop() {
+        val tool = route
+        when {
+            tool != null -> if (!tool.drop()) route = null
+            !choice.putBack() -> choice.clear()
+        }
+    }
 
     fun takeRoute() {
         val open = document.openBoard ?: return
@@ -56,16 +71,25 @@ internal class BoardTools(private val document: DesignDocument) {
         route = null
     }
 
-    fun press(at: Point) {
-        val tool = route ?: return
+    override fun press(at: Point, how: Pressing) {
+        val tool = route ?: return choice.press(at, reach, how.adds, how.next)
         val made = tool.press(at, reach, document.sight.layer)
         tool.sketch?.let { document.sight.layer = it.layer }
         made?.let(::keep)
     }
 
-    fun hover(at: Point) {
+    override fun hover(at: Point) {
         route?.move(at, reach)
     }
+
+    override fun lift(at: Point): Boolean {
+        if (route == null) choice.lift(at, reach)
+        return route == null
+    }
+
+    override fun carry(to: Point) = choice.carry(to)
+
+    override fun letGo(how: Pressing) = choice.letGo(how.adds)
 
     private fun keep(rules: RuleBook) {
         document.openBoard?.let { document.change("Route a track", it.with(rules)) }

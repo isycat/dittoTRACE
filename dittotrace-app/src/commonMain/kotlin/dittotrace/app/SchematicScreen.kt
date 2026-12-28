@@ -99,11 +99,12 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
 private fun FlatSheet(sheet: OpenSheet, sight: SheetSight, parts: List<SheetPart>) {
     val triangles = remember(sheet, sight.chosen) { OverlayVertices(sheet.painting.triangles(sight.chosen), version = nextVersion()) }
     FlatView(
-        sheet.painting,
-        triangles,
+        FlatPicture(sheet.painting, triangles),
         sight,
         Modifier.fillMaxSize(),
-        onPress = { at -> sight.choose(sheet.at(at, sight.eye?.scale ?: 0.0), parts) },
+        hand = object : FlatHand {
+            override fun press(at: Point, how: Pressing) = sight.choose(sheet.at(at, sight.eye?.scale ?: 0.0), parts)
+        },
     ) { width, height -> FlatEye.around(sheet.painting.box, width, height, units = FlatEye.SHEET_UNITS) }
 }
 

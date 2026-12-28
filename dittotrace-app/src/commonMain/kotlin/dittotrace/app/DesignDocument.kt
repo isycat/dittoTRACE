@@ -57,6 +57,7 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
         if (saved === project) saved = read.project
         project = read.project
         openBoard = read
+        tools.choice.keepIn(read.view.board)
     }
 
     /** Which side of the design is in the view. One without a board starts with its schematic. */

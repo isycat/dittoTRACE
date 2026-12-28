@@ -1,7 +1,8 @@
 package dittotrace.app
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,8 +25,14 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isAltPressed
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -53,23 +60,40 @@ internal open class FlatSight {
 /** The first look at something, which shows all of it in a view of so many pixels. */
 internal typealias FirstLook = (width: Int, height: Int) -> FlatEye
 
+/** What a view draws: a [painting] as those of its [triangles] that are shown. */
+internal class FlatPicture(val painting: FlatPainting, val triangles: OverlayVertices)
+
+/** A press of the main button: whether it [adds] to what is chosen, or goes on to the [next] thing under the pointer. */
+internal class Pressing(val adds: Boolean, val next: Boolean)
+
+/** What the main button does in a [FlatView]. A drag lifts first, is then carried along, and in the end let go. */
+internal interface FlatHand {
+    fun press(at: Point, how: Pressing)
+
+    fun hover(at: Point) = Unit
+
+    /** Whether a drag that begins at [at] is one for this hand. */
+    fun lift(at: Point): Boolean = false
+
+    fun carry(to: Point) = Unit
+
+    fun letGo(how: Pressing) = Unit
+}
+
 /**
- * [painting] seen straight on as its [triangles]. The wheel comes closer, and the middle or right button drags. [onPress] hears where
- * the main button was let go without a drag, [onHover] where the pointer is, and [over] draws on top of the triangles.
+ * [picture] seen straight on. The wheel comes closer, and the middle or right button drags. The main
+ * button is for the [hand], and [over] draws on top of the triangles.
  */
 @Composable
 internal fun FlatView(
-    painting: FlatPainting,
-    triangles: OverlayVertices,
+    picture: FlatPicture,
     sight: FlatSight,
     modifier: Modifier,
-    onPress: (Point) -> Unit = {},
-    onHover: (Point) -> Unit = {},
+    hand: FlatHand,
     over: DrawScope.(FlatEye) -> Unit = {},
     first: FirstLook,
 ) {
-    val press by rememberUpdatedState(onPress)
-    val hover by rememberUpdatedState(onHover)
+    val holder by rememberUpdatedState(hand)
     var size by remember { mutableStateOf(IntSize.Zero) }
     Box(
         modifier.onSizeChanged { size = it }.pointerInput(sight) {
@@ -82,14 +106,12 @@ internal fun FlatView(
                     if (event.type ==
                         PointerEventType.Move
                     ) {
-                        sight.eye?.pointAt(at.x - view.width / 2.0, at.y - view.height / 2.0)?.let(hover)
+                        sight.pointAt(at, view)?.let(holder::hover)
                     }
                 }
             }
         }.pointerInput(sight) {
-            detectTapGestures { at ->
-                sight.eye?.pointAt(at.x - this.size.width / 2.0, at.y - this.size.height / 2.0)?.let(press)
-            }
+            handles(sight) { holder }
         },
     ) {
         if (size.width == 0 || size.height == 0) return@Box
@@ -99,13 +121,58 @@ internal fun FlatView(
         }
         val eye = sight.eye ?: return@Box
         val ground = Ditto.colors.surface
-        val picture = remember(eye, size, triangles, ground) {
-            Picture(frameOf(eye, size, painting, ground), Overlays(triangles))
+        val drawn = remember(eye, size, picture.triangles, ground) {
+            Picture(frameOf(eye, size, picture.painting, ground), Overlays(picture.triangles))
         }
-        RenderedPicture(picture, Modifier.fillMaxSize())
+        RenderedPicture(drawn, Modifier.fillMaxSize())
         Canvas(Modifier.fillMaxSize()) { over(eye) }
     }
 }
+
+/** Tells the [hand] of what the main button or a finger does. */
+private suspend fun PointerInputScope.handles(sight: FlatSight, hand: () -> FlatHand) {
+    val lifts = LIFTS_AFTER.toPx()
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        if (down.type == PointerType.Mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
+        val how = currentEvent.keyboardModifiers.run { Pressing(isCtrlPressed || isMetaPressed || isShiftPressed, isAltPressed) }
+        val drag = Drag(sight, size, hand())
+        do {
+            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+            drag.follow(down.position, change.position, lifts)
+        } while (change.pressed)
+        drag.end(how)
+    }
+}
+
+/** What the main button does from where it goes down until it is let go. */
+private class Drag(private val sight: FlatSight, private val view: IntSize, private val hand: FlatHand) {
+    private enum class Kind { NONE, CARRIES, OTHER }
+
+    private var kind = Kind.NONE
+    private var at: Point? = null
+
+    fun follow(from: Offset, to: Offset, lifts: Float) {
+        at = sight.pointAt(to, view)
+        if (kind == Kind.NONE && (to - from).getDistance() > lifts) {
+            kind = if (sight.pointAt(from, view)?.let(hand::lift) == true) Kind.CARRIES else Kind.OTHER
+        }
+        if (kind == Kind.CARRIES) at?.let(hand::carry)
+    }
+
+    fun end(how: Pressing) {
+        if (kind == Kind.CARRIES) {
+            hand.letGo(how)
+        } else if (kind == Kind.NONE) {
+            at?.let { hand.press(it, how) }
+        }
+    }
+}
+
+/** How far the pointer goes before anything lifts. */
+private val LIFTS_AFTER = 8.dp
+
+private fun FlatSight.pointAt(place: Offset, size: IntSize): Point? = eye?.pointAt(place.x - size.width / 2.0, place.y - size.height / 2.0)
 
 private var versions = 0L
 
