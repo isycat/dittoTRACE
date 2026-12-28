@@ -29,6 +29,9 @@ internal class OpenBoard private constructor(
     /** How far each net is, which takes a while on a large board when it is first asked for. */
     val nets: NetList by netsKnown
 
+    /** The connections that no copper makes yet. */
+    val missing: List<MissingLink> by lazy { rules.facts.connectivity.value.missingLinks() }
+
     /** The handles of the footprints for a part that the schematic has at one of [paths]. */
     fun footprintsOf(paths: Set<UuidPath>): Set<Int> = if (paths.isEmpty()) {
         emptySet()

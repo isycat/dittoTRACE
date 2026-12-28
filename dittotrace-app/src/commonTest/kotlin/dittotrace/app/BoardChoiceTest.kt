@@ -1,7 +1,9 @@
 package dittotrace.app
 
 import dittotrace.board.Footprint
+import dittotrace.board.Track
 import dittotrace.geometry.Point
+import dittotrace.model.Layer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -55,6 +57,39 @@ class BoardChoiceTest {
                 OpenBoard.of(it, checkNotNull(document.board))
             }.view.board.all<Footprint>().any { it.at == left },
         )
+    }
+
+    @Test
+    fun tracksFollowWhatIsCarried() {
+        val tool = document.tools
+        tool.takeRoute()
+        listOf(left, Point(SmallDesign.LEFT + 5_000_000, SmallDesign.MIDDLE - 4_000_000), right).forEach {
+            checkNotNull(tool.route).press(it, REACH, Layer.FRONT_COPPER)?.let { made ->
+                document.change("Route a track", checkNotNull(document.openBoard).with(made))
+            }
+        }
+        tool.putAway()
+        assertTrue(checkNotNull(document.openBoard).missing.isEmpty())
+        val to = left + Point(0, 3_000_000)
+        val besideTheTrack = Point(-350_000, 350_000)
+        choice.lift(left + besideTheTrack, REACH)
+        choice.carry(to + besideTheTrack)
+        assertTrue(choice.tracks.first.any { to in it.points })
+        assertTrue(choice.tracks.second.isNotEmpty())
+        choice.letGo()
+        val open = checkNotNull(document.openBoard)
+        assertTrue(open.missing.isEmpty())
+        assertTrue(open.view.board.all<Track>().any { to in listOf(it.start, it.end) })
+    }
+
+    @Test
+    fun aMissingLinkFollowsWhatIsCarried() {
+        val open = checkNotNull(document.openBoard)
+        val way = Point(0, 3_000_000)
+        assertEquals(setOf(left, right), open.missing.single().run { setOf(from, to) })
+        choice.lift(left, REACH)
+        val ends = open.missing.endsWhile(choice.items, way) { open.rules.facts.connectivity.value }
+        assertEquals(setOf(left + way, right), ends.toSet())
     }
 
     @Test

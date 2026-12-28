@@ -196,25 +196,16 @@ internal class RouteTool(rules: RuleBook) {
 
     private fun sketched(): RouteSketch? {
         val changes = router.changes() ?: return null
-        val pieces = changes.added.mapNotNull { it.piece() } + changes.heads.flatMap { line ->
+        val pieces = changes.added.mapNotNull { it.piece(router) } + changes.heads.flatMap { line ->
             val track = RoutePiece(router.numbers.layer(line.layers.start), line.path.corners(), line.width, isOwn = true)
-            listOfNotNull(track.takeIf { it.points.size > 1 }, line.via?.piece())
+            listOfNotNull(track.takeIf { it.points.size > 1 }, line.via?.piece(router))
         }
         val end = changes.heads.lastOrNull()?.path?.corners()?.lastOrNull() ?: pointer
         val left = goals.minOfOrNull(end::squaredDistanceTo)?.let { sqrt(it.toDouble()) }
         return RouteSketch(router.nets.firstOrNull() ?: 0, router.layer, pieces, changes.removed, left)
     }
 
-    private fun RoutedItem.piece(): RoutePiece? = when (this) {
-        is RoutedSegment -> RoutePiece(router.numbers.layer(layers.start), listOf(segment.a, segment.b), width, net in router.nets)
-        is RoutedArc -> RoutePiece(router.numbers.layer(layers.start), arc.toPolyline().corners(), width, net in router.nets)
-        is RoutedVia -> RoutePiece(null, listOf(at), form.diameters.max(), net in router.nets, form.drill)
-        else -> null
-    }
-
     private companion object {
-        fun Polyline.corners(): List<Point> = indices.map(::get)
-
         fun RoutedItem.placeNear(at: Point): Point = when (this) {
             is RoutedSegment -> segment.nearestPoint(at)
             is RoutedVia -> this.at
@@ -235,3 +226,13 @@ internal class RouteTool(rules: RuleBook) {
         }
     }
 }
+
+/** What the view draws of this, on [router], or null where that is nothing. */
+internal fun RoutedItem.piece(router: Router): RoutePiece? = when (this) {
+    is RoutedSegment -> RoutePiece(router.numbers.layer(layers.start), listOf(segment.a, segment.b), width, net in router.nets)
+    is RoutedArc -> RoutePiece(router.numbers.layer(layers.start), arc.toPolyline().corners(), width, net in router.nets)
+    is RoutedVia -> RoutePiece(null, listOf(at), form.diameters.max(), net in router.nets, form.drill)
+    else -> null
+}
+
+private fun Polyline.corners(): List<Point> = indices.map(::get)

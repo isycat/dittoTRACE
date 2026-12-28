@@ -6,7 +6,6 @@ import androidx.compose.runtime.setValue
 import dittotrace.board.Board
 import dittotrace.board.ItemKey
 import dittotrace.board.editing.DeleteItems
-import dittotrace.board.editing.MoveItems
 import dittotrace.board.view.PickFilter
 import dittotrace.board.view.PlacedItem
 import dittotrace.board.view.pick
@@ -15,6 +14,7 @@ import dittotrace.geometry.Point
 import dittotrace.model.Command
 import dittotrace.model.LayerSet
 import dittotrace.model.Outcome
+import dittotrace.model.Uuid
 
 /** What is chosen on the board of [document], and the hand that chooses and carries it. */
 internal class BoardChoice(private val document: DesignDocument) {
@@ -28,6 +28,14 @@ internal class BoardChoice(private val document: DesignDocument) {
 
     /** How far what is chosen has been carried, or null while it isn't. */
     var carried: Point? by mutableStateOf(null)
+        private set
+
+    /** The tracks that lead to what is carried as they are now, and the ids of those that they stand for. */
+    var tracks: Pair<List<RoutePiece>, Set<Uuid>> by mutableStateOf(Carrying.NONE)
+        private set
+
+    /** What carries it, while it is carried. */
+    var carrying: Carrying? by mutableStateOf(null)
         private set
 
     /** Why the last edit was refused, or null where it was not. */
@@ -67,7 +75,13 @@ internal class BoardChoice(private val document: DesignDocument) {
             frame = at to at
         } else {
             if (found.none { it in items }) items = setOf(found.first())
-            carried = Point.ZERO
+            val rules = document.openBoard?.rules ?: return
+            val new = Carrying(rules, items, at)
+            refusal = new.refusal
+            if (new.refusal == null) {
+                carrying = new
+                carried = Point.ZERO
+            }
         }
     }
 
@@ -75,29 +89,36 @@ internal class BoardChoice(private val document: DesignDocument) {
         if (frame != null) {
             frame = from to to
         } else if (carried != null) {
-            carried = to - from
+            val way = to - from
+            carried = way
+            tracks = carrying?.tracks(way) ?: Carrying.NONE
         }
     }
 
     /** Lets go. A frame that was drawn to the right chooses what is inside, and one to the left all that it touches. */
     fun letGo(adds: Boolean = false) {
         val (start, end) = frame ?: (null to null)
-        val way = carried
+        val way = carried?.takeIf { it != Point.ZERO }
+        val result = way?.let { carrying?.letGo(it) }
         putBack()
         if (start != null && end != null) {
             val isWhole = (end.x >= start.x) != document.sight.showing.isFromBack
             val inside = view?.pick(Box.ofCorners(start, end), isWhole, filter()).orEmpty().mapTo(HashSet()) { it.key.handle }
             items = if (adds) items + inside else inside
-        } else if (way != null && way != Point.ZERO) {
-            edit(MoveItems(items, way))
+        } else if (result != null) {
+            result.board?.let { keep("Move", it) }
+            refusal = result.say
         }
     }
 
     /** Ends a frame, or puts what is carried back. Whether there was either. */
     fun putBack(): Boolean {
         val wasDragging = frame != null || carried != null
+        carrying?.putBack()
         frame = null
         carried = null
+        carrying = null
+        tracks = Carrying.NONE
         return wasDragging
     }
 
@@ -116,10 +137,14 @@ internal class BoardChoice(private val document: DesignDocument) {
             is Outcome.Refused -> refusal = outcome.reason
             is Outcome.Done -> {
                 refusal = null
-                if (outcome.design !== before) document.change(command.name, open.with(open.rules.after(outcome.design)))
-                keepIn(outcome.design)
+                if (outcome.design !== before) keep(command.name, outcome.design)
             }
         }
+    }
+
+    private fun keep(name: String, board: Board) {
+        document.openBoard?.let { document.change(name, it.with(it.rules.after(board))) }
+        keepIn(board)
     }
 
     /** Lets go of what is not on [board], as after an undo. */

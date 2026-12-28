@@ -96,38 +96,6 @@ private fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
     LaunchedEffect(rules) { document.tools.route?.sync(rules) }
 }
 
-/** A board seen straight from the front or the back, with the track that is being routed. */
-@Composable
-private fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modifier) {
-    val sight = document.sight
-    val painting = open.painting
-    val lit = document.sheets.lit
-    val choice = document.tools.choice
-    val triangles = remember(painting, sight.showing, lit, choice.items) {
-        val standsOut = open.footprintsOf(lit?.onBoard.orEmpty()) + choice.items
-        OverlayVertices(painting.triangles(sight.showing, standsOut), version = nextVersion())
-    }
-    val areas = remember(open, choice.items) {
-        choice.items.mapNotNull { (open.view.board.items[it] as? Zone)?.outline }
-    }
-    val carried = remember(open, choice.items, choice.carried != null) {
-        if (choice.carried == null) emptyList() else open.placed(choice.items).map { it.box }
-    }
-    val accent = Ditto.colors.primary
-    val sketch = document.tools.route?.sketch
-    FlatView(
-        FlatPicture(painting, triangles),
-        sight,
-        modifier,
-        hand = document.tools,
-        over = { eye ->
-            sketch?.let { draw(it, open.view, eye, sight.showing) }
-            drawEdges(areas, eye, accent)
-            draw(choice, carried, eye, accent)
-        },
-    ) { width, height -> FlatEye.around(open.view.box, width, height, sight.showing.isFromBack) }
-}
-
 /** The bare buttons and the status text over the board. */
 @Composable
 private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?) {
@@ -154,44 +122,6 @@ private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?) {
         Modifier.align(Alignment.BottomStart),
         onView = true,
     )
-}
-
-/** Draws the edges of the [areas] that are chosen. */
-private fun DrawScope.drawEdges(areas: List<Polygon>, eye: FlatEye, accent: Color) {
-    for (line in areas.flatMap { it.contours }) {
-        val path = Path()
-        for (corner in line.indices.map(line::get)) {
-            val (right, down) = eye.placeOf(corner)
-            if (path.isEmpty) {
-                path.moveTo(center.x + right.toFloat(), center.y + down.toFloat())
-            } else {
-                path.lineTo(
-                    center.x + right.toFloat(),
-                    center.y + down.toFloat(),
-                )
-            }
-        }
-        path.close()
-        drawPath(path, accent, style = Stroke(2.dp.toPx()))
-    }
-}
-
-/** Draws the frame around what is to be chosen, and where the [boxes] of what is carried are to go. */
-private fun DrawScope.draw(choice: BoardChoice, boxes: List<Extent>, eye: FlatEye, accent: Color) {
-    fun frame(a: Point, b: Point, isFilled: Boolean) {
-        val (first, second) = listOf(a, b).map { eye.placeOf(it) }.map { (right, down) ->
-            Offset(
-                center.x + right.toFloat(),
-                center.y + down.toFloat(),
-            )
-        }
-        val area = Rect(minOf(first.x, second.x), minOf(first.y, second.y), maxOf(first.x, second.x), maxOf(first.y, second.y))
-        if (isFilled) drawRect(accent.copy(alpha = 0.12f), area.topLeft, area.size)
-        drawRect(accent, area.topLeft, area.size, style = Stroke(1.dp.toPx()))
-    }
-    choice.frame?.let { (from, to) -> frame(from, to, isFilled = true) }
-    val way = choice.carried ?: return
-    for (box in boxes) frame(box.origin + way, box.end + way, isFilled = false)
 }
 
 /** Why the last edit or track was refused, or null while there is nothing to say. */
