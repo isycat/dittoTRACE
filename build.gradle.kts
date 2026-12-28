@@ -43,7 +43,7 @@ val tools = layout.buildDirectory.dir("tools")
 /** How long a test task runs before it is taken as hung: a guard that never decides a pass. */
 val testTaskHungAfter: java.time.Duration = java.time.Duration.ofHours(1)
 
-val detektSources = listOf("commonMain", "commonTest", "jvmMain", "jvmTest", "nativeMain", "wasmJsMain").map { "src/$it/kotlin" }
+val detektSources = listOf("commonMain", "commonTest", "desktopMain", "jvmMain", "jvmTest", "nativeMain", "wasmJsMain").map { "src/$it/kotlin" }
 
 /** The modules with an interface, which are drawn with Compose. */
 val drawn = setOf("dittotrace-app", "dittotrace-desktop")

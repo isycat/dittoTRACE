@@ -1,25 +1,18 @@
 package dittotrace.app
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -34,33 +27,19 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Ditto
-import com.isycat.compose.ditto.EmptyState
-import com.isycat.compose.ditto.Fact
-import com.isycat.compose.ditto.IconButton
-import com.isycat.compose.ditto.IconSize
-import com.isycat.compose.ditto.LoadingMark
-import com.isycat.compose.ditto.MenuItem
-import com.isycat.compose.ditto.Side
-import com.isycat.compose.ditto.StatusLine
-import com.isycat.compose.ditto.ViewEye
 import com.isycat.ditto3d.renderer.Background
 import com.isycat.ditto3d.renderer.Camera
 import com.isycat.ditto3d.renderer.Frame
 import com.isycat.ditto3d.renderer.OverlayVertices
 import com.isycat.ditto3d.renderer.Overlays
-import dittotrace.board.view.BoardView
 import dittotrace.geometry.Point
-import dittotrace.painting.BoardPainting
 import dittotrace.painting.FlatEye
 import dittotrace.painting.FlatPainting
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlin.math.pow
 
 /** Where something flat is looked at from, which is no part of the design and not undone. */
@@ -85,12 +64,6 @@ internal fun FlatView(
     onPress: (Point) -> Unit = {},
     first: FirstLook,
 ) {
-    val pictures = remember { BoardPictures() }
-    DisposableEffect(pictures) { onDispose { pictures.close() } }
-    pictures.problem?.let { problem ->
-        Box(modifier, Alignment.Center) { EmptyState("This can’t be drawn on this computer: $problem") }
-        return
-    }
     val press by rememberUpdatedState(onPress)
     var size by remember { mutableStateOf(IntSize.Zero) }
     Box(
@@ -109,8 +82,10 @@ internal fun FlatView(
         }
         val eye = sight.eye ?: return@Box
         val ground = Ditto.colors.surface
-        val picture = remember(eye, size, triangles, ground) { pictures.draw(frameOf(eye, size, painting, ground), Overlays(triangles)) }
-        picture?.let { Image(it, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
+        val picture = remember(eye, size, triangles, ground) {
+            Picture(frameOf(eye, size, painting, ground), Overlays(triangles))
+        }
+        RenderedPicture(picture, Modifier.fillMaxSize())
     }
 }
 

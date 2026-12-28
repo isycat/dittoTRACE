@@ -4,6 +4,16 @@ plugins {
 }
 
 kotlin {
+    // The JVM and the native programs draw alike, and a page in its own way.
+    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate {
+        common {
+            group("desktop") {
+                withJvm()
+                group("native")
+            }
+        }
+    }
     sourceSets {
         commonMain.dependencies {
             api(libs.editor.frame)
