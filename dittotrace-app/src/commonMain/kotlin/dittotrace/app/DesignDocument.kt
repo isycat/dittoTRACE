@@ -20,6 +20,7 @@ import dittotrace.project.ProjectHead
 import toolkit.appshell.keys.KeyAction
 import toolkit.files.FilePath
 import toolkit.files.FileStore
+import toolkit.ui.model.Edit
 import toolkit.ui.model.UndoStack
 
 /** A design that is open: its [project], and which of its boards is shown. */
@@ -37,18 +38,40 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     var board: ProjectBoard? by mutableStateOf(project.head.boards.firstOrNull())
         private set
 
+    /** The board in the view as it is worked on, or null until it is read. It can be that of an earlier state of the project. */
+    internal var openBoard: OpenBoard? by mutableStateOf(null)
+        private set
+
+    /** Puts [changed] in the place of the project, as one step that can be undone by that [name]. */
+    internal fun change(name: String, changed: Project) = undo.perform(DesignEdit(name, project, changed))
+
+    /** Takes on a board as [name] left it, as one step that can be undone. */
+    internal fun change(name: String, worked: OpenBoard) {
+        change(name, worked.project)
+        openBoard = worked
+    }
+
+    /** Takes on the board in the view as it was read or filled, which is no edit. */
+    internal fun take(read: OpenBoard, of: Project) {
+        if (project !== of) return
+        if (saved === project) saved = read.project
+        project = read.project
+        openBoard = read
+    }
+
     /** Which side of the design is in the view. One without a board starts with its schematic. */
     internal var side: Side by mutableStateOf(if (board == null) Side.SCHEMATIC else Side.BOARD)
 
     internal val sight = BoardSight()
     internal val sheets = SheetSights()
-    internal val boardPanels = PanelPlaces(listOf(LAYERS), emptyList(), emptySet())
+    internal val tools = BoardTools(this)
+    internal val boardPanels = PanelPlaces(listOf(LAYERS, BOARD_NETS), listOf(ROUTE), emptySet())
     internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS), emptyList(), setOf(NETS))
 
     override val title: String get() = project.head.name
     override val dirty: Boolean get() = project !== saved
     override val undo: UndoStack = UndoStack()
-    override val keyActions: List<KeyAction> = listOf(sight.turnOver)
+    override val keyActions: List<KeyAction> = listOf(sight.turnOver) + tools.keyActions
 
     /** Null for a design in a directory, which is written file by file and not as one. */
     override fun snapshot(): DocumentSnapshot? = if (file.name == ProjectHead.FILE) null else OneFile(project)
@@ -62,6 +85,17 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
             }
             val sides = listOf(Mode(Side.SCHEMATIC, "Schematic"), Mode(Side.BOARD, "Board"))
             ModeSelector(sides, side, { side = it }, Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
+        }
+    }
+
+    private inner class DesignEdit(override val name: String, private val before: Project, private val after: Project) : Edit {
+        override fun apply() = show(after)
+
+        override fun revert() = show(before)
+
+        private fun show(state: Project) {
+            project = state
+            board = board?.let { state.head.board(it.file) } ?: state.head.boards.firstOrNull()
         }
     }
 
@@ -81,5 +115,7 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
 
 /** The panels, by the names their places are kept under. */
 internal const val LAYERS = "layers"
+internal const val BOARD_NETS = "board-nets"
+internal const val ROUTE = "route"
 internal const val SHEETS = "sheets"
 internal const val NETS = "nets"

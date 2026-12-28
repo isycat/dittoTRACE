@@ -1,0 +1,214 @@
+package dittotrace.app
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dittotrace.board.rules.RuleBook
+import dittotrace.geometry.Point
+import dittotrace.geometry.Polyline
+import dittotrace.geometry.squaredDistanceTo
+import dittotrace.model.Layer
+import dittotrace.model.Uuid
+import dittotrace.routing.RouteRefusal
+import dittotrace.routing.RoutedArc
+import dittotrace.routing.RoutedItem
+import dittotrace.routing.RoutedSegment
+import dittotrace.routing.RoutedVia
+import dittotrace.routing.Router
+import dittotrace.routing.RoutingSettings
+import dittotrace.routing.SizeChoices
+import dittotrace.routing.Solid
+import dittotrace.routing.changes
+import dittotrace.routing.near
+import dittotrace.routing.sizes
+import dittotrace.routing.startTrack
+import dittotrace.routing.switchLayer
+import dittotrace.routing.toggleVia
+
+/** Where a route is now, for the view to draw: the [pieces] that it puts on the board, and those that it takes [away]. */
+internal class RouteSketch(val net: Int, val layer: Layer, val pieces: List<RoutePiece>, val away: Set<Uuid>)
+
+/**
+ * A straight or bent piece of a track on [layer] through [points], or a via where that is null. It [isOwn] if it is of the net that is
+ * routed, and not pushed aside by it.
+ */
+internal class RoutePiece(val layer: Layer?, val points: List<Point>, val width: Int, val isOwn: Boolean, val hole: Int = 0)
+
+/**
+ * Routes a track by hand. The first press starts on what is there, each further one keeps the way so far, and one on something of the same
+ * net ends it. What is made is one step, whatever number of corners it has.
+ */
+internal class RouteTool(rules: RuleBook) {
+    private val router = Router(rules)
+
+    /** The track under way, or null where none is. */
+    var sketch: RouteSketch? by mutableStateOf(null)
+        private set
+
+    /** Why the last press didn't start a track, in words, or null where it did. */
+    var refusal: String? by mutableStateOf(null)
+        private set
+
+    var settings: RoutingSettings by mutableStateOf(router.settings)
+        private set
+    var choices: SizeChoices by mutableStateOf(SizeChoices())
+        private set
+
+    private var hasFixed = false
+    private var pointer = Point.ZERO
+    private var start: Start? = null
+
+    private class Start(val at: Point, val item: RoutedItem?)
+
+    /** The rules with the board that the tool works on. */
+    val rules: RuleBook get() = router.book
+
+    /** Goes on with a later state of the board, as after another edit or an undo. A track under way is dropped. */
+    fun sync(rules: RuleBook) {
+        if (rules === router.book) return
+        router.sync(rules)
+        end()
+    }
+
+    fun change(settings: RoutingSettings) {
+        router.settings = settings
+        this.settings = settings
+        follow()
+    }
+
+    fun choose(choices: SizeChoices) {
+        this.choices = choices
+        val start = start ?: return
+        router.resize(router.sizes(choices, start.item, router.layer, start.at))
+        follow()
+    }
+
+    /**
+     * Hears a press at [at], where things up to [reach] away count as hit. Gives the board with the track where this press ended it.
+     * [layer] is the one worked on: a track starts there if what is under the pointer is there too, and else where that is.
+     */
+    fun press(at: Point, reach: Int, layer: Layer): RuleBook? {
+        if (!router.isRouting) {
+            begin(at, reach, layer)
+            return null
+        }
+        val target = targetAt(at, reach)
+        val place = target?.placeNear(at) ?: at
+        router.move(place, target)
+        val isDone = router.fix(place, target)
+        hasFixed = true
+        pointer = place
+        if (isDone) return finish()
+        sketch = sketched()
+        return null
+    }
+
+    fun move(to: Point, reach: Int) {
+        if (!router.isRouting) return
+        val target = targetAt(to, reach)
+        pointer = target?.placeNear(to) ?: to
+        router.move(pointer, target)
+        sketch = sketched()
+    }
+
+    /** Keeps what was fixed of the track and ends it. Null where nothing was. */
+    fun finish(): RuleBook? {
+        val result = if (hasFixed) router.apply { commit() }.book else null
+        drop()
+        return result
+    }
+
+    /** Drops the track under way. Whether there was one. */
+    fun drop(): Boolean {
+        val wasRouting = router.isRouting
+        router.stop()
+        end()
+        return wasRouting
+    }
+
+    /** Puts a via at the end of the track, or takes it back. The track goes on from it on [layer] once it is fixed. */
+    fun putVia() {
+        router.toggleVia()
+        follow()
+    }
+
+    fun goOnOn(layer: Layer): Boolean = router.isRouting && router.switchLayer(layer).also { follow() }
+
+    private fun begin(at: Point, reach: Int, layer: Layer) {
+        val number = router.numbers.number(layer)
+        val near = router.near(at, reach).filter { it.isRoutable }
+        val item = near.minWithOrNull(
+            compareBy({
+                number !in it.layers
+            }, { it is RoutedSegment }, { it.placeNear(at).squaredDistanceTo(at) }),
+        )
+        val on = if (item == null || number in item.layers) layer else router.numbers.layer(item.layers.start)
+        val place = item?.placeNear(at) ?: at
+        val refused = router.startTrack(place, item, on, router.sizes(choices, item, on, place))
+        refusal = refused?.words()
+        if (refused != null) return
+        start = Start(place, item)
+        hasFixed = false
+        pointer = place
+        follow()
+    }
+
+    private fun end() {
+        sketch = null
+        start = null
+        hasFixed = false
+    }
+
+    private fun follow() {
+        if (!router.isRouting) return
+        router.move(pointer)
+        sketch = sketched()
+    }
+
+    /** What the track could end on: something of its net that isn't where it started. */
+    private fun targetAt(at: Point, reach: Int): RoutedItem? {
+        val number = router.numbers.number(router.layer)
+        return router.near(at, reach)
+            .filter { it.net in router.nets && it.net > 0 && number in it.layers && it !== start?.item && it.parent != null }
+            .minByOrNull { it.placeNear(at).squaredDistanceTo(at) }
+    }
+
+    private fun sketched(): RouteSketch? {
+        val changes = router.changes() ?: return null
+        val pieces = changes.added.mapNotNull { it.piece() } + changes.heads.flatMap { line ->
+            val track = RoutePiece(router.numbers.layer(line.layers.start), line.path.corners(), line.width, isOwn = true)
+            listOfNotNull(track.takeIf { it.points.size > 1 }, line.via?.piece())
+        }
+        return RouteSketch(router.nets.firstOrNull() ?: 0, router.layer, pieces, changes.removed)
+    }
+
+    private fun RoutedItem.piece(): RoutePiece? = when (this) {
+        is RoutedSegment -> RoutePiece(router.numbers.layer(layers.start), listOf(segment.a, segment.b), width, net in router.nets)
+        is RoutedArc -> RoutePiece(router.numbers.layer(layers.start), arc.toPolyline().corners(), width, net in router.nets)
+        is RoutedVia -> RoutePiece(null, listOf(at), form.diameters.max(), net in router.nets, form.drill)
+        else -> null
+    }
+
+    private companion object {
+        fun Polyline.corners(): List<Point> = indices.map(::get)
+
+        fun RoutedItem.placeNear(at: Point): Point = when (this) {
+            is RoutedSegment -> segment.nearestPoint(at)
+            is RoutedVia -> this.at
+            is Solid -> this.at
+            else -> (0 until anchorCount).map(::anchor).minByOrNull { it.squaredDistanceTo(at) } ?: at
+        }
+
+        fun RouteRefusal.words(): String = when (this) {
+            RouteRefusal.NOTHING_THERE -> "There is nothing to start on"
+            RouteRefusal.UNPLATED_HOLE -> "The hole has no copper to join"
+            RouteRefusal.KEEPOUT -> "No tracks are allowed there"
+            RouteRefusal.TEXT -> "There is a text"
+            RouteRefusal.TOO_CLOSE -> "Too close to something for a track"
+            RouteRefusal.NO_DELAYS -> "The net has no tuning profile for this layer"
+            RouteRefusal.GAP_TOO_NARROW -> "The gap of the pair is less than the board allows"
+            RouteRefusal.NO_PARTNER -> "The net has no partner here"
+            RouteRefusal.NOT_POSSIBLE -> "No track can start there"
+        }
+    }
+}

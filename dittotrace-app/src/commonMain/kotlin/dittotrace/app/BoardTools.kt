@@ -1,0 +1,90 @@
+package dittotrace.app
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.isycat.compose.ditto.BarPlace
+import com.isycat.compose.ditto.Tool
+import dittotrace.board.rules.RuleBook
+import dittotrace.geometry.Point
+import toolkit.appshell.keys.KeyAction
+import toolkit.appshell.keys.KeyChord
+import toolkit.appshell.keys.KeyCodes
+
+/** The tools of the board of [document], of which one is in the hand. */
+internal class BoardTools(private val document: DesignDocument) {
+    /** Routes a track, while that is the tool in the hand. */
+    var route: RouteTool? by mutableStateOf(null)
+        private set
+
+    /** Where the bar of the tools is. */
+    val place = BarPlace()
+
+    /** How near the pointer has to come to something, in the units of the board. */
+    private val reach: Int get() = (REACH * (document.sight.eye?.run { scale * units } ?: 0.0)).toInt()
+
+    val keyActions: List<KeyAction> = listOf(
+        action("route", "Route a track", "Starts a track with the next press", KeyCodes.X) { takeRoute() },
+        action("via", "Add a via", "Changes to the other side of the board while a track is routed", KeyCodes.V, {
+            route != null
+        }) { route?.putVia() },
+        action("finish", "Finish the track", "Keeps the track up to its last corner", KeyCodes.ENTER, {
+            route != null
+        }) { route?.finish()?.let(::keep) },
+        action("drop", "Stop", "Drops the track under way, then puts the tool away", KeyCodes.ESCAPE, { route != null }) {
+            if (route?.drop() == false) route = null
+        },
+    )
+
+    fun bar(): List<List<Tool>> = listOf(
+        listOf(
+            Tool("Select", TraceIcons.Select, on = route == null) { putAway() },
+            Tool("Route a track", TraceIcons.Route, keys = keysOf("route"), on = route != null) { takeRoute() },
+        ),
+    )
+
+    fun takeRoute() {
+        val open = document.openBoard ?: return
+        if (route == null) route = RouteTool(open.rules)
+    }
+
+    fun putAway() {
+        route?.drop()
+        route = null
+    }
+
+    fun press(at: Point) {
+        val tool = route ?: return
+        val made = tool.press(at, reach, document.sight.layer)
+        tool.sketch?.let { document.sight.layer = it.layer }
+        made?.let(::keep)
+    }
+
+    fun hover(at: Point) {
+        route?.move(at, reach)
+    }
+
+    private fun keep(rules: RuleBook) {
+        document.openBoard?.let { document.change("Route a track", it.with(rules)) }
+    }
+
+    private fun keysOf(id: String) = keyActions.first { it.id == "$TOOLS.$id" }.defaults.map { it.text() }
+
+    private fun action(id: String, title: String, explains: String, key: Int, enabled: () -> Boolean = { true }, run: () -> Unit) =
+        KeyAction(
+            id = "$TOOLS.$id",
+            title = title,
+            explains = explains,
+            context = BoardSight.BOARD_KEYS,
+            defaults = listOf(KeyChord(key)),
+            enabled = enabled,
+            run = run,
+        )
+
+    private companion object {
+        const val TOOLS = "dittotrace.board.tools"
+
+        /** How many pixels off a thing the pointer still finds it. */
+        const val REACH = 6
+    }
+}

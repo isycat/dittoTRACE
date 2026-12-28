@@ -18,6 +18,9 @@ kotlin {
         commonMain.dependencies {
             api(libs.editor.frame)
             api("dittoTRACE-kernel:dittotrace-project")
+            implementation("dittoTRACE-kernel:dittotrace-board-lengths")
+            implementation("dittoTRACE-kernel:dittotrace-board-zones")
+            implementation("dittoTRACE-kernel:dittotrace-routing")
             implementation("dittoTRACE-kernel:dittotrace-schematic-connectivity")
             implementation(project(":dittotrace-painting"))
             implementation(libs.renderer)

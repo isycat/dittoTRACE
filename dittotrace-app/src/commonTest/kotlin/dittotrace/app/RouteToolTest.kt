@@ -1,0 +1,82 @@
+package dittotrace.app
+
+import dittotrace.board.Track
+import dittotrace.geometry.Point
+import dittotrace.model.Layer
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class RouteToolTest {
+    private val document = SmallDesign.document()
+    private val open = OpenBoard.of(document.project, checkNotNull(document.board)).also { document.take(it, document.project) }
+    private val tool = RouteTool(open.rules)
+
+    private val left = Point(SmallDesign.LEFT, SmallDesign.MIDDLE)
+    private val right = Point(SmallDesign.RIGHT, SmallDesign.MIDDLE)
+    private val above = Point((SmallDesign.LEFT + SmallDesign.RIGHT) / 2, SmallDesign.MIDDLE - 4_000_000)
+
+    private fun press(at: Point) = tool.press(at, REACH, Layer.FRONT_COPPER)
+
+    @Test
+    fun aTrackFromPadToPadEndsThere() {
+        assertNull(press(left))
+        assertNotNull(tool.sketch)
+        assertNull(press(above))
+        val made = assertNotNull(press(right))
+        assertNull(tool.sketch)
+        val tracks = made.facts.board.all<Track>().toList()
+        assertTrue(tracks.size > 1)
+        assertTrue(tracks.any { left in listOf(it.start, it.end) } && tracks.any { right in listOf(it.start, it.end) })
+    }
+
+    @Test
+    fun aDroppedTrackLeavesNothing() {
+        press(left)
+        press(above)
+        assertTrue(tool.drop())
+        assertNull(tool.sketch)
+        assertTrue(tool.rules.facts.board.all<Track>().none())
+        assertTrue(!tool.drop())
+    }
+
+    @Test
+    fun aFinishedTrackKeepsWhatWasFixed() {
+        press(left)
+        assertNull(tool.finish())
+        press(left)
+        press(above)
+        assertTrue(assertNotNull(tool.finish()).facts.board.all<Track>().any())
+    }
+
+    @Test
+    fun theLengthGrowsWithTheTrack() {
+        press(left)
+        tool.move(above, REACH)
+        val near = assertNotNull(tool.sketch).length
+        press(above)
+        tool.move(right, REACH)
+        assertTrue(assertNotNull(tool.sketch).length > near)
+    }
+
+    @Test
+    fun aRoutedNetIsNoLongerToRouteUntilItIsUndone() {
+        fun rows() = netRows(assertNotNull(document.openBoard).nets.nets, toRoute = true, search = "").map { it.name to it.detail }
+        assertEquals(listOf("A" to "1 to route"), rows())
+        press(left)
+        press(above)
+        document.change("Route a track", open.with(assertNotNull(press(right))))
+        assertEquals(emptyList(), rows())
+        assertTrue(document.dirty)
+        document.undo.undo()
+        assertTrue(!document.dirty)
+        document.take(OpenBoard.of(document.project, checkNotNull(document.board)), document.project)
+        assertEquals(listOf("A" to "1 to route"), rows())
+    }
+
+    private companion object {
+        const val REACH = 200_000
+    }
+}

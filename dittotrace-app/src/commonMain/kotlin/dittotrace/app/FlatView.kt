@@ -1,5 +1,6 @@
 package dittotrace.app
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -53,7 +55,7 @@ internal typealias FirstLook = (width: Int, height: Int) -> FlatEye
 
 /**
  * [painting] seen straight on as its [triangles]. The wheel comes closer, and the middle or right button drags. [onPress] hears where
- * the main button was let go without a drag.
+ * the main button was let go without a drag, [onHover] where the pointer is, and [over] draws on top of the triangles.
  */
 @Composable
 internal fun FlatView(
@@ -62,13 +64,28 @@ internal fun FlatView(
     sight: FlatSight,
     modifier: Modifier,
     onPress: (Point) -> Unit = {},
+    onHover: (Point) -> Unit = {},
+    over: DrawScope.(FlatEye) -> Unit = {},
     first: FirstLook,
 ) {
     val press by rememberUpdatedState(onPress)
+    val hover by rememberUpdatedState(onHover)
     var size by remember { mutableStateOf(IntSize.Zero) }
     Box(
         modifier.onSizeChanged { size = it }.pointerInput(sight) {
-            awaitPointerEventScope { while (true) sight.follow(awaitPointerEvent(), IntSize(this.size.width, this.size.height)) }
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val view = IntSize(this.size.width, this.size.height)
+                    sight.follow(event, view)
+                    val at = event.changes.firstOrNull()?.position ?: continue
+                    if (event.type ==
+                        PointerEventType.Move
+                    ) {
+                        sight.eye?.pointAt(at.x - view.width / 2.0, at.y - view.height / 2.0)?.let(hover)
+                    }
+                }
+            }
         }.pointerInput(sight) {
             detectTapGestures { at ->
                 sight.eye?.pointAt(at.x - this.size.width / 2.0, at.y - this.size.height / 2.0)?.let(press)
@@ -86,6 +103,7 @@ internal fun FlatView(
             Picture(frameOf(eye, size, painting, ground), Overlays(triangles))
         }
         RenderedPicture(picture, Modifier.fillMaxSize())
+        Canvas(Modifier.fillMaxSize()) { over(eye) }
     }
 }
 

@@ -19,7 +19,8 @@ class TraceModule : EditorExtension {
 
     override fun install(host: EditorExtensionHost) {
         host.files(DesignType)
-        host.keys(listOf(BoardSight().turnOver))
+        // The keys are those of every design, so an empty one tells them.
+        host.keys(DesignType.untitled().keyActions)
     }
 }
 
@@ -38,7 +39,9 @@ object DesignType : FileDocumentType {
         DesignDocument(file, readDesign(context.files, file), untitled = false)
     }
 
-    override fun new(context: DocumentContext): EditorDocument =
+    override fun new(context: DocumentContext): EditorDocument = untitled()
+
+    internal fun untitled(): DesignDocument =
         DesignDocument(FilePath.of("/").resolve("$UNTITLED.$DESIGN_ENDING"), Project.empty(UNTITLED), untitled = true)
 
     override suspend fun recover(context: DocumentContext, copy: FilePath, file: FilePath?): EditorDocument =

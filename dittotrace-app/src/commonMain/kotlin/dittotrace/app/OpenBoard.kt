@@ -1,0 +1,44 @@
+package dittotrace.app
+
+import dittotrace.board.Board
+import dittotrace.board.lengths.NetList
+import dittotrace.board.rules.RuleBook
+import dittotrace.board.view.BoardView
+import dittotrace.board.zones.ZoneFiller
+import dittotrace.painting.BoardPainting
+import dittotrace.project.Project
+import dittotrace.project.ProjectBoard
+import dittotrace.project.withBoard
+
+/** A [board] of a [project], ready to be looked at and worked on under its [rules]. It doesn't change: work on it gives another. */
+internal class OpenBoard private constructor(
+    val project: Project,
+    val board: ProjectBoard,
+    val rules: RuleBook,
+    private val before: Lazy<NetList>?,
+) {
+    val view: BoardView get() = rules.facts.view
+    val painting: BoardPainting by lazy { BoardPainting(view) }
+
+    private val netsKnown = lazy {
+        before?.takeIf { it.isInitialized() }?.value?.after(rules.facts) ?: NetList(rules.facts, rules.settings)
+    }
+
+    /** How far each net is, which takes a while on a large board when it is first asked for. */
+    val nets: NetList by netsKnown
+
+    /** This with [rules] for a later state of the board, saved in the project. Areas keep the copper of before until it is [filled]. */
+    fun with(rules: RuleBook): OpenBoard = OpenBoard(project.withBoard(board, rules.facts.board, filled = false), board, rules, netsKnown)
+
+    /** This with the copper of its areas, or null where that is there. */
+    fun filled(): OpenBoard? {
+        if (project.hasCopper(board)) return null
+        val content: Board = ZoneFiller(rules).fill().board
+        return OpenBoard(project.withBoard(board, content), board, rules.after(content), netsKnown)
+    }
+
+    companion object {
+        fun of(project: Project, board: ProjectBoard): OpenBoard =
+            OpenBoard(project, board, project.openBoard(board, ComputerClock).rules, null)
+    }
+}

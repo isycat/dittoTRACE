@@ -14,6 +14,9 @@ data class FlatEye(val x: Double, val y: Double, val scale: Double, val isFromBa
     /** Where the pixel is that lies [right] and [down] from the middle of the view. */
     fun pointAt(right: Double, down: Double): Point = Point(((x + right * across) * units).toInt(), ((y + down * scale) * units).toInt())
 
+    /** How many pixels right and down from the middle of the view [point] is. */
+    fun placeOf(point: Point): Pair<Double, Double> = Pair((point.x / units - x) / across, (point.y / units - y) / scale)
+
     /** What is under the pointer stays there when all is dragged by so many pixels. */
     fun dragged(right: Double, down: Double): FlatEye = copy(x = x - right * across, y = y - down * scale)
 

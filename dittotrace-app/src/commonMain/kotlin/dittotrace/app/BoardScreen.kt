@@ -1,40 +1,20 @@
 package dittotrace.app
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.input.pointer.PointerEvent
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isPrimaryPressed
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.isTertiaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.ActionBar
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.Fact
@@ -47,17 +27,12 @@ import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.Side
 import com.isycat.compose.ditto.StatusLine
 import com.isycat.compose.ditto.ViewEye
-import com.isycat.ditto3d.renderer.Background
-import com.isycat.ditto3d.renderer.Camera
-import com.isycat.ditto3d.renderer.Frame
 import com.isycat.ditto3d.renderer.OverlayVertices
-import com.isycat.ditto3d.renderer.Overlays
 import dittotrace.board.view.BoardView
-import dittotrace.painting.BoardPainting
 import dittotrace.painting.FlatEye
+import dittotrace.project.ProjectBoard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.pow
 
 /** What stands on the board, as the flip button and the eye: the standard's grey drowns on bright copper. */
 private val ON_COPPER = Color(0xFFD8D6EA)
@@ -72,27 +47,62 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
             return@Box
         }
         val project = document.project
-        val view by produceState<BoardView?>(null, project, board) {
-            value = withContext(Dispatchers.Default) { project.openBoard(board, ComputerClock).texts.let(::BoardView) }
-        }
-        val shown = view
-        if (shown == null) LoadingMark(Modifier.align(Alignment.Center)) else FlatBoard(shown, document.sight, Modifier.fillMaxSize())
+        ReadBoard(document, board)
+        val open = document.openBoard?.takeIf { it.board.file == board.file }
+        if (open == null) LoadingMark(Modifier.align(Alignment.Center)) else FlatBoard(open, document, Modifier.fillMaxSize())
         Shade(Modifier.align(Alignment.TopCenter))
-        OverBoard(document, shown)
-        if (shown != null) {
-            PanelArea(document.boardPanels, listOf(PanelSpec(LAYERS, "Layers", onRename = null) { Layers(shown.board, document.sight) }))
+        OverBoard(document, open?.view)
+        if (open != null) {
+            val panels = listOf(
+                PanelSpec(LAYERS, "Layers", onRename = null) { Layers(open.view.board, document.sight) },
+                PanelSpec(BOARD_NETS, "Nets", onRename = null) { BoardNets(open) },
+            )
+            val route = document.tools.route
+            val sketch = route?.sketch
+            val routing = if (sketch == null) {
+                emptyList()
+            } else {
+                listOf(
+                    PanelSpec(ROUTE, open.view.board.nets.name(sketch.net).removePrefix("/"), onRename = null) {
+                        RoutePanel(route, sketch, open)
+                    },
+                )
+            }
+            PanelArea(document.boardPanels, panels + routing)
+            ActionBar(document.tools.bar(), document.tools.place, Modifier.fillMaxSize())
         }
     }
 }
 
-/** A board seen straight from the front or the back. */
+/** Reads the board when the project has another state than the one in the view, as after an undo, and fills its areas where that is due. */
 @Composable
-private fun FlatBoard(view: BoardView, sight: BoardSight, modifier: Modifier) {
-    val painting = remember(view) { BoardPainting(view) }
-    val triangles = remember(painting, sight.showing) { OverlayVertices(painting.triangles(sight.showing), version = nextVersion()) }
-    FlatView(painting, triangles, sight, modifier) { width, height ->
-        FlatEye.around(view.box, width, height, sight.showing.isFromBack)
+private fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
+    val project = document.project
+    LaunchedEffect(project, board) {
+        val read = document.openBoard?.takeIf { it.project === project && it.board.file == board.file }
+            ?: withContext(Dispatchers.Default) { OpenBoard.of(project, board) }.also { document.take(it, project) }
+        withContext(Dispatchers.Default) { read.filled() }?.let { document.take(it, project) }
     }
+    val rules = document.openBoard?.rules ?: return
+    LaunchedEffect(rules) { document.tools.route?.sync(rules) }
+}
+
+/** A board seen straight from the front or the back, with the track that is being routed. */
+@Composable
+private fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modifier) {
+    val sight = document.sight
+    val painting = open.painting
+    val triangles = remember(painting, sight.showing) { OverlayVertices(painting.triangles(sight.showing), version = nextVersion()) }
+    val sketch = document.tools.route?.sketch
+    FlatView(
+        painting,
+        triangles,
+        sight,
+        modifier,
+        onPress = document.tools::press,
+        onHover = document.tools::hover,
+        over = { eye -> sketch?.let { draw(it, open.view, eye, sight.showing) } },
+    ) { width, height -> FlatEye.around(open.view.box, width, height, sight.showing.isFromBack) }
 }
 
 /** The bare buttons and the status text over the board. */
