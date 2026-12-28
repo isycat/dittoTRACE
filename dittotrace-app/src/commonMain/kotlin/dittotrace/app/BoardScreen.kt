@@ -26,13 +26,15 @@ import com.isycat.compose.ditto.Fact
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
 import com.isycat.compose.ditto.LoadingMark
-import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.Side
 import com.isycat.compose.ditto.StatusLine
 import com.isycat.compose.ditto.ViewEye
 import com.isycat.ditto3d.renderer.OverlayVertices
+import dittotrace.board.Footprint
+import dittotrace.board.Track
+import dittotrace.board.Via
 import dittotrace.board.Zone
 import dittotrace.board.view.BoardView
 import dittotrace.geometry.Point
@@ -47,7 +49,7 @@ import dittotrace.geometry.Box as Extent
 private val UNDER_THE_SIDES = 62.dp
 
 /** What stands on the board, as the flip button and the eye: the standard's grey drowns on bright copper. */
-private val ON_COPPER = Color(0xFFD8D6EA)
+internal val ON_COPPER = Color(0xFFD8D6EA)
 
 /** The board of [document] over the whole window, with what floats over it. */
 @Composable
@@ -72,6 +74,9 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         document.tools.choice.carried?.let {
             DragNumber(wayInWords(it), Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
         }
+        document.tools.measure?.length?.let {
+            DragNumber(millimetres(it), Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
+        }
         OverBoard(document, open?.view)
         if (open != null) {
             val panels = listOf(
@@ -85,11 +90,13 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
             } else {
                 listOf(
                     PanelSpec(ROUTE, open.view.board.nets.name(sketch.net).removePrefix("/"), onRename = null) {
-                        RoutePanel(route, sketch)
+                        RoutePanel(route, sketch, document.tools::change)
                     },
                 )
             }
-            PanelArea(document.boardPanels, panels + routing)
+            val part = document.tools.edits.part.takeIf { route == null }
+            val place = listOfNotNull(part).map { PanelSpec(PLACE, it.reference, onRename = null) { PlacePanel(it, document.tools) } }
+            PanelArea(document.boardPanels, panels + routing + place)
             ActionBar(document.tools.bar(), document.tools.place, Modifier.fillMaxSize())
         }
     }
@@ -124,19 +131,14 @@ private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?) {
         tipSide = Side.Left,
         bare = true,
     )
-    ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { boardMenu(document) }
+    ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { viewMenu(document) }
     val layers = view?.board?.layers?.copperCount ?: return
     StatusLine(
-        listOf(Fact(listOfNotNull(refused(document), routing(document), document.board?.name, "$layers layers").joinToString(" · "))),
+        listOf(Fact(boardFacts(document, layers).joinToString(" · "))),
         emptyList(),
         Modifier.align(Alignment.BottomStart),
         onView = true,
     )
-}
-
-/** What the eye of a flat board opens. */
-internal fun boardMenu(document: DesignDocument): List<MenuItem> = document.sight.run {
-    listOf(MenuItem(turnOver.title, TraceIcons.TurnOver, checked = showing.isFromBack, onClick = ::seeOtherSide))
 }
 
 /** Why the last edit or track was refused, or null while there is nothing to say. */
@@ -146,4 +148,32 @@ private fun refused(document: DesignDocument): String? = document.tools.run { ro
 private fun routing(document: DesignDocument): String? {
     val net = document.tools.route?.sketch?.net ?: return null
     return document.openBoard?.view?.board?.nets?.name(net)?.let { "Routing ${it.removePrefix("/")}" }
+}
+
+/** What the status text of a flat board says: what is under way, or else what is looked at, and how large it is shown. */
+private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
+    val routing = routing(document)
+    val carried = document.tools.choice.carrying?.let { carrying ->
+        listOfNotNull("Moving ${nameOf(document, carrying.items)}", "on the grid".takeIf { carrying.isOnGrid })
+    }
+    val chosen = document.tools.choice.items.takeIf { it.isNotEmpty() }?.let { "${nameOf(document, it)} chosen" }
+    val open = document.openBoard
+    val what = when {
+        routing != null -> listOfNotNull(routing, open?.missingKnown?.let { "$it lines left to route" })
+        carried != null -> carried
+        else -> listOfNotNull(chosen, document.board?.name, "$layers layers")
+    }
+    return listOfNotNull(refused(document)) + what + listOfNotNull(document.sight.eye?.let { "${it.percent}%" })
+}
+
+/** A part by its reference, and else what the one thing is or how many there are. */
+private fun nameOf(document: DesignDocument, items: Set<Int>): String {
+    val item = items.singleOrNull() ?: return "${items.size} things"
+    return when (val it = document.openBoard?.placed(setOf(item))?.singleOrNull()?.item) {
+        is Footprint -> it.reference
+        is Track -> "Track"
+        is Via -> "Via"
+        is Zone -> "Area"
+        else -> "1 thing"
+    }
 }

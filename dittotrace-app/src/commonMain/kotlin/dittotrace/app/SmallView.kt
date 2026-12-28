@@ -103,5 +103,5 @@ private fun BoxScope.SmallBoard(document: DesignDocument) {
                 document.tools.choice.press(at, document.tools.reachWith(eye), how.adds, how.next)
         }
     }
-    ViewEye(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 4.dp)) { boardMenu(document) }
+    ViewEye(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 4.dp)) { viewMenu(document) }
 }

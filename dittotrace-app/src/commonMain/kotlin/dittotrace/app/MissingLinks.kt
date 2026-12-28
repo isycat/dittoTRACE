@@ -20,3 +20,10 @@ internal fun List<MissingLink>.endsWhile(items: Set<Int>, way: Point?, wiring: (
     val others = filter { !it.isOn(items) }.flatMap { listOf(it.from, it.to) }
     return others + wiring().gapsWhileMoving(items, way).filter { gap -> any { it.net == gap.net } }.flatMap { listOf(it.from, it.to) }
 }
+
+/** Those of the lines that are to be seen while the [items] are chosen. */
+internal fun List<MissingLink>.shown(which: LinksShown, items: Set<Int>): List<MissingLink> = when (which) {
+    LinksShown.ALL -> this
+    LinksShown.CHOSEN -> filter { it.isOn(items) }
+    LinksShown.NONE -> emptyList()
+}

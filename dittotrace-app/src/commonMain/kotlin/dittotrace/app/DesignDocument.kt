@@ -1,6 +1,8 @@
 package dittotrace.app
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,7 +69,7 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     internal val sheets = SheetSights()
     internal val small = SmallView()
     internal val tools = BoardTools(this)
-    internal val boardPanels = PanelPlaces(listOf(LAYERS, BOARD_NETS), listOf(ROUTE), emptySet())
+    internal val boardPanels = PanelPlaces(listOf(LAYERS, BOARD_NETS), listOf(ROUTE, PLACE), emptySet())
     internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS), listOf(PART), setOf(NETS))
 
     override val title: String get() = project.head.name
@@ -86,14 +88,10 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
                 Side.BOARD -> BoardScreen(this@DesignDocument, Modifier)
             }
             SmallView(this@DesignDocument)
-            ModeSelector(
-                Side.entries.map {
-                    Mode(it, it.words)
-                },
-                side,
-                { side = it },
-                Modifier.align(Alignment.TopCenter).padding(top = 10.dp),
-            )
+            Row(Modifier.padding(start = BESIDE_PANELS, top = 16.dp), Arrangement.spacedBy(8.dp)) {
+                ModeSelector(Side.entries.map { Mode(it, it.words) }, side, { side = it })
+                if (side == Side.BOARD && openBoard != null) ViewMenus(tools.menus.overView())
+            }
         }
     }
 
@@ -122,10 +120,14 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     }
 }
 
+/** Right of the panels at the left, which are 288 wide, with 16 on both sides of them. */
+private val BESIDE_PANELS = 320.dp
+
 /** The panels, by the names their places are kept under. */
 internal const val LAYERS = "layers"
 internal const val BOARD_NETS = "board-nets"
 internal const val ROUTE = "route"
+internal const val PLACE = "place"
 internal const val SHEETS = "sheets"
 internal const val NETS = "nets"
 internal const val PART = "part"

@@ -24,6 +24,7 @@ import dittotrace.model.Layer
 import dittotrace.painting.FlatEye
 import dittotrace.painting.LayerColours
 import dittotrace.painting.Showing
+import dittotrace.routing.RoutingSettings
 import dittotrace.routing.SizeChoices
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -55,7 +56,7 @@ private enum class Corners { MITERED, ROUND, FREE }
 
 /** What holds for the track under way: its layer and width, how it turns, and how far it has come. */
 @Composable
-internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch) = PropertyRows {
+internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, onChange: (RoutingSettings) -> Unit) = PropertyRows {
     val settings = tool.settings
     PropertyRow("Layer") { Text(nameOf(sketch.layer)) }
     val choices = tool.choices
@@ -75,7 +76,7 @@ internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch) = PropertyRows {
     }
     PropertyRow("Corners") {
         SegmentedChoice(listOf(Choice(Corners.MITERED, "45°"), Choice(Corners.ROUND, "Round"), Choice(Corners.FREE, "Free")), corners, {
-            tool.change(
+            onChange(
                 settings.copy(
                     isFreeAngle = it == Corners.FREE,
                     cornerMode = if (it ==
@@ -89,8 +90,8 @@ internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch) = PropertyRows {
             )
         })
     }
-    SwitchRow("Push tracks aside", settings.pushes, { tool.change(settings.withPush(it)) })
-    SwitchRow("Tidy loops", settings.removesLoops, { tool.change(settings.copy(removesLoops = it)) })
+    SwitchRow("Push tracks aside", settings.pushes, { onChange(settings.withPush(it)) })
+    SwitchRow("Tidy loops", settings.removesLoops, { onChange(settings.copy(removesLoops = it)) })
     PropertyRow("So far") { Text(millimetres(sketch.length)) }
     PropertyRow("Left") { Text(millimetres(sketch.left ?: 0.0)) }
 }

@@ -30,7 +30,11 @@ internal class OpenBoard private constructor(
     val nets: NetList by netsKnown
 
     /** The connections that no copper makes yet. */
-    val missing: List<MissingLink> by lazy { rules.facts.connectivity.value.missingLinks() }
+    val missing: List<MissingLink> get() = missingLinks.value
+
+    /** How many those are, or null until they are worked out. */
+    val missingKnown: Int? get() = missingLinks.takeIf { it.isInitialized() }?.value?.size
+    private val missingLinks = lazy { rules.facts.connectivity.value.missingLinks() }
 
     /** The handles of the footprints for a part that the schematic has at one of [paths]. */
     fun footprintsOf(paths: Set<UuidPath>): Set<Int> = if (paths.isEmpty()) {

@@ -82,7 +82,7 @@ class RouteToolTest {
     @Test
     fun aRoutedNetIsNoLongerToRouteUntilItIsUndone() {
         fun rows() = netRows(assertNotNull(document.openBoard).nets.nets, toRoute = true, search = "").map { it.name to it.detail }
-        assertEquals(listOf("A" to "1 to route"), rows())
+        assertEquals(listOf("A" to "1 line"), rows())
         press(left)
         press(above)
         document.change("Route a track", open.with(assertNotNull(press(right))))
@@ -91,7 +91,7 @@ class RouteToolTest {
         document.undo.undo()
         assertTrue(!document.dirty)
         document.take(OpenBoard.of(document.project, checkNotNull(document.board)), document.project)
-        assertEquals(listOf("A" to "1 to route"), rows())
+        assertEquals(listOf("A" to "1 line"), rows())
     }
 
     private companion object {

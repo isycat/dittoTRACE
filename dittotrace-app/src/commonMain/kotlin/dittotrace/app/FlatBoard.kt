@@ -11,9 +11,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Ditto
 import com.isycat.ditto3d.renderer.OverlayVertices
@@ -57,10 +59,11 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     }
     // The last lines stay until the next ones are there, so that nothing flickers.
     val missing by produceState(emptyList<MissingLink>(), open) { value = withContext(Dispatchers.Default) { open.missing } }
-    val links = remember(open, missing, choice.carrying, choice.carried) {
-        missing.endsWhile(choice.items, choice.carried) { open.rules.facts.connectivity.value }
+    val links = remember(open, missing, choice.items, choice.carrying, choice.carried, sight.links) {
+        missing.shown(sight.links, choice.items).endsWhile(choice.items, choice.carried) { open.rules.facts.connectivity.value }
     }
     val accent = Ditto.colors.primary
+    val writer = rememberTextMeasurer()
     FlatView(
         FlatPicture(painting, triangles),
         eyes,
@@ -69,9 +72,14 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
         over = { eye ->
             val way = choice.carried ?: Point.ZERO
             draw(sketch?.pieces ?: choice.tracks.first, sight.layer, eye, sight.showing)
+            if (sight.hasNetNames) drawNetNames(open.view, sight.showing, eye, gone, writer)
             drawWhole(carried, painting, way, eye)
             drawPoints(links.map { at(it, eye) }, PointMode.Lines, LINK, 1.dp.toPx())
             drawEdges(areas, way, eye, accent)
+            document.tools.measure?.line?.let { (from, to) ->
+                drawLine(ON_COPPER, at(from, eye), at(to, eye), 2.dp.toPx(), StrokeCap.Round)
+                for (end in listOf(from, to)) drawCircle(ON_COPPER, 4.dp.toPx(), at(end, eye))
+            }
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
     ) { width, height -> FlatEye.around(open.view.box, width, height, sight.showing.isFromBack) }

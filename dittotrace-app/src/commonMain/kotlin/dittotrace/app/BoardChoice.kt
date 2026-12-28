@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dittotrace.board.Board
 import dittotrace.board.ItemKey
-import dittotrace.board.editing.DeleteItems
 import dittotrace.board.view.PickFilter
 import dittotrace.board.view.PlacedItem
 import dittotrace.board.view.pick
@@ -40,7 +39,9 @@ internal class BoardChoice(private val document: DesignDocument) {
 
     /** Why the last edit was refused, or null where it was not. */
     var refusal: String? by mutableStateOf(null)
-        private set
+
+    /** Whether tracks stay on what is carried, or let go of it. */
+    var tracksFollow: Boolean by mutableStateOf(true)
 
     private var from = Point.ZERO
 
@@ -76,7 +77,7 @@ internal class BoardChoice(private val document: DesignDocument) {
         } else {
             if (found.none { it in items }) items = setOf(found.first())
             val rules = document.openBoard?.rules ?: return
-            val new = Carrying(rules, items, at)
+            val new = Carrying(rules, items, at, document.sight.snaps, tracksFollow, document.tools.routing)
             refusal = new.refusal
             if (new.refusal == null) {
                 carrying = new
@@ -122,13 +123,6 @@ internal class BoardChoice(private val document: DesignDocument) {
         return wasDragging
     }
 
-    fun clear() {
-        items = emptySet()
-        refusal = null
-    }
-
-    fun delete() = edit(DeleteItems(items))
-
     /** Does [command] to the board as one step that can be undone. What is locked refuses it, which is then said. */
     fun edit(command: Command<Board>) {
         val open = document.openBoard ?: return
@@ -142,7 +136,22 @@ internal class BoardChoice(private val document: DesignDocument) {
         }
     }
 
-    private fun keep(name: String, board: Board) {
+    fun choose(items: Set<Int>) {
+        this.items = items
+        refusal = null
+    }
+
+    /** Chooses what a right press at [at] is on, unless that is chosen already. Whether there is something. */
+    fun pointAt(at: Point, reach: Int): Boolean {
+        val found = found(at, reach)
+        if (found.isNotEmpty() && found.none { it in items }) choose(setOf(found.first()))
+        return found.isNotEmpty()
+    }
+
+    /** Puts [board] in the place of the one there is, as one step that can be undone by that [name]. */
+    fun keep(name: String, board: Board) {
+        refusal = null
+        if (board === view?.board) return
         document.openBoard?.let { document.change(name, it.with(it.rules.after(board))) }
         keepIn(board)
     }

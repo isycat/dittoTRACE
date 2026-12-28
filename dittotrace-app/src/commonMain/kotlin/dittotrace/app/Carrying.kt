@@ -4,6 +4,7 @@ import dittotrace.board.Board
 import dittotrace.board.ItemKey
 import dittotrace.board.editing.MoveItems
 import dittotrace.board.handles.BlockDrag
+import dittotrace.board.handles.BlockOptions
 import dittotrace.board.handles.BlockRefusal
 import dittotrace.board.handles.BlockStart
 import dittotrace.board.rules.RuleBook
@@ -15,6 +16,7 @@ import dittotrace.geometry.Point
 import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 import dittotrace.routing.Router
+import dittotrace.routing.RoutingSettings
 import dittotrace.routing.changes
 import dittotrace.snapping.EvenGrid
 import dittotrace.snapping.SnapRange
@@ -23,8 +25,16 @@ import dittotrace.snapping.SnapRange
 internal class Carried(val board: Board?, val say: String? = null)
 
 /** Carries the [items] of the board of [rules], held at [from]. The tracks that lead to them follow. */
-internal class Carrying(private val rules: RuleBook, val items: Set<Int>, private val from: Point) {
-    private val start: BlockStart = BlockDrag.start(rules, items.map { ItemKey(it) }, emptySet(), from)
+internal class Carrying(
+    private val rules: RuleBook,
+    val items: Set<Int>,
+    private val from: Point,
+    snaps: Snaps = Snaps(),
+    /** Whether the tracks stay on what is carried. */
+    private val tracksFollow: Boolean = true,
+    routing: RoutingSettings = RoutingSettings(),
+) {
+    private val start: BlockStart = BlockDrag.start(rules, items.map { ItemKey(it) }, emptySet(), from, BlockOptions(routing = routing))
 
     /** Why this can't be carried, or null where it can. */
     val refusal: String? = when (start.refusal) {
@@ -33,7 +43,7 @@ internal class Carrying(private val rules: RuleBook, val items: Set<Int>, privat
         else -> null
     }
 
-    private val router: Router? get() = start.drag?.router
+    private val router: Router? get() = start.drag?.router?.takeIf { tracksFollow }
 
     /** The handles of what keeps its form on the way, which is all but the tracks and vias that the router draws. */
     val whole: Set<Int> = if (router == null) {
@@ -42,17 +52,23 @@ internal class Carrying(private val rules: RuleBook, val items: Set<Int>, privat
         items.filterTo(HashSet()) { !rules.facts.board.items[it].isTrackOrVia }
     }
 
-    private val snapping = BoardSnapping(rules.facts.view, items.map { ItemKey(it) }, SnapTargets(graphics = false, curves = false))
+    private val snapping = BoardSnapping(rules.facts.view, items.map { ItemKey(it) }, snaps.targets())
+    private val grid = GRID.takeIf { snaps.grid }
     private val grip = snapping.dragOrigin(from, cornerReach = Int.MAX_VALUE)
     private var snapped: BoardSnap? = null
+
+    /** Whether it lies on the grid now, and on nothing else that it came to. */
+    var isOnGrid: Boolean = false
+        private set
 
     /**
      * How far all goes when the pointer is at [to], where a pixel shows [pixel] of the board: the place, pad or corner by which it is held
      * comes onto the grid, or onto a pad or the end of a track that is near.
      */
     fun wayTo(to: Point, pixel: Double): Point {
-        val new = snapping.snap(SnapQuery(grip.at + (to - from), SnapRange.of(pixel), GRID, grip = grip), snapped)
+        val new = snapping.snap(SnapQuery(grip.at + (to - from), SnapRange.of(pixel), grid, grip = grip), snapped)
         snapped = new
+        isOnGrid = grid != null && new.items.isEmpty()
         return new.at - grip.at
     }
 
@@ -66,7 +82,7 @@ internal class Carrying(private val rules: RuleBook, val items: Set<Int>, privat
 
     /** Lets go [way] from where all began. What comes too close to something there still goes there, and that is said. */
     fun letGo(way: Point): Carried {
-        val drag = start.drag ?: return plain(way)
+        val drag = start.drag?.takeIf { tracksFollow } ?: return plain(way)
         val kept = drag.finish(way)
         if (kept.refusal != BlockRefusal.BREAKS_RULES) return Carried(kept.board, kept.refusal?.words())
         val forced = drag.finish(way, isForced = true)

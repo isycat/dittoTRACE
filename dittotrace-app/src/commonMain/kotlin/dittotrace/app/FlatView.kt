@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.PointerType
@@ -38,9 +40,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import com.isycat.compose.ditto.Ditto
+import com.isycat.compose.ditto.Menu
+import com.isycat.compose.ditto.MenuEntry
 import com.isycat.ditto3d.renderer.Background
 import com.isycat.ditto3d.renderer.Camera
 import com.isycat.ditto3d.renderer.Frame
@@ -78,6 +84,9 @@ internal interface FlatHand {
     fun carry(to: Point) = Unit
 
     fun letGo(how: Pressing) = Unit
+
+    /** What a right press at [at] opens, or nothing. */
+    fun menu(at: Point): List<MenuEntry> = emptyList()
 }
 
 /**
@@ -126,6 +135,7 @@ internal fun FlatView(
         }
         RenderedPicture(drawn, Modifier.fillMaxSize())
         Canvas(Modifier.fillMaxSize()) { over(eye) }
+        MenuAt(sight, size) { holder }
     }
 }
 
@@ -252,4 +262,32 @@ internal fun Shade(modifier: Modifier) {
             )
         },
     )
+}
+
+/** The menu of the [hand] where the right button goes down and up without a drag, which moves the view instead. */
+@Composable
+private fun MenuAt(sight: FlatSight, size: IntSize, hand: () -> FlatHand) {
+    var open by remember { mutableStateOf<Pair<IntOffset, List<MenuEntry>>?>(null) }
+    Box(
+        Modifier.fillMaxSize().pointerInput(sight, size) {
+            awaitPointerEventScope {
+                var from: Offset? = null
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val at = event.changes.firstOrNull()?.position
+                    if (event.type == PointerEventType.Press) {
+                        from = at.takeIf { event.buttons.isSecondaryPressed && !event.buttons.isPrimaryPressed }
+                    } else if (event.type == PointerEventType.Release) {
+                        val still = from?.let { start -> at?.takeIf { (it - start).getDistance() <= LIFTS_AFTER.toPx() } }
+                        from = null
+                        val entries = still?.let { sight.pointAt(it, size) }?.let(hand()::menu).orEmpty()
+                        if (still != null && entries.isNotEmpty()) open = still.round() to entries
+                    }
+                }
+            }
+        },
+    ) {
+        val (at, entries) = open ?: return@Box
+        Box(Modifier.offset { at }) { Menu({ open = null }) { entries } }
+    }
 }

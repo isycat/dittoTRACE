@@ -1,0 +1,195 @@
+package dittotrace.app
+
+import com.isycat.compose.ditto.DittoIcons
+import com.isycat.compose.ditto.MenuEntry
+import com.isycat.compose.ditto.MenuItem
+import com.isycat.compose.ditto.MenuLine
+import dittotrace.board.Track
+import dittotrace.board.editing.Edge
+import dittotrace.board.editing.RenumberFootprints
+import dittotrace.board.editing.Trait
+import dittotrace.board.view.FootprintItem
+import dittotrace.board.view.PlacedItem
+import dittotrace.model.Layer
+
+/** The menus over the board of [document], and those that a right press opens on it. */
+internal class BoardMenus(private val document: DesignDocument) {
+    private val tools get() = document.tools
+    private val choice get() = tools.choice
+    private val edits get() = tools.edits
+    private val trackEdits get() = tools.trackEdits
+
+    /** What stands beside the choice of the side: each menu with its name and icon. */
+    fun overView(): List<ViewMenu> = listOf(
+        ViewMenu("Tracks", TraceIcons.Tracks, ::tracks),
+        ViewMenu("Arrange", TraceIcons.Arrange, ::arrange),
+    )
+
+    private fun tracks(): List<MenuEntry> {
+        val route = tools.route
+        val chosen = edits.tracks
+        return listOf(
+            MenuItem(
+                "Finish this track",
+                TraceIcons.Tracks,
+                tools.keysOf("finish"),
+                enabled = route?.sketch != null,
+                why = "No track is being routed",
+            ) { tools.finish() },
+            MenuItem("Tidy tracks", TraceIcons.Tidy) { trackEdits.tidy() },
+            MenuItem(
+                "Width",
+                TraceIcons.Width,
+                enabled = chosen.isNotEmpty(),
+                why = "Choose a track first",
+                submenu = { widths(chosen) },
+            ),
+            MenuItem("Push tracks aside", TraceIcons.SwapSides, tools.keysOf("push"), checked = tools.routing.pushes) {
+                tools.togglePush()
+            },
+            MenuLine,
+            MenuItem("Take out tracks", DittoIcons.Delete, deletes = true, submenu = ::takeOut),
+        )
+    }
+
+    private fun widths(tracks: Set<Int>): List<MenuEntry> {
+        val board = document.openBoard?.view?.board ?: return emptyList()
+        val own = tracks.mapNotNullTo(HashSet()) { (board.items.find(it) as? Track)?.width }
+        return trackEdits.widths().map { width ->
+            MenuItem(shortMillimetres(width), checked = own.singleOrNull() == width) { trackEdits.setWidth(width) }
+        }
+    }
+
+    private fun takeOut(): List<MenuEntry> {
+        val nets = edits.nets
+        return listOf(
+            MenuItem("Of the chosen nets", enabled = nets.isNotEmpty(), why = "Choose something of a net first", deletes = true) {
+                trackEdits.takeOut(nets)
+            },
+            MenuItem("All tracks", deletes = true) { trackEdits.takeOut(null) },
+        )
+    }
+
+    private fun arrange(): List<MenuEntry> {
+        val several = choice.items.size > 1
+        return listOf(
+            MenuItem("Line up", TraceIcons.LineUp, enabled = several, why = "Choose two or more things first", submenu = {
+                EDGES.map { (edge, name) -> MenuItem(name) { edits.lineUp(edge) } }
+            }),
+            MenuItem(
+                "Space evenly",
+                TraceIcons.Space,
+                enabled = choice.items.size > 2,
+                why = "Choose three or more things first",
+                submenu = {
+                    listOf(
+                        MenuItem("Across") { edits.space(isAcross = true) },
+                        MenuItem("Down") { edits.space(isAcross = false) },
+                    )
+                },
+            ),
+            MenuItem("Number the parts", TraceIcons.Number) { choice.edit(RenumberFootprints()) },
+            turnToBack(),
+        )
+    }
+
+    private fun turnToBack() = MenuItem(
+        if (edits.isOnBack) "Turn to the front" else "Turn to the back",
+        TraceIcons.Flip,
+        tools.keysOf("flip"),
+        enabled = choice.items.isNotEmpty(),
+        why = "Choose something first",
+    ) { edits.flip() }
+
+    /** What a right press offers for what is chosen, which is what it was on. */
+    fun onChosen(): List<MenuEntry> {
+        val item = document.openBoard?.placed(choice.items)?.firstOrNull() ?: return emptyList()
+        val first = when {
+            item is FootprintItem -> onPart()
+            item.item.isTrackOrVia -> onTrack(item)
+            else -> listOf(turnToBack())
+        }
+        return first + listOf(
+            MenuLine,
+            MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { edits.delete() },
+        )
+    }
+
+    private fun onPart(): List<MenuEntry> {
+        val locked = edits.isLocked
+        return listOf(
+            MenuItem("Turn", TraceIcons.Turn, tools.keysOf("turn")) { edits.turn() },
+            turnToBack(),
+            MenuItem("Fan out its pins", TraceIcons.FanOut) { trackEdits.fanOut() },
+            MenuItem("Choose all like this", TraceIcons.Alike, submenu = ::alike),
+            MenuItem(if (locked) "Unlock" else "Lock", DittoIcons.Lock, tools.keysOf("lock")) { edits.lock(!locked) },
+        )
+    }
+
+    private fun onTrack(item: PlacedItem): List<MenuEntry> {
+        val copper = document.openBoard?.painting?.copper.orEmpty()
+        val on = (item.item as? Track)?.layer
+        val other = if (on == Layer.BACK_COPPER) Layer.FRONT_COPPER else Layer.BACK_COPPER
+        val name = if (other == Layer.BACK_COPPER) "back" else "front"
+        val move = MenuItem("Move to $name copper", TraceIcons.SwapSides) { trackEdits.moveTo(other) }
+        return listOfNotNull(
+            move.takeIf { on != null && copper.size > 1 },
+            MenuItem("Choose the whole net", TraceIcons.Net, tools.keysOf("net")) { trackEdits.chooseNets() },
+            MenuItem("Choose all like this", TraceIcons.Alike, submenu = ::alike),
+        )
+    }
+
+    private fun alike(): List<MenuEntry> = edits.traits.mapNotNull { trait ->
+        ALIKE[trait]?.let { MenuItem(it) { edits.chooseAlike(trait) } }
+    }
+
+    private companion object {
+        val EDGES = listOf(
+            Edge.LEFT to "Left edges",
+            Edge.CENTER to "Middles, across",
+            Edge.RIGHT to "Right edges",
+            Edge.TOP to "Top edges",
+            Edge.MIDDLE to "Middles, down",
+            Edge.BOTTOM to "Bottom edges",
+        )
+        val ALIKE = mapOf(
+            Trait.VALUE to "Same value",
+            Trait.LIBRARY_FOOTPRINT to "Same footprint",
+            Trait.SHEET to "Same sheet",
+            Trait.NET to "Same net",
+            Trait.NET_GROUP to "Same net group",
+            Trait.SIZE to "Same size",
+            Trait.LAYERS to "Same layer",
+        )
+    }
+}
+
+/** What the eye of a flat board opens. */
+internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sight.run {
+    fun switch(name: String, isOn: Boolean, change: (Boolean) -> Unit) = MenuItem(name, checked = isOn) { change(!isOn) }
+    listOf(
+        MenuItem("Lines still to route", submenu = {
+            listOf(
+                switch("All nets", links == LinksShown.ALL) { links = if (it) LinksShown.ALL else LinksShown.NONE },
+                switch("Only the chosen part", links == LinksShown.CHOSEN) { links = if (it) LinksShown.CHOSEN else LinksShown.NONE },
+            )
+        }),
+        switch("Copper areas", showing.hasAreas) { change(showing.copy(hasAreas = it)) },
+        switch("Net names on tracks", hasNetNames) { hasNetNames = it },
+        switch("Part names", showing.hasPartNames) { change(showing.copy(hasPartNames = it)) },
+        switch("Courtyards", showing.hasCourtyards) { change(showing.copy(hasCourtyards = it)) },
+        switch("Dim what isn\u2019t chosen", showing.dims) { change(showing.copy(dims = it)) },
+        switch("Second view", document.small.isOpen) { document.small.isOpen = it },
+        MenuLine,
+        MenuItem("Snap to", submenu = {
+            listOf(
+                switch("Grid", snaps.grid) { snaps = snaps.copy(grid = it) },
+                switch("Pads and vias", snaps.pads) { snaps = snaps.copy(pads = it) },
+                switch("Tracks", snaps.tracks) { snaps = snaps.copy(tracks = it) },
+                switch("Lines and middles", snaps.lines) { snaps = snaps.copy(lines = it) },
+                switch("Equal gaps", snaps.gaps) { snaps = snaps.copy(gaps = it) },
+            )
+        }),
+        MenuItem(turnOver.title, TraceIcons.TurnOver, checked = showing.isFromBack, onClick = ::seeOtherSide),
+    )
+}

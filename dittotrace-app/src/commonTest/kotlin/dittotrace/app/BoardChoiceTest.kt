@@ -112,7 +112,7 @@ class BoardChoiceTest {
     @Test
     fun whatIsDeletedIsNotChosen() {
         choice.press(left, REACH)
-        choice.delete()
+        document.tools.edits.delete()
         assertFalse(left in places)
         assertTrue(choice.items.isEmpty())
     }
