@@ -1,6 +1,8 @@
 package dittotrace.app
 
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -9,6 +11,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.isycat.compose.ditto.Choice
+import com.isycat.compose.ditto.Measure
+import com.isycat.compose.ditto.NumberField
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.SegmentedChoice
@@ -21,7 +25,9 @@ import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
 import dittotrace.painting.LayerColours
 import dittotrace.painting.Showing
+import dittotrace.routing.SizeChoices
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 /** Draws the track under way over the board. What it pushes away is covered where it was. */
 internal fun DrawScope.draw(sketch: RouteSketch, view: BoardView, eye: FlatEye, showing: Showing) {
@@ -56,10 +62,19 @@ private enum class Corners { MITERED, ROUND, FREE }
 
 /** What holds for the track under way: its layer and width, how it turns, and how far it has come. */
 @Composable
-internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, open: OpenBoard) = PropertyRows {
+internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch) = PropertyRows {
     val settings = tool.settings
     PropertyRow("Layer") { Text(nameOf(sketch.layer)) }
-    PropertyRow("Width") { Text(millimetres(sketch.pieces.lastOrNull { it.layer != null }?.width?.toDouble() ?: 0.0)) }
+    val choices = tool.choices
+    val sizes = tool.sizes
+    PropertyRow("Width") {
+        SizeField(sizes.trackWidth, "Width") { tool.choose(choices.copy(trackWidth = it, followsTrack = false)) }
+    }
+    val via = SizeChoices.ViaSize(sizes.via.diameters.max(), sizes.via.drill)
+    PropertyRow("Via") {
+        SizeField(via.diameter, "Size of the via") { if (it > via.drill) tool.choose(choices.copy(via = via.copy(diameter = it))) }
+        SizeField(via.drill, "Size of its hole") { if (it < via.diameter) tool.choose(choices.copy(via = via.copy(drill = it))) }
+    }
     val corners = when {
         settings.isFreeAngle -> Corners.FREE
         settings.cornerMode == CornerMode.ROUNDED_45 -> Corners.ROUND
@@ -84,8 +99,21 @@ internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, open: OpenBoard) =
     SwitchRow("Push tracks aside", settings.pushes, { tool.change(settings.withPush(it)) })
     SwitchRow("Tidy loops", settings.removesLoops, { tool.change(settings.copy(removesLoops = it)) })
     PropertyRow("So far") { Text(millimetres(sketch.length)) }
-    PropertyRow("Left") { Text(open.nets[sketch.net]?.let { "${it.missing} to route" }.orEmpty()) }
+    PropertyRow("Left") { Text(millimetres(sketch.left ?: 0.0)) }
 }
+
+/** A field for a [size] of the board, in millimetres. */
+@Composable
+private fun RowScope.SizeField(size: Int, name: String, onSet: (Int) -> Unit) = NumberField(
+    size / FlatEye.BOARD_UNITS,
+    { if (it > 0) onSet((it * FlatEye.BOARD_UNITS).roundToInt()) },
+    name,
+    Modifier.weight(1f),
+    unit = Measure.Millimetres,
+    step = SIZE_STEP,
+)
+
+private const val SIZE_STEP = 0.05
 
 /** How long the pieces of the net under way are together. */
 internal val RouteSketch.length: Double

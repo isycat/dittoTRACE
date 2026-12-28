@@ -28,9 +28,12 @@ internal class BoardTools(private val document: DesignDocument) {
         action("via", "Add a via", "Changes to the other side of the board while a track is routed", KeyCodes.V, {
             route != null
         }) { route?.putVia() },
-        action("finish", "Finish the track", "Keeps the track up to its last corner", KeyCodes.ENTER, {
+        action("finish", "Finish this track", "Keeps the track up to its last corner", KeyCodes.F, {
             route != null
-        }) { route?.finish()?.let(::keep) },
+        }, KeyCodes.ENTER) { route?.finish()?.let(::keep) },
+        action("push", "Push tracks aside", "Moves tracks and vias that are in the way of the one being routed", KeyCodes.P, {
+            route != null
+        }) { route?.run { change(settings.withPush(!settings.pushes)) } },
         action("drop", "Stop", "Drops the track under way, then puts the tool away", KeyCodes.ESCAPE, { route != null }) {
             if (route?.drop() == false) route = null
         },
@@ -70,16 +73,25 @@ internal class BoardTools(private val document: DesignDocument) {
 
     private fun keysOf(id: String) = keyActions.first { it.id == "$TOOLS.$id" }.defaults.map { it.text() }
 
-    private fun action(id: String, title: String, explains: String, key: Int, enabled: () -> Boolean = { true }, run: () -> Unit) =
-        KeyAction(
-            id = "$TOOLS.$id",
-            title = title,
-            explains = explains,
-            context = BoardSight.BOARD_KEYS,
-            defaults = listOf(KeyChord(key)),
-            enabled = enabled,
-            run = run,
-        )
+    private fun action(
+        id: String,
+        title: String,
+        explains: String,
+        key: Int,
+        enabled: () -> Boolean = {
+            true
+        },
+        other: Int? = null,
+        run: () -> Unit,
+    ) = KeyAction(
+        id = "$TOOLS.$id",
+        title = title,
+        explains = explains,
+        context = BoardSight.BOARD_KEYS,
+        defaults = listOfNotNull(key, other).map { KeyChord(it) },
+        enabled = enabled,
+        run = run,
+    )
 
     private companion object {
         const val TOOLS = "dittotrace.board.tools"

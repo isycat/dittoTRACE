@@ -3,6 +3,7 @@ package dittotrace.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dittotrace.board.connectivity.Cluster
 import dittotrace.board.rules.RuleBook
 import dittotrace.geometry.Point
 import dittotrace.geometry.Polyline
@@ -10,6 +11,7 @@ import dittotrace.geometry.squaredDistanceTo
 import dittotrace.model.Layer
 import dittotrace.model.Uuid
 import dittotrace.routing.RouteRefusal
+import dittotrace.routing.RouteSizes
 import dittotrace.routing.RoutedArc
 import dittotrace.routing.RoutedItem
 import dittotrace.routing.RoutedSegment
@@ -24,9 +26,13 @@ import dittotrace.routing.sizes
 import dittotrace.routing.startTrack
 import dittotrace.routing.switchLayer
 import dittotrace.routing.toggleVia
+import kotlin.math.sqrt
 
-/** Where a route is now, for the view to draw: the [pieces] that it puts on the board, and those that it takes [away]. */
-internal class RouteSketch(val net: Int, val layer: Layer, val pieces: List<RoutePiece>, val away: Set<Uuid>)
+/**
+ * Where a route is now, for the view to draw: the [pieces] that it puts on the board, and those that it takes [away]. [left] is how far
+ * it is from its end straight to the nearest copper of its net that it isn't joined to yet, or null where there is none.
+ */
+internal class RouteSketch(val net: Int, val layer: Layer, val pieces: List<RoutePiece>, val away: Set<Uuid>, val left: Double?)
 
 /**
  * A straight or bent piece of a track on [layer] through [points], or a via where that is null. It [isOwn] if it is of the net that is
@@ -54,6 +60,11 @@ internal class RouteTool(rules: RuleBook) {
     var choices: SizeChoices by mutableStateOf(SizeChoices())
         private set
 
+    /** The width of the next piece and the size of the next via: those chosen, or else those that the rules give. */
+    val sizes: RouteSizes get() = router.sizes(choices, start?.item, router.layer, start?.at ?: pointer)
+
+    /** What the net has that the track isn't joined to yet. */
+    private var goals: List<Point> = emptyList()
     private var hasFixed = false
     private var pointer = Point.ZERO
     private var start: Start? = null
@@ -148,6 +159,7 @@ internal class RouteTool(rules: RuleBook) {
         refusal = refused?.words()
         if (refused != null) return
         start = Start(place, item)
+        goals = goalsFrom(place)
         hasFixed = false
         pointer = place
         follow()
@@ -156,6 +168,7 @@ internal class RouteTool(rules: RuleBook) {
     private fun end() {
         sketch = null
         start = null
+        goals = emptyList()
         hasFixed = false
     }
 
@@ -163,6 +176,14 @@ internal class RouteTool(rules: RuleBook) {
         if (!router.isRouting) return
         router.move(pointer)
         sketch = sketched()
+    }
+
+    private fun goalsFrom(place: Point): List<Point> {
+        val net = router.nets.firstOrNull() ?: return emptyList()
+        val clusters = rules.facts.connectivity.value.wiring(net).clusters
+        fun Cluster.joints() = nodes.flatMap { it.joints }
+        val own = clusters.minByOrNull { cluster -> cluster.joints().minOfOrNull(place::squaredDistanceTo) ?: Long.MAX_VALUE }
+        return clusters.filter { it !== own }.flatMap { it.joints() }
     }
 
     /** What the track could end on: something of its net that isn't where it started. */
@@ -179,7 +200,9 @@ internal class RouteTool(rules: RuleBook) {
             val track = RoutePiece(router.numbers.layer(line.layers.start), line.path.corners(), line.width, isOwn = true)
             listOfNotNull(track.takeIf { it.points.size > 1 }, line.via?.piece())
         }
-        return RouteSketch(router.nets.firstOrNull() ?: 0, router.layer, pieces, changes.removed)
+        val end = changes.heads.lastOrNull()?.path?.corners()?.lastOrNull() ?: pointer
+        val left = goals.minOfOrNull(end::squaredDistanceTo)?.let { sqrt(it.toDouble()) }
+        return RouteSketch(router.nets.firstOrNull() ?: 0, router.layer, pieces, changes.removed, left)
     }
 
     private fun RoutedItem.piece(): RoutePiece? = when (this) {

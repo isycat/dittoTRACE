@@ -64,7 +64,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
             } else {
                 listOf(
                     PanelSpec(ROUTE, open.view.board.nets.name(sketch.net).removePrefix("/"), onRename = null) {
-                        RoutePanel(route, sketch, open)
+                        RoutePanel(route, sketch)
                     },
                 )
             }
@@ -130,9 +130,15 @@ private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?) {
     }
     val layers = view?.board?.layers?.copperCount ?: return
     StatusLine(
-        listOf(Fact(document.board?.name.orEmpty()), Fact("$layers layers")),
+        listOf(Fact(listOfNotNull(routing(document), document.board?.name, "$layers layers").joinToString(" · "))),
         emptyList(),
         Modifier.align(Alignment.BottomStart),
         onView = true,
     )
+}
+
+/** Which net is being routed, or null while none is. */
+private fun routing(document: DesignDocument): String? {
+    val net = document.tools.route?.sketch?.net ?: return null
+    return document.openBoard?.view?.board?.nets?.name(net)?.let { "Routing ${it.removePrefix("/")}" }
 }

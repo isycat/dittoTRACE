@@ -11,17 +11,22 @@ internal object TraceIcons {
     /** The colour of a layer. */
     val Swatch: ImageVector by lazy { DittoIcons.symbol(SWATCH) }
 
-    /** An arrow, as the pointer's. */
+    /** `near_me` */
     val Select: ImageVector by lazy { DittoIcons.symbol(SELECT) }
 
-    /** A track with a bend between two pads. */
+    /** `route` */
     val Route: ImageVector by lazy { DittoIcons.symbol(ROUTE) }
 
-    private const val SELECT = "M280-140v-660l500 400H502L280-140Zm80-218 104-122h88L360-634v276Z"
+    private const val SELECT =
+        "M413-413 137-520q-10-4-14.5-12t-4.5-17q0-9 4.5-16t14.5-11l641-241q9-4 17.5-1.5T810-810q6 6 8.5 " +
+            "14.5T817-778L576-137q-4 10-11 14.5t-16 4.5q-9 0-17-4.5T520-137L413-413Zm132 179 192-503-502 192 224 86 86 " +
+            "225Zm-86-225Z"
     private const val ROUTE =
-        "M240-120q-50 0-85-35t-35-85q0-50 35-85t85-35q21 0 40 7t34 19l406-406q-7-15-7-20 0-50 35-85t85-35v80q-17 0-28.5" +
-            " 11.5T793-760q0 17 11.5 28.5T833-720q17 0 28.5-11.5T873-760h7q0 50-35 85t-85 35q-14 0-26-3L353-262q7 11 7 22" +
-            " 0 50-35 85t-85 35Zm0-80q17 0 28.5-11.5T280-240q0-17-11.5-28.5T240-280q-17 0-28.5 11.5T200-240q0 17 11.5 28.5T240-200Z"
+        "M766-120q-41 0-71.5-24.5T656-204H443q-66 0-109.5-43.5T290-357q0-66 43.5-109.5T443-510h77q41 0 " +
+            "67-26t26-67q0-41-26-67t-67-26H304q-9 35-39 59.5T194-612q-48 0-81-33t-33-81q0-48 33-81t81-33q41 0 71 24.5t39 " +
+            "59.5h216q66 0 109.5 43.5T673-603q0 66-43.5 109.5T520-450h-77q-41 0-67 26t-26 67q0 41 26 67t67 26h213q9-35 " +
+            "39-59.5t71-24.5q48 0 81 33t33 81q0 48-33 81t-81 33ZM232.5-687.5Q248-703 248-726t-15.5-38.5Q217-780 " +
+            "194-780t-38.5 15.5Q140-749 140-726t15.5 38.5Q171-672 194-672t38.5-15.5Z"
 
     /** Twelve sixteenths of an icon, with corners of four. */
     private const val SWATCH = "M360-120Q120-120 120-360v-240q0-240 240-240h240q240 0 240 240v240q0 240-240 240Z"

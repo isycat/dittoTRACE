@@ -62,6 +62,24 @@ class RouteToolTest {
     }
 
     @Test
+    fun whatIsLeftIsTheWayToTheOtherPad() {
+        press(left)
+        val far = assertNotNull(assertNotNull(tool.sketch).left)
+        press(above)
+        tool.move(right, REACH)
+        assertTrue(assertNotNull(assertNotNull(tool.sketch).left) < far)
+    }
+
+    @Test
+    fun aChosenWidthIsRouted() {
+        press(left)
+        tool.choose(tool.choices.copy(trackWidth = 300_000, followsTrack = false))
+        assertEquals(300_000, tool.sizes.trackWidth)
+        press(above)
+        assertTrue(assertNotNull(press(right)).facts.board.all<Track>().all { it.width == 300_000 })
+    }
+
+    @Test
     fun aRoutedNetIsNoLongerToRouteUntilItIsUndone() {
         fun rows() = netRows(assertNotNull(document.openBoard).nets.nets, toRoute = true, search = "").map { it.name to it.detail }
         assertEquals(listOf("A" to "1 to route"), rows())
