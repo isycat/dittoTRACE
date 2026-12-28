@@ -89,7 +89,7 @@ internal class BoardChoice(private val document: DesignDocument) {
         if (frame != null) {
             frame = from to to
         } else if (carried != null) {
-            val way = to - from
+            val way = carrying?.wayTo(to, document.sight.eye?.run { scale * units } ?: 1.0) ?: return
             carried = way
             tracks = carrying?.tracks(way) ?: Carrying.NONE
         }

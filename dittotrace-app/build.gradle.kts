@@ -22,6 +22,7 @@ kotlin {
             implementation("dittoTRACE-kernel:dittotrace-board-editing")
             implementation("dittoTRACE-kernel:dittotrace-board-handles")
             implementation("dittoTRACE-kernel:dittotrace-board-lengths")
+            implementation("dittoTRACE-kernel:dittotrace-board-snapping")
             implementation("dittoTRACE-kernel:dittotrace-board-zones")
             implementation("dittoTRACE-kernel:dittotrace-routing")
             implementation("dittoTRACE-kernel:dittotrace-schematic-connectivity")

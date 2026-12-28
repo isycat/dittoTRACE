@@ -7,11 +7,17 @@ import dittotrace.board.handles.BlockDrag
 import dittotrace.board.handles.BlockRefusal
 import dittotrace.board.handles.BlockStart
 import dittotrace.board.rules.RuleBook
+import dittotrace.board.snapping.BoardSnap
+import dittotrace.board.snapping.BoardSnapping
+import dittotrace.board.snapping.SnapQuery
+import dittotrace.board.snapping.SnapTargets
 import dittotrace.geometry.Point
 import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 import dittotrace.routing.Router
 import dittotrace.routing.changes
+import dittotrace.snapping.EvenGrid
+import dittotrace.snapping.SnapRange
 
 /** The board with what was carried where it was let go, or null where it stays, with what there is to [say]. */
 internal class Carried(val board: Board?, val say: String? = null)
@@ -34,6 +40,20 @@ internal class Carrying(private val rules: RuleBook, val items: Set<Int>, privat
         items
     } else {
         items.filterTo(HashSet()) { !rules.facts.board.items[it].isTrackOrVia }
+    }
+
+    private val snapping = BoardSnapping(rules.facts.view, items.map { ItemKey(it) }, SnapTargets(graphics = false, curves = false))
+    private val grip = snapping.dragOrigin(from, cornerReach = Int.MAX_VALUE)
+    private var snapped: BoardSnap? = null
+
+    /**
+     * How far all goes when the pointer is at [to], where a pixel shows [pixel] of the board: the place, pad or corner by which it is held
+     * comes onto the grid, or onto a pad or the end of a track that is near.
+     */
+    fun wayTo(to: Point, pixel: Double): Point {
+        val new = snapping.snap(SnapQuery(grip.at + (to - from), SnapRange.of(pixel), GRID, grip = grip), snapped)
+        snapped = new
+        return new.at - grip.at
     }
 
     /** The tracks and vias as they are [way] from where all began, and the ids of those that they stand for. */
@@ -64,6 +84,9 @@ internal class Carrying(private val rules: RuleBook, val items: Set<Int>, privat
 
     companion object {
         val NONE = emptyList<RoutePiece>() to emptySet<Uuid>()
+
+        /** Points that are a tenth of a millimetre apart. */
+        private val GRID = EvenGrid(Point(100_000, 100_000))
 
         private fun BlockRefusal.words(): String = when (this) {
             BlockRefusal.LOCKED -> "This is locked"

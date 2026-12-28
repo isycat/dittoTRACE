@@ -60,6 +60,14 @@ class BoardChoiceTest {
     }
 
     @Test
+    fun whatIsCarriedComesOntoTheGrid() {
+        val beside = Point(210_000, 130_000)
+        choice.lift(left + beside, REACH)
+        choice.carry(left + beside + Point(1_020_000, 2_960_000))
+        assertEquals(Point(1_000_000, 3_000_000), choice.carried)
+    }
+
+    @Test
     fun tracksFollowWhatIsCarried() {
         val tool = document.tools
         tool.takeRoute()
