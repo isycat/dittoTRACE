@@ -203,9 +203,16 @@ private val PANELS = 304.dp
 /** The most pixels a view has for which each is drawn as four. Larger ones are on screens whose own pixels are fine enough. */
 private const val MOST_SMOOTHED = 2_500_000
 
+/** The most pixels of a small view, where the lines of a whole sheet are thinner than one. */
+private const val SMALL = 300_000
+
 /** The renderer draws hard edges, so that thin lines break up. Drawn twice as large and shown at half the size, they are smooth. */
 private fun frameOf(eye: FlatEye, size: IntSize, painting: FlatPainting, ground: Color): Frame {
-    val finer = if (size.width * size.height <= MOST_SMOOTHED) 2 else 1
+    val finer = when (size.width * size.height) {
+        in 0..SMALL -> 3
+        in SMALL..MOST_SMOOTHED -> 2
+        else -> 1
+    }
     val plain = floatArrayOf(ground.red, ground.green, ground.blue, 1f)
     val camera = Camera(
         viewProjection = eye.projection(size.width, size.height, painting.fromX, painting.fromY),

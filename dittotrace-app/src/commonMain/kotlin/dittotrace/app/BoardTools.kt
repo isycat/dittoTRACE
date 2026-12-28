@@ -24,7 +24,9 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     val place = BarPlace()
 
     /** How near the pointer has to come to something, in the units of the board. */
-    private val reach: Int get() = (REACH * (document.sight.eye?.run { scale * units } ?: 0.0)).toInt()
+    private val reach: Int get() = reachWith(document.sight)
+
+    fun reachWith(eyes: FlatSight): Int = (REACH * (eyes.eye?.run { scale * units } ?: 0.0)).toInt()
 
     val keyActions: List<KeyAction> = listOf(
         action("route", "Route a track", "Starts a track with the next press", KeyCodes.X) { takeRoute() },

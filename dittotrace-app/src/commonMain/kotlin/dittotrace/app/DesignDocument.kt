@@ -65,6 +65,7 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
 
     internal val sight = BoardSight()
     internal val sheets = SheetSights()
+    internal val small = SmallView()
     internal val tools = BoardTools(this)
     internal val boardPanels = PanelPlaces(listOf(LAYERS, BOARD_NETS), listOf(ROUTE), emptySet())
     internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS), listOf(PART), setOf(NETS))
@@ -84,8 +85,15 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
                 Side.SCHEMATIC -> SchematicScreen(this@DesignDocument, Modifier)
                 Side.BOARD -> BoardScreen(this@DesignDocument, Modifier)
             }
-            val sides = listOf(Mode(Side.SCHEMATIC, "Schematic"), Mode(Side.BOARD, "Board"))
-            ModeSelector(sides, side, { side = it }, Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
+            SmallView(this@DesignDocument)
+            ModeSelector(
+                Side.entries.map {
+                    Mode(it, it.words)
+                },
+                side,
+                { side = it },
+                Modifier.align(Alignment.TopCenter).padding(top = 10.dp),
+            )
         }
     }
 
@@ -100,7 +108,7 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
         }
     }
 
-    internal enum class Side { SCHEMATIC, BOARD }
+    internal enum class Side(val words: String) { SCHEMATIC("Schematic"), BOARD("Board") }
 
     /** A design as one file. */
     private inner class OneFile(private val taken: Project) : DocumentSnapshot {

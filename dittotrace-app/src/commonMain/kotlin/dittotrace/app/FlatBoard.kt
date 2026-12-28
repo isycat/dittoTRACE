@@ -31,9 +31,12 @@ import dittotrace.painting.FlatEye
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A board seen straight from the front or the back, with what is being routed or carried, and what is still to be routed. */
+/**
+ * A board seen by [eyes] straight from the front or the back, with what is being routed or carried, and what is still to be routed. The
+ * [hand] is told through which of them it looks.
+ */
 @Composable
-internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modifier) {
+internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modifier, eyes: FlatSight, hand: (FlatSight) -> FlatHand) {
     val sight = document.sight
     val painting = open.painting
     val lit = document.sheets.lit
@@ -60,9 +63,9 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val accent = Ditto.colors.primary
     FlatView(
         FlatPicture(painting, triangles),
-        sight,
+        eyes,
         modifier,
-        hand = document.tools,
+        hand = remember(document, eyes) { hand(eyes) },
         over = { eye ->
             val way = choice.carried ?: Point.ZERO
             draw(sketch?.pieces ?: choice.tracks.first, sight.layer, eye, sight.showing)

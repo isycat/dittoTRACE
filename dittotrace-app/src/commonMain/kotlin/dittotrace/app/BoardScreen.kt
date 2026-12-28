@@ -43,6 +43,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dittotrace.geometry.Box as Extent
 
+/** 16 under the choice between the schematic and the board. */
+private val UNDER_THE_SIDES = 62.dp
+
 /** What stands on the board, as the flip button and the eye: the standard's grey drowns on bright copper. */
 private val ON_COPPER = Color(0xFFD8D6EA)
 
@@ -58,8 +61,17 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         val project = document.project
         ReadBoard(document, board)
         val open = document.openBoard?.takeIf { it.board.file == board.file }
-        if (open == null) LoadingMark(Modifier.align(Alignment.Center)) else FlatBoard(open, document, Modifier.fillMaxSize())
+        if (open ==
+            null
+        ) {
+            LoadingMark(Modifier.align(Alignment.Center))
+        } else {
+            FlatBoard(open, document, Modifier.fillMaxSize(), document.sight) { document.tools }
+        }
         Shade(Modifier.align(Alignment.TopCenter))
+        document.tools.choice.carried?.let {
+            DragNumber(wayInWords(it), Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
+        }
         OverBoard(document, open?.view)
         if (open != null) {
             val panels = listOf(
@@ -85,7 +97,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
 
 /** Reads the board when the project has another state than the one in the view, as after an undo, and fills its areas where that is due. */
 @Composable
-private fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
+internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
     val project = document.project
     LaunchedEffect(project, board) {
         val read = document.openBoard?.takeIf { it.project === project && it.board.file == board.file }
@@ -112,9 +124,7 @@ private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?) {
         tipSide = Side.Left,
         bare = true,
     )
-    ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) {
-        listOf(MenuItem(sight.turnOver.title, TraceIcons.TurnOver, checked = isFromBack, onClick = sight::seeOtherSide))
-    }
+    ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { boardMenu(document) }
     val layers = view?.board?.layers?.copperCount ?: return
     StatusLine(
         listOf(Fact(listOfNotNull(refused(document), routing(document), document.board?.name, "$layers layers").joinToString(" · "))),
@@ -122,6 +132,11 @@ private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?) {
         Modifier.align(Alignment.BottomStart),
         onView = true,
     )
+}
+
+/** What the eye of a flat board opens. */
+internal fun boardMenu(document: DesignDocument): List<MenuItem> = document.sight.run {
+    listOf(MenuItem(turnOver.title, TraceIcons.TurnOver, checked = showing.isFromBack, onClick = ::seeOtherSide))
 }
 
 /** Why the last edit or track was refused, or null while there is nothing to say. */
