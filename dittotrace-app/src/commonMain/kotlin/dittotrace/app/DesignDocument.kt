@@ -1,10 +1,17 @@
 package dittotrace.app
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.Mode
+import com.isycat.compose.ditto.ModeSelector
+import com.isycat.compose.ditto.PanelPlaces
 import com.isycat.editormodule.extension.DocumentSnapshot
 import com.isycat.editormodule.extension.EditorDocument
 import dittotrace.project.Project
@@ -30,7 +37,13 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     var board: ProjectBoard? by mutableStateOf(project.head.boards.firstOrNull())
         private set
 
+    /** Which side of the design is in the view. One without a board starts with its schematic. */
+    internal var side: Side by mutableStateOf(if (board == null) Side.SCHEMATIC else Side.BOARD)
+
     internal val sight = BoardSight()
+    internal val sheets = SheetSights()
+    internal val boardPanels = PanelPlaces(listOf(LAYERS), emptyList(), emptySet())
+    internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS), emptyList(), setOf(NETS))
 
     override val title: String get() = project.head.name
     override val dirty: Boolean get() = project !== saved
@@ -41,7 +54,18 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     override fun snapshot(): DocumentSnapshot? = if (file.name == ProjectHead.FILE) null else OneFile(project)
 
     @Composable
-    override fun Content(modifier: Modifier) = BoardScreen(this, modifier)
+    override fun Content(modifier: Modifier) {
+        Box(modifier) {
+            when (side) {
+                Side.SCHEMATIC -> SchematicScreen(this@DesignDocument, Modifier)
+                Side.BOARD -> BoardScreen(this@DesignDocument, Modifier)
+            }
+            val sides = listOf(Mode(Side.SCHEMATIC, "Schematic"), Mode(Side.BOARD, "Board"))
+            ModeSelector(sides, side, { side = it }, Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
+        }
+    }
+
+    internal enum class Side { SCHEMATIC, BOARD }
 
     /** A design as one file. */
     private inner class OneFile(private val taken: Project) : DocumentSnapshot {
@@ -54,3 +78,8 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
         }
     }
 }
+
+/** The panels, by the names their places are kept under. */
+internal const val LAYERS = "layers"
+internal const val SHEETS = "sheets"
+internal const val NETS = "nets"

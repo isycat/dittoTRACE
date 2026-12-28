@@ -7,7 +7,6 @@ import dittotrace.board.view.ZoneItem
 import dittotrace.geometry.ErrorSide
 import dittotrace.geometry.PolygonSet
 import dittotrace.geometry.ThickSegment
-import dittotrace.geometry.TriangleMesh
 import dittotrace.model.Layer
 
 /** What of a board is shown, and how. */
@@ -32,10 +31,10 @@ data class Showing(val isFromBack: Boolean = false, val hidden: Set<Layer> = AT_
  * The triangles of a board, layer by layer. Each layer is worked out once, when it is first shown, and what is shown is put together
  * from them. Corners are in millimetres from ([fromX], [fromY]), the middle of the board, where small numbers keep them exact.
  */
-class BoardPainting(private val view: BoardView) {
+class BoardPainting(private val view: BoardView) : FlatPainting {
     private val middle = view.box.let { if (it.width < 0) null else it.center }
-    val fromX: Double = (middle?.x ?: 0) / BoardEye.UNITS
-    val fromY: Double = (middle?.y ?: 0) / BoardEye.UNITS
+    override val fromX: Double = (middle?.x ?: 0) / FlatEye.BOARD_UNITS
+    override val fromY: Double = (middle?.y ?: 0) / FlatEye.BOARD_UNITS
 
     /** The copper layers, the front one first. */
     val copper: List<Layer> = copperLayers(view.board.layers.copperCount)
@@ -72,32 +71,12 @@ class BoardPainting(private val view: BoardView) {
 
     /** The corners of all triangles of [items], two numbers each. */
     private inline fun flat(items: List<PlacedItem>, add: (PlacedItem, PolygonSet) -> Unit): FloatArray {
-        val corners = Corners()
+        val corners = Corners(this, FlatEye.BOARD_UNITS)
         for (item in items) {
             val shape = PolygonSet().also { add(item, it) }
-            shape.triangles.forEach { corners.add(it) }
+            corners.add(shape)
         }
         return corners.toArray()
-    }
-
-    private fun Corners.add(mesh: TriangleMesh) {
-        for (number in 0 until mesh.size * CORNERS) {
-            val point = mesh.points[mesh.corner(number / CORNERS, number % CORNERS)]
-            add((point.x / BoardEye.UNITS - fromX).toFloat(), (point.y / BoardEye.UNITS - fromY).toFloat())
-        }
-    }
-
-    private class Corners {
-        private var numbers = FloatArray(1024)
-        private var count = 0
-
-        fun add(x: Float, y: Float) {
-            if (count + 2 > numbers.size) numbers = numbers.copyOf(numbers.size * 2)
-            numbers[count++] = x
-            numbers[count++] = y
-        }
-
-        fun toArray(): FloatArray = numbers.copyOf(count)
     }
 
     private companion object {
@@ -106,28 +85,6 @@ class BoardPainting(private val view: BoardView) {
 
         /** How much wider than its hole a ring is: 50 micrometres on each side. */
         const val RING = 100_000
-        const val CORNERS = 3
-        const val NUMBERS = 7
-
-        fun coloured(pieces: List<Pair<FloatArray, Int>>): FloatArray {
-            val all = FloatArray(pieces.sumOf { it.first.size / 2 } * NUMBERS)
-            var at = 0
-            for ((corners, colour) in pieces) {
-                val red = (colour shr 16 and 0xFF) / 255f
-                val green = (colour shr 8 and 0xFF) / 255f
-                val blue = (colour and 0xFF) / 255f
-                for (corner in corners.indices step 2) {
-                    all[at++] = corners[corner]
-                    all[at++] = corners[corner + 1]
-                    all[at++] = 0f
-                    all[at++] = red
-                    all[at++] = green
-                    all[at++] = blue
-                    all[at++] = 1f
-                }
-            }
-            return all
-        }
     }
 }
 

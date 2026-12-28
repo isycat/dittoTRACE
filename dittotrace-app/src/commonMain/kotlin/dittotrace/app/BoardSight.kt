@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dittotrace.model.Layer
-import dittotrace.painting.BoardEye
 import dittotrace.painting.Showing
 import toolkit.appshell.keys.KeyAction
 import toolkit.appshell.keys.KeyChord
@@ -12,9 +11,7 @@ import toolkit.appshell.keys.KeyCodes
 import toolkit.appshell.keys.KeyContext
 
 /** How the board is looked at, which is no part of the design and not undone. */
-internal class BoardSight {
-    /** Null until the view has a size to show the whole board in. */
-    var eye: BoardEye? by mutableStateOf(null)
+internal class BoardSight : FlatSight() {
     var showing: Showing by mutableStateOf(Showing())
         private set
 

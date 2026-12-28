@@ -42,6 +42,8 @@ import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
 import com.isycat.compose.ditto.LoadingMark
 import com.isycat.compose.ditto.MenuItem
+import com.isycat.compose.ditto.PanelArea
+import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.Side
 import com.isycat.compose.ditto.StatusLine
 import com.isycat.compose.ditto.ViewEye
@@ -51,8 +53,8 @@ import com.isycat.ditto3d.renderer.Frame
 import com.isycat.ditto3d.renderer.OverlayVertices
 import com.isycat.ditto3d.renderer.Overlays
 import dittotrace.board.view.BoardView
-import dittotrace.painting.BoardEye
 import dittotrace.painting.BoardPainting
+import dittotrace.painting.FlatEye
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.pow
@@ -77,103 +79,20 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         if (shown == null) LoadingMark(Modifier.align(Alignment.Center)) else FlatBoard(shown, document.sight, Modifier.fillMaxSize())
         Shade(Modifier.align(Alignment.TopCenter))
         OverBoard(document, shown)
-        shown?.let { LayersPanel(it.board, document.sight, Modifier.align(Alignment.TopStart).padding(16.dp).width(264.dp)) }
+        if (shown != null) {
+            PanelArea(document.boardPanels, listOf(PanelSpec(LAYERS, "Layers", onRename = null) { Layers(shown.board, document.sight) }))
+        }
     }
 }
 
-/** A board seen straight from the front or the back. The wheel comes closer, and the middle or right button drags. */
+/** A board seen straight from the front or the back. */
 @Composable
 private fun FlatBoard(view: BoardView, sight: BoardSight, modifier: Modifier) {
-    val pictures = remember { BoardPictures() }
-    DisposableEffect(pictures) { onDispose { pictures.close() } }
-    pictures.problem?.let { problem ->
-        Box(modifier, Alignment.Center) { EmptyState("The board can’t be drawn on this computer: $problem") }
-        return
-    }
     val painting = remember(view) { BoardPainting(view) }
     val triangles = remember(painting, sight.showing) { OverlayVertices(painting.triangles(sight.showing), version = nextVersion()) }
-    var size by remember { mutableStateOf(IntSize.Zero) }
-    Box(
-        modifier.onSizeChanged {
-            size = it
-            if (sight.eye == null && it.width > 0 && it.height > 0) {
-                sight.eye = BoardEye.around(view.box, it.width, it.height, sight.showing.isFromBack)
-            }
-        }.pointerInput(sight) {
-            awaitPointerEventScope { while (true) sight.follow(awaitPointerEvent(), IntSize(this.size.width, this.size.height)) }
-        },
-    ) {
-        val eye = sight.eye
-        if (eye == null || size.width == 0 || size.height == 0) return@Box
-        val ground = Ditto.colors.surface
-        val picture = remember(eye, size, triangles, ground) { pictures.draw(frameOf(eye, size, painting, ground), Overlays(triangles)) }
-        picture?.let { Image(it, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
+    FlatView(painting, triangles, sight, modifier) { width, height ->
+        FlatEye.around(view.box, width, height, sight.showing.isFromBack)
     }
-}
-
-private var versions = 0L
-
-/** Tells the renderer that the triangles are others than before, which it otherwise keeps. */
-private fun nextVersion(): Long = ++versions
-
-private fun BoardSight.follow(event: PointerEvent, size: IntSize) {
-    val change = event.changes.firstOrNull() ?: return
-    val eye = eye ?: return
-    val buttons = event.buttons
-    val drags = buttons.isTertiaryPressed || (buttons.isSecondaryPressed && !buttons.isPrimaryPressed)
-    if (event.type == PointerEventType.Scroll) {
-        val at = change.position - Offset(size.width / 2f, size.height / 2f)
-        this.eye = eye.zoomed(CLOSER_PER_STEP.pow(-change.scrollDelta.y.toDouble()), at.x.toDouble(), at.y.toDouble())
-        change.consume()
-    } else if (event.type == PointerEventType.Move && drags) {
-        val way = change.positionChange()
-        this.eye = eye.dragged(way.x.toDouble(), way.y.toDouble())
-        change.consume()
-    }
-}
-
-private const val CLOSER_PER_STEP = 1.2
-
-private fun frameOf(eye: BoardEye, size: IntSize, painting: BoardPainting, ground: Color): Frame {
-    val plain = floatArrayOf(ground.red, ground.green, ground.blue, 1f)
-    val camera = Camera(
-        viewProjection = eye.projection(size.width, size.height, painting.fromX, painting.fromY),
-        position = floatArrayOf(0f, 0f, 1f),
-        viewDirection = floatArrayOf(0f, 0f, 1f),
-        right = floatArrayOf(1f, 0f, 0f),
-        up = floatArrayOf(0f, 1f, 0f),
-        distance = 1f,
-        orthographic = true,
-    )
-    return Frame(size.width, size.height, camera, Background(plain, plain))
-}
-
-/** The view gets darker towards its top, so that what stands there can be read on any copper. It never takes a press. */
-@Composable
-private fun Shade(modifier: Modifier) {
-    val ground = Ditto.colors.surface
-    Box(
-        modifier.fillMaxWidth().height(240.dp).drawBehind {
-            val middle = Offset(size.width * 0.48f, 0f)
-            val across = size.width * 0.34f
-            val round = Brush.radialGradient(
-                0f to ground.copy(alpha = 0.88f),
-                0.38f to ground.copy(alpha = 0.74f),
-                0.72f to ground.copy(alpha = 0.30f),
-                1f to ground.copy(alpha = 0f),
-                center = middle,
-                radius = size.height,
-            )
-            scale(across / size.height, 1f, middle) {
-                drawRect(round, Offset(middle.x - size.height, 0f), Size(size.height * 2, size.height))
-            }
-            val end = size.height * 0.62f
-            drawRect(
-                Brush.verticalGradient(listOf(ground.copy(alpha = 0.62f), ground.copy(alpha = 0f)), 0f, end),
-                size = Size(size.width, end),
-            )
-        },
-    )
 }
 
 /** The bare buttons and the status text over the board. */

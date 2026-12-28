@@ -6,8 +6,8 @@ submodule `kernel`: clone with `git clone --recurse-submodules`.
 | Module | Holds |
 | --- | --- |
 | `dittotrace-app` | The app as a module of the shared editor host: its documents, views and panels |
-| `dittotrace-desktop` | dittoTRACE as a program of its own, on the JVM (`./gradlew :dittotrace-desktop:runJvm --args=<file>`) and native |
-| `dittotrace-painting` | What a board looks like, as coloured triangles for ditto3D-renderer, and where it is looked at from |
+| `dittotrace-desktop` | dittoTRACE as a program of its own: on the JVM (`./gradlew :dittotrace-desktop:runJvm --args=<file>`), native, and in a page, where its views are not drawn yet |
+| `dittotrace-painting` | What a board and a sheet look like, as coloured triangles for ditto3D-renderer, and where they are looked at from |
 | `dittotrace-suppliers` | What suppliers of parts have: LCSC's parts, and the symbols, footprints and 3D models that EasyEDA has for them. It stands alone and is no part of the app: it makes the calls and reads the answers, and whoever uses it sends them. See [docs/suppliers.md](docs/suppliers.md) |
 
 `./gradlew lint jvmTests wasmTests nativeTests` checks everything.

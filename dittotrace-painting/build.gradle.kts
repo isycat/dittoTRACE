@@ -3,9 +3,11 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api("dittoTRACE-kernel:dittotrace-board-view")
+            api("dittoTRACE-kernel:dittotrace-schematic-view")
         }
         commonTest.dependencies {
             implementation("dittoTRACE-kernel:dittotrace-board-files")
+            implementation("dittoTRACE-kernel:dittotrace-schematic-files")
         }
     }
 }

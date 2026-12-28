@@ -8,8 +8,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class BoardEyeTest {
-    private val eye = BoardEye(50.0, 40.0, 0.1)
+class FlatEyeTest {
+    private val eye = FlatEye(50.0, 40.0, 0.1)
 
     @Test
     fun zoomingKeepsWhatIsUnderThePointer() {
@@ -32,7 +32,7 @@ class BoardEyeTest {
 
     @Test
     fun theWholeBoardFitsInTheView() {
-        val all = BoardEye.around(Box(0, 0, 100_000_000, 50_000_000), width = 1000, height = 200)
+        val all = FlatEye.around(Box(0, 0, 100_000_000, 50_000_000), width = 1000, height = 200)
         val corner = all.pointAt(-500.0, -100.0)
         assertTrue(corner.x < 0 && corner.y < 0)
     }

@@ -5,9 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.isycat.compose.ditto.Panel
 import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
 import dittotrace.board.Board
@@ -35,35 +33,32 @@ private fun sides(layers: List<Layer>) =
 
 /** The layers of a board with their colours. The eye of each hides it, and the lit one is worked on. */
 @Composable
-internal fun LayersPanel(board: Board, sight: BoardSight, modifier: Modifier) {
-    var isFolded by remember { mutableStateOf(false) }
+internal fun Layers(board: Board, sight: BoardSight) {
     var open by remember { mutableStateOf(emptySet<String>()) }
     val copper = remember(board.layers) {
         copperLayers(board.layers.copperCount).map { LayerRow("${it.id}", nameOf(it), listOf(it), board.useOf(it)) }
     }
     val rows = (copper + FRONT + BACK + OUTLINE).flatMap { row -> if (row.key in open) listOf(row) + row.parts else listOf(row) }
     val byKey = rows.associateBy { it.key }
-    Panel("Layers", modifier, folded = isFolded, onFold = { isFolded = it }) {
-        Tree(
-            items = rows.map { row ->
-                TreeItem(
-                    key = row.key,
-                    name = row.name,
-                    level = if (rows.any { row in it.parts }) 1 else 0,
-                    icon = TraceIcons.Swatch,
-                    color = Color(sight.showing.colours[row.layers.last()] or OPAQUE),
-                    detail = row.detail,
-                    open = if (row.parts.isEmpty()) null else row.key in open,
-                    hidden = row.layers.all { it in sight.showing.hidden },
-                )
-            },
-            chosen = setOf("${sight.layer.id}"),
-            onChoose = { keys -> keys.firstNotNullOfOrNull { byKey[it]?.layers?.singleOrNull() }?.let { sight.layer = it } },
-            onOpen = { key, isOpen -> open = if (isOpen) open + key else open - key },
-            onHide = { keys, isHidden -> sight.show(keys.flatMap { byKey[it]?.layers.orEmpty() }, !isHidden) },
-            ordered = false,
-        )
-    }
+    Tree(
+        items = rows.map { row ->
+            TreeItem(
+                key = row.key,
+                name = row.name,
+                level = if (rows.any { row in it.parts }) 1 else 0,
+                icon = TraceIcons.Swatch,
+                color = Color(sight.showing.colours[row.layers.last()] or OPAQUE),
+                detail = row.detail,
+                open = if (row.parts.isEmpty()) null else row.key in open,
+                hidden = row.layers.all { it in sight.showing.hidden },
+            )
+        },
+        chosen = setOf("${sight.layer.id}"),
+        onChoose = { keys -> keys.firstNotNullOfOrNull { byKey[it]?.layers?.singleOrNull() }?.let { sight.layer = it } },
+        onOpen = { key, isOpen -> open = if (isOpen) open + key else open - key },
+        onHide = { keys, isHidden -> sight.show(keys.flatMap { byKey[it]?.layers.orEmpty() }, !isHidden) },
+        ordered = false,
+    )
 }
 
 private const val OPAQUE = 0xFF shl 24

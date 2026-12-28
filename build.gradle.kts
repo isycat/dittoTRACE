@@ -61,9 +61,8 @@ subprojects {
         if (project.name !in drawn) linuxArm64()
         mingwX64()
         macosArm64()
-        // The view of a board isn't in a page yet, so the interface is not built for one.
         @OptIn(ExperimentalWasmDsl::class)
-        if (project.name !in drawn) wasmJs { d8() }
+        wasmJs { if (project.name in drawn) browser() else d8() }
         sourceSets.commonTest.dependencies {
             implementation(kotlin("test"))
         }

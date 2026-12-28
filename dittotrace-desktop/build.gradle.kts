@@ -10,6 +10,8 @@ kotlin {
             baseName = "dittoTRACE"
         }
     }
+    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+    wasmJs { binaries.executable() }
     sourceSets {
         commonMain.dependencies {
             implementation(project(":dittotrace-app"))
