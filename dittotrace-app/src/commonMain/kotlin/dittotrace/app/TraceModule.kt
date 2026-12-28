@@ -1,0 +1,48 @@
+package dittotrace.app
+
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.isycat.compose.ditto.DittoIcons
+import com.isycat.editormodule.extension.DocumentContext
+import com.isycat.editormodule.extension.EditorDocument
+import com.isycat.editormodule.extension.EditorExtension
+import com.isycat.editormodule.extension.EditorExtensionHost
+import com.isycat.editormodule.extension.EditorModuleApi
+import com.isycat.editormodule.extension.FileDocumentType
+import dittotrace.project.Project
+import toolkit.files.FilePath
+
+/** dittoTRACE as a module of any program on the shared host: its own, and dittoCAD. */
+class TraceModule : EditorExtension {
+    override val id = "dittotrace"
+    override val name = "dittoTRACE"
+    override val apiVersion = EditorModuleApi.VERSION
+
+    override fun install(host: EditorExtensionHost) {
+        host.files(DesignType)
+        host.keys(listOf(BoardSight().turnOver))
+    }
+}
+
+/** Designs of circuits and their boards. */
+object DesignType : FileDocumentType {
+    override val id = "dittotrace.design"
+    override val name = "designs"
+    override val icon: ImageVector get() = DittoIcons.Description
+    override val extensions = listOf(DESIGN_ENDING)
+    override val imports = listOf(KICAD_ENDING)
+
+    /** A KiCad project is brought in as a new design, and its own files stay as they are. */
+    override suspend fun open(context: DocumentContext, file: FilePath): EditorDocument = if (file.extension == KICAD_ENDING) {
+        DesignDocument(file.sibling("${file.nameWithoutExtension}.$DESIGN_ENDING"), readKicad(context.files, file).project, untitled = true)
+    } else {
+        DesignDocument(file, readDesign(context.files, file), untitled = false)
+    }
+
+    override fun new(context: DocumentContext): EditorDocument =
+        DesignDocument(FilePath.of("/").resolve("$UNTITLED.$DESIGN_ENDING"), Project.empty(UNTITLED), untitled = true)
+
+    override suspend fun recover(context: DocumentContext, copy: FilePath, file: FilePath?): EditorDocument =
+        DesignDocument(file ?: copy.sibling("$UNTITLED.$DESIGN_ENDING"), readDesign(context.files, copy), untitled = true)
+
+    private const val UNTITLED = "Untitled"
+}
