@@ -54,6 +54,7 @@ internal class InStep(private val document: DesignDocument) {
             val count = countOf(board) ?: return null
             return when {
                 count > 0 -> changesInWords(count) + " for the board"
+                steps[board.file]?.update?.open.orEmpty().isNotEmpty() -> null
                 document.project.head.boards.size > 1 -> "in step with the schematic"
                 else -> null
             }
