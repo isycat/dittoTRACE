@@ -91,8 +91,8 @@ internal fun WordsPanel(item: BoardItem, document: DesignDocument) = PropertyRow
         }
     }
     if (item is Barcode) {
-        PropertyRow("Kind") {
-            SelectField(BARCODES, item.kind, { change("Change kind", item.ofKind(it)) }, "Kind", Modifier.weight(1f))
+        PropertyRow("Type") {
+            SelectField(BARCODES, item.kind, { change("Change kind", item.ofKind(it)) }, "Type", Modifier.weight(1f))
         }
         PropertyRow("Size") {
             if (item.kind.isOfBars) {

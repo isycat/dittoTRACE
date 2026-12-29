@@ -111,7 +111,8 @@ internal class BlockSource(private val sheet: Fragment?, private val board: Boar
                 val byNet = kept.values.groupBy { it.net }
                 val loose = kept.filterValues { track ->
                     listOf(track.start, track.end).any { end ->
-                        pads.getValue(track.net).none { it.contains(end) } && byNet.getValue(track.net).none { it !== track && it.meets(end) }
+                        pads.getValue(track.net).none { it.contains(end) } &&
+                            byNet.getValue(track.net).none { it !== track && it.meets(end) }
                     }
                 }.keys
                 kept -= loose.toSet()
