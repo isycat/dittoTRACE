@@ -1,94 +1,135 @@
 package dittotrace.app
 
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.Edge
 import com.isycat.compose.ditto.LoadingMark
 import com.isycat.compose.ditto.SecondView
+import com.isycat.compose.ditto.SecondViewPlace
 import com.isycat.compose.ditto.ViewEye
 import dittotrace.app.DesignDocument.Side
 import dittotrace.geometry.Point
 import dittotrace.model.UuidPath
+import kotlin.math.abs
 
 /** The small view over the main one: where it is, and from where it shows each side of the design. */
 internal class SmallView {
-    var isOpen: Boolean by mutableStateOf(true)
+    /** Where it stands and which side it shows, which is kept from run to run. */
+    val place = SecondViewPlace("small", LEAST).also { it.tab = Side.SCHEMATIC.ordinal }
+    var isOpen: Boolean by place::shown
 
-    /** How far it was dragged from its corner at the bottom right. */
-    var offset: DpOffset by mutableStateOf(DpOffset.Zero)
+    /** How large it is drawn, or nothing while it isn't. */
+    var size: DpSize by mutableStateOf(DpSize.Zero)
         private set
-    var size: DpSize by mutableStateOf(DpSize(360.dp, 270.dp))
-        private set
+
+    /** Whether it is in its corner, where the panels at the right leave room for it. */
+    private var isInCorner: Boolean by mutableStateOf(false)
+
+    /** How much of the view is left to it, from below. */
+    val room: Dp get() = if (isInCorner) CORNER + size.height + BETWEEN else 0.dp
     val board = FlatSight()
     val solid = SolidSight()
-
-    /** The side that was asked for last. */
-    var side: Side by mutableStateOf(Side.SCHEMATIC)
     private val sheets = HashMap<UuidPath, FlatSight>()
 
     fun sheet(path: UuidPath): FlatSight = sheets.getOrPut(path) { FlatSight() }
 
-    fun move(by: DpOffset) {
-        offset += by
+    /** The sides as they were when the person last changed something here. */
+    private var seen: Seen? = null
+
+    /** Which side it shows beside [main]. */
+    fun shownBeside(main: Side): Side =
+        Side.entries[place.tab].takeIf { it != main } ?: if (main == Side.BOARD) Side.SCHEMATIC else Side.BOARD
+
+    /** What the person did to its heading since the last time, where that calls for another main side than [main]: that one. */
+    fun mainAfter(main: Side): Side? {
+        val before = seen
+        val isSwapped = before != null && before.isExchanged != place.swapped
+        val isMainPicked = before != null && before.main == main && before.small != main && place.tab == main.ordinal
+        val next = if (before != null && (isSwapped || isMainPicked)) before.small else main
+        place.tab = if (next == main) shownBeside(main).ordinal else main.ordinal
+        seen = Seen(next, Side.entries[place.tab], place.swapped)
+        return next.takeIf { it != main }
     }
 
-    /** Makes it larger by so much. Its top left corner stays, so that the one at the bottom right follows the pointer. */
-    fun grow(by: DpOffset) {
-        val new = DpSize((size.width + by.x).coerceAtLeast(LEAST.width), (size.height + by.y).coerceAtLeast(LEAST.height))
-        offset += DpOffset(new.width - size.width, new.height - size.height)
-        size = new
+    fun stands(size: DpSize, isInCorner: Boolean) {
+        this.size = size
+        this.isInCorner = isInCorner
     }
 
-    private companion object {
-        val LEAST = DpSize(240.dp, 160.dp)
+    private data class Seen(val main: Side, val small: Side, val isExchanged: Boolean)
+
+    companion object {
+        private val LEAST = DpSize(240.dp, 160.dp)
+        val USUAL = DpSize(360.dp, 270.dp)
+
+        /** How far it is from the bottom of the view, clear of the text there. */
+        val CORNER = 56.dp
+
+        /** How far panels end above it. */
+        private val BETWEEN = 10.dp
     }
 }
 
-/** Where the small view stands beside a long panel, clear of the bar with the tools. */
-private val ASIDE_END = 322.dp
+/** How far from the bottom the small view stands beside a long panel, clear of the bar with the tools. */
 private val ASIDE_BOTTOM = 80.dp
+
+/** What panels keep clear of: the text below, and at the right the small view of [document] in its corner. */
+internal fun marginsBeside(document: DesignDocument): (Edge) -> PaddingValues = { edge ->
+    val below = if (edge == Edge.Right) maxOf(BELOW_PANELS, document.small.room) else BELOW_PANELS
+    PaddingValues(VIEW_EDGE, VIEW_EDGE, VIEW_EDGE, below)
+}
 
 /** The side of [document] that isn't in the main view, small over it. What is chosen there is chosen in both. */
 @Composable
 internal fun BoxScope.SmallView(document: DesignDocument) {
     val small = document.small
-    if (!small.isOpen || document.board == null) return
+    val panels = document.panelsShown
+    val isThere = small.isOpen && document.board != null
+    // Panels that are too long for what it leaves take its corner, and it stands beside them.
+    SideEffect { panels.eyeRoom = if (isThere) (small.room - BELOW_PANELS).coerceAtLeast(0.dp) else 0.dp }
+    if (document.board == null) return
     val main = document.side
-    val shown = small.side.takeIf { it != main } ?: if (main == Side.BOARD) Side.SCHEMATIC else Side.BOARD
-
-    val isAside = document.tools.job?.isLong == true && small.offset == DpOffset.Zero
-
-    fun swap() {
-        small.side = main
-        document.side = shown
-    }
+    val shown = small.shownBeside(main)
+    LaunchedEffect(main, small.place.tab, small.place.swapped) { small.mainAfter(main)?.let { document.side = it } }
+    val isAside = panels.eyeBeside
+    val end = if (isAside) panels.width(Edge.Right) + VIEW_EDGE * 2 else VIEW_EDGE
+    val bottom = if (isAside) ASIDE_BOTTOM else SmallView.CORNER
+    if (isThere) DisposableEffect(small) { onDispose { small.stands(DpSize.Zero, isInCorner = false) } }
+    val density = LocalDensity.current
     SecondView(
+        small.place,
         name = "",
-        onClose = { small.isOpen = false },
-        modifier = Modifier.align(Alignment.BottomEnd)
-            .offset(small.offset.x, small.offset.y)
-            .padding(end = if (isAside) ASIDE_END else 16.dp, bottom = if (isAside) ASIDE_BOTTOM else 56.dp)
-            .size(small.size),
-        onSwap = { swap() },
-        onDrag = small::move,
-        onSize = small::grow,
+        modifier = Modifier.onGloballyPositioned { at ->
+            with(density) {
+                val rect = at.boundsInRoot()
+                val room = at.findRootCoordinates().size
+                val isInCorner = abs(room.width - rect.right - end.toPx()) < 1 && abs(room.height - rect.bottom - bottom.toPx()) < 1
+                small.stands(DpSize(at.size.width.toDp(), at.size.height.toDp()), isInCorner)
+            }
+        },
+        size = SmallView.USUAL,
+        rests = PaddingValues(VIEW_EDGE, VIEW_EDGE, end, bottom),
         tabs = Side.entries.map { it.words },
-        shown = shown.ordinal,
-        onTab = { if (Side.entries[it] == main) swap() else small.side = Side.entries[it] },
     ) {
         CompositionLocalProvider(LocalIsOverPicture provides true) {
             when (shown) {

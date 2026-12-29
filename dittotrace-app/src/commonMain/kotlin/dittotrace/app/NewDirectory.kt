@@ -73,12 +73,11 @@ internal class NewDirectory(val design: DesignDocument) {
 
     private suspend fun saveIn(directory: FilePath) {
         val snapshot = design.snapshot()
-        val head = directory.resolve(ProjectHead.FILE)
-        withContext(Dispatchers.Default) { snapshot.write(files, head) }
-        snapshot.savedAs(head)
+        withContext(Dispatchers.Default) { snapshot.write(files, directory) }
+        snapshot.savedAs(directory)
         design.newDirectory = null
         // It is open already, so this only has the program remember where it is now.
-        design.context?.open(head)
+        design.context?.open(directory)
     }
 
     private suspend fun whyNot(directory: FilePath): String? = when (files.kind(directory)) {

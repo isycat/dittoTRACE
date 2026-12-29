@@ -28,6 +28,7 @@ internal fun StepPanel(job: StepJob) = OneOffPanel(
     main = job.main,
     icon = RulesIcons.Update,
     enabled = job.canApply,
+    why = if (job.isReady) "Nothing to change is ticked" else "The two are still being compared",
 ) {
     if (!job.isReady) return@OneOffPanel LoadingMark()
     SegmentedChoice(

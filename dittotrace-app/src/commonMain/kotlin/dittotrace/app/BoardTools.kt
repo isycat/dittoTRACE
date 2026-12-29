@@ -64,7 +64,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     private var lastPut: Set<PutKind> by mutableStateOf(emptySet())
 
     /** Where the bar of the tools is. */
-    val place = document.places.bar("board" + KeptPlaces.BAR)
+    val place = document.places.bar("board")
 
     /** How near the pointer has to come to something, in the units of the board. */
     private val reach: Int get() = reachWith(document.sight)

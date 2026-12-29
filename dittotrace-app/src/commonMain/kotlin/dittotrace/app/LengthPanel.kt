@@ -46,6 +46,7 @@ internal fun LengthPanel(job: LengthJob) = OneOffPanel(
     job::apply,
     job::cancel,
     enabled = job.shown != null,
+    why = "There is nothing to add waves to yet",
 ) {
     PropertyRows {
         val wishes = job.wishes

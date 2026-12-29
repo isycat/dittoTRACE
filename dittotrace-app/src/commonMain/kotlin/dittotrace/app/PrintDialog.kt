@@ -29,7 +29,9 @@ internal fun PrintDialog(asked: Exporting) {
     LaunchedEffect(asked.variant) { asked.read() }
     LaunchedEffect(asked.kinds, asked.choices.settings, asked.exportable) { asked.lookAhead() }
     OverWindow {
-        Dialog("Print", "Print", { asked.print() }, { design.printing = null }, width = 440.dp, enabled = files.isNotEmpty()) {
+        Dialog("Print", "Print", {
+            asked.print()
+        }, { design.printing = null }, width = 440.dp, enabled = files.isNotEmpty(), why = "Nothing is chosen to print") {
             ScrollColumn(Modifier.heightIn(max = 560.dp)) { PropertyRows { PaperRows(asked) } }
             asked.problem?.let { Text(it, Modifier.padding(top = 8.dp), color = Ditto.colors.error, lines = 2) }
         }

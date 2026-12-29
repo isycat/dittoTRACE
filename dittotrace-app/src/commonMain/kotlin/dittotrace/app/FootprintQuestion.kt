@@ -144,6 +144,7 @@ internal class FootprintJob(private val document: DesignDocument, private val pa
             main = "Choose",
             icon = PartIcons.Part,
             enabled = chosen != null,
+            why = if (fitting.isEmpty()) "No library has one that fits" else "Choose a footprint first",
         ) {
             if (fitting.isEmpty()) {
                 val add = NoticeAction("Libraries") { document.showRules(RulesPage.LIBRARIES) }

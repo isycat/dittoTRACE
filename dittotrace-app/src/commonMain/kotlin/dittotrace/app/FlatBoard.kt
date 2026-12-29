@@ -103,13 +103,14 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             drawPointed(document.tools.pointing, eye, writer, words)
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
-        grid = gridOf(open, sight.snaps.pitch),
+        grid = gridOf(open, sight.snaps.pitch, document.wishes.gridOpacity),
     ) { width, height -> FlatEye.around(open.shownFirst(), betweenPanels(width, panels), height, sight.showing.isFromBack) }
 }
 
 /** The grid around the board. */
 @Composable
-private fun gridOf(open: OpenBoard, pitch: Int): Grid = remember(open, pitch) { Grid(pitch, open.view.board.outlineBox ?: Extent.EMPTY) }
+private fun gridOf(open: OpenBoard, pitch: Int, opacity: Float): Grid =
+    remember(open, pitch, opacity) { Grid(pitch, opacity, open.view.board.outlineBox ?: Extent.EMPTY) }
 
 /** What is seen of a board at first: all of it, or room for one of a usual size where it is empty. */
 private fun OpenBoard.shownFirst(): Extent =

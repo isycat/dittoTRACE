@@ -98,7 +98,7 @@ internal class Exporting(
         val project = design.project
         attempt {
             val read = withContext(Dispatchers.Default) { Exportable.of(project, board, variant) }
-            exportable = read.withModels(files.modelsOf(read, design.file.parent))
+            exportable = read.withModels(files.modelsOf(read, design.directory))
             problem = null
             if (isForMaking && board != null && problems.asked == 0) {
                 problems.check()
@@ -208,7 +208,7 @@ internal class ExportFile(private val asked: Exporting) {
     val target: FilePath
         get() {
             val design = asked.design
-            val beside = design.file.parent?.takeUnless { design.untitled && it.parent == null } ?: systemHost.documentsDirectory()
+            val beside = design.directory?.takeUnless { design.untitled && it.parent == null } ?: systemHost.documentsDirectory()
             return (chosen?.parent ?: beside).resolve(name)
         }
 

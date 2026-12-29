@@ -128,7 +128,7 @@ private fun FlatSymbol(tools: SymbolTools) {
             }
             drawNew(tools, eye, accent)
         },
-        grid = Grid(tools.step),
+        grid = Grid(tools.step, tools.document.design.wishes.gridOpacity),
     ) { width, height ->
         val eye = FlatEye.around(drawing.painting.box, width, height, units = FlatEye.SHEET_UNITS)
         eye.copy(scale = maxOf(eye.scale, NEAREST))

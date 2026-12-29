@@ -43,6 +43,7 @@ internal fun AutoPanel(job: AutoJob) {
             main = "Trace ${many(job.netCount, "net")}",
             icon = PartIcons.AutoTrace,
             enabled = job.netCount > 0 && (!job.isInArea || job.area != null),
+            why = if (job.netCount == 0) "Every net is routed" else "Draw the area on the board first",
         ) { Bounds(job) }
     }
 }

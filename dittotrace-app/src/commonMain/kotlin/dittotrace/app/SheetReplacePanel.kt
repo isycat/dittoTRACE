@@ -43,6 +43,7 @@ internal fun ReplacePanel(document: DesignDocument) {
         main = if (job.count > 0) "Replace ${job.count}" else "Replace",
         icon = SheetIcons.Replace,
         enabled = job.count > 0,
+        why = if (job.wanted.isEmpty()) "Type what to find first" else "Nothing is found",
     ) {
         Field(
             job.wanted,

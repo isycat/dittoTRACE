@@ -45,7 +45,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     var power: String by mutableStateOf(PowerSymbols.USUAL.first())
 
     /** Where the bar of the tools is. */
-    val place = document.places.bar("schematic" + KeptPlaces.BAR)
+    val place = document.places.bar("schematic")
 
     val keyActions: List<KeyAction> = listOf(
         action("part", "Add a part", "Finds a part and puts it on the sheet", KeyCodes.A) { take(SheetKind.PART) },

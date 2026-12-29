@@ -58,7 +58,13 @@ internal class ClickKinds {
     fun panel(chosen: Int): PanelSpec? {
         if (chosen < 2 && isEverything && !isAsked) return null
         return PanelSpec(CLICKS, "Clicks choose", onRename = null, actions = {
-            IconButton(DittoIcons.Undo, "Choose everything again", ::chooseEverything, enabled = !isEverything)
+            IconButton(
+                DittoIcons.Undo,
+                "Choose everything again",
+                ::chooseEverything,
+                enabled = !isEverything,
+                why = "clicks choose everything",
+            )
         }) { Rows() }
     }
 

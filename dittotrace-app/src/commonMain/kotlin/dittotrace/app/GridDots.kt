@@ -7,16 +7,20 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.GridLook
+import com.isycat.compose.ditto.gridLine
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
 import kotlin.math.ceil
 
-/** The points that things come to, [pitch] apart, and what of them has none as something [covered] lies there, such as a board. */
-internal class Grid(val pitch: Int, val covered: Box = Box.EMPTY)
+/** The points that things come to, [pitch] apart, as strong as [opacity] says, and what of them has none as something [covered] lies there, such as a board. */
+internal class Grid(val pitch: Int, val opacity: Float, val covered: Box = Box.EMPTY)
 
 /** Draws the dots of [grid] as [eye] sees them, fewer of them where they would be too close together. */
 internal fun DrawScope.drawGrid(grid: Grid, eye: FlatEye) {
+    val strength = GridLook.strong(grid.opacity)
+    if (strength <= 0) return
     val cell = grid.pitch.toLong() * coarser(grid.pitch / eye.units / eye.scale, APART.toPx().toDouble())
     val from = eye.pointAt(-size.width / 2.0, -size.height / 2.0)
     val to = eye.pointAt(size.width / 2.0, size.height / 2.0)
@@ -24,7 +28,7 @@ internal fun DrawScope.drawGrid(grid: Grid, eye: FlatEye) {
     val rows = dotsBetween(minOf(from.y, to.y), maxOf(from.y, to.y), cell)
     val dots = columns.flatMap { x -> rows.map { y -> at(Point(x, y), eye) } }
 
-    fun draw() = drawPoints(dots, PointMode.Points, VIEW.onSurfaceVariant, DOT.toPx(), StrokeCap.Round, alpha = OPACITY)
+    fun draw() = drawPoints(dots, PointMode.Points, VIEW.gridLine, DOT.toPx(), StrokeCap.Round, alpha = strength)
     if (grid.covered.isEmpty) return draw()
     val one = at(grid.covered.origin, eye)
     val other = at(grid.covered.end, eye)
@@ -50,6 +54,3 @@ private const val TEN = 10
 /** How far dots are apart at least, and how large one is. */
 private val APART = 16.dp
 private val DOT = 2.dp
-
-/** How strong a grid is. The shared parts bring a setting for it, `gridOpacitySetting`, which then takes this one's place. */
-private const val OPACITY = 0.2f

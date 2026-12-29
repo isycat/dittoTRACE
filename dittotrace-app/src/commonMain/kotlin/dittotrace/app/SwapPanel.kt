@@ -33,6 +33,7 @@ internal fun SwapPanel(job: SwapJob) = OneOffPanel(
     job::cancel,
     main = job.chosen?.let { "Swap ${it.words}" } ?: "Swap",
     enabled = job.chosen != null,
+    why = "Choose a swap in the list first",
 ) {
     PropertyRows {
         PropertyRow("Part") {

@@ -120,6 +120,7 @@ internal class BoardAddJob(private val document: DesignDocument) : BoardJob {
         main = "Add board",
         icon = StepIcons.Board,
         enabled = name.isNotBlank() && refusal == null,
+        why = refusal ?: "The board needs a name",
     ) {
         PropertyRows {
             PropertyRow("Name") {

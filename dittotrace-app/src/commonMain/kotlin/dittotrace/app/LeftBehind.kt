@@ -82,7 +82,6 @@ internal class LeftBehind(
 internal class LeftBehindJob(private val document: DesignDocument, private val left: LeftBehind) : BoardJob {
     override val shown: OpenBoard? get() = null
     override val isOfDesign: Boolean get() = true
-    override val isLong: Boolean get() = true
     override val status: List<String> get() = emptyList()
 
     override suspend fun work() = Unit
