@@ -48,28 +48,65 @@ internal object AutoWire {
         return open to options
     }
 
-    fun news(news: AutoNews): String {
+    /** What there is to tell of a run on the board of [before], where only pieces, connections and nets that differ from it are named. */
+    fun news(news: AutoNews, before: OpenBoard): String {
         val head = news.run { line(stage.name, wanted, open, vias, faults) }
         val pieces = news.copper.pieces.map { piece ->
             line(piece.layer?.id ?: "", piece.width, piece.hole, piece.points.joinToString(" ") { "${it.x} ${it.y}" })
         }
-        return (listOf(head, news.copper.away.joinToString(" ")) + pieces).joinToString("\n")
+        val board = before.view.board
+        fun idOf(handle: Int) = board.items.find(handle)?.id ?: ""
+        val links = news.left.links.map {
+            line(board.nets.name(it.net), "${it.from.x} ${it.from.y} ${it.to.x} ${it.to.y}", idOf(it.a), idOf(it.b))
+        }
+        val nets = news.left.nets.map { (net, now) -> line(board.nets.name(net), now.missing, now.length) }
+        val counts = line(pieces.size, links.size)
+        return (listOf(head, news.copper.away.joinToString(" "), counts) + pieces + links + nets).joinToString("\n")
     }
 
-    fun readNews(text: String): AutoNews {
+    fun readNews(text: String, open: OpenBoard): AutoNews {
         val lines = text.split('\n')
         val head = Words(lines.first())
         val away = lines[1].split(' ').mapNotNullTo(HashSet(), Uuid::parse)
-        val pieces = lines.drop(2).map { line ->
+        val counts = Words(lines[2])
+        val (pieceCount, linkCount) = counts.number() to counts.number()
+        val rest = lines.drop(HEAD_LINES)
+        val pieces = rest.take(pieceCount).map { line ->
             val words = Words(line)
             val layer = words.next().toIntOrNull()?.let { layersOf(listOf(it)).first() }
             val width = words.number()
             val hole = words.number()
             RoutePiece(layer, words.numbers().chunked(2) { (x, y) -> Point(x, y) }, width, isOwn = true, hole)
         }
+        val left = readLeft(rest.drop(pieceCount).take(linkCount), rest.drop(pieceCount + linkCount), open.view.board)
         val stage = AutoRouteStatus.Stage.valueOf(head.next())
-        return AutoNews(stage, head.number(), head.number(), head.number(), head.number(), NewCopper(pieces, away))
+        return AutoNews(stage, head.number(), head.number(), head.number(), head.number(), BoardSoFar(NewCopper(pieces, away), left))
     }
+
+    private fun readLeft(links: List<String>, nets: List<String>, board: Board): StillToRoute {
+        val handles = handlesOf(board)
+        fun handle(id: String) = Uuid.parse(id)?.let(handles::get) ?: NOWHERE
+        val missing = links.mapNotNull { line ->
+            val words = Words(line)
+            val net = board.nets.find(words.next())
+            val (x, y, toX, toY) = words.numbers()
+            net?.let { MissingLink(it, Point(x, y), Point(toX, toY), handle(words.next()), handle(words.next())) }
+        }
+        val soFar = nets.mapNotNull { line ->
+            val words = Words(line)
+            board.nets.find(words.next())?.let { it to NetSoFar(words.number(), words.next().toDouble()) }
+        }
+        return StillToRoute(missing, soFar.toMap())
+    }
+
+    private fun handlesOf(board: Board): Map<Uuid, Int> =
+        HashMap<Uuid, Int>().also { map -> board.items.forEach { handle, item -> map[item.id] = handle } }
+
+    /** How many lines stand before the pieces. */
+    private const val HEAD_LINES = 3
+
+    /** The handle of what is not on the board that was there before. */
+    private const val NOWHERE = -1
 
     fun end(end: AutoEnd): String {
         val board = end.after.view.board
@@ -101,8 +138,7 @@ internal object AutoWire {
         val head = Words(lines.first())
         val after = open(design, head.next())
         val board = after.view.board
-        val handles = HashMap<Uuid, Int>()
-        board.items.forEach { handle, item -> handles[item.id] = handle }
+        val handles = handlesOf(board)
         fun key(text: String): ItemKey? {
             val (id, part, index) = text.split(' ')
             val handle = Uuid.parse(id)?.let(handles::get) ?: return null

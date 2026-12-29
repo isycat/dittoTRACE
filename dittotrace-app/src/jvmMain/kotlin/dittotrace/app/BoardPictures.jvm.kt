@@ -33,7 +33,7 @@ internal actual class BoardPictures actual constructor() : AutoCloseable {
         val size = frame.width * frame.height * PIXEL_BYTES
         if (pixels.size != size) pixels = ByteArray(size)
         reader.render(frame, shelf?.draws(picture.solids).orEmpty(), picture.overlays, PixelTarget(MemorySegment.ofArray(pixels)))
-        return bitmapOf(frame, pixels)
+        return bitmapOf(frame, pixels).shrunk(picture.finer).asComposeImageBitmap()
     }
 
     actual fun free(drawn: ImageBitmap) = drawn.asSkiaBitmap().close()
@@ -46,11 +46,11 @@ internal actual class BoardPictures actual constructor() : AutoCloseable {
 
 private const val PIXEL_BYTES = 4
 
-private fun bitmapOf(frame: Frame, pixels: ByteArray): ImageBitmap {
+private fun bitmapOf(frame: Frame, pixels: ByteArray): Bitmap {
     val bitmap = Bitmap()
     bitmap.allocPixels(ImageInfo.makeN32(frame.width, frame.height, ColorAlphaType.OPAQUE))
     bitmap.installPixels(pixels)
-    return bitmap.asComposeImageBitmap()
+    return bitmap
 }
 
 internal actual fun Renderer.send(id: Long, mesh: SolidMesh) = Arena.ofConfined().use { arena ->
