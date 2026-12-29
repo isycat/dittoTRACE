@@ -9,8 +9,11 @@ import com.isycat.compose.ditto.PanelSpec
 import dittotrace.autorouting.AutoRouteOptions
 import dittotrace.autorouting.AutoRouteResult
 import dittotrace.autorouting.OpenJoint
+import dittotrace.board.checks.Violation
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.concurrent.Volatile
@@ -36,6 +39,14 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
     var result: AutoRouteResult? by mutableStateOf(null)
         private set
     private var after: OpenBoard? by mutableStateOf(null)
+
+    /** What is wrong with the board after the run, or null where that is not known. */
+    var checked: Checked? = null
+        private set
+    private val check = AutoCheck(document, open) { brake.isPulled }
+
+    /** The problems that are left after the run: all of the board, or else those that the run told of. */
+    val problems: List<Violation> get() = checked?.all.orEmpty().ifEmpty { result?.faults.orEmpty() }
 
     /** Whether the board is shown as it was before. */
     var showsBefore: Boolean by mutableStateOf(false)
@@ -102,6 +113,7 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
         result = null
         after = null
         progress = null
+        checked = null
         showsBefore = false
         brake.isPulled = false
         isStopping = false
@@ -124,7 +136,18 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
             },
             area = area?.takeIf { isInArea }?.let { Box.ofCorners(it.first, it.second) },
         )
-        val end = traceBeside(open, wanted, { brake.isPulled }) { if (!brake.isPulled) progress = it }
+        val end = coroutineScope {
+            val before = async { check.lookBefore() }
+            val end = traceBeside(open, wanted, { brake.isPulled }) { if (!brake.isPulled) progress = it }
+            // Of what is not connected something else is told than the problems.
+            if (end.result.open.isEmpty()) {
+                before.await()
+                checked = check.lookAt(end.after)
+            } else {
+                before.cancel()
+            }
+            end
+        }
         after = end.after
         if (document.tools.job === this) lay(end.after)
         result = end.result
@@ -204,7 +227,7 @@ private fun inWords(job: AutoJob): String {
             else -> "Auto tracing · ${progress.wanted - progress.open} of ${progress.wanted} lines"
         }
         AutoOutcome.DONE -> "All $nets traced"
-        AutoOutcome.FAULTS -> "All $nets connected · ${many(job.result?.faults.orEmpty().size, "problem")}"
+        AutoOutcome.FAULTS -> "All $nets connected · ${many(job.problems.size, "problem")}"
         AutoOutcome.STOPPED -> "Stopped · ${many(left, "net")} not connected"
         AutoOutcome.STUCK -> "Possible dead end · ${many(left, "net")} not connected"
         AutoOutcome.IMPOSSIBLE -> "${job.nameOfNet(job.missing.first().net)} cannot be connected as it is"
