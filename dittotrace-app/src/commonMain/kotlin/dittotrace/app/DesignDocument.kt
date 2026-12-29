@@ -24,6 +24,9 @@ import dittotrace.project.ProjectBoard
 import dittotrace.project.ProjectHead
 import dittotrace.project.withNewBoard
 import toolkit.appshell.keys.KeyAction
+import toolkit.appshell.keys.KeyChord
+import toolkit.appshell.keys.KeyCodes
+import toolkit.appshell.keys.KeyContext
 import toolkit.files.FilePath
 import toolkit.files.FileStore
 import toolkit.ui.MenuItem
@@ -134,7 +137,7 @@ class DesignDocument(
     }
     override val dirty: Boolean get() = project !== saved
     override val undo: UndoStack = UndoStack()
-    override val keyActions: List<KeyAction> = listOf(sight.turnOver) + tools.keyActions + sheetTools.keyActions
+    override val keyActions: List<KeyAction> = listOf(sight.turnOver, exportKey(this)) + tools.keyActions + sheetTools.keyActions
 
     /** The rules of this design, whose tab closes with this one. */
     internal val rules = RulesDocument(this)
@@ -144,8 +147,16 @@ class DesignDocument(
 
     override fun commands(): List<MenuItem> = listOfNotNull(
         MenuItem("Save as project…") { newDirectory = NewDirectory(this) }.takeIf { file.name != ProjectHead.FILE },
+        MenuItem("Export…", exportKey(this).defaults.first().text(), ExportIcons.Export) { export() },
         MenuItem("Rules", icon = TraceIcons.Rules) { showRules() },
     )
+
+    /** What is asked about before the design is exported, or null while that is not wanted. */
+    internal var exporting: Exporting? by mutableStateOf(null)
+
+    internal fun export() {
+        exporting = Exporting(this, if (context == null) ExportChoices() else ExportChoices.OF_COMPUTER)
+    }
 
     /** Shows the rules in their tab, at [page] where one is given. */
     internal fun showRules(page: RulesPage? = null) {
@@ -175,6 +186,7 @@ class DesignDocument(
             inStep.KeptUp()
             KeepPlaces()
             newDirectory?.let { SaveAsProject(it) }
+            exporting?.let { ExportDialog(it) }
             tools.job?.let { job -> LaunchedEffect(job) { job.work() } }
             when (side) {
                 Side.SCHEMATIC -> SchematicScreen(this@DesignDocument, Modifier)
@@ -234,6 +246,16 @@ class DesignDocument(
         const val FIRST_BOARD = "Board"
     }
 }
+
+/** The key that asks what the design is exported as, whichever of its sides is seen. */
+private fun exportKey(design: DesignDocument) = KeyAction(
+    id = "dittotrace.export",
+    title = "Export",
+    explains = "Asks what the design is exported as",
+    context = KeyContext("dittotrace.design", "Design"),
+    defaults = listOf(KeyChord(KeyCodes.E, control = true)),
+    run = { design.export() },
+)
 
 /** Right of the panels at the left, with 16 on both sides of them. */
 internal val PanelPlaces.besideLeft: Dp get() = width(Edge.Left) + 32.dp

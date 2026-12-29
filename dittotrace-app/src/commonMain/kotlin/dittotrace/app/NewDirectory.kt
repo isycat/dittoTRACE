@@ -81,10 +81,6 @@ internal class NewDirectory(val design: DesignDocument) {
         design.context?.open(head)
     }
 
-    /** What [work] gives or how it failed, whatever a platform's files throw. */
-    private suspend fun <T> attempt(work: suspend () -> T): Result<T> =
-        runCatching { work() }.onFailure { if (it is CancellationException) throw it }
-
     private suspend fun whyNot(directory: FilePath): String? = when (files.kind(directory)) {
         null -> null
         FileKind.DIRECTORY -> "There’s already a directory called ${directory.name}".takeUnless {

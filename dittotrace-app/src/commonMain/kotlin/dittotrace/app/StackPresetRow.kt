@@ -141,7 +141,7 @@ internal fun StackPresetRow(choice: StackChoice) {
         val (title, about) = remember(asked) { choice.question(asked) }
         OverWindow { Dialog(title, "Remove", choice::remove, { choice.asked = null }, about = about, deletes = true) }
     }
-    if (choice.isNaming) Naming(choice, name.orEmpty())
+    if (choice.isNaming) PresetNaming(choice.presets, name.orEmpty(), choice::rename) { choice.isNaming = false }
 }
 
 private fun options(choice: StackChoice): List<Option<String>> {
@@ -153,22 +153,23 @@ private fun options(choice: StackChoice): List<Option<String>> {
     }
 }
 
+/** Asks for another [name] for one of [presets]. */
 @Composable
-private fun Naming(choice: StackChoice, name: String) {
+internal fun PresetNaming(presets: Presets<*>, name: String, onRename: (String) -> Unit, onClose: () -> Unit) {
     var draft by remember { mutableStateOf(name) }
-    val problem = choice.presets.nameProblem(draft, name)
+    val problem = presets.nameProblem(draft, name)
 
     fun rename() {
         if (problem != null) return
-        choice.rename(draft)
-        choice.isNaming = false
+        onRename(draft)
+        onClose()
     }
     OverWindow {
-        Dialog("Rename the preset", "Rename", ::rename, { choice.isNaming = false }, enabled = problem == null) {
+        Dialog("Rename the preset", "Rename", ::rename, onClose, enabled = problem == null) {
             NewName(draft, "There is one with this name".takeIf { problem == Presets.NameProblem.TAKEN }, ::rename) { draft = it }
         }
     }
 }
 
-/** Stands for a stack that was changed since its preset was chosen. */
-private const val CHANGED = "\u0000"
+/** Stands for settings that were changed since their preset was chosen. */
+internal const val CHANGED = "\u0000"
