@@ -83,10 +83,10 @@ class SolidViewTest {
         for (from in listOf(eye, eye.lookingFrom(Vec3.X), eye.lookingFrom(Vec3.Y))) {
             val framed = from.framing(low, high)
             assertTrue((framed.turn.facing - from.turn.facing).length < 1e-9)
-            for (x in listOf(low.x, high.x)) for (y in listOf(low.y, high.y)) for (z in listOf(low.z, high.z)) {
-                val at = assertNotNull(framed.at(Vec3(x, y, z)))
-                assertTrue(at.x in 0f..800f && at.y in 0f..600f)
+            val corners = listOf(low.x, high.x).flatMap { x ->
+                listOf(low.y, high.y).flatMap { y -> listOf(low.z, high.z).map { z -> Vec3(x, y, z) } }
             }
+            assertTrue(corners.map { assertNotNull(framed.at(it)) }.all { it.x in 0f..800f && it.y in 0f..600f })
         }
     }
 

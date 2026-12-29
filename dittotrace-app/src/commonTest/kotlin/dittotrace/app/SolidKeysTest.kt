@@ -74,10 +74,10 @@ class SolidKeysTest {
 
     @Test
     fun theButtonsTurnAndMoveAsInTheOtherPrograms() {
-        assertEquals(Look.TURNS, lookOf(PointerButtons(isPrimaryPressed = true), isShift = false))
-        assertEquals(Look.TURNS, lookOf(PointerButtons(isTertiaryPressed = true), isShift = false))
-        assertEquals(Look.MOVES, lookOf(PointerButtons(isTertiaryPressed = true), isShift = true))
-        assertEquals(Look.MOVES, lookOf(PointerButtons(isSecondaryPressed = true), isShift = false))
+        assertEquals(EyeDrag.TURNS, lookOf(PointerButtons(isPrimaryPressed = true), isShift = false))
+        assertEquals(EyeDrag.TURNS, lookOf(PointerButtons(isTertiaryPressed = true), isShift = false))
+        assertEquals(EyeDrag.MOVES, lookOf(PointerButtons(isTertiaryPressed = true), isShift = true))
+        assertEquals(EyeDrag.MOVES, lookOf(PointerButtons(isSecondaryPressed = true), isShift = false))
         assertNull(lookOf(PointerButtons(), isShift = false))
     }
 

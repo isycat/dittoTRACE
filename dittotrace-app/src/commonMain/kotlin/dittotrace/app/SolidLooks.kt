@@ -21,16 +21,16 @@ import androidx.compose.ui.unit.dp
 internal val STILL = 8.dp
 
 /** What a drag does to a view in space. */
-internal enum class Look { TURNS, MOVES }
+internal enum class EyeDrag { TURNS, MOVES }
 
 /**
  * What a drag with [buttons] held does, as in every ditto app: the main and the middle one turn the view, and the right one, or the
  * middle one with Shift, moves it. Null where none is held.
  */
-internal fun lookOf(buttons: PointerButtons, isShift: Boolean): Look? = when {
-    buttons.isTertiaryPressed -> if (isShift) Look.MOVES else Look.TURNS
-    buttons.isSecondaryPressed -> Look.MOVES
-    buttons.isPrimaryPressed -> Look.TURNS
+internal fun lookOf(buttons: PointerButtons, isShift: Boolean): EyeDrag? = when {
+    buttons.isTertiaryPressed -> if (isShift) EyeDrag.MOVES else EyeDrag.TURNS
+    buttons.isSecondaryPressed -> EyeDrag.MOVES
+    buttons.isPrimaryPressed -> EyeDrag.TURNS
     else -> null
 }
 
@@ -73,12 +73,13 @@ private class SolidLooks(private val sight: SolidSight, private val still: Float
             isDrag = (change.position - from).getDistance() > still
             return
         }
-        val pressed = if (isMouse) lookOf(event.buttons, event.keyboardModifiers.isShiftPressed) else Look.TURNS.takeIf { change.pressed }
-        val look = pressed ?: return
+        val held = if (isMouse) lookOf(event.buttons, event.keyboardModifiers.isShiftPressed) else null
+        val look = held ?: EyeDrag.TURNS.takeIf { !isMouse && change.pressed } ?: return
         val way = change.positionChange()
-        sight.look(event) { if (look == Look.TURNS) it.turned(way) else it.moved(way) }
+        sight.look(event) { if (look == EyeDrag.TURNS) it.turned(way) else it.moved(way) }
     }
 }
+
 private val PointerButtons.isOnlyPrimary get() = isPrimaryPressed && !isSecondaryPressed && !isTertiaryPressed
 
 private fun SolidSight.look(event: PointerEvent, change: (SolidEye) -> SolidEye) {
