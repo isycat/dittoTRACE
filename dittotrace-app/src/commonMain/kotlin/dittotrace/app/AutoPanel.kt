@@ -27,6 +27,7 @@ import com.isycat.compose.ditto.Tone
 import dittotrace.autorouting.AutoRouteOptions
 import dittotrace.autorouting.AutoRouteStatus
 import dittotrace.autorouting.OpenJoint
+import dittotrace.board.Via
 import dittotrace.model.LayerSet
 import dittotrace.model.Severity
 
@@ -176,7 +177,7 @@ private fun Done(job: AutoJob) = PropertyRows {
         PanelChoice(listOf(Choice(false, "Traced"), Choice(true, "Before")), job.showsBefore, { job.showsBefore = it })
     }
     PropertyRow("Nets") { Text("${job.connected} of ${job.netCount}") }
-    PropertyRow("Vias") { Text("${job.result?.vias ?: 0}") }
+    PropertyRow("Vias") { Text(job.viasInWords()) }
     PropertyRow("Tracks") { Text(tenths(job.traced)) }
     PropertyRow("Checked") {
         Icon(DittoIcons.Check, null, size = 14.dp, tint = Ditto.colors.success)
@@ -236,6 +237,13 @@ private fun NotDone(job: AutoJob, outcome: AutoOutcome) {
             }
         }
     }
+}
+
+/** How many vias were put in, and how many there are now where some were there before. */
+private fun AutoJob.viasInWords(): String {
+    val new = result?.vias ?: 0
+    val all = known.view.board.all<Via>().size
+    return if (all == new) "$new" else "$new new, $all in all"
 }
 
 /** The one net that found no way, or null where there are more. */

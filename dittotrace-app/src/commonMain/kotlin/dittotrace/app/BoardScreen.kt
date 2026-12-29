@@ -77,7 +77,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         ) {
             ViewLoading(Modifier.align(Alignment.Center))
         } else {
-            FlatBoard(document.tools.job?.shown ?: open, document, Modifier.fillMaxSize(), document.sight) { document.tools }
+            FlatBoard(document.boardShown(open), document, Modifier.fillMaxSize(), document.sight) { document.tools }
         }
         if (open != null) OnTheBoard(document)
         Shade(Modifier.align(Alignment.TopCenter))
@@ -132,7 +132,7 @@ private fun routePanels(document: DesignDocument, open: OpenBoard): List<PanelSp
 }
 
 /** The board as a job would leave it, or else the [open] one. */
-private fun DesignDocument.boardShown(open: OpenBoard): Board = (tools.job?.shown ?: open).view.board
+private fun DesignDocument.boardShown(open: OpenBoard): OpenBoard = tools.job?.shown ?: open
 
 /** Where the chosen [part] is, and what the variant that is looked at has other for it. */
 private fun placePanel(part: Footprint, document: DesignDocument) = PanelSpec(PLACE, part.title, onRename = null, icon = PartIcons.Part) {
@@ -146,10 +146,10 @@ private fun placePanel(part: Footprint, document: DesignDocument) = PanelSpec(PL
 /** The panels over a board, but for that of a job. */
 private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
     val panels = listOf(
-        PanelSpec(LAYERS, "Layers", onRename = null) { Layers(document.boardShown(open), document.sight) },
+        PanelSpec(LAYERS, "Layers", onRename = null) { Layers(document.boardShown(open).view.board, document.sight) },
         PanelSpec(BOARD_NETS, "Nets", onRename = null, actions = {
             IconButton(PartIcons.AutoTrace, "Auto trace all of these", { document.tools.jobs.auto(isOfChosen = false) })
-        }) { BoardNets(open, document.tools.choice, document.tools.menus::onNets) },
+        }) { BoardNets(document.boardShown(open), document.tools.choice, document.tools.menus::onNets) },
     )
     val route = document.tools.route
     val gap = gapPanels(document, open)
