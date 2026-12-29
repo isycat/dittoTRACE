@@ -70,7 +70,11 @@ internal class StepWords(private val before: Board, private val update: BoardUpd
             Kind.REMOVE_PART -> row("Take off $name", "No longer on the schematic" + tracksOf(part))
             Kind.VALUE -> row("$name becomes ${now?.value}", wasInWords(was?.value), "$name, ${now?.value}")
             Kind.REFERENCE -> row("$name becomes ${now?.reference}", "Another name for the same part", "${now?.reference}")
-            Kind.FOOTPRINT -> row("$name gets ${now?.source?.name}", wasInWords(was?.source?.name))
+            Kind.FOOTPRINT -> {
+                val isOfOtherLibrary = was?.source?.name == now?.source?.name
+                fun inWords(part: Footprint?) = if (isOfOtherLibrary) "${part?.source}" else part?.source?.name
+                row("$name gets ${inWords(now)}", wasInWords(inWords(was)))
+            }
             Kind.FIELD -> {
                 val field = change.id.detail
                 row("$name, $field: ${now?.field(field)?.value.orEmpty().ifEmpty { "empty" }}", wasInWords(was?.field(field)?.value))
@@ -85,6 +89,7 @@ internal class StepWords(private val before: Board, private val update: BoardUpd
                     "$name, pin $pin",
                 )
             }
+            Kind.ATTRIBUTE -> row(attributeInWords(name, change), "")
             else -> row(change.inWords, "")
         }
     }
@@ -104,6 +109,21 @@ internal class StepWords(private val before: Board, private val update: BoardUpd
         return if (count == 0) "" else ", ${many(count, "track")} ${if (count == 1) "stays" else "stay"}"
     }
 }
+
+/** What becomes of the part [name] by a [change] of what it takes part in. */
+private fun attributeInWords(name: String, change: SingleChange): String {
+    val words = ATTRIBUTES[change.id.detail.lowercase()] ?: return change.inWords
+    val isGone = change.inWords.run { startsWith("Removed") || startsWith("Cleared") }
+    return "$name ${if (isGone) words.second else words.first}"
+}
+
+/** What a part is said to be with each attribute, by the kernel's names for them in small letters, and without it. */
+private val ATTRIBUTES = mapOf(
+    "exclude from bom" to ("is left out of the parts list" to "goes into the parts list"),
+    "exclude from simulation" to ("is left out of simulation" to "takes part in simulation"),
+    "exclude from position files" to ("is left out of placement files" to "goes into placement files"),
+    "do not place" to ("is not fitted" to "is fitted"),
+)
 
 private fun wasInWords(old: String?) = if (old.isNullOrEmpty()) "Was empty" else "Was $old"
 

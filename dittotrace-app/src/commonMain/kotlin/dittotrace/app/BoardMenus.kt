@@ -37,6 +37,7 @@ internal class BoardMenus(private val document: DesignDocument) {
     )
 
     private fun add(): List<MenuEntry> = listOf(
+        addBoard(document),
         MenuItem(BlockJob.TITLE, ToolIcons.Block) {
             tools.putAway()
             tools.jobs.now = document.openBoard?.let { BlockJob(document, it) }

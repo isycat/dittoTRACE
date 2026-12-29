@@ -51,7 +51,7 @@ internal class StepJob(private val document: DesignDocument) : BoardJob {
     val rows: List<StepRow> get() = if (isToBoards) tickedSteps.flatMap { it.rows }.distinctBy { it.title } else back
 
     /** The parts that can't be added, as no library has their footprints. */
-    val missing: Int get() = if (isToBoards) tickedSteps.maxOfOrNull { it.update.errorCount } ?: 0 else 0
+    val missing: Int get() = if (isToBoards) tickedSteps.maxOfOrNull { it.missing } ?: 0 else 0
 
     private val tickedSteps get() = boards.filter { it.file in wishes.ticked }.mapNotNull { steps?.get(it.file) }
 

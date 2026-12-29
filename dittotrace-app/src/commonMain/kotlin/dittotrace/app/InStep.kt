@@ -15,6 +15,7 @@ import dittotrace.board.sync.BoardUpdate
 import dittotrace.board.sync.BoardUpdateOptions
 import dittotrace.model.LibraryId
 import dittotrace.model.Lookup
+import dittotrace.model.Severity
 import dittotrace.netlist.NetlistSource
 import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
@@ -29,6 +30,9 @@ import kotlinx.coroutines.withContext
 internal class BoardStep(val content: Board, val source: NetlistSource, val scope: BoardScope, val update: BoardUpdate) {
     val words = StepWords(content, update)
     val rows: List<StepRow> get() = words.toBoard
+
+    /** How many parts can't come onto the board. That a part on it has a footprint which no library knows is no fault. */
+    val missing: Int get() = update.notes.count { it.severity == Severity.ERROR && it.text.startsWith("Cannot add") }
 }
 
 /** Knows which boards of [document] are as its schematic says, a moment after either changes. */

@@ -125,12 +125,13 @@ private fun boardList(document: DesignDocument, onRemove: (ProjectBoard?) -> Uni
     }
     val shown = document.board ?: return rows
     return rows + MenuLine + listOf(
-        addBoard(document),
         MenuItem(if (shown.isLocked) "Unlock ${shown.name}" else "Lock ${shown.name} as made", DittoIcons.Lock) {
             val step = if (shown.isLocked) "Unlock" else "Lock"
             document.change("$step the board ${shown.name}", document.project.withChanged(shown.copy(isLocked = !shown.isLocked)))
         },
         MenuItem("Remove ${shown.name}", DittoIcons.Delete, deletes = true) { onRemove(shown) },
+        MenuLine,
+        addBoard(document),
     )
 }
 

@@ -2,10 +2,14 @@ package dittotrace.app
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import com.isycat.compose.ditto.Choice
 import com.isycat.compose.ditto.Field
 import com.isycat.compose.ditto.OneOffPanel
@@ -91,7 +95,11 @@ internal class BoardAddJob(private val document: DesignDocument) : BoardJob {
         enabled = name.isNotBlank() && refusal == null,
     ) {
         PropertyRows {
-            PropertyRow("Name") { Field(name, { name = it }, "Name", Modifier.weight(1f), error = refusal, live = true) }
+            PropertyRow("Name") {
+                val focus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { focus.requestFocus() }
+                Field(name, { name = it }, "Name", Modifier.weight(1f).focusRequester(focus), error = refusal, live = true)
+            }
             if (boards.isNotEmpty()) {
                 PropertyRow("Start from") {
                     SegmentedChoice(listOf(Choice(false, "Empty"), Choice(true, "A copy")), isCopy, { isCopy = it })
