@@ -1,5 +1,6 @@
 package dittotrace.app
 
+import com.isycat.compose.ditto.MenuItem
 import dittotrace.board.Barcode
 import dittotrace.board.BoardShape
 import dittotrace.board.BoardText
@@ -30,6 +31,25 @@ class PutToolTest {
 
     private fun new(kind: PutKind, points: List<Point> = corners) = buildList {
         put(kind, points).forEach { handle, item -> if (handle !in open.view.board.items) add(item) }
+    }
+
+    @Test
+    fun aRightPressNeverStopsATool() {
+        val tools = document.tools
+        val press = Pressing(adds = false, next = false)
+        fun menu() = tools.menu(corners.last()).filterIsInstance<MenuItem>()
+        tools.take(PutKind.COPPER)
+        assertEquals(listOf("Stop"), menu().map { it.text })
+        corners.forEach { tools.press(it, press) }
+        assertEquals(listOf("Finish", "Stop"), menu().map { it.text })
+        menu().first().onClick()
+        assertEquals(PutKind.COPPER, tools.put?.kind)
+        menu().last().onClick()
+        assertNull(tools.put)
+        tools.takeRoute()
+        assertEquals(listOf("Stop"), menu().map { it.text })
+        tools.takeMeasure()
+        assertEquals(listOf("Stop"), menu().map { it.text })
     }
 
     @Test
@@ -91,7 +111,7 @@ class PutToolTest {
 
     @Test
     fun aTableIsPutWhereItCanBeSeen() {
-        assertTrue(new(PutKind.LAYER_TABLE, listOf(pad)).single() is GeneratedTable)
+        assertTrue(new(PutKind.LAYER_TABLE, listOf(pad)).any { it is GeneratedTable })
         assertTrue(Layer.DRAWINGS !in document.sight.showing.hidden)
     }
 

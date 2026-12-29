@@ -3,7 +3,6 @@ package dittotrace.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.isycat.compose.ditto.BarPlace
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.Tool
 import dittotrace.board.rules.RuleBook
@@ -64,7 +63,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     private var lastPut: Set<PutKind> by mutableStateOf(emptySet())
 
     /** Where the bar of the tools is. */
-    val place = BarPlace()
+    val place = document.places.bar("board" + KeptPlaces.BAR)
 
     /** How near the pointer has to come to something, in the units of the board. */
     private val reach: Int get() = reachWith(document.sight)
@@ -250,7 +249,13 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     }
 
     /** What a right press at [at] opens. */
-    override fun menu(at: Point): List<MenuEntry> = if (isFree && choice.pointAt(at, reach)) menus.onChosen() else emptyList()
+    override fun menu(at: Point): List<MenuEntry> = when {
+        route != null || put != null || measure != null -> toolMenu(::keysOf, canFinish, ::finish, ::putAway)
+        isFree && choice.pointAt(at, reach) -> menus.onChosen()
+        else -> emptyList()
+    }
+
+    private val canFinish: Boolean get() = route?.hasFixed == true || put?.canFinish == true
 
     fun takeMeasure() {
         putAway()

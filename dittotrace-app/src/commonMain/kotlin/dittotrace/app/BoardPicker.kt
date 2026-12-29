@@ -22,7 +22,7 @@ internal class BoardPicker(private val document: DesignDocument) {
         val all = view?.pick(at, reach, document.sight.layer, filter, document.sight.showing.isFromBack).orEmpty().filter(kinds::allows)
         // Without a layer that goes first, it is the smallest thing.
         val sorted = if (document.wishes[Wishes.Wish.FRONT_FIRST]) all else all.sortedBy { it.box.width * it.box.height }
-        return sorted.map { it.key.handle }.distinct()
+        return sorted.map { it.key.handle }.distinct() - document.drawings.away
     }
 
     /**
@@ -41,7 +41,8 @@ internal class BoardPicker(private val document: DesignDocument) {
 
     /** What is in [area], where [isWhole] with all of itself. */
     fun inside(area: Box, isWhole: Boolean): Set<Int> =
-        view?.pick(area, isWhole, filter).orEmpty().filter(kinds::allows).flatMapTo(HashSet()) { together(it.key.handle) }
+        view?.pick(area, isWhole, filter).orEmpty().filter(kinds::allows).flatMapTo(HashSet()) { together(it.key.handle) } -
+            document.drawings.away
 
     /** The thing at [handle] with all that is grouped with it. */
     fun together(handle: Int): Set<Int> {

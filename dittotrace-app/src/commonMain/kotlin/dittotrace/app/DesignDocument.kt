@@ -113,11 +113,13 @@ class DesignDocument(
     internal val boardJoins = BoardJoins(this)
     internal val toPlace = WaitingParts(this)
     internal val inStep = InStep(this)
+    internal val drawings = Drawings(this)
+    internal val variants = Variants(this)
     internal val boardPanels =
         places.panels(
             "board",
-            listOf(LAYERS, TO_PLACE, CLICKS, AREA_ORDER, PROBLEMS, BOARD_NETS),
-            listOf(LENGTHS, ROUTE, GAP, PROBLEM, PAD, PLACE, SEVERAL, AREA, SHAPE, WORDS),
+            listOf(VARIANTS, LAYERS, DRAWINGS, TO_PLACE, CLICKS, AREA_ORDER, PROBLEMS, BOARD_NETS),
+            listOf(LENGTHS, ROUTE, GAP, PROBLEM, PAD, PLACE, SEVERAL, AREA, SHAPE, WORDS, TABLE, VARIANT),
         )
     internal val solidPanels = places.panels("solid", listOf(PARTS), listOf(PLACE))
     internal val sheetPanels =
@@ -189,7 +191,7 @@ class DesignDocument(
 
     @Composable
     private fun KeepPlaces() {
-        places.Keep("board", boardPanels)
+        places.Keep("board", boardPanels, tools.place)
         places.Keep("solid", solidPanels)
         places.Keep("schematic", sheetPanels, sheetTools.place)
     }
@@ -225,6 +227,10 @@ internal val PanelPlaces.besideLeft: Dp get() = width(Edge.Left) + 32.dp
 
 /** The panels, by the names their places are kept under. */
 internal const val LAYERS = "layers"
+internal const val DRAWINGS = "drawings"
+internal const val TABLE = "table"
+internal const val VARIANTS = "variants"
+internal const val VARIANT = "variant"
 internal const val BOARD_NETS = "board-nets"
 internal const val PARTS = "parts"
 internal const val ROUTE = "route"

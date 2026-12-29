@@ -181,11 +181,8 @@ private fun BoardRow(document: DesignDocument, board: ProjectBoard, onPress: () 
 /** How large a board is and how many layers it has, as "60 × 42 mm, 2 layers". */
 internal val Board.sizeInWords: String
     get() {
-        val edges = all<BoardShape>().filter { it.layer == Layer.EDGE_CUTS }.fold(Extent.EMPTY) { box, shape ->
-            box.merged(shape.graphic.run { copy(stroke = stroke.copy(width = 0)) }.box)
-        }
         val layers = "${layers.copperCount} layers"
-        if (edges.width <= 0 || edges.height <= 0) return "No outline yet, $layers"
+        val edges = outlineBox ?: return "No outline yet, $layers"
         fun inWords(length: Number) = "${(length.toDouble() / TENTH).roundToInt() / PER_MM}".removeSuffix(".0")
         return "${inWords(edges.width)} \u00d7 ${inWords(edges.height)} mm, $layers"
     }

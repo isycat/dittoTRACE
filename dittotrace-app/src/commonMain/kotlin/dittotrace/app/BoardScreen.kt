@@ -37,7 +37,9 @@ import com.isycat.compose.ditto.ViewEye
 import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.board.Barcode
 import dittotrace.board.Board
+import dittotrace.board.Dimension
 import dittotrace.board.Footprint
+import dittotrace.board.GeneratedTable
 import dittotrace.board.Group
 import dittotrace.board.Track
 import dittotrace.board.Via
@@ -111,6 +113,14 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
     }
 }
 
+private fun routePanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
+    val route = document.tools.route ?: return emptyList()
+    val sketch = route.sketch ?: return emptyList()
+    return listOf(
+        PanelSpec(ROUTE, headingOf(sketch, open.view.board), onRename = null) { RoutePanel(route, sketch, document.tools) },
+    )
+}
+
 /** The panels over a board, but for that of a job. */
 private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
     val panels = listOf(
@@ -120,16 +130,6 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
         }) { BoardNets(open, document.tools.choice, document.tools.menus::onNets) },
     )
     val route = document.tools.route
-    val sketch = route?.sketch
-    val routing = if (sketch == null) {
-        emptyList()
-    } else {
-        listOf(
-            PanelSpec(ROUTE, headingOf(sketch, open.view.board), onRename = null) {
-                RoutePanel(route, sketch, document.tools)
-            },
-        )
-    }
     val gap = if (document.tools.asksGap) {
         listOf(PanelSpec(GAP, "Why this gap?", onRename = null) { GapPanel(open, document) })
     } else {
@@ -150,14 +150,26 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
             PanelSpec(WORDS, if (it is Barcode) "Barcode" else "Text", onRename = null) { WordsPanel(it, document.tools.choice) }
         }
     val isFree = route == null && gap.isEmpty() && document.tools.job == null
-    val clicks = listOfNotNull(document.tools.choice.picker.kinds.panel(document.tools.choice.items.size)).filter { isFree }
+    val clicks = listOfNotNull(document.tools.choice.picker.kinds.panel(document.tools.choice.items.size)).filter {
+        isFree &&
+            document.drawings.chosen == null
+    }
     val toPlace = if (route != null || document.tools.job != null || document.toPlace.waiting.isEmpty()) {
         emptyList()
     } else {
         listOf(PanelSpec(TO_PLACE, "Still to place", onRename = null) { StillToPlace(document.toPlace) })
     }
-    return panels + toPlace + clicks + problemPanels(document, open) + routing + gap + one + place + words +
-        (if (isFree) choicePanels(document) else emptyList()) + document.tools.job?.panels().orEmpty()
+    val table = tablePanel(document).takeIf { isFree }
+    val variant = variantPanel(document).takeIf { isFree && table == null && document.tools.choice.items.isEmpty() }
+    return variantPanels(document) + panels.take(1) + drawingPanels(document) + panels.drop(1) + toPlace + clicks +
+        problemPanels(document, open) +
+        routePanels(document, open) +
+        gap +
+        one +
+        place +
+        words +
+        (if (isFree && document.drawings.chosen == null) choicePanels(document) else emptyList()) + listOfNotNull(table, variant) +
+        document.tools.job?.panels().orEmpty()
 }
 
 /** Opens the footprint of [part] in a tab of its own, with the symbol that the sheets have for it. */
@@ -274,7 +286,8 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
         listOfNotNull("Moving ${nameOf(document, carrying.items)}", "on the grid".takeIf { carrying.isOnGrid })
     }
     val nets = document.tools.choice.nets
-    fun said(items: Set<Int>) = nameOf(document, items).let { if (document.tools.areas.area != null) it else "$it chosen" }
+    fun said(items: Set<Int>) = document.drawings.chosen?.title
+        ?: nameOf(document, items).let { if (document.tools.areas.area != null) it else "$it chosen" }
     val chosen = when {
         nets.isNotEmpty() -> "${netsInWords(document, nets)} chosen"
         document.tools.choice.pad != null -> document.tools.choice.chosenPad?.name
@@ -283,7 +296,6 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
     val pointed = document.tools.pointing.over?.let { nameOf(document, setOf(it)) }
     val open = document.openBoard
     val job = document.tools.job
-    val toPlace = document.toPlace.waiting.size.takeIf { it > 0 }?.let { "${many(it, "part")} to place" }
     val what = when {
         job != null -> job.status
         routing != null -> listOfNotNull(
@@ -294,10 +306,26 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
         document.problems.isChecking -> listOf("Checking the board")
         chosen == null && pointed != null -> listOf("$pointed under the pointer")
         chosen == null && document.problems.all.isNotEmpty() -> listOfNotNull(document.problems.inWords())
-        document.sight.layer == Layer.EDGE_CUTS && chosen == null -> listOfNotNull("Board outline", toPlace)
-        else -> stateOf(document, layers, chosen, toPlace)
+        else -> restingFacts(document, layers, chosen)
     }
     return listOfNotNull(refused(document)) + what + listOfNotNull(document.sight.eye?.let { "${it.percent}%" })
+}
+
+/** What is said while nothing is under way. */
+private fun restingFacts(document: DesignDocument, layers: Int, chosen: String?): List<String> {
+    val toPlace = document.toPlace.waiting.size.takeIf { it > 0 }?.let { "${many(it, "part")} to place" }
+    return when {
+        chosen != null && document.drawings.chosen != null -> listOf(chosen)
+        document.sight.layer == Layer.EDGE_CUTS && chosen == null -> listOfNotNull("Board outline", toPlace)
+        chosen == null && document.variants.isShown && document.variants.chosen.isNotEmpty() -> variantFacts(document.variants)
+        else -> stateOf(document, layers, chosen, toPlace)
+    }
+}
+
+private fun variantFacts(variants: Variants): List<String> {
+    val count = variants.parts().count { it.differs }
+    val differences = if (count == 0) "as the full board" else "${many(count, "difference")} from the full board"
+    return listOf(variants.chosen, differences)
 }
 
 /** What is said of a board on which nothing is under way. */
@@ -323,6 +351,8 @@ internal fun nameOf(document: DesignDocument, items: Set<Int>): String {
         is Footprint -> it.reference.ifEmpty { "Part" }
         is Track -> "Track"
         is Via -> "Via"
+        is GeneratedTable -> it.kind.title
+        is Dimension -> "Size"
         is Zone -> if (it.rule == null) "Copper area, ${document.tools.areas.netOf(it)}" else "Area"
         else -> "1 thing"
     }

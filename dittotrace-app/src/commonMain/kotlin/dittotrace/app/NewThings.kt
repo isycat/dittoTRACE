@@ -10,6 +10,7 @@ import dittotrace.board.Dimension
 import dittotrace.board.Drill
 import dittotrace.board.Footprint
 import dittotrace.board.GeneratedTable
+import dittotrace.board.Group
 import dittotrace.board.ItemKey
 import dittotrace.board.Nets
 import dittotrace.board.Pad
@@ -55,7 +56,7 @@ internal fun DesignDocument.keepNew(name: String, board: Board) {
     val before = openBoard?.view?.board?.items
     tools.choice.keep(name, board)
     val new = HashSet<Int>()
-    board.items.forEach { handle, item -> if (item !is Constraint && before?.contains(handle) == false) new += handle }
+    board.items.forEach { handle, item -> if (item !is Constraint && item !is Group && before?.contains(handle) == false) new += handle }
     tools.choice.choose(new)
 }
 
@@ -87,7 +88,7 @@ internal class NewThings(
             PutKind.TEXT -> with(BoardText(Uuid.random(), StyledText("Text", format()), at, print))
             PutKind.BARCODE -> with(Barcode(Uuid.random(), at, print, board.titleOrName(), size = Point(CODE, CODE), textHeight = TEXT))
             PutKind.HOLE -> with(hole(at))
-            PutKind.HOLE_TABLE -> table(GeneratedTable.Holes(), at)
+            PutKind.HOLE_TABLE -> table(GeneratedTable.Holes(hasTotals = false), at)
             PutKind.LAYER_TABLE -> table(GeneratedTable.Stack, at)
         }
     }
@@ -209,8 +210,7 @@ internal class NewThings(
         val off = beside - end
         val length = hypot(along.x.toDouble(), along.y.toDouble()).coerceAtLeast(1.0)
         val height = (along.x.toDouble() * off.y - along.y.toDouble() * off.x) / length
-        val text = BoardText(Uuid.random(), StyledText("", format()), start, print)
-        return Dimension(Uuid.random(), Dimension.Aligned(height.roundToInt()), start, end, text)
+        return newDimension(start, end, height.roundToInt())
     }
 
     private fun format() = TextFormat(Point(TEXT, TEXT), thickness = LINE, isMirrored = isOnBack)
@@ -229,10 +229,7 @@ internal class NewThings(
         )
     }
 
-    private fun table(source: GeneratedTable.Source, at: Point): Put {
-        val made = open.rules.facts.withNewTable(source, Layer.DRAWINGS, at)
-        return Put(made, "The board has nothing for this table".takeIf { made == null })
-    }
+    private fun table(source: GeneratedTable.Source, at: Point): Put = open.rules.facts.withTable(source, at)
 
     companion object {
         /** Turns the teardrops of the pads and vias among [items] on or off, or those of the whole [board] where that is empty. */
