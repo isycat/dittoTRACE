@@ -4,6 +4,7 @@ import dittotrace.board.Board
 import dittotrace.board.ItemKey
 import dittotrace.board.NetItem
 import dittotrace.board.Track
+import dittotrace.board.Via
 import dittotrace.board.channels.Channels
 import dittotrace.board.editing.DeleteItems
 import dittotrace.board.editing.ItemProperty
@@ -38,12 +39,13 @@ internal class TrackEdits(private val document: DesignDocument, private val choi
         if (done.isEmpty()) choice.refusal = "There is nothing to tidy" else choice.keep("Tidy tracks", after.board)
     }
 
-    /** Takes the tracks and vias of the [nets] off the board, or all where that is null. Those that are locked stay. */
-    fun takeOut(nets: Set<Int>?) {
+    /** Takes the tracks and vias of the [nets] off the board, or all where that is null. Those that are locked stay, and all vias where it [keepsVias]. */
+    fun takeOut(nets: Set<Int>?, keepsVias: Boolean = false) {
         val items = HashSet<Int>()
         board?.items?.forEach { handle, item ->
             val isWanted = nets == null || (item as? NetItem)?.net in nets
-            if (item.isTrackOrVia && !item.isLocked && isWanted) items += handle
+            val isKind = if (keepsVias) item.isTrackOrVia && item !is Via else item.isTrackOrVia
+            if (isKind && !item.isLocked && isWanted) items += handle
         }
         choice.edit(DeleteItems(items))
     }

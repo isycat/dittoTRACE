@@ -2,8 +2,11 @@ package dittotrace.app
 
 import dittotrace.autorouting.AutoRouteOptions
 import dittotrace.board.Footprint
+import dittotrace.board.PadShape
+import dittotrace.board.PadStack
 import dittotrace.board.Track
 import dittotrace.board.TrackSegment
+import dittotrace.board.Via
 import dittotrace.board.edited
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
@@ -58,6 +61,18 @@ class BoardJobTest {
         job.keep()
         assertNull(tools.job)
         assertTrue(board.all<Track>().any())
+    }
+
+    @Test
+    fun viasCanStayWhereTracksAreTakenOut() {
+        val net = checkNotNull(board.nets.find("/A"))
+        val via = Via(Uuid.ofName("via"), Point(SmallDesign.MIDDLE, SmallDesign.MIDDLE), PadStack(PadShape()), net = net)
+        tools.choice.keep("Tracks", board.edited { listOf(track("/A", SmallDesign.MIDDLE, 2 * WIDTH), via).forEach { add(it) } })
+        tools.trackEdits.takeOut(null, keepsVias = true)
+        assertTrue(board.all<Track>().none())
+        assertEquals(1, board.all<Via>().count())
+        tools.trackEdits.takeOut(null)
+        assertTrue(board.all<Via>().none())
     }
 
     @Test
