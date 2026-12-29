@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.isycat.compose.ditto.Button
 import com.isycat.compose.ditto.ButtonGroup
@@ -162,7 +161,6 @@ private fun ownRules(design: DesignDocument, rules: OwnRules): SettingsSection {
             },
             sight.rule,
             sight::open,
-            Modifier.renameKey(sight.rule != null && design.hasOpenRules) { sight.naming = sight.rule },
             onSwitch = { at, on ->
                 if (design.hasOpenRules) {
                     keep(

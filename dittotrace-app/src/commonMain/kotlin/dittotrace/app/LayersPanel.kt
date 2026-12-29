@@ -1,6 +1,5 @@
 package dittotrace.app
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,8 +16,6 @@ import com.isycat.compose.ditto.SearchField
 import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
 import dittotrace.board.Board
-import dittotrace.board.BoardItem
-import dittotrace.board.LayerItem
 import dittotrace.board.Track
 import dittotrace.board.Zone
 import dittotrace.model.Layer
@@ -62,36 +59,35 @@ internal fun Layers(board: Board, sight: BoardSight) {
     val isLight = Ditto.colors.surface.luminance() > HALF
     if (rows.isEmpty()) return EmptyState("No layer is called $wanted")
     val byKey = rows.associateBy { it.key }
-    Box {
-        Tree(
-            items = rows.map { row ->
-                TreeItem(
-                    key = row.key,
-                    name = row.name,
-                    level = if (rows.any { row in it.parts }) 1 else 0,
-                    icon = TraceIcons.Swatch,
-                    color = Color(sight.showing.colours[row.layers.last()] or OPAQUE).let { if (isLight) it.onLight() else it },
-                    detail = row.detail,
-                    open = if (row.parts.isEmpty()) null else row.key in open,
-                    hidden = row.layers.all { it in sight.showing.hidden },
-                )
-            },
-            chosen = rows.filter { it.layers.singleOrNull() == sight.layer }.mapTo(HashSet()) { it.key },
-            onChoose = { keys -> keys.firstNotNullOfOrNull { byKey[it]?.layers?.singleOrNull() }?.let { sight.layer = it } },
-            onOpen = { key, isOpen -> open = if (isOpen) open + key else open - key },
-            onEnter = { key -> tinted = byKey[key]?.layers?.singleOrNull()?.takeIf { it.isCopper } },
-            onHide = { keys, isHidden -> sight.show(keys.flatMap { byKey[it]?.layers.orEmpty() }, !isHidden) },
-            ordered = false,
-            menu = { key ->
-                val own = byKey[key]?.layers.orEmpty()
-                own.singleOrNull()?.let { sight.layer = it }
-                menuOf(own, rows.flatMap { it.layers }, sight) { tinted = it }
-            },
-            letters = false,
-        )
-        // In one place with the rows, as beside them it would move them.
-        tinted?.let { TintPicker(it, sight.tints) { tinted = null } }
-    }
+    Tree(
+        items = rows.map { row ->
+            TreeItem(
+                key = row.key,
+                name = row.name,
+                level = if (rows.any { row in it.parts }) 1 else 0,
+                icon = TraceIcons.Swatch,
+                color = Color(sight.showing.colours[row.layers.last()] or OPAQUE).let { if (isLight) it.onLight() else it },
+                detail = row.detail,
+                open = if (row.parts.isEmpty()) null else row.key in open,
+                hidden = row.layers.all { it in sight.showing.hidden },
+                trail = row.layers.singleOrNull()?.takeIf { it == tinted }?.let { layer ->
+                    { TintPicker(layer, sight.tints) { tinted = null } }
+                },
+            )
+        },
+        chosen = rows.filter { it.layers.singleOrNull() == sight.layer }.mapTo(HashSet()) { it.key },
+        onChoose = { keys -> keys.firstNotNullOfOrNull { byKey[it]?.layers?.singleOrNull() }?.let { sight.layer = it } },
+        onOpen = { key, isOpen -> open = if (isOpen) open + key else open - key },
+        onEnter = { key -> tinted = byKey[key]?.layers?.singleOrNull()?.takeIf { it.isCopper } },
+        onHide = { keys, isHidden -> sight.show(keys.flatMap { byKey[it]?.layers.orEmpty() }, !isHidden) },
+        ordered = false,
+        menu = { key ->
+            val own = byKey[key]?.layers.orEmpty()
+            own.singleOrNull()?.let { sight.layer = it }
+            menuOf(own, rows.flatMap { it.layers }, sight) { tinted = it }
+        },
+        letters = false,
+    )
 }
 
 /** Those of [all] that are found by what is [wanted], and what lies in the ones that are [open] or searched. */
@@ -108,8 +104,8 @@ private fun menuOf(own: List<Layer>, all: List<Layer>, sight: BoardSight, onTint
         sight.show(all, false)
         sight.show(own, true)
     },
-    MenuItem("Show the usual layers") { sight.showUsual() },
-    own.singleOrNull()?.takeIf { it.isCopper }?.let { layer -> MenuItem("Change the colour", TraceIcons.Layers) { onTint(layer) } },
+    MenuItem("Show the usual layers", TraceIcons.Layers) { sight.showUsual() },
+    own.singleOrNull()?.takeIf { it.isCopper }?.let { layer -> MenuItem("Change the colour", DittoIcons.Colorize) { onTint(layer) } },
 )
 
 /** A board with more copper layers than this has a field to find them by. */
