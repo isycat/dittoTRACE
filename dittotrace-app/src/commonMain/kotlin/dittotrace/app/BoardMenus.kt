@@ -152,6 +152,12 @@ internal class BoardMenus(private val document: DesignDocument) {
         )
     }
 
+    /** What a right press on the part [handle] offers in space or in a list. That is chosen first, unless it is already. */
+    fun onPart(handle: Int): List<MenuEntry> {
+        if (handle !in choice.items) choice.choose(setOf(handle))
+        return onChosen()
+    }
+
     /** What a right press on the list of nets offers for those that are chosen in it. */
     fun onNets(): List<MenuEntry> {
         val count = choice.nets.size
@@ -169,8 +175,9 @@ internal class BoardMenus(private val document: DesignDocument) {
 
     private fun onPart(): List<MenuEntry> {
         val locked = edits.isLocked
-        return listOf(
-            MenuItem("Move", TraceIcons.Move) { choice.takeInHand() },
+        val move = MenuItem("Move", TraceIcons.Move, tools.keysOf("drag")) { choice.takeInHand() }
+        return listOfNotNull(
+            move.takeIf { document.side == DesignDocument.Side.BOARD },
             MenuItem("Turn", TraceIcons.Turn, tools.keysOf("turn")) { edits.turn() },
             turnToBack(),
             MenuItem("Auto trace its nets", PartIcons.AutoTrace, tools.keysOf("auto")) { tools.jobs.auto() },

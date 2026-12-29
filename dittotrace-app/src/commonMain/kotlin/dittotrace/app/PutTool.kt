@@ -74,8 +74,11 @@ internal class PutTool(val kind: PutKind) {
         return if (points.size == kind.shape.most) finish() else null
     }
 
+    /** Whether the places that were pressed are enough. */
+    val canFinish: Boolean get() = points.isNotEmpty() && points.size >= kind.shape.least
+
     /** The places so far, where they are enough. The tool then starts anew. */
-    fun finish(): List<Point>? = points.takeIf { it.size >= kind.shape.least }?.also { points = emptyList() }
+    fun finish(): List<Point>? = points.takeIf { canFinish }?.also { points = emptyList() }
 
     /** Lets go of the places so far. Whether there were any. */
     fun drop(): Boolean = points.isNotEmpty().also { points = emptyList() }

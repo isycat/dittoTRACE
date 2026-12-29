@@ -90,8 +90,7 @@ internal class NewerPart(
                 file.items.forEach { handle, item ->
                     val copy = (item as? Symbol)?.let(file::librarySymbol) ?: return@forEach
                     val library = libraries.symbols[item.source]?.takeIf { it.unitCount >= copy.unitCount } ?: return@forEach
-                    if (SymbolParity().isSame(library, copy) && library.pinNames == copy.pinNames) return@forEach
-                    val about = "Symbol changed" + changeOf(copy.pins, library.pins)?.let { ", $it" }.orEmpty()
+                    val about = changeOf(copy, library) ?: return@forEach
                     found.getOrPut(library to about) { ArrayList() } += Placed(path, handle, names[path to item.id].orEmpty())
                 }
             }
@@ -100,6 +99,12 @@ internal class NewerPart(
                 val handles = all.groupBy({ it.path }, { it.handle }).mapValues { (_, items) -> items.associateWith { library } }
                 NewerPart(all.flatMap { it.names }.ordered(), library.name, about, symbols = handles)
             }.filter { it.parts.isNotEmpty() }
+        }
+
+        /** What is other in [library] than in the [copy] that a design has, or null where nothing is. */
+        fun changeOf(copy: LibrarySymbol, library: LibrarySymbol): String? {
+            if (SymbolParity().isSame(library, copy) && library.pinNames == copy.pinNames) return null
+            return "Symbol changed" + changeOf(copy.pins, library.pins)?.let { ", $it" }.orEmpty()
         }
 
         /** The checks of the kernel take no notice of them, as in KiCad. */

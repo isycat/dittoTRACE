@@ -3,7 +3,6 @@ package dittotrace.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.isycat.compose.ditto.BarPlace
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.Tool
 import dittotrace.board.rules.RuleBook
@@ -64,7 +63,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     private var lastPut: Set<PutKind> by mutableStateOf(emptySet())
 
     /** Where the bar of the tools is. */
-    val place = BarPlace()
+    val place = document.places.bar("board" + KeptPlaces.BAR)
 
     /** How near the pointer has to come to something, in the units of the board. */
     private val reach: Int get() = reachWith(document.sight)
@@ -111,7 +110,12 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             edits.delete()
             pointing.leave()
         },
-        edit("drag", "Drag", "Moves what is chosen with the pointer until the next press", KeyCodes.D) { choice.takeInHand() },
+        action("drag", "Drag", "Moves what is chosen with the pointer until the next press", KeyCodes.D, {
+            isFree && pointing.hasAim && document.side == DesignDocument.Side.BOARD
+        }) {
+            pointing.aim()
+            choice.takeInHand()
+        },
         edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { edits.turn() },
         edit("flip", "Turn to the back", "Brings what is chosen to the other side of the board", KeyCodes.B) { edits.flip() },
         edit("lock", "Lock", "Keeps what is chosen where it is, or lets it go again", KeyCodes.L) { edits.lock(!edits.isLocked) },
@@ -250,7 +254,18 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     }
 
     /** What a right press at [at] opens. */
-    override fun menu(at: Point): List<MenuEntry> = if (isFree && choice.pointAt(at, reach)) menus.onChosen() else emptyList()
+    override fun menu(at: Point): List<MenuEntry> {
+        val route = route
+        val put = put
+        return when {
+            choice.isInHand -> toolMenu(::keysOf, true, choice::letGo, choice::putBack)
+            route != null -> toolMenu(::keysOf, route.sketch != null, ::finish, ::putAway)
+            put != null -> toolMenu(::keysOf, put.canFinish, ::finish, ::putAway)
+            !isFree -> toolMenu(::keysOf, false, ::finish, ::putAway)
+            choice.pointAt(at, reach) -> menus.onChosen()
+            else -> emptyList()
+        }
+    }
 
     fun takeMeasure() {
         putAway()
@@ -341,7 +356,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         explains = explains,
         context = BoardSight.BOARD_KEYS,
         defaults = listOfNotNull(key, other).map { KeyChord(it, shift = shift, alt = alt) },
-        enabled = { document.side == DesignDocument.Side.BOARD && enabled() },
+        enabled = { document.side.showsBoard && enabled() },
         run = run,
     )
 

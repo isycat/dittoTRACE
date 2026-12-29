@@ -189,7 +189,7 @@ class DesignDocument(
 
     @Composable
     private fun KeepPlaces() {
-        places.Keep("board", boardPanels)
+        places.Keep("board", boardPanels, tools.place)
         places.Keep("solid", solidPanels)
         places.Keep("schematic", sheetPanels, sheetTools.place)
     }
@@ -202,7 +202,15 @@ class DesignDocument(
             Side.SOLID -> solidPanels
         }
 
-    internal enum class Side(val words: String) { SCHEMATIC("Schematic"), BOARD("Board"), SOLID("3D") }
+    internal enum class Side(val words: String) {
+        SCHEMATIC("Schematic"),
+        BOARD("Board"),
+        SOLID("3D"),
+        ;
+
+        /** Whether the board is seen, flat or in space. */
+        val showsBoard: Boolean get() = this != SCHEMATIC
+    }
 
     private companion object {
         const val FIRST_BOARD = "Board"

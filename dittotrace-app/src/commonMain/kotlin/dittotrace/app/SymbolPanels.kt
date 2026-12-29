@@ -157,18 +157,9 @@ internal fun PartRows(document: PartDocument) = PropertyRows {
         }
     }
     PropertyRow("Footprint") {
-        val footprint = symbol.usualFootprint.orEmpty()
-        val known = document.design.shelf.all.footprints.keys.map { Option("$it", it.name, detail = it.library) }
-        val options = if (footprint.isEmpty() ||
-            known.any { it.value == footprint }
-        ) {
-            known
-        } else {
-            known + Option(footprint, footprint.substringAfter(':'))
-        }
-        SelectField(options, footprint.ifEmpty { null }, {
+        FootprintField(symbol.usualFootprint.orEmpty(), {
             document.change("Change footprint", symbol.with(FieldKind.FOOTPRINT, it))
-        }, "Footprint", Modifier.weight(1f), placeholder = "None")
+        }, document.design.shelf, Modifier.weight(1f))
     }
 }
 

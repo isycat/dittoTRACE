@@ -146,7 +146,7 @@ internal fun FlatView(
         }
         RenderedPicture(drawn, Modifier.fillMaxSize())
         Canvas(Modifier.fillMaxSize()) { over(eye) }
-        MenuAt(sight, size) { holder }
+        MenuAt(sight, size) { at -> sight.pointAt(at, size)?.let(holder::menu).orEmpty() }
     }
 }
 
@@ -286,9 +286,10 @@ internal fun Shade(modifier: Modifier) {
     )
 }
 
-/** The menu of the [hand] where the right button goes down and up without a drag, which moves the view instead. */
+/** The [menu] of a place where the right button goes down and up without a drag, which moves the view instead: that of [sight], so large. */
 @Composable
-private fun MenuAt(sight: FlatSight, size: IntSize, hand: () -> FlatHand) {
+internal fun MenuAt(sight: Any, size: IntSize, menu: (Offset) -> List<MenuEntry>) {
+    val asked by rememberUpdatedState(menu)
     var open by remember { mutableStateOf<Pair<IntOffset, List<MenuEntry>>?>(null) }
     Box(
         Modifier.fillMaxSize().pointerInput(sight, size) {
@@ -302,7 +303,7 @@ private fun MenuAt(sight: FlatSight, size: IntSize, hand: () -> FlatHand) {
                     } else if (event.type == PointerEventType.Release) {
                         val still = from?.let { start -> at?.takeIf { (it - start).getDistance() <= LIFTS_AFTER.toPx() } }
                         from = null
-                        val entries = still?.let { sight.pointAt(it, size) }?.let(hand()::menu).orEmpty()
+                        val entries = still?.let(asked).orEmpty()
                         if (still != null && entries.isNotEmpty()) open = still.round() to entries
                     }
                 }

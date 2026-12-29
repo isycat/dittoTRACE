@@ -85,14 +85,20 @@ internal class FootprintMenus(private val document: PartDocument, private val to
     }
 
     /** Numbers the pads that are chosen, or all. */
-    private fun number() = MenuItem("Number the pads", TraceIcons.Number, enabled = footprint.pads.any { it.canHaveNumber }, submenu = {
-        Counting.entries.map { way ->
-            MenuItem(way.words) {
-                val pads = footprint.pads.map { it.id }.filterTo(HashSet()) { it in tools.chosen }
-                document.change("Number the pads", footprint.renumbered(way, only = pads.takeIf { it.size > 1 }))
+    private fun number() = MenuItem(
+        "Number the pads",
+        TraceIcons.Number,
+        enabled = footprint.pads.any { it.canHaveNumber },
+        why = "There is no pad yet",
+        submenu = {
+            Counting.entries.map { way ->
+                MenuItem(way.words) {
+                    val pads = footprint.pads.map { it.id }.filterTo(HashSet()) { it in tools.chosen }
+                    document.change("Number the pads", footprint.renumbered(way, only = pads.takeIf { it.size > 1 }))
+                }
             }
-        }
-    })
+        },
+    )
 
     private fun grid() = MenuItem("Grid", submenu = {
         STEPS.map { step -> MenuItem(millimetres(step, FlatEye.BOARD_UNITS), checked = tools.step == step) { tools.step = step } }

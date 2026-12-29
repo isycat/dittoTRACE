@@ -148,7 +148,7 @@ private fun ownRules(design: DesignDocument, rules: OwnRules): SettingsSection {
         sight.open(rules.rules.size)
     }
     return SettingsSection("Your own rules", action = {
-        Button("Add a rule", ::add, icon = DittoIcons.Add, enabled = design.hasOpenRules)
+        Button("Add a rule", ::add, icon = DittoIcons.Add, enabled = design.hasOpenRules, tip = design.whyClosed)
     }) {
         if (rules.rules.isEmpty()) return@SettingsSection EmptyState("No rules of your own yet")
         ItemList(
@@ -171,8 +171,8 @@ private fun ownRules(design: DesignDocument, rules: OwnRules): SettingsSection {
             },
             menu = { at ->
                 listOf(
-                    MenuItem("Rename", DittoIcons.Edit, enabled = design.hasOpenRules) { sight.naming = at },
-                    MenuItem("Delete", DittoIcons.Delete, enabled = design.hasOpenRules, deletes = true) {
+                    MenuItem("Rename", DittoIcons.Edit, enabled = design.hasOpenRules, why = design.whyClosed) { sight.naming = at },
+                    MenuItem("Delete", DittoIcons.Delete, enabled = design.hasOpenRules, why = design.whyClosed, deletes = true) {
                         sight.open(null)
                         keep("Delete a rule", rules.rules.filterIndexed { each, _ -> each != at })
                     },

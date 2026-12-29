@@ -51,6 +51,12 @@ internal class BoardSight : FlatSight() {
         showing = showing.copy(hidden = if (isShown) showing.hidden - layers.toSet() else showing.hidden + layers)
     }
 
+    /** Shows the layers that are there at first, for the side that is looked at. */
+    fun showUsual() {
+        val first = Showing().let { if (showing.isFromBack) it.turnedOver() else it }
+        showing = showing.copy(hidden = first.hidden)
+    }
+
     fun seeOtherSide() {
         eye = eye?.turnedOver()
         showing = showing.turnedOver()

@@ -110,6 +110,10 @@ internal fun SolidView(open: OpenBoard, document: DesignDocument, sight: SolidSi
             Picture(Frame(size.width, size.height, eye.camera(), Background(plain, plain), outline = line), solids = solids),
             Modifier.fillMaxSize(),
         )
+        MenuAt(sight, size) { at ->
+            val hit = sight.eye?.ray(at)?.let { ray -> parts.hitBy(ray) }?.handle
+            if (hit != null) document.tools.menus.onPart(hit) else emptyList()
+        }
     }
 }
 

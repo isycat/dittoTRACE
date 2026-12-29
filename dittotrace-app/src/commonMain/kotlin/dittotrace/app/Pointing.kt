@@ -42,7 +42,8 @@ internal class Pointing(private val document: DesignDocument) {
     }
 
     private val isAsked: Boolean
-        get() = document.wishes[Wishes.Wish.AT_POINTER] && tools.isFree && tools.choice.carried == null && !tools.asksGap
+        get() = document.wishes[Wishes.Wish.AT_POINTER] && document.side == DesignDocument.Side.BOARD &&
+            tools.isFree && tools.choice.carried == null && !tools.asksGap
 
     fun leave() {
         last = null

@@ -69,9 +69,6 @@ internal class TrackEdits(private val document: DesignDocument, private val choi
     }
 
     fun chooseNets() {
-        val nets = edits.nets
-        val found = HashSet<Int>()
-        board?.items?.forEach { handle, item -> if (item.isTrackOrVia && (item as NetItem).net in nets) found += handle }
-        choice.choose(found)
+        choice.choose(open?.tracksOn(edits.nets).orEmpty())
     }
 }

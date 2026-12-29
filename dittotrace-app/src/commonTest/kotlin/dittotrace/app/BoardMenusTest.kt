@@ -34,6 +34,32 @@ class BoardMenusTest {
     }
 
     @Test
+    fun aRightPressWithAToolOffersToStopIt() {
+        fun offered() = tools.menu(left).filterIsInstance<MenuItem>().map { it.text }
+        tools.take(PutKind.COPPER)
+        assertEquals(listOf("Stop"), offered())
+        for (at in listOf(Point(0, 0), Point(9_000_000, 0), Point(9_000_000, 9_000_000))) tools.put?.press(at, REACH)
+        assertEquals(listOf("Finish", "Stop"), offered())
+        assertEquals(PutKind.COPPER, tools.put?.kind)
+        tools.takeMeasure()
+        assertEquals(listOf("Stop"), offered())
+        (tools.menu(left).single() as MenuItem).onClick()
+        assertTrue(tools.isFree)
+        assertEquals("Move", offered().first())
+    }
+
+    @Test
+    fun inSpaceARightPressChoosesThePartAndDoesNotOfferToMoveIt() {
+        document.side = DesignDocument.Side.SOLID
+        val handle = checkNotNull(document.openBoard).view.board.items.run { handles.asList().first { get(it) is Footprint } }
+        val names = tools.menus.onPart(handle).filterIsInstance<MenuItem>().map { it.text }
+        assertEquals("Turn", names.first())
+        assertEquals(setOf(handle), tools.choice.items)
+        assertFalse(tools.keyActions.first { it.title == "Drag" }.enabled())
+        assertTrue(tools.keyActions.first { it.title == "Turn" }.enabled())
+    }
+
+    @Test
     fun turningTwiceAndBackLeavesThePlace() {
         tools.choice.press(left, REACH)
         tools.edits.turn()

@@ -28,14 +28,19 @@ import dittotrace.schematic.editing.SymbolAttribute
 /** What a part of the schematic is, and which nets its pins are on. */
 @Composable
 internal fun PartPanel(part: ChosenPart, document: DesignDocument) {
+    document.shelf.Kept()
     PropertyRows {
         Editable("Value", part.value, FieldKind.VALUE.fixedName!!, part, document)
-        PropertyRow("Symbol") { ReadValue(part.symbol.name, Modifier.weight(1f)) }
-        Editable("Footprint", part.footprint, FieldKind.FOOTPRINT.fixedName!!, part, document)
+        PropertyRow("Symbol") { SymbolField(part, document, Modifier.weight(1f)) }
+        PropertyRow("Footprint") {
+            FootprintField(part.footprint, {
+                document.changePart(part.key, "Change footprint", texts = mapOf(FieldKind.FOOTPRINT.fixedName!! to it))
+            }, document.shelf, Modifier.weight(1f), enabled = !part.isLocked)
+        }
         Editable("Maker", part.maker, part.makerField, part, document)
         Switchable("In the parts list", part.isInPartsList, SymbolAttribute.NOT_IN_PARTS, part, document)
         Switchable("Fitted", part.isFitted, SymbolAttribute.NOT_FITTED, part, document)
-        PropertyRow("Library") { ReadValue(part.symbol.library, Modifier.weight(1f)) }
+        LibraryRow(part, document)
     }
     Section("Pins") {
         for (pin in part.pins) PinRow(pin)

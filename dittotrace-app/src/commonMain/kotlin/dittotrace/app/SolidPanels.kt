@@ -115,6 +115,7 @@ internal fun PartsPanel(open: OpenBoard, document: DesignDocument) {
         },
         onHide = { rows, isHidden -> document.hiddenParts.show(rows.flatMapTo(HashSet(), ::handlesOf), !isHidden) },
         ordered = false,
+        menu = { row -> if (row is PartRow.One) document.tools.menus.onPart(row.handle) else emptyList() },
     )
 }
 

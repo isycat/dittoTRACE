@@ -5,6 +5,7 @@ import dittotrace.model.Outcome
 import dittotrace.model.UuidPath
 import dittotrace.model.compareNatural
 import dittotrace.schematic.FieldKind
+import dittotrace.schematic.LibrarySymbol
 import dittotrace.schematic.PlacedSymbol
 import dittotrace.schematic.PlacedSymbols
 import dittotrace.schematic.Schematic
@@ -29,6 +30,10 @@ internal class ChosenPart(
     val pins: List<PartPin>,
     /** The paths under which the board can know it: one for each of its units. */
     val onBoard: Set<UuidPath>,
+    /** Its symbol as the sheet has it. */
+    val drawn: LibrarySymbol?,
+    /** Where all of its units are, by the paths of their files. */
+    val units: Map<String, Set<Int>>,
 ) {
     private val makers = placed.fields.find { field -> MAKERS.any { it.equals(field.name, ignoreCase = true) } }
     val value: String = placed.field(FieldKind.VALUE)?.text.orEmpty()
@@ -60,8 +65,16 @@ internal fun Schematic.part(key: PartKey, nets: Nets): ChosenPart? {
         units.flatMap { it.pins(nets) }.distinct().sortedWith { a, b -> compareNatural(a.number, b.number) },
         // A board leaves out the first step, which is the same for all sheets.
         units.mapTo(HashSet()) { UuidPath(it.place.path.steps.drop(1)) + it.symbol.id },
+        fileAt(placed.place)?.librarySymbol(placed.symbol),
+        unitsIn(units),
     )
 }
+
+private fun Schematic.unitsIn(units: List<PlacedSymbol>): Map<String, Set<Int>> = units.groupBy { it.place.file }.entries.mapNotNull { (path, all) ->
+    val items = files[path]?.items ?: return@mapNotNull null
+    val ids = all.mapTo(HashSet()) { it.symbol.id }
+    checkNotNull(path) to items.handles.asList().filterTo(HashSet()) { items[it].id in ids }
+}.toMap()
 
 private fun Schematic.placed(key: PartKey): PlacedSymbol? {
     val place = hierarchy.places.find { it.path == key.sheet } ?: return null

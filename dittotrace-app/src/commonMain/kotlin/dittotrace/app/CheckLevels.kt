@@ -69,6 +69,10 @@ internal val DesignDocument.sheetLevels: Map<String, Severity>
 /** Whether the rules of the board in the view can be changed. */
 internal val DesignDocument.hasOpenRules: Boolean get() = board?.isLocked == false
 
+/** Why the rules of the board can't be changed, or nothing where they can. */
+internal val DesignDocument.whyClosed: String
+    get() = if (board == null) "This design has no board yet" else if (hasOpenRules) "" else IS_LOCKED
+
 /** This design's project with other settings for its board. */
 internal fun DesignDocument.withBoard(change: (Json.Object) -> Json.Object): Project =
     board?.let { project.withBoardSettings(it, change(project.boardSettings(it))) } ?: project

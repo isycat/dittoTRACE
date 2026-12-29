@@ -22,6 +22,7 @@ import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.board.BoardItem
 import dittotrace.board.BoardShape
 import dittotrace.board.ItemKey
+import dittotrace.board.NetItem
 import dittotrace.board.Track
 import dittotrace.board.TrackArc
 import dittotrace.board.Via
@@ -56,8 +57,8 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val were = remember(open, gone, sketch?.net) {
         sketch?.let { open.tracksThatMakeWay(gone, it) }.orEmpty()
     }
-    val triangles = remember(painting, sight.showing, lit, choice.items, gone) {
-        val standsOut = open.footprintsOf(lit?.onBoard.orEmpty()) + choice.items
+    val triangles = remember(painting, sight.showing, lit, choice.items, choice.nets, gone) {
+        val standsOut = open.footprintsOf(lit?.onBoard.orEmpty()) + choice.items + open.tracksOn(choice.nets)
         OverlayVertices(painting.triangles(sight.showing, standsOut, gone), version = nextVersion())
     }
     val areas = remember(open, choice.items, choice.pad) { open.edgesOf(choice) }
@@ -140,6 +141,15 @@ private fun OpenBoard.tracksOf(ids: Set<Uuid>): Set<Int> = if (ids.isEmpty()) {
 } else {
     buildSet {
         view.board.items.forEach { handle, item -> if (item.isTrackOrVia && item.id in ids) add(handle) }
+    }
+}
+
+/** The handles of the tracks and vias of [nets]. */
+internal fun OpenBoard.tracksOn(nets: Set<Int>): Set<Int> = if (nets.isEmpty()) {
+    emptySet()
+} else {
+    buildSet {
+        view.board.items.forEach { handle, item -> if (item.isTrackOrVia && (item as NetItem).net in nets) add(handle) }
     }
 }
 

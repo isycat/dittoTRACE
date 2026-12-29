@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import com.isycat.compose.ditto.DittoIcons
+import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
 import dittotrace.board.Board
@@ -71,6 +73,18 @@ internal fun Layers(board: Board, sight: BoardSight) {
         onOpen = { key, isOpen -> open = if (isOpen) open + key else open - key },
         onHide = { keys, isHidden -> sight.show(keys.flatMap { byKey[it]?.layers.orEmpty() }, !isHidden) },
         ordered = false,
+        menu = { key ->
+            val own = byKey[key]?.layers.orEmpty()
+            val all = rows.flatMap { it.layers }
+            own.singleOrNull()?.let { sight.layer = it }
+            listOf(
+                MenuItem("Show only this", DittoIcons.Visibility) {
+                    sight.show(all, false)
+                    sight.show(own, true)
+                },
+                MenuItem("Show the usual layers") { sight.showUsual() },
+            )
+        },
     )
 }
 
