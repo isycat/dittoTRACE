@@ -249,8 +249,8 @@ internal fun Modifier.takesFocusBack(): Modifier {
 }
 
 /** Whether [down] is the second of two quick presses, less than [near] from the one [before]. */
-private fun PointerInputScope.isSecond(down: PointerInputChange, before: PointerInputChange, near: Float): Boolean =
-    down.uptimeMillis - before.uptimeMillis <= viewConfiguration.doubleTapTimeoutMillis &&
+private fun PointerInputScope.isSecond(down: PointerInputChange, before: PointerInputChange?, near: Float): Boolean =
+    before != null && down.uptimeMillis - before.uptimeMillis <= viewConfiguration.doubleTapTimeoutMillis &&
         (down.position - before.position).getDistance() <= near
 
 /** Tells the [hand] of what the main button or a finger does, and [holds] of what lies under it where it is held still, or of nothing. */
@@ -260,7 +260,7 @@ private suspend fun PointerInputScope.handles(sight: FlatSight, hand: () -> Flat
     awaitEachGesture {
         val down = awaitFirstDown()
         if (down.type == PointerType.Mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
-        val isDouble = before?.let { isSecond(down, it, lifts) } == true
+        val isDouble = isSecond(down, before, lifts)
         before = down.takeIf { !isDouble }
         val how = currentEvent.keyboardModifiers.run { Pressing(addsToChoice, isAltPressed, isDouble) }
         val drag = Drag(sight, size, hand())
