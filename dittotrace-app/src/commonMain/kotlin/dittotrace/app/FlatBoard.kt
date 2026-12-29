@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
@@ -93,7 +94,10 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             drawVariant(document, eye, amber, accent)
             if (sight.hasNetNames) netNames.draw(this, sight.showing, eye, gone)
             drawWhole(carried, painting, way, eye)
-            for ((colour, ends) in links) drawPoints(ends.map { at(it, eye) }, PointMode.Lines, colour, 1.dp.toPx())
+            val dashes = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+            for ((colour, ends) in links) {
+                drawPoints(ends.map { at(it, eye) }, PointMode.Lines, colour, 1.dp.toPx(), pathEffect = dashes)
+            }
             if (pulled.isEmpty()) drawEdges(areas, way, eye, accent, isFilled = choice.pad != null)
             drawHandles(document.tools, eye, accent)
             drawEdges(pads, Point.ZERO, eye, accent, isFilled = true)
@@ -217,13 +221,16 @@ private fun OpenBoard.tracksThatMakeWay(gone: Set<Int>, sketch: RouteSketch): Li
 private const val PAD_FILL = 0.6f
 
 /** How a connection that is missing is drawn. */
-private val LINK = Color(0xB3D8D6EA)
+private val LINK = Color(0xFFFFF01F)
+
+/** How strong the colour of a net group is on such a line. */
+private const val GROUP_LINK = 0.7f
 
 /** What a line for the [net] is drawn in: the colour that its net group was given, if those are to be seen. */
 private fun OpenBoard.linkColour(net: Int, isOfGroup: Boolean): Color {
     val own = rules.facts.netClass(net).values.boardColor
     if (!isOfGroup || own.isUnspecified) return LINK
-    return Color(own.red.toFloat(), own.green.toFloat(), own.blue.toFloat(), LINK.alpha)
+    return Color(own.red.toFloat(), own.green.toFloat(), own.blue.toFloat(), GROUP_LINK)
 }
 
 /** The handles of the tracks and vias with these [ids]. */
