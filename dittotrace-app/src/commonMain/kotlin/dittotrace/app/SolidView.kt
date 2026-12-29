@@ -28,6 +28,16 @@ internal class SolidSight {
 
     /** The board that is seen, or null until it is there. */
     var painting: SolidPainting? by mutableStateOf(null)
+
+    /** Whether the [eye] was last given a board that has no shape yet, and so no size to look at. */
+    private var isBare = false
+
+    /** Looks at [board] in a view of this [size]: as before, or at all of it the first time that there is something to see. */
+    fun fit(board: SolidPainting, size: IntSize) {
+        eye = eye?.takeIf { !isBare }?.copy(width = size.width, height = size.height)
+            ?: SolidEye.around(board.width, board.depth, size.width, size.height)
+        isBare = board.board.isEmpty
+    }
 }
 
 /** The parts of a board that aren't shown in space, by the handles of their footprints. */
@@ -76,10 +86,7 @@ internal fun SolidView(open: OpenBoard, document: DesignDocument, sight: SolidSi
     ) {
         if (size.width == 0 || size.height == 0) return@Box
         LaunchedEffect(sight, painting) { sight.painting = painting }
-        LaunchedEffect(sight, size) {
-            sight.eye = sight.eye?.copy(width = size.width, height = size.height)
-                ?: SolidEye.around(painting.width, painting.depth, size.width, size.height)
-        }
+        LaunchedEffect(sight, size, painting.board.isEmpty) { sight.fit(painting, size) }
         // In the new size at once: a frame without the picture would close its renderer and open another.
         val eye = sight.eye?.copy(width = size.width, height = size.height) ?: return@Box
         val ground = VIEW.surface
