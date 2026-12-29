@@ -28,6 +28,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     val names = SheetNames(document, choice)
     val menus = SheetMenus(document)
     val adder = PartAdder(document)
+    val replace = SheetReplace(document)
 
     /** Puts something new on the sheet, while that is the tool in the hand. */
     var pen: SheetPen? by mutableStateOf(null)
@@ -49,11 +50,12 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
         action("name", "Name a wire", "Puts a name on the wire that you press", KeyCodes.N) { take(SheetKind.NAME) },
         action("power", "Add power", "Puts a wire on a net for power", KeyCodes.P) { take(SheetKind.POWER) },
         action("sheet", "Add a sheet", "Draws a sheet within this one", KeyCodes.S) { take(SheetKind.SHEET) },
+        action("replace", "Find and replace", "Finds texts and puts another in their place", KeyCodes.H, ctrl = true) { startReplace() },
         action("finish", "Finish this wire", "Keeps the wire up to its last corner", KeyCodes.F, {
             pen != null
         }, KeyCodes.ENTER) { finish() },
         action("drop", "Stop", "Drops what is under way, then puts the tool away", KeyCodes.ESCAPE, {
-            pen != null || choice.items.isNotEmpty() || choice.frame != null
+            pen != null || choice.items.isNotEmpty() || choice.frame != null || replace.isOpen
         }) { stop() },
         edit("delete", "Delete", "Takes what is chosen off the sheet", KeyCodes.DELETE) { edits.delete() },
         action("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R, {
@@ -94,8 +96,15 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
         return Tool(name, shown.icon, keys = keysOf(shown), on = pen?.kind in kinds, family = kinds.map(::tool)) { take(shown) }
     }
 
+    /** Opens the panel that finds texts. */
+    fun startReplace() {
+        putAway()
+        replace.open()
+    }
+
     /** Takes the tool that puts something new of [kind] on a sheet. */
     fun take(kind: SheetKind) {
+        replace.close()
         adder.drop()
         pen = SheetPen(kind)
         lastPut = lastPut.filterTo(HashSet()) { it.shape != kind.shape } + kind
@@ -112,6 +121,8 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
         val tool = pen
         if (tool != null) {
             if (!adder.drop() && !tool.drop()) pen = null
+        } else if (replace.isOpen) {
+            replace.close()
         } else if (!choice.putBack()) {
             choice.choose(emptySet())
         }
@@ -204,13 +215,14 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
         enabled: () -> Boolean = { true },
         other: Int? = null,
         shift: Boolean = false,
+        ctrl: Boolean = false,
         run: () -> Unit,
     ) = KeyAction(
         id = "$TOOLS.$id",
         title = title,
         explains = explains,
         context = SHEET_KEYS,
-        defaults = listOfNotNull(key, other).map { KeyChord(it, shift = shift) },
+        defaults = listOfNotNull(key, other).map { KeyChord(it, control = ctrl, shift = shift) },
         enabled = { document.side == DesignDocument.Side.SCHEMATIC && enabled() },
         run = run,
     )

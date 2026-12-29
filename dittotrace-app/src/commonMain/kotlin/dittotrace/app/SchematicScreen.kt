@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -115,7 +116,8 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         tools.adder.symbol?.name?.takeIf { tools.pen?.kind == SheetKind.PART } ?: chosenInWords(document, sight),
     )
     val where = "${place.name}, page ${place.number} of ${places.size}"
-    val facts = what + where + listOfNotNull(sight.eye?.let { "${it.percent}%" })
+    val replacing = tools.replace.status?.takeIf { tools.replace.isOpen }
+    val facts = (replacing?.let(::listOf) ?: (what + where)) + listOfNotNull(sight.eye?.let { "${it.percent}%" })
     val problems = document.sheetProblems
     LookForProblems(open, problems, document.project.head.accepted)
     val problem = problems.chosen?.takeIf { problems.isOn && it.sheet == place.path }
@@ -148,9 +150,13 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val adds = tools.pen?.kind == SheetKind.PART
     PanelArea(
         document.sheetPanels,
-        panels + listOfNotNull(problem?.let { problemPanel(open, problems, it) }, right).filter { !adds },
+        panels + listOfNotNull(problem?.let { problemPanel(open, problems, it) }, right).filter { !adds && !tools.replace.isOpen },
         margins = PaddingValues(EDGE, EDGE, EDGE, BELOW_PANELS),
-        oneOff = if (adds) ({ AddPartPanel(document) }) else null,
+        oneOff = when {
+            adds -> ({ AddPartPanel(document) })
+            tools.replace.isOpen -> ({ ReplacePanel(document) })
+            else -> null
+        },
     )
     ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
 }
@@ -186,6 +192,7 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
             document.sheetProblems.chosen?.takeIf {
                 document.sheetProblems.isOn && it.sheet == sheet.view.path
             }?.let { drawRing(at(it.at, eye), fault) }
+            tools.replace.marksOn(sheet.view.path).forEach { (box, isLit) -> drawFound(box, isLit, eye, accent) }
             tools.adder.outline?.let { drawOutline(it, eye, accent) }
             tools.choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
@@ -207,8 +214,22 @@ private val OpenSheet.area: Extent get() = view.extent.takeIf { !it.isEmpty } ?:
 private const val EMPTY_WIDTH = 120 * PITCH
 private const val EMPTY_HEIGHT = 80 * PITCH
 
-/** Draws a dashed line around the part that hangs on the pointer. */
-private fun DrawScope.drawOutline(box: Extent, eye: FlatEye, accent: Color) {
+/** Marks a text that was found, more strongly where its row [isLit]. */
+private fun DrawScope.drawFound(box: Extent, isLit: Boolean, eye: FlatEye, accent: Color) {
+    val room = 3.dp.toPx()
+    val (from, to) = at(box.origin, eye) to at(box.end, eye)
+    val corner = CornerRadius(4.dp.toPx())
+    val start = from - Offset(room, room)
+    val size = Size(to.x - from.x + 2 * room, to.y - from.y + 2 * room)
+    drawRoundRect(accent.copy(alpha = if (isLit) LIT else FOUND), start, size, corner)
+    drawRoundRect(accent, start, size, corner, style = Stroke((if (isLit) 2.dp else 1.dp).toPx()))
+}
+
+private const val FOUND = 0.16f
+private const val LIT = 0.32f
+
+/** Draws a dashed line around [box], as around the part that hangs on the pointer. */
+internal fun DrawScope.drawOutline(box: Extent, eye: FlatEye, accent: Color) {
     val room = 6.dp.toPx()
     val (from, to) = at(box.origin, eye) to at(box.end, eye)
     val dashes = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))

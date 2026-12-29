@@ -43,6 +43,14 @@ internal class BoardJobs(private val document: DesignDocument, private val tools
         if (nets.size < 2) tools.choice.refusal = "Choose two or more nets first" else now = LengthJob(document, open, nets)
     }
 
+    /** Opens the panel that swaps gates or pins of the chosen part, or else of the first that has some. */
+    fun swap() {
+        val open = document.openBoard ?: return
+        val part = tools.choice.items.singleOrNull()
+        tools.putAway()
+        now = SwapJob(document, open, part)
+    }
+
     /** Lets go of a job, as when the design becomes another than the one it works on. */
     fun drop() {
         val old = now

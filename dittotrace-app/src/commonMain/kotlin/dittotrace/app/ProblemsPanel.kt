@@ -123,6 +123,7 @@ internal fun BoxScope.OnTheBoard(document: DesignDocument) {
     val job = document.tools.job
     if (job == null) return ProblemMark(document)
     val eye = document.sight.eye ?: return
+    if (job is SwapJob) for ((at, text) in job.labels()) LabelAt(at, eye, text, ViewLabelKind.Name)
     if (job is LengthJob) for ((at, text) in job.labels()) LabelAt(at, eye, text, ViewLabelKind.Target)
 }
 

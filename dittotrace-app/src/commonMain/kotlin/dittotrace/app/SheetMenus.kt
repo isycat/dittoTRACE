@@ -55,6 +55,7 @@ internal class SheetMenus(private val document: DesignDocument) {
         put(SheetKind.NAME_ABOVE),
         MenuLine,
         reaches(),
+        MenuItem("Find and replace", SheetIcons.Replace, tools.keysOf("replace")) { tools.startReplace() },
         MenuItem("Number the parts", TraceIcons.Number, submenu = {
             listOf(
                 MenuItem("Those without a number") {

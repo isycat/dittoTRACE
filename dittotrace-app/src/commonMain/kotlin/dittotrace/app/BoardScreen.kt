@@ -120,7 +120,7 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
     } else {
         emptyList()
     }
-    val part = document.tools.edits.part.takeIf { route == null && gap.isEmpty() }
+    val part = document.tools.edits.part.takeIf { route == null && gap.isEmpty() && document.tools.job == null }
     val place = listOfNotNull(part).map { PanelSpec(PLACE, it.reference, onRename = null) { PlacePanel(it, document.tools) } }
     val words = listOfNotNull(document.chosenWords().takeIf { route == null })
         .map {

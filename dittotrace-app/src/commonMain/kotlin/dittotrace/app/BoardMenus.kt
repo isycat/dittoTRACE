@@ -117,6 +117,7 @@ internal class BoardMenus(private val document: DesignDocument) {
                 enabled = document.openBoard?.placed(choice.items).orEmpty().any { it is FootprintItem },
                 why = "Choose the parts that are laid out first",
             ) { trackEdits.repeatLayout() },
+            MenuItem("Swap pins and gates", DittoIcons.SwapHoriz) { tools.jobs.swap() },
             MenuItem("Number the parts", TraceIcons.Number) { choice.edit(RenumberFootprints()) },
             turnToBack(),
         )

@@ -12,6 +12,8 @@ import dittotrace.painting.SolidPainting
 import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
 import dittotrace.project.withBoard
+import dittotrace.project.withSchematic
+import dittotrace.schematic.Schematic
 
 /** A [board] of a [project], ready to be looked at and worked on under its [rules]. It doesn't change: work on it gives another. */
 internal class OpenBoard private constructor(
@@ -59,6 +61,9 @@ internal class OpenBoard private constructor(
 
     /** This with [rules] for a later state of the board, whose areas have the copper that is right for it. */
     fun withFilled(rules: RuleBook): OpenBoard = OpenBoard(project.withBoard(board, rules.facts.board), board, rules, netsKnown)
+
+    /** This in the design with another [schematic]. */
+    fun beside(schematic: Schematic): OpenBoard = OpenBoard(project.withSchematic(schematic), board, rules, netsKnown)
 
     /** This with the copper of its areas, or null where that is there. */
     fun filled(): OpenBoard? {

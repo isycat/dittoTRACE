@@ -88,6 +88,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             }
             document.tools.put?.let { drawPlaces(it, eye, accent) }
             (document.tools.job as? AutoJob)?.let { drawAuto(it, eye, accent, amber) }
+            (document.tools.job as? SwapJob)?.outlines()?.forEach { drawOutline(it, eye, accent) }
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
     ) { width, height -> FlatEye.around(open.view.box, width, height, sight.showing.isFromBack) }
