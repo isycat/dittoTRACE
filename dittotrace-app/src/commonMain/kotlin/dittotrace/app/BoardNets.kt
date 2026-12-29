@@ -25,7 +25,7 @@ private enum class NetsShown { TO_ROUTE, ALL }
 
 /** The nets of a board: those with connections missing, or all of them with the lengths of their tracks. */
 @Composable
-internal fun BoardNets(open: OpenBoard) {
+internal fun BoardNets(open: OpenBoard, choice: BoardChoice) {
     var shown by remember { mutableStateOf(NetsShown.TO_ROUTE) }
     var search by remember { mutableStateOf("") }
     var unfolded by remember { mutableStateOf(emptySet<String>()) }
@@ -40,12 +40,21 @@ internal fun BoardNets(open: OpenBoard) {
     } else {
         Tree(
             items = rows,
-            chosen = emptySet(),
-            onChoose = {},
+            chosen = rows.map { it.key }.filterTo(HashSet()) { row -> nets.of(row).let { it.isNotEmpty() && choice.nets.containsAll(it) } },
+            onChoose = { chosen ->
+                choice.choose(emptySet())
+                choice.nets = chosen.flatMapTo(HashSet()) { nets.of(it) }
+            },
             onOpen = { row, isOpen -> if (row is NetRow.Group) unfolded = if (isOpen) unfolded + row.name else unfolded - row.name },
             ordered = false,
         )
     }
+}
+
+/** The numbers of the nets that [row] stands for. */
+private fun List<NetState>.of(row: NetRow): List<Int> = when (row) {
+    is NetRow.One -> listOf(row.net)
+    is NetRow.Group -> filter { it.connections > 0 && Alike.groupOfNet(it.name) == row.name }.map { it.net }
 }
 
 /** A row of the nets: a group by its name, or a net by its number. */

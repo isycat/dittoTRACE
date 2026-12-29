@@ -6,7 +6,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import dittotrace.board.connectivity.Cluster
 import dittotrace.board.rules.RuleBook
+import dittotrace.board.view.FootprintItem
 import dittotrace.board.view.PlacedItem
+import dittotrace.board.view.ViaItem
 import dittotrace.geometry.Point
 import dittotrace.geometry.Polyline
 import dittotrace.geometry.squaredDistanceTo
@@ -66,7 +68,13 @@ internal class RoutePiece(val layer: Layer?, val points: List<Point>, val width:
  * Routes a track by hand. The first press starts on what is there, each further one keeps the way so far, and one on something of the same
  * net ends it. What is made is one step, whatever number of corners it has.
  */
-internal class RouteTool(rules: RuleBook, val way: RouteWay = RouteWay.SINGLE, private val chosen: List<PlacedItem> = emptyList()) {
+internal class RouteTool(
+    rules: RuleBook,
+    val way: RouteWay = RouteWay.SINGLE,
+    private val chosen: List<PlacedItem> = emptyList(),
+    /** The nets of which several tracks start where they are nearest to the first press. */
+    private val chosenNets: Set<Int> = emptySet(),
+) {
     private val router = Router(rules)
 
     /** The track under way, or null where none is. */
@@ -189,11 +197,26 @@ internal class RouteTool(rules: RuleBook, val way: RouteWay = RouteWay.SINGLE, p
         follow()
     }
 
-    /** Starts a track at each pad, via and track that was chosen when the tool was taken. */
+    /** What of each chosen net is nearest to [at] and can start a track on [layer]. */
+    private fun nearestOfNets(at: Point, layer: Layer): List<PlacedItem> {
+        val nearest = HashMap<Int, PlacedItem>()
+        rules.facts.view.forEach { item ->
+            val parts = if (item is FootprintItem) item.pads else listOfNotNull(item as? ViaItem)
+            for (part in parts) {
+                if (part.net !in chosenNets || layer !in part.layers) continue
+                val last = nearest[part.net]
+                val away = part.box.center.squaredDistanceTo(at)
+                if (last == null || away < last.box.center.squaredDistanceTo(at)) nearest[part.net] = part
+            }
+        }
+        return nearest.values.toList()
+    }
+
+    /** Starts a track at each pad, via and track that was chosen when the tool was taken, or on each chosen net. */
     private fun beginSeveral(at: Point, layer: Layer) {
-        val starts = router.bundleStarts(chosen, layer, choices)
+        val starts = router.bundleStarts(if (chosenNets.isEmpty()) chosen else nearestOfNets(at, layer), layer, choices)
         val refused = if (starts.size < 2) null else router.startSeveral(starts, layer)
-        refusal = if (starts.size < 2) "Choose the pads or tracks to start from first" else refused?.words()
+        refusal = if (starts.size < 2) "Choose two or more nets first" else refused?.words()
         if (!router.isRouting) return
         start = Start(at, null)
         hasFixed = false

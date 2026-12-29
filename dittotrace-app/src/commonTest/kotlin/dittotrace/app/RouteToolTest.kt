@@ -52,6 +52,15 @@ class RouteToolTest {
     }
 
     @Test
+    fun chosenNetsAreRoutedTogether() {
+        val nets = open.view.board.nets.run { setOfNotNull(find("/A"), find("/B")) }
+        val several = RouteTool(open.rules, RouteWay.SEVERAL, chosenNets = nets)
+        several.press(left, REACH, Layer.FRONT_COPPER)
+        assertNull(several.refusal)
+        assertEquals(2, assertNotNull(several.sketch).count)
+    }
+
+    @Test
     fun theLengthGrowsWithTheTrack() {
         press(left)
         tool.move(above, REACH)

@@ -5,9 +5,12 @@ import dittotrace.board.ItemKey
 import dittotrace.board.view.BoardView
 import dittotrace.board.view.DrawnItem
 import dittotrace.board.view.PlacedItem
+import dittotrace.board.view.TableForm
+import dittotrace.board.view.TextBoxForm
 import dittotrace.board.view.ZoneItem
 import dittotrace.geometry.ErrorSide
 import dittotrace.geometry.PolygonSet
+import dittotrace.geometry.Segment
 import dittotrace.geometry.ThickSegment
 import dittotrace.model.Layer
 
@@ -96,7 +99,7 @@ class BoardPainting(private val view: BoardView) : FlatPainting {
         val stack = if (isFromBack) copper else copper.reversed()
         val (far, near) = with(Showing) { if (isFromBack) ON_FRONT to ON_BACK else ON_BACK to ON_FRONT }
         val room = if (isFromBack) Layer.BACK_COURTYARD else Layer.FRONT_COURTYARD
-        val over = near + listOfNotNull(room.takeIf { hasCourtyards }) + Layer.EDGE_CUTS
+        val over = near + listOfNotNull(room.takeIf { hasCourtyards }) + Layer.DRAWINGS + Layer.EDGE_CUTS
         return Pair((far.reversed() + stack).filter { it !in hidden }, over.filter { it !in hidden })
     }
 
@@ -134,7 +137,7 @@ class BoardPainting(private val view: BoardView) : FlatPainting {
         view.forEachDrilled(view.box) { if (only == null || it.key.handle in only) add(it) }
     }
 
-    private fun PlacedItem.addTo(into: PolygonSet, layer: Layer) = addTo(into, layer, 0, ERROR, ErrorSide.INSIDE)
+    private fun PlacedItem.addTo(into: PolygonSet, layer: Layer) = drawTo(into, layer, ERROR)
 
     /** The corners of all triangles of [items], two numbers each. */
     private inline fun flat(items: List<PlacedItem>, add: (PlacedItem, PolygonSet) -> Unit): Flat {
@@ -156,6 +159,35 @@ class BoardPainting(private val view: BoardView) : FlatPainting {
         const val RING = 100_000
     }
 }
+
+/** Adds what this shows on [layer]: of a table or a box with text the lines and letters, and not all that is within. */
+internal fun PlacedItem.drawTo(into: PolygonSet, layer: Layer, error: Int) {
+    when (val form = (this as? DrawnItem)?.form) {
+        is TableForm -> {
+            for (line in form.lines) {
+                ThickSegment(
+                    line.segment,
+                    line.stroke.width.coerceAtLeast(THINNEST),
+                ).addTo(into, error, ErrorSide.INSIDE)
+            }
+            form.cells.forEach { it.addTextTo(into, 0, error, ErrorSide.INSIDE) }
+        }
+        is TextBoxForm -> if (form.source.isKnockout) addTo(into, layer, 0, error, ErrorSide.INSIDE) else form.drawTo(into, error)
+        else -> addTo(into, layer, 0, error, ErrorSide.INSIDE)
+    }
+}
+
+private fun TextBoxForm.drawTo(into: PolygonSet, error: Int) {
+    addTextTo(into, 0, error, ErrorSide.INSIDE)
+    if (!source.hasBorder) return
+    val width = source.border.width.coerceAtLeast(THINNEST)
+    corners.indices.forEach {
+        ThickSegment(Segment(corners[it], corners[(it + 1) % corners.size]), width).addTo(into, error, ErrorSide.INSIDE)
+    }
+}
+
+/** A line that has no width is still drawn: a tenth of a millimetre wide. */
+private const val THINNEST = 100_000
 
 /** The [corners] of the triangles of items. Those of each end where [ends] says, and it has the handle in [owners]. The first are [areas]. */
 private class Flat(private val corners: FloatArray, private val owners: IntArray, private val ends: IntArray, private val areas: Int) {

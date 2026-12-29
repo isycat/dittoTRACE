@@ -81,7 +81,7 @@ internal class NewThings(
             PutKind.DIMENSION -> with(dimension(points))
             PutKind.DRAWING -> with(points.zipWithNext { from, to -> line(from, to) })
             PutKind.TEXT -> with(BoardText(Uuid.random(), StyledText("Text", format()), at, print))
-            PutKind.BARCODE -> with(Barcode(Uuid.random(), at, print, board.titleOrName()))
+            PutKind.BARCODE -> with(Barcode(Uuid.random(), at, print, board.titleOrName(), size = Point(CODE, CODE), textHeight = TEXT))
             PutKind.HOLE -> with(hole(at))
             PutKind.HOLE_TABLE -> table(GeneratedTable.Holes(), at)
             PutKind.LAYER_TABLE -> table(GeneratedTable.Stack, at)
@@ -95,22 +95,32 @@ internal class NewThings(
     private fun with(items: List<BoardItem>) = Put(board.edited { items.forEach { add(it) } })
 
     /**
-     * The board with [via] where the rules let it be: what is in the way moves aside where tracks push, and else the via goes to the
-     * nearest place that is free. It is dragged there by the router from far off, as that keeps to the rules on the way.
+     * The board with [via] where the rules let it be: what is in the way moves aside where tracks push, unless that parts a net, and else
+     * the via goes to the nearest place that is free.
      */
     private fun withRoom(via: Via): Put {
+        val ways = listOf(routing, routing.withPush(false)).distinct()
+        return Put(ways.firstNotNullOfOrNull { way -> dragged(via, way)?.takeIf { !it.partsNets(via.net) } } ?: return Put(null, NO_ROOM))
+    }
+
+    private fun Board.partsNets(but: Int): Boolean {
+        val before = open.rules.facts.connectivity.value
+        val after = open.rules.after(this).facts.connectivity.value
+        return nets.table.handles.asList().any { it != but && after.wiring(it).gaps.size > before.wiring(it).gaps.size }
+    }
+
+    /** The board with [via] as the router drags it to its place from far off, by which it keeps to the rules, or null where it can't. */
+    private fun dragged(via: Via, way: RoutingSettings): Board? {
         val far = Point(via.at.x - FAR, via.at.y - FAR)
         val rules = open.rules.after(board.edited { add(via.copy(at = far)) })
-        val router = Router(rules, routing.copy(keepsViolations = false))
-        val handle = rules.facts.board.handleOf(via.id)
-        val placed = handle?.let { rules.facts.view[ItemKey(it)] }
-        if (placed == null || router.startDrag(far, listOf(placed)) != null) return Put(null, NO_ROOM)
+        val router = Router(rules, way.copy(keepsViolations = false))
+        val placed = rules.facts.board.handleOf(via.id)?.let { rules.facts.view[ItemKey(it)] }
+        if (placed == null || router.startDrag(far, listOf(placed)) != null) return null
         val isDone = router.move(via.at) && router.fix(via.at, isLast = true)
         val made = if (isDone) router.commit() else null
         router.stop()
-        val at = made?.all<Via>()?.find { it.id == via.id }?.at
-        val isNear = at != null && hypot((at.x - via.at.x).toDouble(), (at.y - via.at.y).toDouble()) <= NEAR
-        return if (isNear) Put(made) else Put(null, NO_ROOM)
+        val at = made?.all<Via>()?.find { it.id == via.id }?.at ?: return null
+        return made.takeIf { hypot((at.x - via.at.x).toDouble(), (at.y - via.at.y).toDouble()) <= NEAR }
     }
 
     private fun Board.handleOf(id: Uuid): Int? {
@@ -198,7 +208,7 @@ internal class NewThings(
     }
 
     private fun table(source: GeneratedTable.Source, at: Point): Put {
-        val made = open.rules.facts.withNewTable(source, print, at)
+        val made = open.rules.facts.withNewTable(source, Layer.DRAWINGS, at)
         return Put(made, "The board has nothing for this table".takeIf { made == null })
     }
 
@@ -238,6 +248,7 @@ internal class NewThings(
         private const val LASER_DIAMETER = 300_000
         private const val LASER_DRILL = 100_000
         private const val SCREW = 3_200_000
+        private const val CODE = 8_000_000
         private const val TEXT = 1_000_000
         private const val LINE = 150_000
     }

@@ -40,6 +40,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -105,7 +106,7 @@ internal fun FlatView(
     val holder by rememberUpdatedState(hand)
     var size by remember { mutableStateOf(IntSize.Zero) }
     Box(
-        modifier.onSizeChanged { size = it }.pointerInput(sight) {
+        modifier.onSizeChanged { size = it }.takesFocusBack().pointerInput(sight) {
             awaitPointerEventScope {
                 while (true) {
                     val event = awaitPointerEvent()
@@ -136,6 +137,17 @@ internal fun FlatView(
         RenderedPicture(drawn, Modifier.fillMaxSize())
         Canvas(Modifier.fillMaxSize()) { over(eye) }
         MenuAt(sight, size) { holder }
+    }
+}
+
+/** A press here takes the keys away from the field or list that had them, so that they are tools again. It is not used up by that. */
+@Composable
+internal fun Modifier.takesFocusBack(): Modifier {
+    val focus = LocalFocusManager.current
+    return pointerInput(focus) {
+        awaitPointerEventScope {
+            while (true) if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) focus.clearFocus()
+        }
     }
 }
 

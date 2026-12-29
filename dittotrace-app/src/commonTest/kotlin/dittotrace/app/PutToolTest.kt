@@ -5,6 +5,7 @@ import dittotrace.board.BoardShape
 import dittotrace.board.BoardText
 import dittotrace.board.Dimension
 import dittotrace.board.Footprint
+import dittotrace.board.GeneratedTable
 import dittotrace.board.Track
 import dittotrace.board.Via
 import dittotrace.board.Zone
@@ -64,7 +65,11 @@ class PutToolTest {
         val things = NewThings(routed, Layer.FRONT_COPPER, routed.view.board.nets.find("/B"), RoutingSettings().withPush(true))
         val board = assertNotNull(things.put(PutKind.VIA, listOf(at)).board)
         assertEquals(at, board.all<Via>().single().at)
-        assertTrue(board.all<Track>().map { it.start to it.end }.toSet() != routed.view.board.all<Track>().map { it.start to it.end }.toSet())
+        assertTrue(
+            board.all<Track>().map {
+                it.start to it.end
+            }.toSet() != routed.view.board.all<Track>().map { it.start to it.end }.toSet(),
+        )
     }
 
     @Test
@@ -82,6 +87,12 @@ class PutToolTest {
         assertTrue(new(PutKind.BARCODE).single() is Barcode)
         assertEquals(2, new(PutKind.DRAWING).filterIsInstance<BoardShape>().size)
         assertEquals(corners.first(), (new(PutKind.HOLE).single() as Footprint).at)
+    }
+
+    @Test
+    fun aTableIsPutWhereItCanBeSeen() {
+        assertTrue(new(PutKind.LAYER_TABLE, listOf(pad)).single() is GeneratedTable)
+        assertTrue(Layer.DRAWINGS !in document.sight.showing.hidden)
     }
 
     @Test

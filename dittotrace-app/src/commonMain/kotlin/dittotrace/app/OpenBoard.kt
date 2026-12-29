@@ -8,6 +8,7 @@ import dittotrace.board.view.FootprintItem
 import dittotrace.board.zones.ZoneFiller
 import dittotrace.model.UuidPath
 import dittotrace.painting.BoardPainting
+import dittotrace.painting.SolidPainting
 import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
 import dittotrace.project.withBoard
@@ -21,6 +22,9 @@ internal class OpenBoard private constructor(
 ) {
     val view: BoardView get() = rules.facts.view
     val painting: BoardPainting by lazy { BoardPainting(view) }
+
+    /** The board in space, which takes a while to work out. */
+    val solid: SolidPainting by lazy { SolidPainting(view) }
 
     private val netsKnown = lazy {
         before?.takeIf { it.isInitialized() }?.value?.after(rules.facts) ?: NetList(rules.facts, rules.settings)

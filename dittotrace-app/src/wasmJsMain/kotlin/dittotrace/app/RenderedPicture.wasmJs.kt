@@ -18,9 +18,15 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import com.isycat.compose.ditto.Ditto
 import com.isycat.ditto3d.renderer.CanvasRenderer
+import com.isycat.ditto3d.renderer.MemoryView
+import com.isycat.ditto3d.renderer.MeshData
 import com.isycat.ditto3d.renderer.Renderer
 import com.isycat.ditto3d.renderer.open
+import dittotrace.painting.SolidMesh
 import kotlinx.browser.document
+import org.khronos.webgl.Int32Array
+import org.khronos.webgl.Uint8Array
+import org.khronos.webgl.set
 import org.w3c.dom.HTMLCanvasElement
 
 /**
@@ -30,7 +36,8 @@ import org.w3c.dom.HTMLCanvasElement
 @Composable
 internal actual fun RenderedPicture(picture: Picture, modifier: Modifier) {
     val isOver = LocalIsOverPicture.current
-    val canvas = remember { CanvasBehind(isOver) }
+    val isSolid = picture.solids.isNotEmpty()
+    val canvas = remember { CanvasBehind(isOver, isSolid) }
     DisposableEffect(canvas) { onDispose { canvas.close() } }
     LaunchedEffect(canvas) { canvas.open() }
     if (canvas.state == CanvasBehind.State.FAILED) return NothingDrawn("the browser has no WebGPU", modifier)
@@ -49,9 +56,10 @@ internal actual fun RenderedPicture(picture: Picture, modifier: Modifier) {
 }
 
 /** A canvas behind Compose's, and before the others there if it [isOver] them. */
-private class CanvasBehind(isOver: Boolean) : AutoCloseable {
+private class CanvasBehind(isOver: Boolean, private val isSolid: Boolean) : AutoCloseable {
     private val canvas = document.createElement("canvas") as HTMLCanvasElement
     private var renderer: Renderer? = null
+    private var shelf: SolidShelf? = null
     private var output: CanvasRenderer? = null
     private var isClosed = false
 
@@ -68,19 +76,20 @@ private class CanvasBehind(isOver: Boolean) : AutoCloseable {
     }
 
     suspend fun open() {
-        // What is drawn are overlays, which its own smoothing leaves out.
-        val opened = Renderer.open(smooth = false)
+        // Its own smoothing leaves out overlays, which are all that is drawn of a flat board.
+        val opened = Renderer.open(smooth = isSolid)
         if (isClosed) {
             opened?.close()
             return
         }
         renderer = opened
+        shelf = opened?.let(::SolidShelf)
         output = opened?.let { CanvasRenderer(it, canvas) }
         state = if (opened == null) State.FAILED else State.READY
     }
 
     fun draw(picture: Picture) {
-        output?.render(picture.frame, emptyList(), picture.overlays)
+        output?.render(picture.frame, shelf?.draws(picture.solids).orEmpty(), picture.overlays)
     }
 
     fun place(bounds: Rect, density: Float) = with(canvas.style) {
@@ -98,4 +107,13 @@ private class CanvasBehind(isOver: Boolean) : AutoCloseable {
     }
 
     enum class State { OPENING, READY, FAILED }
+}
+
+internal actual fun Renderer.send(id: Long, mesh: SolidMesh) =
+    setMesh(id, MeshData(viewOf(mesh.corners), mesh.corners.size / SolidMesh.NUMBERS, viewOf(mesh.indices), mesh.indices.size))
+
+private fun viewOf(numbers: IntArray): MemoryView {
+    val array = Int32Array(numbers.size)
+    for (i in numbers.indices) array[i] = numbers[i]
+    return MemoryView(Uint8Array(array.buffer))
 }

@@ -7,10 +7,38 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.isycat.compose.ditto.EmptyState
 import com.isycat.ditto3d.renderer.Frame
+import com.isycat.ditto3d.renderer.MeshDraw
 import com.isycat.ditto3d.renderer.Overlays
+import com.isycat.ditto3d.renderer.Renderer
+import dittotrace.painting.SolidMesh
 
 /** What ditto3D-renderer is to draw. */
-internal class Picture(val frame: Frame, val overlays: Overlays)
+internal class Picture(val frame: Frame, val overlays: Overlays = Overlays(), val solids: List<Solid> = emptyList())
+
+/** A [mesh] in a picture, by an [id] that no other one there has. One that is [chosen] gets a line around it. */
+internal class Solid(val id: Long, val mesh: SolidMesh, val chosen: Boolean = false)
+
+/** Sends the meshes of pictures to a [renderer], each once for as long as it stays the same. */
+internal class SolidShelf(private val renderer: Renderer) {
+    private val sent = HashMap<Long, SolidMesh>()
+
+    fun draws(solids: List<Solid>): List<MeshDraw> {
+        val wanted = solids.mapTo(HashSet()) { it.id }
+        for (id in sent.keys.filter { it !in wanted }) {
+            renderer.removeMesh(id)
+            sent -= id
+        }
+        for (solid in solids) {
+            if (sent[solid.id] === solid.mesh) continue
+            renderer.send(solid.id, solid.mesh)
+            sent[solid.id] = solid.mesh
+        }
+        return solids.map { MeshDraw(it.id, selected = it.chosen) }
+    }
+}
+
+/** Gives [mesh] to this renderer under [id], in the memory that it reads from here. */
+internal expect fun Renderer.send(id: Long, mesh: SolidMesh)
 
 /** Whether a picture lies over another one, which the page has to know: it draws both behind all else. */
 internal val LocalIsOverPicture = staticCompositionLocalOf { false }

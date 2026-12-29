@@ -126,7 +126,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     }
 
     /** Whether no tool but Select is in the hand. */
-    private val isFree get() = route == null && measure == null && put == null
+    val isFree: Boolean get() = route == null && measure == null && put == null
 
     /** Takes the tool that puts something new of [kind] on the board. */
     fun take(kind: PutKind) {
@@ -161,7 +161,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         val chosen = open.placed(choice.items)
         putAway()
         this.way = way
-        route = RouteTool(open.rules, way, chosen).also { it.change(routing) }
+        route = RouteTool(open.rules, way, chosen, choice.nets).also { it.change(routing) }
     }
 
     fun finish() {

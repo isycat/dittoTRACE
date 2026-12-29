@@ -83,7 +83,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         if (open != null) {
             val panels = listOf(
                 PanelSpec(LAYERS, "Layers", onRename = null) { Layers(open.view.board, document.sight) },
-                PanelSpec(BOARD_NETS, "Nets", onRename = null) { BoardNets(open) },
+                PanelSpec(BOARD_NETS, "Nets", onRename = null) { BoardNets(open, document.tools.choice) },
             )
             val route = document.tools.route
             val sketch = route?.sketch
@@ -168,7 +168,11 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
     val carried = document.tools.choice.carrying?.let { carrying ->
         listOfNotNull("Moving ${nameOf(document, carrying.items)}", "on the grid".takeIf { carrying.isOnGrid })
     }
-    val chosen = document.tools.choice.items.takeIf { it.isNotEmpty() }?.let { "${nameOf(document, it)} chosen" }
+    val nets = document.tools.choice.nets
+    val chosen = when {
+        nets.isNotEmpty() -> "${netsInWords(document, nets)} chosen"
+        else -> document.tools.choice.items.takeIf { it.isNotEmpty() }?.let { "${nameOf(document, it)} chosen" }
+    }
     val open = document.openBoard
     val what = when {
         routing != null -> listOfNotNull(routing, open?.missingKnown?.let { "$it lines left to route" })
@@ -178,8 +182,13 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
     return listOfNotNull(refused(document)) + what + listOfNotNull(document.sight.eye?.let { "${it.percent}%" })
 }
 
+private fun netsInWords(document: DesignDocument, nets: Set<Int>): String {
+    val names = document.openBoard?.view?.board?.nets
+    return nets.singleOrNull()?.let { names?.name(it)?.removePrefix("/") } ?: "${nets.size} nets"
+}
+
 /** A part by its reference, and else what the one thing is or how many there are. */
-private fun nameOf(document: DesignDocument, items: Set<Int>): String {
+internal fun nameOf(document: DesignDocument, items: Set<Int>): String {
     val item = items.singleOrNull() ?: return "${items.size} things"
     return when (val it = document.openBoard?.placed(setOf(item))?.singleOrNull()?.item) {
         is Footprint -> it.reference
