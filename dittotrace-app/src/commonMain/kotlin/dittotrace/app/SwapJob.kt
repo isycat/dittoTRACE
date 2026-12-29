@@ -114,7 +114,7 @@ internal class SwapJob(private val document: DesignDocument, private val open: O
         if (changed == null) {
             refusal = "The schematic can\u2019t follow this swap"
         } else {
-            document.change(name, swap.after.beside(changed))
+            document.change(name, SameNetNames(open, document.inStep.libraries()).on(swap.after.beside(changed)))
             cancel()
         }
     }

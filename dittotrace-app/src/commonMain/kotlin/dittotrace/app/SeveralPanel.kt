@@ -96,4 +96,4 @@ private fun OfParts(parts: Collection<Footprint>, edits: SeveralEdits, document:
 }
 
 /** What all of them say, or null where they differ. */
-private fun List<Boolean>.common(): Boolean? = distinct().singleOrNull()
+internal fun List<Boolean>.common(): Boolean? = distinct().singleOrNull()

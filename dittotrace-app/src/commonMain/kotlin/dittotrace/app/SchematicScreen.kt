@@ -138,14 +138,7 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         },
         PanelSpec(NETS, "Nets", onRename = null) { Nets(open, document.sheets) },
     ) + listOfNotNull(problemList(open, problems) { scope.launch { problems.look(open) } })
-    val right = when {
-        tools.pen?.kind == SheetKind.POWER -> PanelSpec(POWER, SheetKind.POWER.title, onRename = null) { PowerPanel(tools) }
-        part != null -> PanelSpec(PART, part.reference, onRename = null, actions = { DatasheetButton(part) }) { PartPanel(part, document) }
-        tools.names.words != null -> PanelSpec(SHEET_WORDS, tools.names.heading, onRename = null) {
-            SheetWords(tools.names, tools.edits.isLocked)
-        }
-        else -> null
-    }
+    val right = chosenPanel(open, part, document)
     val adds = tools.pen?.kind == SheetKind.PART
     val job = document.tools.job?.takeIf { it.isOfDesign }
     PanelArea(
@@ -170,6 +163,25 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         tools.place,
         Modifier.fillMaxSize(),
     )
+}
+
+/** The panel of what is chosen, of which [part] is the only one where it is a part. */
+@Composable
+private fun chosenPanel(open: OpenSchematic, part: ChosenPart?, document: DesignDocument): PanelSpec? {
+    val tools = document.sheetTools
+    val chosen = tools.choice.items
+    val several = remember(open, chosen) { tools.choice.partsOf(open) }
+    return when {
+        tools.pen?.kind == SheetKind.POWER -> PanelSpec(POWER, SheetKind.POWER.title, onRename = null) { PowerPanel(tools) }
+        part != null -> PanelSpec(PART, part.reference, { tools.rows.name(part.key, it) }, actions = { DatasheetButton(part) }) {
+            PartPanel(part, document)
+        }
+        several.size > 1 -> PanelSpec(SEVERAL, many(several.size, "part"), onRename = null) { SeveralOnSheet(several, document) }
+        tools.names.words != null -> PanelSpec(SHEET_WORDS, tools.names.heading, onRename = null) {
+            SheetWords(tools.names, tools.edits.isLocked)
+        }
+        else -> null
+    }
 }
 
 /** What is chosen: a part by its name, which the board shows too, and else how many things there are. */

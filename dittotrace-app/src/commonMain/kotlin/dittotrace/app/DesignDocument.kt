@@ -132,7 +132,7 @@ class DesignDocument(
         )
     internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE))
     internal val sheetPanels =
-        PanelPlaces(listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
+        PanelPlaces(listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, SEVERAL, POWER, SHEET_WORDS), setOf(NETS))
 
     override val title: String get() = if (isProjectPlace(file)) file.name else file.nameWithoutExtension
 

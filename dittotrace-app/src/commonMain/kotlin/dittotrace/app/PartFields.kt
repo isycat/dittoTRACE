@@ -29,10 +29,17 @@ import dittotrace.schematic.editing.UpdateSymbols
 
 /** The choice of one of the footprints on the [shelf], of which [footprint] is chosen, or of none. */
 @Composable
-internal fun FootprintField(footprint: String, change: (String) -> Unit, shelf: PartShelf, modifier: Modifier, enabled: Boolean = true) {
+internal fun FootprintField(
+    footprint: String?,
+    change: (String) -> Unit,
+    shelf: PartShelf,
+    modifier: Modifier,
+    enabled: Boolean = true,
+    placeholder: String = "",
+) {
     val libraries = shelf.libraries
-    val known = remember(libraries, footprint) { choices(shelf.all.footprints.keys, footprint) + Option("", "None", line = true) }
-    SelectField(known, footprint, change, "Footprint", modifier, enabled = enabled)
+    val known = remember(libraries, footprint) { choices(shelf.all.footprints.keys, footprint.orEmpty()) + Option("", "None", line = true) }
+    SelectField(known, footprint, change, "Footprint", modifier, enabled = enabled, placeholder = placeholder)
 }
 
 /** The choice of the symbol that [part] is drawn as, among those that have all of its units. */
