@@ -11,6 +11,7 @@ import dittotrace.board.edited
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
 import dittotrace.model.Uuid
+import dittotrace.project.withNewBoard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -62,6 +63,7 @@ class BoardJobTest {
         assertEquals(listOf("Undo", "Trace again", "Keep"), asked.answers.map { it.text })
         assertEquals(listOf(AUTO), job.panels().map { it.key })
         assertTrue(job.traced > 0)
+        assertTrue(asked.about.startsWith("0 vias, ") && asked.about.endsWith(" mm, no problems"), asked.about)
         asked.answer(isLikely = true)
         assertNull(tools.job)
         assertTrue(board.all<Track>().any())
@@ -169,6 +171,31 @@ class BoardJobTest {
         document.undo.undo()
         assertNull(tools.job)
         assertTrue(tracks().none())
+    }
+
+    @Test
+    fun oneStepTakesTheTracksOutOfABoardThatIsNoLongerShown() {
+        document.change("Add a board", document.project.withNewBoard("Second"))
+        val (first, second) = document.project.head.boards
+        document.take(OpenBoard.of(document.project, first), document.project)
+        traceAll()
+        document.show(second)
+        assertNull(tools.job)
+        fun tracks() = OpenBoard.of(document.project, checkNotNull(document.project.head.board(first.file))).view.board.all<Track>()
+        assertTrue(tracks().any(), "Another board keeps the tracks")
+        document.undo.undo()
+        assertTrue(tracks().none())
+        assertEquals(second.file, document.board?.file)
+        document.undo.redo()
+        assertTrue(tracks().any())
+    }
+
+    @Test
+    fun problemsFromBeforeAreToldApart() {
+        // So near to the edge of the board is wrong with any rules.
+        tools.choice.keep("Track", board.edited { add(track("/B", 2 * SmallDesign.MIDDLE, SHORT).copy(net = 0)) })
+        val asked = assertNotNull(traceAll().asks)
+        assertTrue("\n" in asked.about && asked.about.endsWith("there before"), asked.about)
     }
 
     @Test
