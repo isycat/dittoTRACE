@@ -70,6 +70,13 @@ private val UNDER_THE_SIDES = 62.dp
 /** From the window's edge to a bare button beside the panels, more than they are wide. */
 private val BESIDE_PANELS = 24.dp
 
+/** How wide the button is that shows the other side, and where it stands when the menus reach over its place. */
+private val TURN_OVER = 40.dp
+private val BELOW_MENUS = 60.dp
+
+/** What notices leave free for that button in a narrow window. */
+private val BESIDE_BUTTON = 48.dp
+
 /** The board of [document] over the whole window, with what floats over it. */
 @Composable
 internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
@@ -96,19 +103,20 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         }
         if (open != null) OnTheBoard(document)
         Shade(Modifier.align(Alignment.TopCenter))
+        val told = toldIn(document)
         document.tools.choice.carried?.let {
-            DragNumber(wayInWords(it), Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
+            DragNumber(wayInWords(it), told)
         }
         document.tools.measure?.length?.let {
-            DragNumber(millimetres(it), Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
+            DragNumber(millimetres(it), told)
         }
         val panels = open?.let { panelsOf(document, it) }.orEmpty()
         val isBeside = open != null && (document.tools.job != null || document.boardPanels.docked(Edge.Right, panels.map { it.key }))
         OverBoard(document, open?.view, if (isBeside) document.boardPanels.width(Edge.Right) + BESIDE_PANELS else 8.dp)
-        TouchQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
-        WorkTold(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
-        FootprintAsked(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
-        document.inStep.Told(Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
+        TouchQuestion(document, told)
+        WorkTold(document, told)
+        FootprintAsked(document, told)
+        document.inStep.Told(told)
         document.toPlace.KeptUp()
         if (open != null) {
             val job = document.tools.job
@@ -142,14 +150,13 @@ private fun routePanels(document: DesignDocument, open: OpenBoard): List<PanelSp
 private fun DesignDocument.boardShown(open: OpenBoard): Board = (tools.job?.shown ?: open).view.board
 
 /** Where the chosen [part] is, and what the variant that is looked at has other for it. */
-private fun placePanel(part: Footprint, document: DesignDocument) =
-    PanelSpec(PLACE, part.reference, onRename = null, icon = PartIcons.Part) {
-        // Fields of their own for each part: those at the same place would share what undo brings back.
-        keyed(part.reference) {
-            PlacePanel(part, document.tools)
-            document.tools.choice.items.singleOrNull()?.let { PartInVariant(document, it) }
-        }
+private fun placePanel(part: Footprint, document: DesignDocument) = PanelSpec(PLACE, part.title, onRename = null, icon = PartIcons.Part) {
+    // Fields of their own for each part: those at the same place would share what undo brings back.
+    keyed(part.reference) {
+        PlacePanel(part, document.tools)
+        document.tools.choice.items.singleOrNull()?.let { PartInVariant(document, it) }
     }
+}
 
 /** The panels over a board, but for that of a job. */
 private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
@@ -274,16 +281,24 @@ internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
     LaunchedEffect(document.openBoard, document.problems.asked) { document.openBoard?.let { document.problems.checkOn(it) } }
 }
 
+/** Where notices stand over the board: below the menus, and in a narrow window between the panels and the button at the right. */
+private fun BoxScope.toldIn(document: DesignDocument): Modifier {
+    val isTight = document.barRoom.isTight
+    val beside = if (isTight) document.boardPanels.besideLeft else 0.dp
+    return Modifier.align(Alignment.TopCenter).padding(start = beside, top = UNDER_THE_SIDES, end = if (isTight) BESIDE_BUTTON else 0.dp)
+}
+
 /** The bare buttons and the status text over the board. The button at the top stands [end] from the right, clear of the panels there. */
 @Composable
 private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?, end: Dp) {
     val sight = document.sight
+    val top = if (document.barRoom.covers(end + TURN_OVER)) BELOW_MENUS else 12.dp
     val isFromBack = sight.showing.isFromBack
     IconButton(
         TraceIcons.TurnOver,
         if (isFromBack) "See from the front" else sight.turnOver.title,
         sight::seeOtherSide,
-        Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = end),
+        Modifier.align(Alignment.TopEnd).padding(top = top, end = end),
         size = IconSize.Tool,
         keys = sight.turnOver.defaults.map { it.text() },
         tint = if (isFromBack) VIEW.primary else ON_COPPER,
@@ -400,7 +415,7 @@ internal fun nameOf(document: DesignDocument, items: Set<Int>): String {
         ?: return groupName(document)
             ?: if (document.tools.several.parts.size == items.size) many(items.size, "part") else "${items.size} things"
     return when (val it = document.openBoard?.placed(setOf(item))?.singleOrNull()?.item) {
-        is Footprint -> it.reference.ifEmpty { "Part" }
+        is Footprint -> it.title
         is Track -> "Track"
         is BoardText -> "Text"
         is Barcode -> "Barcode"

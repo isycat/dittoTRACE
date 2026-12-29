@@ -28,6 +28,13 @@ internal fun PlacePanel(part: Footprint, tools: BoardTools) = PropertyRows {
             edits.place(Point(at.x, units(it)))
         }, "Position down", Modifier.weight(1f), Measure.Millimetres, step = STEP)
     }
+    // The hole is all there is to it, so its size is at hand without choosing it in there.
+    val handle = choice.items.singleOrNull()
+    if (part.isHole &&
+        handle != null
+    ) {
+        HoleRow(part.pads.single()) { width -> choice.changePad(ChosenPad(handle, part, 0)) { drilled(width) } }
+    }
     PropertyRow("Turn") {
         NumberField(part.transform.rotation.degrees, { edits.turnTo(Angle(it)) }, "Turn", Modifier.weight(1f), Measure.Degrees)
     }

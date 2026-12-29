@@ -179,4 +179,16 @@ class BoardChoiceTest {
     private companion object {
         const val REACH = 100_000
     }
+
+    @Test
+    fun aHoleIsCalledSoAndStaysBareWhenItGrows() {
+        val put = NewThings(checkNotNull(document.openBoard), Layer.FRONT_COPPER, null).put(PutKind.HOLE, listOf(empty))
+        document.keepNew("Hole", checkNotNull(put.board))
+        assertEquals("Hole", nameOf(document, choice.items))
+        choice.press(empty, REACH)
+        val wide = 5_000_000
+        choice.changePad(checkNotNull(choice.chosenPad)) { drilled(wide) }
+        val stack = checkNotNull(choice.chosenPad).pad.stack
+        assertEquals(listOf(Point(wide, wide), Point(wide, wide)), listOf(stack.drill?.size, stack.main.size))
+    }
 }

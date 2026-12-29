@@ -50,7 +50,7 @@ internal enum class PadSides(val words: String) {
 /** The pad that is chosen, as the [index]th of its [part], which has this [handle]. */
 internal class ChosenPad(val handle: Int, val part: Footprint, val index: Int) {
     val pad: Pad get() = part.pads[index]
-    val name: String get() = "${part.reference}, pad ${pad.number}"
+    val name: String get() = if (pad.kind == Pad.Kind.HOLE) part.title else "${part.title}, pad ${pad.number}"
 }
 
 /** The pad that alone is chosen, or null. */
@@ -100,6 +100,11 @@ internal fun PadPanel(chosen: ChosenPad, open: OpenBoard, choice: BoardChoice, o
         val pad = chosen.pad
         val shape = pad.stack.shapes.values.first()
         fun change(change: Pad.() -> Pad) = choice.changePad(chosen, change)
+        if (pad.kind == Pad.Kind.HOLE) {
+            HoleRow(pad) { change { drilled(it) } }
+            Button("Open footprint", onFootprint, Modifier.fillMaxWidth())
+            return@PropertyRows
+        }
         PropertyRow("Net") { NetField(open, pad.net) { change { copy(net = it) } } }
         PropertyRow("Shape") {
             PadShapeChoice(shape) { kind -> change { withKind(kind) } }
@@ -112,6 +117,7 @@ internal fun PadPanel(chosen: ChosenPad, open: OpenBoard, choice: BoardChoice, o
                 LengthField(shape.size.y, "Size down") { change { shaped { copy(size = Point(size.x, it)) } } }
             }
         }
+        HoleRow(pad) { change { drilled(it) } }
         PropertyRow("Sides") {
             PanelChoice(PadSides.entries.map { Choice(it, it.words) }, PadSides.of(pad), { sides -> change { on(sides) } })
         }

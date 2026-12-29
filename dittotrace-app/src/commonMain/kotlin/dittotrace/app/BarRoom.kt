@@ -13,17 +13,24 @@ import androidx.compose.ui.unit.dp
 
 /** Whether the menus over a view reach to where its panels at the right stand, which then begin below them. */
 internal class BarRoom {
-    private var isTight: Boolean by mutableStateOf(false)
+    /** How much room is left at the right of the menus. */
+    private var left: Dp by mutableStateOf(Dp.Infinity)
+
+    /** Whether the menus reach to where the panels at the right stand. */
+    val isTight: Boolean get() = covers(VIEW_EDGE + PANEL_WIDE)
 
     /** How far from the top the panels at the right begin. */
     val top: Dp get() = if (isTight) BELOW_BAR else VIEW_EDGE
+
+    /** Whether something at the top that reaches [wide] from the right edge would lie under the menus. */
+    fun covers(wide: Dp): Boolean = left < wide
 
     /** For the row with the menus, which stands in a view that is [wide]. */
     @Composable
     fun watched(wide: Dp): Modifier {
         val density = LocalDensity.current
         return Modifier.onGloballyPositioned { bar ->
-            isTight = with(density) { bar.boundsInParent().right.toDp() } > wide - VIEW_EDGE - PANEL_WIDE
+            left = wide - with(density) { bar.boundsInParent().right.toDp() }
         }
     }
 
