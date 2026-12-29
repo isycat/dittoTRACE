@@ -169,11 +169,11 @@ internal class Exporting(
         design.problems.check()
     }
 
-    /** The errors in words, as `A via too close, and GND not joined`. */
+    /** The kinds of errors in words, as `Too close, and parts overlap`. */
     val errorsInWords: String
         get() {
-            val names = problems.all.filter { it.severity == Severity.ERROR }.map { it.label }.distinct()
-            val told = names.take(TOLD)
+            val names = problems.all.filter { it.severity == Severity.ERROR }.map { it.check.words }.distinct()
+            val told = names.take(TOLD).mapIndexed { i, name -> if (i == 0) name else name.replaceFirstChar(Char::lowercase) }
             return if (names.size > TOLD) "${told.joinToString()} and ${names.size - TOLD} more" else told.joinToString(", and ")
         }
 

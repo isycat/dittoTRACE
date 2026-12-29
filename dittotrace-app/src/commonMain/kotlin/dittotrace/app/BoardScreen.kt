@@ -333,6 +333,7 @@ private fun variantFacts(variants: Variants): List<String> {
 /** What is said of a board on which nothing is under way. */
 private fun stateOf(document: DesignDocument, layers: Int, chosen: String?, toPlace: String?): List<String> = listOfNotNull(
     chosen,
+    leftOf(document, document.tools.choice.nets),
     document.board?.name,
     layersInWords(document.sight, layers).takeIf { chosen == null && layers > MANY_LAYERS }
         ?: document.inStep.inWords.takeIf { chosen == null }
@@ -340,6 +341,10 @@ private fun stateOf(document: DesignDocument, layers: Int, chosen: String?, toPl
     toPlace,
     "no problems".takeIf { document.problems.isClean },
 )
+
+/** How many connections of the chosen [nets] are still missing, or null where none are or that is not known. */
+private fun leftOf(document: DesignDocument, nets: Set<Int>): String? =
+    document.openBoard?.missingKnownOf(nets)?.takeIf { it > 0 }?.let { "${many(it, "line")} left to route" }
 
 /** Which layer is worked on, and how many of the copper ones show. */
 private fun layersInWords(sight: BoardSight, count: Int): String {
