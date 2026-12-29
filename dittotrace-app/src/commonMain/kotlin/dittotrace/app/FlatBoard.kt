@@ -80,6 +80,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
                 drawLine(ON_COPPER, at(from, eye), at(to, eye), 2.dp.toPx(), StrokeCap.Round)
                 for (end in listOf(from, to)) drawCircle(ON_COPPER, 4.dp.toPx(), at(end, eye))
             }
+            document.tools.put?.let { drawPlaces(it, eye, accent) }
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
     ) { width, height -> FlatEye.around(open.view.box, width, height, sight.showing.isFromBack) }
@@ -140,6 +141,14 @@ private fun DrawScope.drawEdges(areas: List<Polygon>, way: Point, eye: FlatEye, 
 private fun Path.addPolygon(corners: List<Offset>) {
     corners.forEachIndexed { i, corner -> if (i == 0) moveTo(corner.x, corner.y) else lineTo(corner.x, corner.y) }
     close()
+}
+
+/** Draws the places that were pressed for something new, on to the pointer, and closed where it goes around an area. */
+private fun DrawScope.drawPlaces(tool: PutTool, eye: FlatEye, accent: Color) {
+    val places = (tool.points + listOfNotNull(tool.pointer)).map { at(it, eye) }
+    drawPoints(places, PointMode.Polygon, accent, 2.dp.toPx())
+    if (tool.kind.shape == PutShape.AREA && places.size > 2) drawLine(accent.copy(alpha = 0.5f), places.last(), places.first(), 1.dp.toPx())
+    for (place in places) drawCircle(accent, 4.dp.toPx(), place)
 }
 
 /** Draws the frame around what is to be chosen. */

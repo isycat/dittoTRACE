@@ -3,8 +3,10 @@ package dittotrace.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
 import dittotrace.board.connectivity.Cluster
 import dittotrace.board.rules.RuleBook
+import dittotrace.board.view.PlacedItem
 import dittotrace.geometry.Point
 import dittotrace.geometry.Polyline
 import dittotrace.geometry.squaredDistanceTo
@@ -20,9 +22,12 @@ import dittotrace.routing.Router
 import dittotrace.routing.RoutingSettings
 import dittotrace.routing.SizeChoices
 import dittotrace.routing.Solid
+import dittotrace.routing.bundleStarts
 import dittotrace.routing.changes
 import dittotrace.routing.near
 import dittotrace.routing.sizes
+import dittotrace.routing.startPair
+import dittotrace.routing.startSeveral
 import dittotrace.routing.startTrack
 import dittotrace.routing.switchLayer
 import dittotrace.routing.toggleVia
@@ -32,7 +37,24 @@ import kotlin.math.sqrt
  * Where a route is now, for the view to draw: the [pieces] that it puts on the board, and those that it takes [away]. [left] is how far
  * it is from its end straight to the nearest copper of its net that it isn't joined to yet, or null where there is none.
  */
-internal class RouteSketch(val net: Int, val layer: Layer, val pieces: List<RoutePiece>, val away: Set<Uuid>, val left: Double?)
+internal class RouteSketch(
+    val net: Int,
+    val layer: Layer,
+    val pieces: List<RoutePiece>,
+    val away: Set<Uuid>,
+    val left: Double?,
+    val count: Int = 1,
+)
+
+/** How many tracks are routed at once, as the tool calls it. [id] is that of its key. */
+internal enum class RouteWay(val id: String, val title: String, private val symbol: () -> ImageVector) {
+    SINGLE("route", "Single track", { TraceIcons.Tracks }),
+    PAIR("pair", "Pair of tracks", { ToolIcons.Pair }),
+    SEVERAL("several", "Several at once", { ToolIcons.Several }),
+    ;
+
+    val icon: ImageVector get() = symbol()
+}
 
 /**
  * A straight or bent piece of a track on [layer] through [points], or a via where that is null. It [isOwn] if it is of the net that is
@@ -44,7 +66,7 @@ internal class RoutePiece(val layer: Layer?, val points: List<Point>, val width:
  * Routes a track by hand. The first press starts on what is there, each further one keeps the way so far, and one on something of the same
  * net ends it. What is made is one step, whatever number of corners it has.
  */
-internal class RouteTool(rules: RuleBook) {
+internal class RouteTool(rules: RuleBook, val way: RouteWay = RouteWay.SINGLE, private val chosen: List<PlacedItem> = emptyList()) {
     private val router = Router(rules)
 
     /** The track under way, or null where none is. */
@@ -146,6 +168,7 @@ internal class RouteTool(rules: RuleBook) {
     fun goOnOn(layer: Layer): Boolean = router.isRouting && router.switchLayer(layer).also { follow() }
 
     private fun begin(at: Point, reach: Int, layer: Layer) {
+        if (way == RouteWay.SEVERAL) return beginSeveral(at, layer)
         val number = router.numbers.number(layer)
         val near = router.near(at, reach).filter { it.isRoutable }
         val item = near.minWithOrNull(
@@ -155,13 +178,26 @@ internal class RouteTool(rules: RuleBook) {
         )
         val on = if (item == null || number in item.layers) layer else router.numbers.layer(item.layers.start)
         val place = item?.placeNear(at) ?: at
-        val refused = router.startTrack(place, item, on, router.sizes(choices, item, on, place))
+        val sizes = router.sizes(choices, item, on, place)
+        val refused = if (way == RouteWay.PAIR) router.startPair(place, item, on, sizes) else router.startTrack(place, item, on, sizes)
         refusal = refused?.words()
         if (refused != null) return
         start = Start(place, item)
         goals = goalsFrom(place)
         hasFixed = false
         pointer = place
+        follow()
+    }
+
+    /** Starts a track at each pad, via and track that was chosen when the tool was taken. */
+    private fun beginSeveral(at: Point, layer: Layer) {
+        val starts = router.bundleStarts(chosen, layer, choices)
+        val refused = if (starts.size < 2) null else router.startSeveral(starts, layer)
+        refusal = if (starts.size < 2) "Choose the pads or tracks to start from first" else refused?.words()
+        if (!router.isRouting) return
+        start = Start(at, null)
+        hasFixed = false
+        pointer = at
         follow()
     }
 
@@ -202,7 +238,7 @@ internal class RouteTool(rules: RuleBook) {
         }
         val end = changes.heads.lastOrNull()?.path?.corners()?.lastOrNull() ?: pointer
         val left = goals.minOfOrNull(end::squaredDistanceTo)?.let { sqrt(it.toDouble()) }
-        return RouteSketch(router.nets.firstOrNull() ?: 0, router.layer, pieces, changes.removed, left)
+        return RouteSketch(router.nets.firstOrNull() ?: 0, router.layer, pieces, changes.removed, left, router.nets.size)
     }
 
     private companion object {

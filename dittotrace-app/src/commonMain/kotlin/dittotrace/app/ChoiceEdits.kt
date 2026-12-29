@@ -55,6 +55,9 @@ internal class ChoiceEdits(private val document: DesignDocument, private val cho
 
     fun delete() = choice.edit(DeleteItems(choice.items))
 
+    /** Turns the teardrops of the chosen pads and vias on or off, or all where nothing is chosen. */
+    fun switchTeardrops() = board?.let { choice.keep("Teardrops", NewThings.withTeardrops(it, choice.items)) }
+
     fun turn() = middle?.let { choice.edit(TurnItems(choice.items, turningPoint(it), Angle.QUARTER)) }
 
     fun flip() = middle?.let { choice.edit(FlipItems(choice.items, turningPoint(it))) }

@@ -32,6 +32,8 @@ import com.isycat.compose.ditto.Side
 import com.isycat.compose.ditto.StatusLine
 import com.isycat.compose.ditto.ViewEye
 import com.isycat.ditto3d.renderer.OverlayVertices
+import dittotrace.board.Barcode
+import dittotrace.board.Board
 import dittotrace.board.Footprint
 import dittotrace.board.Track
 import dittotrace.board.Via
@@ -89,14 +91,18 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
                 emptyList()
             } else {
                 listOf(
-                    PanelSpec(ROUTE, open.view.board.nets.name(sketch.net).removePrefix("/"), onRename = null) {
+                    PanelSpec(ROUTE, headingOf(sketch, open.view.board), onRename = null) {
                         RoutePanel(route, sketch, document.tools::change)
                     },
                 )
             }
             val part = document.tools.edits.part.takeIf { route == null }
             val place = listOfNotNull(part).map { PanelSpec(PLACE, it.reference, onRename = null) { PlacePanel(it, document.tools) } }
-            PanelArea(document.boardPanels, panels + routing + place)
+            val words = listOfNotNull(document.chosenWords().takeIf { route == null })
+                .map {
+                    PanelSpec(WORDS, if (it is Barcode) "Barcode" else "Text", onRename = null) { WordsPanel(it, document.tools.choice) }
+                }
+            PanelArea(document.boardPanels, panels + routing + place + words)
             ActionBar(document.tools.bar(), document.tools.place, Modifier.fillMaxSize())
         }
     }
@@ -144,9 +150,15 @@ private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?) {
 /** Why the last edit or track was refused, or null while there is nothing to say. */
 private fun refused(document: DesignDocument): String? = document.tools.run { route?.refusal ?: choice.refusal }
 
+/** Over the panel of what is routed: the net, or how many tracks there are. */
+private fun headingOf(sketch: RouteSketch, board: Board) =
+    if (sketch.count > 2) "${sketch.count} tracks" else board.nets.name(sketch.net).removePrefix("/")
+
 /** Which net is being routed, or null while none is. */
 private fun routing(document: DesignDocument): String? {
-    val net = document.tools.route?.sketch?.net ?: return null
+    val sketch = document.tools.route?.sketch ?: return null
+    if (sketch.count > 2) return "Routing ${sketch.count} nets together"
+    val net = sketch.net
     return document.openBoard?.view?.board?.nets?.name(net)?.let { "Routing ${it.removePrefix("/")}" }
 }
 
