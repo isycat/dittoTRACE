@@ -73,7 +73,7 @@ class PartsOnBoardTest {
         val part = part(10, line("B.Fab"))
         val open = BoardPainting(viewOf(part)).triangles(Showing()).colours()
         val closed = BoardPainting(viewOf(part, edge)).triangles(Showing()).colours()
-        assertEquals(setOf(0x2B2A32, LayerColours()[Layer.EDGE_CUTS]), closed - open)
+        assertEquals(setOf(0x17171E, LayerColours()[Layer.EDGE_CUTS]), closed - open)
     }
 
     private companion object {
