@@ -261,7 +261,7 @@ internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sigh
         switch("Variants", document.variants.isShown) { document.variants.isAsked = it },
         switch("Second view", document.small.isOpen) { document.small.isOpen = it },
         MenuLine,
-        MenuItem("Grid ${shortMillimetres(snaps.pitch)}", submenu = {
+        MenuItem("Grid", detail = shortMillimetres(snaps.pitch), submenu = {
             Snaps.GRIDS.map { MenuItem(shortMillimetres(it), checked = it == snaps.pitch) { snaps = snaps.copy(pitch = it) } }
         }),
         MenuItem("Snap to", submenu = {

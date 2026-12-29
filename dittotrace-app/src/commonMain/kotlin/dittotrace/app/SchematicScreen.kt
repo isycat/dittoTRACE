@@ -174,11 +174,13 @@ private fun chosenPanel(open: OpenSchematic, part: ChosenPart?, document: Design
     val several = remember(open, chosen) { tools.choice.partsOf(open) }
     return when {
         tools.pen?.kind == SheetKind.POWER -> PanelSpec(POWER, SheetKind.POWER.title, onRename = null) { PowerPanel(tools) }
-        part != null -> PanelSpec(PART, part.reference, { tools.rows.name(part.key, it) }, actions = { DatasheetButton(part) }) {
+        part != null -> PanelSpec(PART, part.reference, {
+            tools.rows.name(part.key, it)
+        }, icon = SheetIcons.Part, actions = { DatasheetButton(part) }) {
             // Fields of their own for each choice: parts with the same text would share what undo brings back.
             keyed(part.key) { PartPanel(part, document) }
         }
-        several.size > 1 -> PanelSpec(SEVERAL, many(several.size, "part"), onRename = null) {
+        several.size > 1 -> PanelSpec(SEVERAL, many(several.size, "part"), onRename = null, icon = SheetIcons.Part) {
             keyed(chosen) { SeveralOnSheet(several, document) }
         }
         tools.names.words != null -> PanelSpec(SHEET_WORDS, tools.names.heading, onRename = null) {

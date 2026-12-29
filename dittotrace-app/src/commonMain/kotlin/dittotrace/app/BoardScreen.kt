@@ -20,9 +20,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.ActionBar
 import com.isycat.compose.ditto.Ditto
+import com.isycat.compose.ditto.Edge
 import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.Fact
 import com.isycat.compose.ditto.IconButton
@@ -63,6 +65,9 @@ import dittotrace.geometry.Box as Extent
 /** 16 under the choice between the schematic and the board. */
 private val UNDER_THE_SIDES = 62.dp
 
+/** From the window's edge to a bare button beside the panels, more than they are wide. */
+private val BESIDE_PANELS = 24.dp
+
 /** The board of [document] over the whole window, with what floats over it. */
 @Composable
 internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
@@ -95,7 +100,9 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         document.tools.measure?.length?.let {
             DragNumber(millimetres(it), Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
         }
-        OverBoard(document, open?.view)
+        val panels = open?.let { panelsOf(document, it) }.orEmpty()
+        val isBeside = open != null && (document.tools.job != null || document.boardPanels.docked(Edge.Right, panels.map { it.key }))
+        OverBoard(document, open?.view, if (isBeside) document.boardPanels.width(Edge.Right) + BESIDE_PANELS else 8.dp)
         TouchQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
         WorkTold(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
         FootprintAsked(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
@@ -105,7 +112,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
             val job = document.tools.job
             PanelArea(
                 document.boardPanels,
-                panelsOf(document, open),
+                panels,
                 margins = marginsBeside(document),
                 oneOff = job?.let { { it.Panel() } },
             )
@@ -123,7 +130,9 @@ private fun routePanels(document: DesignDocument, open: OpenBoard): List<PanelSp
     val route = document.tools.route ?: return emptyList()
     val sketch = route.sketch ?: return emptyList()
     return listOf(
-        PanelSpec(ROUTE, headingOf(sketch, open.view.board), onRename = null) { RoutePanel(route, sketch, document.tools) },
+        PanelSpec(ROUTE, headingOf(sketch, open.view.board), onRename = null, icon = TraceIcons.Route) {
+            RoutePanel(route, sketch, document.tools)
+        },
     )
 }
 
@@ -143,21 +152,22 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
     val part = document.tools.edits.part.takeIf { route == null && gap.isEmpty() && document.tools.job == null }
     val pad = document.tools.choice.chosenPad.takeIf { part != null }
     val one = listOfNotNull(pad).map {
-        PanelSpec(PAD, it.name, onRename = null) {
+        PanelSpec(PAD, it.name, onRename = null, icon = SymbolIcons.Pad) {
             val scope = rememberCoroutineScope()
             PadPanel(it, open, document.tools.choice) { scope.launch { document.openFootprint(it.part) } }
         }
     }
     val alone = part.takeIf { pad == null }
     val place = listOfNotNull(alone).map {
-        PanelSpec(PLACE, it.reference, onRename = null) {
+        PanelSpec(PLACE, it.reference, onRename = null, icon = PartIcons.Part) {
             // Fields of their own for each part: those at the same place would share what undo brings back.
             keyed(it.reference) { PlacePanel(it, document.tools) }
         }
     }
     val words = listOfNotNull(document.chosenWords().takeIf { route == null })
         .map {
-            PanelSpec(WORDS, if (it is Barcode) "Barcode" else "Text", onRename = null) { WordsPanel(it, document.tools.choice) }
+            val kind = if (it is Barcode) PutKind.BARCODE else PutKind.TEXT
+            PanelSpec(WORDS, kind.title, onRename = null, icon = kind.icon) { WordsPanel(it, document.tools.choice) }
         }
     val isFree = route == null && gap.isEmpty() && document.tools.job == null
     val clicks = listOfNotNull(document.tools.choice.picker.kinds.panel(document.tools.choice.items.size)).filter {
@@ -243,16 +253,16 @@ internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
     LaunchedEffect(document.openBoard, document.problems.asked) { document.openBoard?.let { document.problems.checkOn(it) } }
 }
 
-/** The bare buttons and the status text over the board. */
+/** The bare buttons and the status text over the board. The button at the top stands [end] from the right, clear of the panels there. */
 @Composable
-private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?) {
+private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?, end: Dp) {
     val sight = document.sight
     val isFromBack = sight.showing.isFromBack
     IconButton(
         TraceIcons.TurnOver,
         if (isFromBack) "See from the front" else sight.turnOver.title,
         sight::seeOtherSide,
-        Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 8.dp),
+        Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = end),
         size = IconSize.Tool,
         keys = sight.turnOver.defaults.map { it.text() },
         tint = if (isFromBack) VIEW.primary else ON_COPPER,
