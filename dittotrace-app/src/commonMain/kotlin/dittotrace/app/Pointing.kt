@@ -33,31 +33,19 @@ internal class Pointing(private val document: DesignDocument) {
     private val tools get() = document.tools
     private val choice get() = tools.choice
 
-    /** The thing that was hit, or the [piece] of a part. An area can be hit [inCopper], away from its edge. */
-    private class Hit(val piece: PlacedItem, val inCopper: Boolean) {
-        val handle: Int get() = piece.key.handle
-    }
+    /** The thing that was hit, or the piece of a part. */
+    private var last: PlacedItem? by mutableStateOf(null)
+    private val hit: PlacedItem? get() = last?.takeIf { isAsked }
 
-    private var last: Hit? by mutableStateOf(null)
-    private val hit: Hit? get() = last?.takeIf { isAsked }
-
-    /**
-     * What the pointer is over, or null while a tool is in the hand or it is over nothing. It is not an area whose copper is all that is
-     * there, which a press chooses but no key acts on.
-     */
-    val over: Int? get() = hit?.takeIf { !it.inCopper }?.handle
+    /** What the pointer is over, or null while a tool is in the hand or it is over nothing. */
+    val over: Int? get() = hit?.key?.handle
 
     /** All that a press here chooses, or nothing. */
-    val items: Set<Int> get() = hit?.handle?.let { choice.picker.pressed(it, choice.items) }.orEmpty()
+    val items: Set<Int> get() = over?.let { choice.picker.pressed(it, choice.items) }.orEmpty()
 
     /** Follows the pointer, which has come to [at], where things up to [reach] away count as hit. */
     fun move(at: Point, reach: Int) {
-        last = if (isAsked) {
-            choice.picker.pieces(at, reach).firstOrNull()?.let { Hit(it, inCopper = false) }
-                ?: choice.picker.areaAt(at)?.let { document.openBoard?.view?.get(ItemKey(it)) }?.let { Hit(it, inCopper = true) }
-        } else {
-            null
-        }
+        last = if (isAsked) choice.picker.pieces(at, reach).firstOrNull() else null
     }
 
     private val isAsked: Boolean
@@ -94,31 +82,21 @@ internal class Pointing(private val document: DesignDocument) {
             else -> null
         }
 
-    /** The pad that a press chooses, as its part is chosen already. */
-    private val pad: ChosenPad?
-        get() {
-            val handle = hit?.handle?.takeIf { choice.pad == null && choice.items.singleOrNull() == it } ?: return null
-            val part = document.openBoard?.view?.get(ItemKey(handle)) as? FootprintItem ?: return null
-            return choice.picker.padAt(choice.pointer, handle)?.let { ChosenPad(handle, part.item, it) }
-        }
-
     /** What stands beside it: a part with its value, and anything else with its net. */
     val label: String?
         get() {
             val items = items.ifEmpty { return null }
             val item = items.singleOrNull()?.let { document.openBoard?.view?.get(ItemKey(it)) }
-            val pad = pad
-            val about = if (pad != null) document.netName(pad.pad.net) else item?.let(document::about)
-            return listOfNotNull(pad?.name ?: nameOf(document, items), about?.takeIf { it.isNotEmpty() }).joinToString(", ")
+            val about = item?.let(document::about)
+            return listOfNotNull(nameOf(document, items), about?.takeIf { it.isNotEmpty() }).joinToString(", ")
         }
 
     /** The lines around it, and around the text or note of a part that was hit away from it. */
     val around: List<Around>
         get() {
             val view = document.openBoard?.view ?: return emptyList()
-            pad?.let { pad -> return listOfNotNull(view[ItemKey(pad.handle, ItemKey.Part.PAD, pad.index)]?.let(document::around)) }
             val all = items.mapNotNull { view[ItemKey(it)] }.map(document::around)
-            val piece = hit?.piece?.takeIf { it.parent != null } ?: return all
+            val piece = hit?.takeIf { it.parent != null } ?: return all
             val isBeside = all.mapNotNull { it.box }.none { piece.box in it }
             return if (isBeside) all + document.around(piece) else all
         }

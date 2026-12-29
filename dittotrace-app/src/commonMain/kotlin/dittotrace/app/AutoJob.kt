@@ -66,6 +66,9 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
     /** What is laid so far, while it runs. */
     val copper: NewCopper get() = progress?.copper.takeIf { isRunning } ?: NewCopper.NONE
 
+    /** What is still to be routed by now, or null where no run is under way that has told it. */
+    val left: StillToRoute? get() = progress?.left.takeIf { isRunning }
+
     val outcome: AutoOutcome?
         get() = result?.run {
             when {
