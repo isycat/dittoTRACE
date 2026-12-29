@@ -12,6 +12,7 @@ import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import dittotrace.autorouting.OpenJoint
 import dittotrace.board.Via
+import dittotrace.board.checks.Violation
 import dittotrace.model.Severity
 
 /** What is asked about what came of [job], or null before it is through. The last answer is the one that helps most. */
@@ -24,8 +25,11 @@ internal fun questionOf(job: AutoJob): Question? {
     val question = when (outcome) {
         AutoOutcome.DONE -> Question(job.tracedInWords(), job.madeInWords(), PartIcons.AutoTrace, listOf(undo, again, keep))
         AutoOutcome.FAULTS -> Question(
-            "Every net is connected, ${many(job.result?.faults.orEmpty().size, "problem")} left",
-            "The board does not pass its checks yet",
+            "${if (job.isOfChosen) job.tracedInWords() else "Every net is connected"}, ${many(job.problems.size, "problem")} left",
+            job.checked?.takeIf {
+                it.old.isNotEmpty()
+            }?.run { "${new.size} ${areOrIs(new)} new, ${old.size} ${wereOrWas(old)} there before" }
+                ?: "The board does not pass its checks yet",
             DittoIcons.Warning,
             listOf(undo, anyway, again),
         )
@@ -60,8 +64,23 @@ private fun AutoJob.madeInWords(): String {
     val new = result?.vias ?: 0
     val all = known.view.board.all<Via>().size
     val vias = if (isShort || all == new) many(new, "via") else "$new new ${if (new == 1) "via" else "vias"}, $all total"
-    return "$vias, ${tracksInWords(traced)}, no problems"
+    return "$vias, ${tracksInWords(traced)}${checked?.inWords().orEmpty()}"
 }
+
+/** What a run that connected everything says of problems, on a second line of those that were there before. */
+private fun Checked.inWords(): String {
+    val kind = if (new.any { it.severity == Severity.ERROR }) "problem" else "warning"
+    val now = when {
+        old.isEmpty() -> if (new.isEmpty()) "no problems" else many(new.size, kind)
+        new.isEmpty() -> "no new problems"
+        else -> many(new.size, "new $kind")
+    }
+    return ", $now" + if (old.isEmpty()) "" else "\n${many(old.size, "problem")} ${wereOrWas(old)} there before"
+}
+
+private fun areOrIs(problems: List<Violation>) = if (problems.size == 1) "is" else "are"
+
+private fun wereOrWas(problems: List<Violation>) = if (problems.size == 1) "was" else "were"
 
 /** What stands beside the question about [job]: what is left at the left, and at the right what can be set or looked at. */
 internal fun autoPanels(job: AutoJob): List<PanelSpec> {
@@ -69,8 +88,8 @@ internal fun autoPanels(job: AutoJob): List<PanelSpec> {
     val left = when (outcome) {
         AutoOutcome.DONE -> null
         AutoOutcome.FAULTS -> {
-            val faults = job.result?.faults.orEmpty()
-            PanelSpec(PROBLEMS, "Problems", onRename = null, actions = { CountBadge(faults.size) }) { Faults(job) }
+            val problems = job.problems
+            PanelSpec(PROBLEMS, "Problems", onRename = null, actions = { CountBadge(problems.size) }) { ProblemsLeft(job, problems) }
         }
         else -> PanelSpec(UNCONNECTED, "Not connected", onRename = null, actions = { CountBadge(job.missing.size) }) { Missing(job) }
     }
@@ -96,11 +115,13 @@ private fun BeforeAndAfter(job: AutoJob) = PropertyRows {
 }
 
 @Composable
-private fun Faults(job: AutoJob) {
+private fun ProblemsLeft(job: AutoJob, problems: List<Violation>) {
     val board = job.known.view.board
+    val old = job.checked?.old.orEmpty()
     ItemList(
-        job.result?.faults.orEmpty().mapIndexed { i, fault ->
-            ListItem(i, fault.check.words, about = fault.where(board), picture = { LevelIcon(fault.severity == Severity.ERROR) })
+        problems.mapIndexed { i, problem ->
+            val about = problem.where(board) + if (problem in old) ", there before" else ""
+            ListItem(i, problem.check.words, about = about, picture = { LevelIcon(problem.severity == Severity.ERROR) })
         },
         null,
         {},

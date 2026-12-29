@@ -82,8 +82,7 @@ internal class BoardProblems(private val document: DesignDocument) {
         } ?: return
         report = found
         known = withContext(Dispatchers.Default) {
-            found.violations.filter { !it.isExcluded && it.severity in SHOWN && !libraries.lacksLibraryOf(it, open.view.board) }
-                .sortedByDescending { it.severity == Severity.ERROR }
+            found.shown(libraries, open)
         }
         isNewsThatClean = asked > toldOf && known.isEmpty()
         toldOf = asked
@@ -132,9 +131,5 @@ internal class BoardProblems(private val document: DesignDocument) {
         } catch (_: Stopped) {
             null
         }
-    }
-
-    private companion object {
-        val SHOWN = setOf(Severity.ERROR, Severity.WARNING)
     }
 }
