@@ -70,12 +70,12 @@ internal fun OpenSchematic.placeShown(sights: SheetSights): SheetPlace? =
 @Composable
 internal fun SchematicScreen(document: DesignDocument, modifier: Modifier) {
     val opened = openSchematic(document)
-    Box(modifier.fillMaxSize().background(Ditto.colors.surface)) {
+    Box(modifier.fillMaxSize().background(VIEW.surface)) {
         val open = opened.value
         when {
             open != null -> Schematic(open, document)
-            opened.isDone -> EmptyState("This design has no schematic yet", Modifier.align(Alignment.Center))
-            else -> LoadingMark(Modifier.align(Alignment.Center))
+            opened.isDone -> ViewEmpty("This design has no schematic yet", Modifier.align(Alignment.Center))
+            else -> ViewLoading(Modifier.align(Alignment.Center))
         }
     }
 }
@@ -94,7 +94,7 @@ internal fun BoxScope.ShownSheet(open: OpenSchematic, place: SheetPlace, documen
     LaunchedEffect(document.project) { sheets.follow(document.project.loadSchematic()) }
     val shown = sheets.shown?.takeIf { it.view.path == place.path }
     if (shown == null) {
-        LoadingMark(Modifier.align(Alignment.Center))
+        ViewLoading(Modifier.align(Alignment.Center))
     } else {
         FlatSheet(shown, document, eyes, takesTools)
     }
@@ -120,18 +120,13 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val sight = document.sheets[place.path]
     val tools = document.sheetTools
     ShownSheet(open, place, document, sight, takesTools = true)
-    ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { sheetViewMenu(document) }
+    EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { sheetViewMenu(document) }
     val facts = sheetFacts(document, sight, "${place.name}, page ${place.number} of ${places.size}")
     val problems = document.sheetProblems
     LookForProblems(open, problems, document.project.head.accepted)
     val problem = problems.chosen?.takeIf { problems.isOn && it.sheet == place.path }
     sight.eye?.let { eye -> if (problem != null) ProblemMark(open, problem, eye) }
-    StatusLine(
-        listOf(withProblems(problems, facts.joinToString(" \u00b7 "))),
-        emptyList(),
-        Modifier.align(Alignment.BottomStart),
-        onView = true,
-    )
+    ViewStatus(withProblems(problems, facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
     JoinQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = BELOW_BAR))
     val scope = rememberCoroutineScope()
     val part = remember(open, sight.part) { sight.part?.let(open::part) }
@@ -191,8 +186,8 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
     val triangles = remember(sheet, sight.chosen, showing) {
         OverlayVertices(sheet.painting.triangles(sight.chosen, showing), version = nextVersion())
     }
-    val accent = Ditto.colors.primary
-    val fault = Ditto.colors.error
+    val accent = VIEW.primary
+    val fault = VIEW.error
     val tools = document.sheetTools
     FlatView(
         FlatPicture(sheet.painting, triangles),

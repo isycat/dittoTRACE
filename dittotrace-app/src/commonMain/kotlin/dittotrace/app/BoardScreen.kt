@@ -61,16 +61,13 @@ import dittotrace.geometry.Box as Extent
 /** 16 under the choice between the schematic and the board. */
 private val UNDER_THE_SIDES = 62.dp
 
-/** What stands on the board, as the flip button and the eye: the standard's grey drowns on bright copper. */
-internal val ON_COPPER = Color(0xFFD8D6EA)
-
 /** The board of [document] over the whole window, with what floats over it. */
 @Composable
 internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
     val board = document.board
-    Box(modifier.fillMaxSize().background(Ditto.colors.surface)) {
+    Box(modifier.fillMaxSize().background(VIEW.surface)) {
         if (board == null) {
-            EmptyState(
+            ViewEmpty(
                 "This design has no board yet",
                 Modifier.align(Alignment.Center),
                 action = "Start the board",
@@ -84,7 +81,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         if (open ==
             null
         ) {
-            LoadingMark(Modifier.align(Alignment.Center))
+            ViewLoading(Modifier.align(Alignment.Center))
         } else {
             FlatBoard(document.tools.job?.shown ?: open, document, Modifier.fillMaxSize(), document.sight) { document.tools }
         }
@@ -244,17 +241,15 @@ private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?) {
         Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 8.dp),
         size = IconSize.Tool,
         keys = sight.turnOver.defaults.map { it.text() },
-        tint = if (isFromBack) Ditto.colors.primary else ON_COPPER,
+        tint = if (isFromBack) VIEW.primary else ON_COPPER,
         tipSide = Side.Left,
         bare = true,
     )
-    ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { viewMenu(document) }
+    EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { viewMenu(document) }
     val layers = view?.board?.layers?.copperCount ?: return
-    StatusLine(
-        listOf(Fact(boardFacts(document, layers).joinToString(" · "), state = Tone.Failed.takeIf { document.problems.errors > 0 })),
-        emptyList(),
+    ViewStatus(
+        Fact(boardFacts(document, layers).joinToString(" · "), state = Tone.Failed.takeIf { document.problems.errors > 0 }),
         Modifier.align(Alignment.BottomStart),
-        onView = true,
     )
 }
 

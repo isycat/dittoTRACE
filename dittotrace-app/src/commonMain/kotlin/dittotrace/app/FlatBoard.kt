@@ -78,8 +78,8 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
                 .map { (net, points) -> open.linkColour(net, sight.hasGroupColours) to points }
         }
     val panels = with(LocalDensity.current) { document.boardPanels.besideLeft.roundToPx() }
-    val accent = Ditto.colors.primary
-    val amber = Ditto.colors.warning
+    val accent = VIEW.primary
+    val amber = VIEW.warning
     val writer = rememberTextMeasurer()
     val words = Ditto.type.body
     FlatView(

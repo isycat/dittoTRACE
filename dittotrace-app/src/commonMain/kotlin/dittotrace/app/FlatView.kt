@@ -142,7 +142,7 @@ internal fun FlatView(
             if (sight.eye == null) sight.eye = first(size.width - aside, size.height).dragged(aside / 2.0, 0.0)
         }
         val eye = sight.eye ?: return@Box
-        val ground = Ditto.colors.surface
+        val ground = VIEW.surface
         val drawn = remember(eye, size, picture.triangles, ground) {
             Picture(frameOf(eye, size, picture.painting, ground), Overlays(picture.triangles))
         }
@@ -263,7 +263,7 @@ private fun frameOf(eye: FlatEye, size: IntSize, painting: FlatPainting, ground:
 /** The view gets darker towards its top, so that what stands there can be read on any copper. It never takes a press. */
 @Composable
 internal fun Shade(modifier: Modifier) {
-    val ground = Ditto.colors.surface
+    val ground = VIEW.surface
     Box(
         modifier.fillMaxWidth().height(240.dp).drawBehind {
             val middle = Offset(size.width * 0.48f, 0f)
