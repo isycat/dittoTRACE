@@ -105,7 +105,9 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
                 margins = PaddingValues(16.dp, 16.dp, 16.dp, BELOW_PANELS),
                 oneOff = job?.let { { it.Panel() } },
             )
-            ActionBar(document.tools.bar(), document.tools.place, Modifier.fillMaxSize())
+            val tools = document.tools
+            val isAny = tools.isFree && tools.choice.items.isNotEmpty()
+            ActionBar(ActionButtons.beside(tools.bar(), isAny, tools.edits::delete), document.tools.place, Modifier.fillMaxSize())
         }
     }
 }

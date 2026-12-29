@@ -56,7 +56,17 @@ internal fun SolidScreen(document: DesignDocument, modifier: Modifier) {
                 },
             ),
         )
-        ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
+        val chosen = solid?.parts.orEmpty().map { it.handle }.filter { it in tools.choice.items }.toSet()
+        val buttons = PartButtons(
+            chosen.isNotEmpty(),
+            { document.hiddenParts.show(chosen, isShown = false) },
+            { document.hiddenParts.isolate(chosen, solid?.parts.orEmpty().map { it.handle }.toSet()) },
+        )
+        ActionBar(
+            ActionButtons.beside(tools.bar(), tools.isFree && tools.choice.items.isNotEmpty(), tools.edits::delete, buttons),
+            tools.place,
+            Modifier.fillMaxSize(),
+        )
         EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { viewMenu(document) }
         val facts = listOfNotNull(
             tools.choice.refusal,

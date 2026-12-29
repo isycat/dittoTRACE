@@ -125,7 +125,13 @@ class DesignDocument(
     internal val sheetPanels =
         places.panels("schematic", listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
 
-    override val title: String get() = project.head.name
+    override val title: String get() = if (file.name ==
+        ProjectHead.FILE
+    ) {
+        file.parent?.name ?: project.head.name
+    } else {
+        file.nameWithoutExtension
+    }
     override val dirty: Boolean get() = project !== saved
     override val undo: UndoStack = UndoStack()
     override val keyActions: List<KeyAction> = listOf(sight.turnOver) + tools.keyActions + sheetTools.keyActions
@@ -136,7 +142,10 @@ class DesignDocument(
     /** The parts that are worked on in tabs of their own. */
     internal var parts: List<PartDocument> by mutableStateOf(emptyList())
 
-    override fun commands(): List<MenuItem> = listOf(MenuItem("Rules", icon = TraceIcons.Rules) { showRules() })
+    override fun commands(): List<MenuItem> = listOfNotNull(
+        MenuItem("Save as project…") { newDirectory = NewDirectory(this) }.takeIf { file.name != ProjectHead.FILE },
+        MenuItem("Rules", icon = TraceIcons.Rules) { showRules() },
+    )
 
     /** Shows the rules in their tab, at [page] where one is given. */
     internal fun showRules(page: RulesPage? = null) {
@@ -150,8 +159,14 @@ class DesignDocument(
         parts.filter { !it.dirty }.forEach { context?.close(it) }
     }
 
-    /** Null for a design in a directory, which is written file by file and not as one. */
-    override fun snapshot(): DocumentSnapshot? = if (file.name == ProjectHead.FILE) null else OneFile(project)
+    override fun snapshot(): DocumentSnapshot = DesignSnapshot(project, saved.takeUnless { untitled }, file) { written, taken ->
+        file = written
+        untitled = false
+        saved = taken
+    }
+
+    /** Asks for the directory that this design becomes a project in. */
+    internal var newDirectory: NewDirectory? by mutableStateOf(null)
 
     @Composable
     override fun Content(modifier: Modifier) {
@@ -159,6 +174,7 @@ class DesignDocument(
             val isNarrow = maxWidth < NARROW
             inStep.KeptUp()
             KeepPlaces()
+            newDirectory?.let { SaveAsProject(it) }
             tools.job?.let { job -> LaunchedEffect(job) { job.work() } }
             when (side) {
                 Side.SCHEMATIC -> SchematicScreen(this@DesignDocument, Modifier)
@@ -216,17 +232,6 @@ class DesignDocument(
 
     private companion object {
         const val FIRST_BOARD = "Board"
-    }
-
-    /** A design as one file. */
-    private inner class OneFile(private val taken: Project) : DocumentSnapshot {
-        override suspend fun write(files: FileStore, file: FilePath) = files.write(file, taken.toFile())
-
-        override fun savedAs(file: FilePath) {
-            this@DesignDocument.file = file
-            untitled = false
-            saved = taken
-        }
     }
 }
 

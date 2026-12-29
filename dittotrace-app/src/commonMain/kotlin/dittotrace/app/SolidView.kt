@@ -59,6 +59,11 @@ internal class HiddenParts {
     fun show(parts: Set<Int>, isShown: Boolean) {
         handles = if (isShown) handles - parts else handles + parts
     }
+
+    /** Hides [all] but [parts], or shows all again where nothing else is shown already. */
+    fun isolate(parts: Set<Int>, all: Set<Int>) {
+        handles = if (handles == all - parts) emptySet() else all - parts
+    }
 }
 
 /** The board of [open] in space, or null while that is worked out. The last one stays until the next is there. */

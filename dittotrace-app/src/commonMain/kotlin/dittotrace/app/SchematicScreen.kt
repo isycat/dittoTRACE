@@ -165,7 +165,11 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
             else -> null
         },
     )
-    ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
+    ActionBar(
+        ActionButtons.beside(tools.bar(), tools.pen == null && tools.choice.items.isNotEmpty(), tools.edits::delete),
+        tools.place,
+        Modifier.fillMaxSize(),
+    )
 }
 
 /** What is chosen: a part by its name, which the board shows too, and else how many things there are. */
