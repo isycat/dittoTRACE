@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.unit.Dp
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Setting
 import com.isycat.compose.ditto.SettingsSection
@@ -48,6 +49,9 @@ object TraceProgram {
 
     /** What the search finds beside commands in the design in front. */
     fun searchables(state: HostDocuments): List<SearchResult> = designFinds(state)
+
+    /** Where notices hang in the window. */
+    fun noticeTop(state: HostDocuments): Dp = dittotrace.app.noticeTop(state)
 
     /** The page without a design. When it is first seen, it asks how new designs are saved, after how many buttons there should be. */
     @Composable

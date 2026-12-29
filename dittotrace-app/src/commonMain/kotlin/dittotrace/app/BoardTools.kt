@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.Tool
+import dittotrace.board.BoardShape
+import dittotrace.board.Dimension
 import dittotrace.board.rules.RuleBook
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
@@ -58,6 +60,9 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     var put: PutTool? by mutableStateOf(null)
         private set
 
+    /** Draws shapes, areas and dimensions, and pulls what is drawn. */
+    val sketcher = Sketcher(BoardGround(document))
+
     /** Whether a panel tells why the two things that are pressed have to be so far apart. */
     var asksGap: Boolean by mutableStateOf(false)
 
@@ -69,11 +74,11 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     val place = document.places.bar("board")
 
     /** How near the pointer has to come to something, in the units of the board. */
-    private val reach: Int get() = reachWith(document.sight)
+    private val reach: Int get() = document.sight.reach
 
-    fun reachWith(eyes: FlatSight): Int = (REACH * (eyes.eye?.run { scale * units } ?: 0.0)).toInt()
-
-    val keyActions: List<KeyAction> = listOf(
+    val keyActions: List<KeyAction> = sketchKeys(TOOLS, { document.side.showsBoard && isSketching }) { kind ->
+        SKETCHED.find { it.sketch == kind }?.let(::take)
+    } + listOf(
         action("route", "Route a track", "Starts a track with the next press", KeyCodes.X) { routeFromPointer() },
         action("pair", "Pair of tracks", "Routes the two nets of a pair side by side", KeyCodes.X, shift = true) {
             takeRoute(RouteWay.PAIR)
@@ -92,7 +97,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         action("area", "Copper area", "Fills what you draw around with copper", KeyCodes.Z) { take(PutKind.COPPER) },
         action("measure", "Measure", "Tells how far two places are apart", KeyCodes.M) { takeMeasure() },
         action("finish", "Finish this track", "Keeps the track up to its last corner", KeyCodes.F, {
-            route != null || put != null
+            canFinish
         }, KeyCodes.ENTER) { finish() },
         action("auto", "Auto trace", "Traces the chosen nets by itself", KeyCodes.T) {
             pointing.aim()
@@ -104,7 +109,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         },
         action("drop", "Stop", "Drops the track under way, then puts the tool away", KeyCodes.ESCAPE, {
             route != null || measure != null || put != null || choice.items.isNotEmpty() || choice.frame != null ||
-                document.problems.chosen != null || asksGap
+                document.problems.chosen != null || asksGap || sketcher.measure.asked != null
         }) { stop() },
         action("delete", "Delete", "Takes what is chosen off the board", KeyCodes.DELETE, {
             isFree && pointing.hasAim
@@ -148,8 +153,8 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
                 },
             ) { takeRoute(way) },
             jobs.autoTool,
-            held("Add a via", listOf(PutKind.VIA, PutKind.LASER_VIA, PutKind.VIA_STACK, PutKind.STITCHES)),
-            held("Fill an area with copper", listOf(PutKind.COPPER, PutKind.KEEP_OUT), teardrops),
+            held("Add a via", VIAS),
+            held("Fill an area with copper", AREAS, teardrops),
             Tool(SheetKind.PART.title, SheetIcons.Part) { addPart() },
             jobs.lengthTool,
             held("Measure", listOf(PutKind.DIMENSION), distance),
@@ -163,18 +168,18 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     /** The outline of a board is a rectangle more often than not. */
     private val drawings
-        get() = listOf(PutKind.DRAWING, PutKind.RECTANGLE, PutKind.CIRCLE).sortedBy {
-            it == PutKind.DRAWING &&
-                document.sight.layer == Layer.EDGE_CUTS
-        }
+        get() = PutKind.DRAWN.sortedBy { it == PutKind.DRAWING && document.sight.layer == Layer.EDGE_CUTS }
     private val teardrops get() = Tool("Teardrops", ToolIcons.Teardrops) { edits.switchTeardrops() }
 
-    private fun tool(kind: PutKind) = Tool(kind.title, kind.icon, keys = keysOf(kind), on = put?.kind == kind) { take(kind) }
+    private fun tool(kind: PutKind) = Tool(kind.title, kind.icon, keys = keysOf(kind), on = put?.kind == kind) {
+        // Its own button puts a tool that draws away again.
+        if (put?.kind == kind && kind in PutKind.DRAWN) putAway() else take(kind)
+    }
 
     private fun keysOf(kind: PutKind) = when (kind) {
         PutKind.VIA -> listOf(keysOf("via"))
         PutKind.COPPER -> listOf(keysOf("area"))
-        else -> emptyList()
+        else -> if (kind in SKETCHED) sketchKeyOf(kind.sketch, isSketching) else emptyList()
     }
 
     /** The tool [name], held for others of its kind. It is the one of [kinds] that was in the hand last, or else its first one. */
@@ -190,18 +195,28 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         return Tool(name, shown.icon, keys = shown.keys, on = family.any { it.on }, family = family, onPick = shown.onPick)
     }
 
+    /** Whether something is drawn, or measured to be kept. */
+    private val isSketching: Boolean get() = put?.kind in SKETCHED
+
     /** Whether no tool but Select is in the hand. */
     val isFree: Boolean get() = route == null && measure == null && put == null && job == null
 
     /** Takes the tool that puts something new of [kind] on the board. */
     fun take(kind: PutKind) {
-        putAway()
-        lastPut = lastPut.filterTo(HashSet()) { it.shape != kind.shape && !(it in DRAWN && kind in DRAWN) } + kind
+        if (kind.sketch == null || sketcher.goesInto != kind.sketch) putAway()
+        val family = FAMILIES.find { kind in it }.orEmpty()
+        lastPut = lastPut - family.toSet() + kind
         put = PutTool(kind)
+        sketcher.take(kind.sketch)
     }
 
     /** The text or barcode that was just put on the board and has yet to be typed. */
     var newText: Uuid? by mutableStateOf(null)
+
+    /** Puts something of the kind that is in the hand between the [corners] around it. */
+    fun putArea(corners: List<Point>) {
+        put?.let { putNew(it, corners) }
+    }
 
     private fun putNew(tool: PutTool, points: List<Point>) {
         val open = document.openBoard ?: return
@@ -217,8 +232,9 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         val measuring = measure
         val putting = put
         when {
+            sketcher.drop() -> Unit
             measuring != null -> if (!measuring.drop()) measure = null
-            putting != null -> if (!putting.drop()) put = null
+            putting != null -> putAway()
             tool != null -> if (!tool.drop()) route = null
             choice.putBack() -> Unit
             asksGap && choice.items.isEmpty() -> asksGap = false
@@ -252,7 +268,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             tool.finish()?.let(::keep)
             letGoOfNets(tool)
         }
-        put?.let { tool -> tool.finish()?.let { putNew(tool, it) } }
+        sketcher.finish()
     }
 
     /** The next tracks that are routed together are for other nets. */
@@ -281,7 +297,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         else -> copying.onNothing(::keysOf)
     }
 
-    private val canFinish: Boolean get() = route?.hasFixed == true || put?.canFinish == true
+    private val canFinish: Boolean get() = route?.hasFixed == true || sketcher.canFinish
 
     fun takeMeasure() {
         putAway()
@@ -292,22 +308,24 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         jobs.drop()
         measure = null
         put = null
+        sketcher.take(null)
         route?.drop()
         route = null
     }
 
     override fun press(at: Point, how: Pressing) {
-        if (job != null) return
-        if (choice.isInHand) return choice.letGo()
-        measure?.let { return it.press(near(at)) }
-        put?.let { tool ->
-            tool.press(near(at, document.sight.snaps.evenGrid), reach)?.let { putNew(tool, it) }
-            return
+        val (tool, measuring, putting) = Triple(route, measure, put)
+        when {
+            job != null -> Unit
+            choice.isInHand -> choice.letGo()
+            measuring != null -> measuring.press(near(at))
+            sketcher.kind != null -> sketcher.press(at)
+            putting != null -> putNew(putting, listOf(near(at, document.sight.snaps.evenGrid)))
+            tool != null -> route(tool, at)
+            how.isDouble && choosesJoined(at) -> Unit
+            // A third thing begins a new pair.
+            !asksLength(at) -> choice.press(at, reach, how.adds || (asksGap && choice.items.size == 1), how.next)
         }
-        // A third thing begins a new pair.
-        val adds = how.adds || (asksGap && choice.items.size == 1)
-        val tool = route ?: return choice.press(at, reach, adds, how.next)
-        route(tool, at)
     }
 
     /** Takes the net under a press at [at] for several tracks, or else goes on with the track. */
@@ -328,6 +346,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     override fun hover(at: Point) {
         measure?.move(near(at))
         put?.move(near(at, document.sight.snaps.evenGrid))
+        sketcher.pointer = at
         route?.move(at, reach)
         choice.pointer = at
         if (choice.isInHand) choice.carry(at)
@@ -346,8 +365,36 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     override fun lift(at: Point): Boolean {
         pointing.leave()
-        if (isFree && !choice.isInHand) choice.lift(at, reach)
-        return isFree || jobs.lift(at)
+        if (isFree && !choice.isInHand && !lifts(at)) choice.lift(at, reach)
+        return isFree || sketcher.bends(at) || jobs.lift(at)
+    }
+
+    /** Begins to pull something drawn at [at] by its end, corner or side, or to move it where it is tied to other things. */
+    private fun lifts(at: Point): Boolean {
+        val board = document.openBoard?.view?.board ?: return false
+        if (document.board?.isLocked == true) return false
+        val under = choice.picker.at(at, reach)
+        val whole = if (under.any { it in choice.items }) choice.items else under.firstOrNull()?.let(choice.picker::together).orEmpty()
+        val shapes = (choice.items + under.take(1)).mapNotNull { board.items.find(it) as? BoardShape }
+        if (!sketcher.puller.lift(at, shapes, whole.mapTo(HashSet()) { board.items[it].id })) return false
+        val pulled = sketcher.puller.pull
+        if (pulled is HandlePull) choice.choose(setOf(board.handles.getValue(pulled.id))) else choice.choose(whole)
+        return true
+    }
+
+    /** Chooses all lines that are joined to the one at [at]. Whether there are any. */
+    private fun choosesJoined(at: Point): Boolean {
+        val board = document.openBoard?.view?.board ?: return false
+        val shape = choice.picker.at(at, reach).firstOrNull()?.let(board.items::find) as? BoardShape ?: return false
+        val all = shape.joined(board.all<BoardShape>())
+        if (all.size > 1) choice.choose(all.mapTo(HashSet()) { board.handles.getValue(it) })
+        return all.size > 1
+    }
+
+    /** Asks for the length of the dimension at [at], where that is the one that is chosen already. */
+    private fun asksLength(at: Point): Boolean {
+        val one = choice.items.singleOrNull()?.takeIf { it == choice.picker.at(at, reach).firstOrNull() } ?: return false
+        return (document.openBoard?.view?.board?.items?.find(one) as? Dimension)?.let { sketcher.measure.ask(it.id) } == true
     }
 
     private fun near(at: Point, grid: EvenGrid? = null): Point {
@@ -356,11 +403,19 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     }
 
     override fun carry(to: Point) {
-        if (!jobs.carry(to)) choice.carry(to)
+        if (sketcher.isDragging) {
+            sketcher.carry(to)
+        } else if (!jobs.carry(to)) {
+            choice.carry(to)
+        }
     }
 
     override fun letGo(how: Pressing) {
-        if (!jobs.letGo()) choice.letGo(how.adds)
+        if (sketcher.isDragging) {
+            sketcher.letGo()
+        } else if (!jobs.letGo()) {
+            choice.letGo(how.adds)
+        }
     }
 
     private fun keep(rules: RuleBook) {
@@ -401,10 +456,13 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     )
 
     private companion object {
-        val DRAWN = setOf(PutKind.DRAWING, PutKind.RECTANGLE, PutKind.CIRCLE)
-        const val TOOLS = "dittotrace.board.tools"
+        /** What is drawn as in a sketch, and has its keys. */
+        val SKETCHED = PutKind.DRAWN + PutKind.DIMENSION
+        val VIAS = listOf(PutKind.VIA, PutKind.LASER_VIA, PutKind.VIA_STACK, PutKind.STITCHES)
+        val AREAS = listOf(PutKind.COPPER, PutKind.KEEP_OUT)
 
-        /** How many pixels off a thing the pointer still finds it. */
-        const val REACH = 6
+        /** The kinds that one tool of the bar is held for each, which shows the last one of them. */
+        val FAMILIES = listOf(VIAS, AREAS, PutKind.DRAWN)
+        const val TOOLS = "dittotrace.board.tools"
     }
 }

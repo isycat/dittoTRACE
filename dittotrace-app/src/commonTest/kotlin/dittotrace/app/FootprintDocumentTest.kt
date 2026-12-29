@@ -61,7 +61,8 @@ class FootprintDocumentTest {
             listOf(Point(3_000_000, 0), Point(4_000_000, 0), Point(4_000_000, 1_000_000), Point(4_000_000, 1_000_000)),
         )
         assertEquals(2, part.footprint.drawings.size)
-        tools.keyActions.first { it.id.endsWith("drop") }.run()
+        // Once for the lines that go on, and once for the tool.
+        repeat(2) { tools.keyActions.first { it.id.endsWith("drop") }.run() }
         tools.sight.eye = FlatEye(0.0, 0.0, FlatEye.TRUE_SIZE / 1000, units = FlatEye.BOARD_UNITS)
         tools.press(Point(100_000, 100_000), plain)
         assertEquals(part.footprint.pads.map { it.id }.toSet(), tools.chosen)
@@ -143,16 +144,17 @@ class FootprintDocumentTest {
         val (left, right) = Point(-1_000_000, 0) to Point(1_000_000, 0)
         part.pressed(FootprintPen.BOX, listOf(Point(-2_000_000, -1_000_000), Point(2_000_000, 1_000_000)))
         part.pressed(FootprintPen.CIRCLE, listOf(Point.ZERO, right))
-        for (top in listOf(1_000_000, -1_000_000)) part.pressed(FootprintPen.ARC, listOf(left, right, Point(0, top)))
-        part.pressed(FootprintPen.ARC, listOf(left, right, Point.ZERO))
+        for (top in listOf(1_000_000, -1_000_000)) part.pressed(FootprintPen.ARC_THROUGH, listOf(left, right, Point(0, top)))
+        part.pressed(FootprintPen.ARC_THROUGH, listOf(left, right, Point.ZERO))
         val figures = part.footprint.drawings.map { assertIs<BoardShape>(it).graphic.figure }
         assertEquals(4, figures.size)
         assertEquals(1_000_000, assertIs<Figure.Circle>(figures[1]).radius)
         assertEquals(listOf(1_000_000, -1_000_000), figures.drop(2).map { assertIs<Figure.Arc>(it).mid.y })
-        part.pressed(FootprintPen.ARC, listOf(left, right))
+        part.pressed(FootprintPen.ARC_THROUGH, listOf(left, right))
         part.footprintTools.hover(Point(0, 1_000_000))
-        assertTrue(part.footprintTools.drawnWay.any { it.y > 990_000 })
-        assertTrue(part.footprintTools.drawnWay.none { it.y < -10_000 })
+        val way = part.footprintTools.sketcher.figures.single().path()
+        assertTrue(way.any { it.y > 990_000 })
+        assertTrue(way.none { it.y < -10_000 })
     }
 
     @Test

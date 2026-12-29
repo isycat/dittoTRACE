@@ -3,21 +3,14 @@ package dittotrace.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.ActionBar
-import com.isycat.compose.ditto.Ditto
-import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.Fact
-import com.isycat.compose.ditto.LoadingMark
 import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
-import com.isycat.compose.ditto.StatusLine
-import com.isycat.compose.ditto.ViewEye
 import dittotrace.painting.SolidPainting
 import kotlin.math.roundToLong
 
@@ -47,11 +40,6 @@ internal fun SolidScreen(document: DesignDocument, modifier: Modifier) {
                 },
             margins = marginsBeside(document),
         )
-        SolidCube(
-            document.solidSight,
-            document.solidKeys,
-            Modifier.padding(end = document.small.size.width.let { if (it > 0.dp) it + VIEW_EDGE else it }),
-        )
         val chosen = solid?.parts.orEmpty().map { it.handle }.filter { it in tools.choice.items }.toSet()
         val buttons = PartButtons(
             chosen.isNotEmpty(),
@@ -63,7 +51,6 @@ internal fun SolidScreen(document: DesignDocument, modifier: Modifier) {
             tools.place,
             Modifier.fillMaxSize(),
         )
-        EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { solidViewMenu(document, document.solidSight) }
         val facts = listOfNotNull(
             tools.choice.refusal,
             tools.choice.items.takeIf { it.isNotEmpty() }?.let { "${nameOf(document, it)} chosen" },

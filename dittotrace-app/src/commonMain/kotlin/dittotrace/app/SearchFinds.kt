@@ -2,6 +2,7 @@ package dittotrace.app
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.isycat.compose.ditto.DittoIcons
+import com.isycat.compose.ditto.FloatingMenu
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.MenuItem
 import com.isycat.editormodule.host.HostDocuments
@@ -24,7 +25,7 @@ internal fun entriesFound(design: DesignDocument): List<SearchResult> {
     val onSheet = design.side == DesignDocument.Side.SCHEMATIC
     if (!onSheet && design.openBoard == null) return emptyList()
     val menus = if (onSheet) design.sheetTools.menus.overView() else design.tools.menus.overView()
-    val view = ViewMenu("View", DittoIcons.Visibility) { if (onSheet) sheetViewMenu(design) else viewMenu(design) }
+    val view = FloatingMenu("View", DittoIcons.Visibility) { if (onSheet) sheetViewMenu(design) else viewMenu(design) }
     val bar = (if (onSheet) design.sheetTools.bar() else design.tools.bar()).flatten().flatMap { it.family.ifEmpty { listOf(it) } }
     val tools = bar.filter { it.enabled && it.keys.isEmpty() && it.name != SELECT }.map { tool ->
         SearchResult(tool.name, "", SearchKind.COMMAND, tool.icon, what = "Tool", leads = false) { tool.onPick() }

@@ -11,7 +11,7 @@ detekt = "1.23.8"
 # The window, documents, tabs, saving and Preferences, as every ditto app has them, and the parts of the design standard.
 editorHost = "0.53.0"
 # The parts of the design standard, newer than the ones that the host brings.
-dittoParts = "1.0.44"
+dittoParts = "1.0.46"
 renderer = "0.1.0-SNAPSHOT"
 skiko = "0.156.1"
 jsJoda = "3.2.0"

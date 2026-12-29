@@ -1,9 +1,7 @@
 package dittotrace.app
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,9 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import com.isycat.compose.ditto.Upright
-import com.isycat.compose.ditto.ViewCube
 import com.isycat.ditto3d.renderer.Background
 import com.isycat.ditto3d.renderer.Frame
 import dittotrace.painting.SolidPainting
@@ -105,18 +100,4 @@ internal fun SolidView(open: OpenBoard, document: DesignDocument, sight: SolidSi
         }
         hand.held?.let { HeldList(it, hand::close) }
     }
-}
-
-/** The cube that shows and turns the way [sight] looks. */
-@Composable
-internal fun BoxScope.SolidCube(sight: SolidSight, keys: SolidKeys, modifier: Modifier) {
-    if (sight.eye == null) return
-    ViewCube(
-        turn = { checkNotNull(sight.eye).turn },
-        onTurn = { sight.eye = sight.eye?.copy(turn = it) },
-        onDrag = { sight.eye = sight.eye?.turned(it) },
-        modifier = modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 48.dp),
-        menu = { keys.menu(sight) },
-        upright = Upright.YUp,
-    )
 }

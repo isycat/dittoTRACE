@@ -1,16 +1,13 @@
 package dittotrace.app
 
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.TextMeasurer
@@ -26,8 +23,6 @@ import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
 import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
-import com.isycat.compose.ditto.StatusLine
-import com.isycat.compose.ditto.ViewEye
 import dittotrace.board.BoardShape
 import dittotrace.board.BoardText
 import dittotrace.board.Footprint
@@ -45,7 +40,8 @@ internal fun BoxScope.FootprintScreen(document: PartDocument) {
     val tools = document.footprintTools
     // Until the libraries are read it is not known what there is to see.
     if (document.design.shelf.libraries != null) FlatFootprint(tools)
-    EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { tools.menus.view() }
+    SketchSizes(tools.sketcher, tools.sight.eye)
+    EyeBeside(document.footprintPanels) { tools.menus.view() }
     val measured = tools.measure.length?.let { millimetres(it.roundToInt(), FlatEye.BOARD_UNITS) }
     val grid = "grid ${millimetres(tools.step, FlatEye.BOARD_UNITS)}"
     val facts = listOfNotNull(measured ?: tools.chosenInWords(), grid, tools.sight.eye?.let { "${it.percent}%" })
@@ -101,7 +97,10 @@ private fun FlatFootprint(tools: FootprintTools) {
         over = { eye ->
             drawOrigin(eye)
             for (span in spans) drawSpan(span, eye, writer, words)
-            drawPoints(tools.drawnWay.map { at(it, eye) }, PointMode.Polygon, accent, 2.dp.toPx(), StrokeCap.Round)
+            (tools.one as? BoardShape)?.takeIf {
+                tools.pen == null && tools.sketcher.puller.pull == null
+            }?.let { drawHandles(it, eye, accent) }
+            drawSketch(tools.sketcher, eye, accent)
             tools.frame.ends?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
             tools.measure.line?.let { (from, to) -> drawLine(ON_COPPER, at(from, eye), at(to, eye), 2.dp.toPx(), StrokeCap.Round) }
         },
