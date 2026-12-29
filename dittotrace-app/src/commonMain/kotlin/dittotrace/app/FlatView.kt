@@ -56,7 +56,6 @@ import com.isycat.ditto3d.renderer.Overlays
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
 import dittotrace.painting.FlatPainting
-import kotlin.math.pow
 
 /** Where something flat is looked at from, which is no part of the design and not undone. */
 internal open class FlatSight {
@@ -220,7 +219,7 @@ private fun FlatSight.follow(event: PointerEvent, size: IntSize) {
     val drags = buttons.isTertiaryPressed || (buttons.isSecondaryPressed && !buttons.isPrimaryPressed)
     if (event.type == PointerEventType.Scroll) {
         val at = change.position - Offset(size.width / 2f, size.height / 2f)
-        this.eye = eye.zoomed(CLOSER_PER_STEP.pow(-change.scrollDelta.y.toDouble()), at.x.toDouble(), at.y.toDouble())
+        this.eye = eye.zoomed(change.closer, at.x.toDouble(), at.y.toDouble())
         change.consume()
     } else if (event.type == PointerEventType.Move && drags) {
         val way = change.positionChange()
@@ -228,8 +227,6 @@ private fun FlatSight.follow(event: PointerEvent, size: IntSize) {
         change.consume()
     }
 }
-
-private const val CLOSER_PER_STEP = 1.2
 
 /** The column of panels at the left, which the first look keeps clear. */
 private val PANELS = 304.dp

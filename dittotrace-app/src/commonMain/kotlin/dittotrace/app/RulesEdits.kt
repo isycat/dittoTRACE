@@ -24,7 +24,7 @@ import toolkit.ui.Notice
 import kotlin.math.roundToInt
 
 /** What the pages of rules show of the design's board, and what they change of it, each as one step that can be undone. */
-internal class RulesEdits(private val design: DesignDocument) {
+internal class RulesEdits(val design: DesignDocument) {
     /** What the board in the view goes by, or what all boards share where there is none. */
     val settings: Json.Object = design.board?.let(design.project::boardSettings) ?: design.project.head.settings
 
