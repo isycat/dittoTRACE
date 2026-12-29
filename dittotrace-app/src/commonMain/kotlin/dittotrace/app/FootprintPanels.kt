@@ -23,6 +23,8 @@ import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
+import dittotrace.board.constraints.asBoard
+import dittotrace.board.constraints.madeOf
 import dittotrace.board.BoardShape
 import dittotrace.board.BoardText
 import dittotrace.board.FileModel
@@ -166,6 +168,9 @@ internal fun FootprintShapeRows(shape: BoardShape, tools: FootprintTools) = Prop
                 if (it is BoardShape) it.copy(graphic = it.graphic.copy(stroke = it.graphic.stroke.copy(width = width))) else it
             }
         }
+    }
+    TiesRows(shape, tools.document.footprint.asBoard()) { name, board ->
+        tools.document.change(name, tools.document.footprint.madeOf(board))
     }
 }
 

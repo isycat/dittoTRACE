@@ -1,0 +1,143 @@
+package dittotrace.app
+
+import dittotrace.board.Board
+import dittotrace.board.BoardShape
+import dittotrace.board.Constraint
+import dittotrace.board.Constraint.Anchor
+import dittotrace.board.Constraint.Kind
+import dittotrace.board.constraints.anchorPoints
+import dittotrace.board.constraints.repeats
+import dittotrace.board.edited
+import dittotrace.drawing.Figure
+import dittotrace.model.Uuid
+
+/** What was typed for something drawn, by the place of its field, in nanometres or degrees. */
+internal typealias Typed = Map<Int, Double>
+
+/** The new [shapes] that [kind] drew by [places], put on this board and tied to what those places are on. */
+internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, places: List<Caught>, typed: Typed): Board {
+    val ties = SketchTies(kind, shapes, places, typed).all().filter { tie -> tie.members.all { it.id in handles || shapes.any { new -> new.id == it.id } } }
+    val drawn = edited {
+        shapes.forEach { add(it) }
+        ties.forEach { add(it) }
+    }
+    val rectangle = shapes.singleOrNull()?.takeIf { it.figure is Figure.Rectangle } ?: return drawn
+    val held = setOfNotNull(
+        ShapeTie.WIDTH.takeIf { 0 in typed },
+        ShapeTie.HEIGHT.takeIf { 1 in typed },
+        ShapeTie.MIDDLE.takeIf { kind == SketchKind.MIDDLE_RECTANGLE },
+    )
+    return drawn.withTies(rectangle, held)
+}
+
+private class SketchTies(
+    private val kind: SketchKind,
+    private val shapes: List<BoardShape>,
+    private val places: List<Caught>,
+    private val typed: Typed,
+) {
+    private val found = ArrayList<Constraint>()
+
+    fun all(): List<Constraint> {
+        when (kind) {
+            SketchKind.LINE -> line()
+            SketchKind.ARC -> round(typed[0])
+            SketchKind.CIRCLE -> round(typed[0]?.let { it / 2 })
+            SketchKind.SLOT -> slot()
+            SketchKind.RECTANGLE, SketchKind.MIDDLE_RECTANGLE -> joinEnds(shapes)
+            SketchKind.AREA, SketchKind.DIMENSION -> Unit
+        }
+        return found
+    }
+
+    private fun tie(kind: Kind, vararg members: Constraint.Member, value: Double? = null) {
+        val new = Constraint(Uuid.random(), kind, members.toList(), value)
+        if (found.none(new::repeats)) found += new
+    }
+
+    private fun line() {
+        val shape = shapes.single()
+        joinEnds(shapes)
+        val figure = shape.figure as Figure.Segment
+        if (figure.start.y == figure.end.y) tie(Kind.HORIZONTAL, Constraint.Member(shape.id))
+        if (figure.start.x == figure.end.x) tie(Kind.VERTICAL, Constraint.Member(shape.id))
+        typed[0]?.let { tie(Kind.FIXED_LENGTH, Constraint.Member(shape.id), value = it) }
+    }
+
+    private fun round(radius: Double?) {
+        val shape = shapes.single()
+        joinEnds(shapes)
+        // A place on the round itself, which is no end of it.
+        val on = places.last().on?.takeIf { places.last().by == CaughtBy.END || places.last().by == CaughtBy.CENTRE }
+        if (on != null) tie(Kind.POINT_ON_LINE, on, Constraint.Member(shape.id))
+        radius?.let { tie(Kind.FIXED_RADIUS, Constraint.Member(shape.id), value = it) }
+    }
+
+    private fun slot() {
+        val (left, right, near, far) = shapes.takeIf { it.size == PARTS_OF_SLOT } ?: return
+        joinEnds(listOf(near, far))
+        for ((side, end) in listOf(left to near, left to far, right to near, right to far)) {
+            for (a in side.anchorPoints()) {
+                for (b in end.anchorPoints()) if (a.at == b.at) tie(Kind.COINCIDENT, a.of(side), b.of(end))
+            }
+            tie(Kind.TANGENT, Constraint.Member(side.id), Constraint.Member(end.id))
+        }
+        tie(Kind.EQUAL_RADIUS, Constraint.Member(near.id), Constraint.Member(far.id))
+        val line = left.figure as Figure.Segment
+        if (line.start.y == line.end.y) tie(Kind.HORIZONTAL, Constraint.Member(left.id))
+        if (line.start.x == line.end.x) tie(Kind.VERTICAL, Constraint.Member(left.id))
+        typed[LENGTH_OF_SLOT]?.let { tie(Kind.FIXED_LENGTH, Constraint.Member(left.id), value = it) }
+        typed[0]?.let { tie(Kind.FIXED_RADIUS, Constraint.Member(near.id), value = it / 2) }
+    }
+
+    /** Ties the ends, corners and middles of [shapes] to what the places are on that they lie at. */
+    private fun joinEnds(shapes: List<BoardShape>) {
+        for (shape in shapes) for (own in shape.anchorPoints()) {
+            val place = places.find { it.at == own.at } ?: continue
+            place.tieFor(own.of(shape))?.let { (kind, on) -> tie(kind, own.of(shape), on) }
+        }
+    }
+
+    companion object {
+        const val PARTS_OF_SLOT = 4
+
+        /** Where the length of a slot is among what was typed, after its width, which is asked for last. */
+        const val LENGTH_OF_SLOT = 2
+    }
+}
+
+/** How [own] stays where this place was caught, and on what, or null where nothing holds it there. */
+internal fun Caught.tieFor(own: Constraint.Member): Pair<Kind, Constraint.Member>? = on?.takeIf { it.id != own.id }?.let { on ->
+    when (by) {
+        CaughtBy.END, CaughtBy.CENTRE -> Kind.COINCIDENT to on
+        CaughtBy.MIDDLE -> Kind.MIDPOINT to on
+        CaughtBy.EDGE -> Kind.POINT_ON_LINE to on
+        CaughtBy.NOTHING -> null
+    }
+}
+
+/** What ties say of themselves, in the words that dittoCAD's sketches have for them. */
+internal val Kind.words: String
+    get() = when (this) {
+        Kind.COINCIDENT -> "Joined"
+        Kind.HORIZONTAL -> "Horizontal"
+        Kind.VERTICAL -> "Vertical"
+        Kind.PARALLEL -> "Parallel"
+        Kind.PERPENDICULAR -> "Perpendicular"
+        Kind.COLLINEAR -> "In line"
+        Kind.SYMMETRIC -> "Symmetric"
+        Kind.EQUAL_LENGTH, Kind.EQUAL_RADIUS -> "Equal"
+        Kind.POINT_ON_LINE -> "On the line"
+        Kind.MIDPOINT -> "In the middle"
+        Kind.FIXED_POSITION -> "Fixed"
+        Kind.FIXED_LENGTH -> "Length"
+        Kind.CONCENTRIC -> "Same centre"
+        Kind.FIXED_RADIUS -> "Radius"
+        Kind.ANGULAR_DIMENSION, Kind.ARC_ANGLE -> "Angle"
+        Kind.TANGENT -> "Tangent"
+    }
+
+/** Those of the constraints of this board that are about the shape [id]. */
+internal fun Board.tiesAbout(id: Uuid): List<Constraint> = all<Constraint>().filter { tie -> tie.members.any { it.id == id } }
+
+internal fun Constraint.isWhole(): Boolean = members.all { it.anchor == Anchor.WHOLE }

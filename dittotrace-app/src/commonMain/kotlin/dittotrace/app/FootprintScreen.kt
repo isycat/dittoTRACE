@@ -10,7 +10,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.TextMeasurer
@@ -46,6 +45,7 @@ internal fun BoxScope.FootprintScreen(document: PartDocument) {
     val tools = document.footprintTools
     // Until the libraries are read it is not known what there is to see.
     if (document.design.shelf.libraries != null) FlatFootprint(tools)
+    SketchSizes(tools.sketcher, tools.sight.eye)
     EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { tools.menus.view() }
     val measured = tools.measure.length?.let { millimetres(it.roundToInt(), FlatEye.BOARD_UNITS) }
     val grid = "grid ${millimetres(tools.step, FlatEye.BOARD_UNITS)}"
@@ -104,7 +104,8 @@ private fun FlatFootprint(tools: FootprintTools) {
         over = { eye ->
             drawOrigin(eye)
             for (span in spans) drawSpan(span, eye, writer, words)
-            drawPoints(tools.drawnWay.map { at(it, eye) }, PointMode.Polygon, accent, 2.dp.toPx(), StrokeCap.Round)
+            (tools.one as? BoardShape)?.takeIf { tools.pen == null && tools.sketcher.pull == null }?.let { drawHandles(it, eye, accent) }
+            drawSketch(tools.sketcher, eye, accent)
             tools.frame.ends?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
             tools.measure.line?.let { (from, to) -> drawLine(ON_COPPER, at(from, eye), at(to, eye), 2.dp.toPx(), StrokeCap.Round) }
         },

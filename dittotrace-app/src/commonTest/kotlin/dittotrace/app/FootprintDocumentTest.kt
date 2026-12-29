@@ -151,8 +151,9 @@ class FootprintDocumentTest {
         assertEquals(listOf(1_000_000, -1_000_000), figures.drop(2).map { assertIs<Figure.Arc>(it).mid.y })
         part.pressed(FootprintPen.ARC, listOf(left, right))
         part.footprintTools.hover(Point(0, 1_000_000))
-        assertTrue(part.footprintTools.drawnWay.any { it.y > 990_000 })
-        assertTrue(part.footprintTools.drawnWay.none { it.y < -10_000 })
+        val way = part.footprintTools.sketcher.figures.single().path()
+        assertTrue(way.any { it.y > 990_000 })
+        assertTrue(way.none { it.y < -10_000 })
     }
 
     @Test

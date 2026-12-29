@@ -58,7 +58,8 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val auto = (document.tools.job as? AutoJob)?.copper ?: NewCopper.NONE
     val away = sketch?.away ?: (choice.tracks.second + auto.away)
     val hidden = document.drawings.away
-    val gone = remember(open, whole, away, hidden) { whole + open.tracksOf(away) + hidden }
+    val pulled = document.tools.sketcher.pulled
+    val gone = remember(open, whole, away, hidden, pulled.keys) { whole + open.tracksOf(away) + hidden + pulled.keys }
     val were = remember(open, gone, sketch?.net) {
         sketch?.let { open.tracksThatMakeWay(gone, it) }.orEmpty()
     }
@@ -98,7 +99,8 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             if (sight.hasNetNames) drawNetNames(open.view, sight.showing, eye, gone, writer)
             drawWhole(carried, painting, way, eye)
             for ((colour, ends) in links) drawPoints(ends.map { at(it, eye) }, PointMode.Lines, colour, 1.dp.toPx())
-            drawEdges(areas, way, eye, accent, isFilled = choice.pad != null)
+            if (pulled.isEmpty()) drawEdges(areas, way, eye, accent, isFilled = choice.pad != null)
+            document.tools.shapes.shape?.takeIf { choice.carried == null && pulled.isEmpty() }?.let { drawHandles(it, eye, accent) }
             drawEdges(pads, Point.ZERO, eye, accent, isFilled = true)
             drawUnderWay(document.tools, eye, accent, amber)
             drawPointed(document.tools.pointing, eye, writer, words)
@@ -128,7 +130,7 @@ private const val ROOM = 100_000_000
 /** Draws what the tool in the hand and the job that is open have so far. */
 private fun DrawScope.drawUnderWay(tools: BoardTools, eye: FlatEye, accent: Color, amber: Color) {
     drawMeasured(tools, eye)
-    tools.put?.let { drawPlaces(it, eye, accent) }
+    drawSketch(tools.sketcher, eye, accent)
     (tools.job as? AutoJob)?.let { drawAuto(it, eye, accent, amber) }
     tools.job?.outlines.orEmpty().forEach { drawOutline(it, eye, accent) }
 }
@@ -256,23 +258,6 @@ private fun DrawScope.drawMeasured(tools: BoardTools, eye: FlatEye) {
     val (from, to) = tools.measure?.line ?: return
     drawLine(ON_COPPER, at(from, eye), at(to, eye), 2.dp.toPx(), StrokeCap.Round)
     for (end in listOf(from, to)) drawCircle(ON_COPPER, 4.dp.toPx(), at(end, eye))
-}
-
-/** Draws the places that were pressed for something new, on to the pointer, and closed where it goes around an area. */
-private fun DrawScope.drawPlaces(tool: PutTool, eye: FlatEye, accent: Color) {
-    val places = (tool.points + listOfNotNull(tool.pointer)).map { at(it, eye) }
-    when (tool.kind) {
-        PutKind.RECTANGLE -> if (places.size > 1) drawFrame(places.first(), places.last(), accent)
-        PutKind.CIRCLE ->
-            if (places.size >
-                1
-            ) {
-                drawCircle(accent, (places.last() - places.first()).getDistance(), places.first(), style = Stroke(2.dp.toPx()))
-            }
-        else -> drawPoints(places, PointMode.Polygon, accent, 2.dp.toPx())
-    }
-    if (tool.kind.shape == PutShape.AREA && places.size > 2) drawLine(accent.copy(alpha = 0.5f), places.last(), places.first(), 1.dp.toPx())
-    for (place in places) drawCircle(accent, 4.dp.toPx(), place)
 }
 
 /** Draws the area that is traced, and the connections that could not be made. */

@@ -49,7 +49,7 @@ class BoardMenusTest {
         fun offered() = tools.menu(left).filterIsInstance<MenuItem>().map { it.text }
         tools.take(PutKind.COPPER)
         assertEquals(listOf("Stop"), offered())
-        for (at in listOf(Point(0, 0), Point(9_000_000, 0), Point(9_000_000, 9_000_000))) tools.put?.press(at, REACH)
+        for (at in listOf(Point(0, 0), Point(9_000_000, 0), Point(9_000_000, 9_000_000))) tools.sketcher.press(at)
         assertEquals(listOf("Finish", "Stop"), offered())
         assertEquals(PutKind.COPPER, tools.put?.kind)
         tools.takeMeasure()

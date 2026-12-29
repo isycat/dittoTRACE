@@ -10,11 +10,13 @@ import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.Tool
 import dittotrace.board.BoardItem
+import dittotrace.board.BoardShape
 import dittotrace.board.Footprint
 import dittotrace.board.Pad
 import dittotrace.board.mirrored
 import dittotrace.board.moved
 import dittotrace.board.rotated
+import dittotrace.board.constraints.madeOf
 import dittotrace.geometry.Angle
 import dittotrace.geometry.Point
 import dittotrace.geometry.Segment
@@ -31,15 +33,17 @@ import toolkit.appshell.keys.KeyContext
 internal enum class FootprintPen(
     val title: String,
     private val symbol: () -> ImageVector,
-    /** How many places make one, or null where that goes on until it is finished. */
-    val places: Int? = 1,
+    /** How it is drawn, or null where one press puts it. */
+    val sketch: SketchKind? = null,
 ) {
     PAD("Add a pad", { SymbolIcons.Pad }),
     HOLE("Add a hole", { ToolIcons.Hole }),
-    LINE("Line", { SymbolIcons.Line }, places = null),
-    BOX("Rectangle", { SymbolIcons.Rectangle }, places = 2),
-    CIRCLE("Circle", { SymbolIcons.Circle }, places = 2),
-    ARC("Arc", { DittoIcons.Curve }, places = 3),
+    LINE("Line", { SymbolIcons.Line }, SketchKind.LINE),
+    BOX("Rectangle", { SymbolIcons.Rectangle }, SketchKind.RECTANGLE),
+    MIDDLE_BOX("Rectangle from its middle", { ToolIcons.MiddleRectangle }, SketchKind.MIDDLE_RECTANGLE),
+    CIRCLE("Circle", { SymbolIcons.Circle }, SketchKind.CIRCLE),
+    ARC("Arc", { DittoIcons.Curve }, SketchKind.ARC),
+    SLOT("Slot", { ToolIcons.Slot }, SketchKind.SLOT),
     TEXT("Text", { SymbolIcons.Words }),
     MEASURE("Measure", { DittoIcons.Straighten }),
     ;
@@ -48,7 +52,7 @@ internal enum class FootprintPen(
 
     companion object {
         /** Those that the tool Draw is held for. */
-        val DRAWN = listOf(LINE, BOX, CIRCLE, ARC)
+        val DRAWN = listOf(LINE, BOX, MIDDLE_BOX, CIRCLE, ARC, SLOT)
     }
 }
 
@@ -86,22 +90,17 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     /** What was drawn last, which the tool Draw stands for. */
     private var drawn: FootprintPen by mutableStateOf(FootprintPen.LINE)
 
-    /** The places that were pressed for what is drawn, and that of the pointer. */
-    private var way: List<Point> by mutableStateOf(emptyList())
-    private var pointer: Point? by mutableStateOf(null)
-
-    /** The line along what is drawn, with the pointer as its next place. */
-    val drawnWay: List<Point>
-        get() = (
-            way + listOfNotNull(
-                pointer.takeIf {
-                    way.isNotEmpty()
-                },
-            )
-            ).let { all -> pen?.let { NewInFootprint.outline(it, all) } ?: all }
+    /** Draws shapes, and pulls what is drawn. */
+    val sketcher = Sketcher(FootprintGround(this))
 
     /** The footprint with what is carried where it is now. */
-    val shown: Footprint by derivedStateOf { carried?.let { by -> footprint.mapped(chosen) { it.moved(by) } } ?: footprint }
+    val shown: Footprint by derivedStateOf {
+        val by = carried
+        if (by != null) footprint.mapped(chosen) { it.moved(by) } else sketcher.pull?.let { pull ->
+            sketcher.pulled
+            footprint.madeOf(pull.now)
+        } ?: footprint
+    }
     val drawing: FootprintDrawing by derivedStateOf { FootprintDrawing.of(shown) }
 
     /** The pads with copper that are chosen, or none where something else is too. */
@@ -115,12 +114,15 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
         action("pad", "Add a pad", "Puts a pad where you press", KeyCodes.P) { take(FootprintPen.PAD) },
         action("hole", "Add a hole", "Puts a hole without copper where you press", KeyCodes.H) { take(FootprintPen.HOLE) },
         action("draw", "Draw a line", "Starts a line with the next press", KeyCodes.D) { take(FootprintPen.LINE) },
+        action("draw.rectangle", "Draw a rectangle", "Draws from corner to corner", KeyCodes.R, shift = true) { take(FootprintPen.BOX) },
+        action("draw.circle", "Draw a circle", "Draws around its middle", KeyCodes.C, shift = true) { take(FootprintPen.CIRCLE) },
+        action("draw.arc", "Draw an arc", "Draws between two ends, through a third place", KeyCodes.A, shift = true) { take(FootprintPen.ARC) },
         action("measure", "Measure", "Shows how far two places are apart", KeyCodes.M) { take(FootprintPen.MEASURE) },
         action("finish", "Finish this line", "Keeps the line up to its last corner", KeyCodes.F, {
-            pen == FootprintPen.LINE && way.size > 1
-        }) { finish() },
+            sketcher.canFinish
+        }) { sketcher.finish() },
         action("drop", "Stop", "Drops what is under way, then puts the tool away", KeyCodes.ESCAPE, {
-            pen != null || chosen.isNotEmpty() || frame.ends != null
+            pen != null || chosen.isNotEmpty() || frame.ends != null || sketcher.pull != null
         }) { stop() },
         edit("delete", "Delete", "Takes what is chosen out of the footprint", KeyCodes.DELETE) { delete() },
         edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { turn() },
@@ -147,7 +149,10 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
         FootprintPen.HOLE -> listOf(keysOf("hole"))
         FootprintPen.LINE -> listOf(keysOf("draw"))
         FootprintPen.MEASURE -> listOf(keysOf("measure"))
-        FootprintPen.BOX, FootprintPen.CIRCLE, FootprintPen.ARC, FootprintPen.TEXT -> emptyList()
+        FootprintPen.BOX -> listOf(keysOf("draw.rectangle"))
+        FootprintPen.CIRCLE -> listOf(keysOf("draw.circle"))
+        FootprintPen.ARC -> listOf(keysOf("draw.arc"))
+        FootprintPen.MIDDLE_BOX, FootprintPen.SLOT, FootprintPen.TEXT -> emptyList()
     }
 
     /** The first key of the action [id], as a menu writes it. */
@@ -157,12 +162,13 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
         putAway()
         chosen = emptySet()
         pen = kind
+        sketcher.take(kind.sketch)
         if (kind in FootprintPen.DRAWN) drawn = kind
     }
 
     fun putAway() {
         pen = null
-        way = emptyList()
+        sketcher.take(null)
         measure.drop()
     }
 
@@ -170,23 +176,16 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
         when {
             frame.drop() -> Unit
             carried != null -> carried = null
-            way.isNotEmpty() -> way = emptyList()
+            sketcher.drop() -> Unit
             measure.drop() -> Unit
-            pen != null -> pen = null
+            pen != null -> putAway()
             else -> chosen = emptySet()
         }
     }
 
-    /** Keeps the line that is drawn. */
-    private fun finish() {
-        val corners = way
-        way = emptyList()
-        if (corners.size > 1) add(FootprintPen.LINE.title, NewInFootprint.lines(corners))
-    }
-
     private fun add(name: String, things: List<BoardItem>) {
         document.change(name, NewInFootprint.with(footprint, things))
-        if (pen != FootprintPen.LINE) chosen = things.mapTo(HashSet()) { it.id }
+        chosen = things.mapTo(HashSet()) { it.id }
         if (pen == FootprintPen.TEXT) pen = null
     }
 
@@ -198,20 +197,8 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
             FootprintPen.HOLE -> add("Add a hole", listOf(NewInFootprint.hole(next)))
             FootprintPen.TEXT -> add("Text", listOf(NewInFootprint.text(next)))
             FootprintPen.MEASURE -> measure.press(next)
-            FootprintPen.LINE -> if (way.lastOrNull() == next) finish() else way = way + next
-            FootprintPen.BOX, FootprintPen.CIRCLE, FootprintPen.ARC -> put(next)
+            else -> sketcher.press(at)
         }
-    }
-
-    /** Takes [next] as another place of the figure that is drawn, which is made once it has all of them. */
-    private fun put(next: Point) {
-        val kind = pen ?: return
-        if (next == way.lastOrNull()) return
-        way = way + next
-        if (way.size != kind.places) return
-        val figure = NewInFootprint.figure(kind, way)
-        way = emptyList()
-        if (figure != null) add(kind.title, listOf(NewInFootprint.shape(figure)))
     }
 
     private fun choose(at: Point, how: Pressing) {
@@ -230,7 +217,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
 
     override fun hover(at: Point) {
         copying.pointer = at
-        if (pen != null) pointer = near(at)
+        sketcher.hover(at)
         if (pen == FootprintPen.MEASURE) measure.move(near(at))
     }
 
@@ -240,18 +227,27 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
             if (pen == null) frame.begin(at)
             return pen == null
         }
-        if (hits.none { it in chosen }) chosen = setOf(hits.first())
+        val board = footprint.things.filterIsInstance<BoardShape>().associateBy { it.id }
+        val held = (chosen + hits.take(1)).mapNotNull(board::get)
+        val whole = if (hits.any { it in chosen }) chosen else setOf(hits.first())
+        if (sketcher.lift(at, held, whole)) {
+            chosen = (sketcher.pull as? HandlePull)?.let { setOf(it.id) } ?: whole
+            return true
+        }
+        chosen = whole
         grip = at
         carried = Point.ZERO
         return true
     }
 
     override fun carry(to: Point) {
+        if (sketcher.pull != null) return sketcher.carry(to)
         frame.drag(to)
         if (carried != null) carried = near(to - grip)
     }
 
     override fun letGo(how: Pressing) {
+        if (sketcher.pull != null) return sketcher.letGo()
         val inside = frame.take(footprint.things.map { it.id }) { footprint.boxOf(setOf(it)) }
         if (inside != null) chosen = if (how.adds) chosen + inside else inside
         val by = carried ?: return
@@ -261,7 +257,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     }
 
     override fun menu(at: Point): List<MenuEntry> {
-        if (pen != null) return toolMenu(::keysOf, pen == FootprintPen.LINE && way.size > 1, ::finish, ::putAway)
+        if (pen != null) return toolMenu(::keysOf, sketcher.canFinish, sketcher::finish, ::putAway)
         val hit = hits(at).firstOrNull() ?: return copying.onNothing(::keysOf)
         if (hit !in chosen) chosen = setOf(hit)
         return menus.onChosen()
@@ -270,6 +266,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     /** Lets go of what is no longer in [footprint], which another state of the part has. */
     fun keepIn(footprint: Footprint) {
         carried = null
+        if (sketcher.pull != null) sketcher.drop()
         val there = footprint.things.mapTo(HashSet()) { it.id }
         chosen = chosen.filterTo(HashSet()) { it in there }
     }
@@ -307,13 +304,14 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
             true
         },
         ctrl: Boolean = false,
+        shift: Boolean = false,
         run: () -> Unit,
     ) = KeyAction(
         id = "$TOOLS.$id",
         title = title,
         explains = explains,
         context = FOOTPRINT_KEYS,
-        defaults = listOf(KeyChord(key, control = ctrl)),
+        defaults = listOf(KeyChord(key, control = ctrl, shift = shift)),
         enabled = enabled,
         run = run,
     )

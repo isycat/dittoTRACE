@@ -7,6 +7,7 @@ import com.isycat.compose.ditto.MenuLine
 import dittotrace.board.Track
 import dittotrace.board.editing.Edge
 import dittotrace.board.editing.Trait
+import dittotrace.board.BoardShape
 import dittotrace.board.view.FootprintItem
 import dittotrace.board.view.PlacedItem
 import dittotrace.model.Layer
@@ -146,11 +147,19 @@ internal class BoardMenus(private val document: DesignDocument) {
         val first = when {
             item is FootprintItem -> onPart()
             item.item.isTrackOrVia -> onTrack(item)
-            else -> listOf(turnToBack())
+            else -> holding() + turnToBack()
         }
         return first + MenuLine + tools.copying.onChosen(tools::keysOf) + listOf(
             MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { edits.delete() },
         )
+    }
+
+    /** What can hold the drawn shapes that are chosen, where nothing else is. */
+    private fun holding(): List<MenuEntry> {
+        val board = document.openBoard?.view?.board ?: return emptyList()
+        val shapes = choice.items.mapNotNull { board.items.find(it) as? BoardShape }
+        if (shapes.size != choice.items.size) return emptyList()
+        return holdMenu(shapes, board, { choice.refusal = it }, choice::keep)
     }
 
     /** What a right press on the part [handle] offers in space or in a list. That is chosen first, unless it is already. */
