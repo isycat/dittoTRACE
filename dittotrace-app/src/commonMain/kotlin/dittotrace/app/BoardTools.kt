@@ -324,7 +324,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             tool != null -> route(tool, at)
             how.isDouble && choosesJoined(at) -> Unit
             // A third thing begins a new pair.
-            !asksLength(at) -> choice.press(at, reach, how.adds || (asksGap && choice.items.size == 1), how.next)
+            !asksLength(at) -> choice.press(at, reach, how.adds || (asksGap && choice.items.size == 1), how.next, how.isDouble)
         }
     }
 

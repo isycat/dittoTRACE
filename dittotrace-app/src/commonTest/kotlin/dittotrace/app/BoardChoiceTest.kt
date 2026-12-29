@@ -86,10 +86,11 @@ class BoardChoiceTest {
     }
 
     @Test
-    fun aSecondPressChoosesThePadAndItsPanelChangesIt() {
+    fun aDoublePressChoosesThePadAndItsPanelChangesIt() {
+        choice.press(left, REACH)
         choice.press(left, REACH)
         assertEquals(null, choice.chosenPad)
-        choice.press(left, REACH)
+        choice.press(left, REACH, goesIn = true)
         val chosen = checkNotNull(choice.chosenPad)
         assertEquals(PadSides.FRONT, PadSides.of(chosen.pad))
         choice.changePad(chosen) { on(PadSides.THROUGH) }
@@ -100,6 +101,17 @@ class BoardChoiceTest {
         choice.press(left, REACH)
         assertEquals(null, choice.chosenPad)
         assertEquals(1, choice.items.size)
+    }
+
+    @Test
+    fun pressesWithNextGoThroughWhatLiesThere() {
+        choice.press(left, REACH)
+        val part = choice.items
+        choice.press(left, REACH, next = true)
+        assertEquals(part, choice.items)
+        assertTrue(choice.chosenPad != null)
+        choice.press(left, REACH, next = true)
+        assertEquals(part to null, choice.items to choice.chosenPad)
     }
 
     @Test
@@ -185,7 +197,7 @@ class BoardChoiceTest {
         val put = NewThings(checkNotNull(document.openBoard), Layer.FRONT_COPPER, null).put(PutKind.HOLE, listOf(empty))
         document.keepNew("Hole", checkNotNull(put.board))
         assertEquals("Hole", nameOf(document, choice.items))
-        choice.press(empty, REACH)
+        choice.press(empty, REACH, goesIn = true)
         val wide = 5_000_000
         choice.changePad(checkNotNull(choice.chosenPad)) { drilled(wide) }
         val stack = checkNotNull(choice.chosenPad).pad.stack
