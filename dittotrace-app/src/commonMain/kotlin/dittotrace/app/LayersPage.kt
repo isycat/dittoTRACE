@@ -34,6 +34,8 @@ import dittotrace.board.StackLayer
 import dittotrace.board.StackSheet
 import dittotrace.board.editing.StackDielectric
 import dittotrace.board.editing.StackSettings
+import dittotrace.board.rules.LeastSizes
+import dittotrace.files.Json
 import dittotrace.model.Layer
 
 /** The layers of the board, one over another, and the smallest sizes on them. */
@@ -53,6 +55,7 @@ internal fun layersPage(design: DesignDocument): SettingsPage {
                 },
                 smallestSizes(edits),
             ),
+            onReset = edits::resetSizes,
         )
     }
     val presets = remember(edits) { StackChoice(design, edits, board) }
@@ -68,8 +71,11 @@ internal fun layersPage(design: DesignDocument): SettingsPage {
             }
         }
     }
-    return SettingsPage(page.name, page.title, page.icon(), listOf(stack, smallestSizes(edits)))
+    return SettingsPage(page.name, page.title, page.icon(), listOf(stack, smallestSizes(edits)), onReset = edits::resetSizes)
 }
+
+/** The stack has presets for this, so only the smallest sizes are put back. */
+private fun RulesEdits.resetSizes() = change("Restore the smallest sizes", settings.withUsualSizes())
 
 /** This with two more copper layers in its middle, which share the place of what is between those there. */
 internal fun StackSettings.withTwoMore(): StackSettings {
@@ -165,29 +171,46 @@ private fun StackLayer.inWords(): String = when (layer) {
 }
 
 private fun smallestSizes(edits: RulesEdits): SettingsSection {
-    val least = "${RulesEdits.DESIGN}.rules"
-    fun length(key: String, usual: Int) = edits.length("$least.$key") ?: usual
+    fun length(key: String) = edits.length("$LEAST.$key") ?: USUAL_SIZES.getValue(key)
 
-    fun set(key: String, length: Int) = edits.set("Change the smallest sizes", "$least.$key", length)
+    fun set(key: String, length: Int) = edits.set("Change the smallest sizes", "$LEAST.$key", length)
 
-    fun size(name: String, key: String, usual: Int) = lengthSetting(name, length(key, usual), least = 0) { set(key, it) }
+    fun size(name: String, key: String) = lengthSetting(name, length(key), USUAL_SIZES.getValue(key), least = 0) { set(key, it) }
+    val isOtherVia = VIA_KEYS.any { length(it) != USUAL_SIZES[it] }
     return SettingsSection(
         "Smallest sizes",
         listOf(
-            size("Track", "min_track_width", 0),
-            size("Gap between copper", "min_clearance", 0),
-            Setting("Via and its drill") {
-                RuleLength("Via", length("min_via_diameter", USUAL_VIA)) { set("min_via_diameter", it) }
-                RuleLength("Drill of a via", length("min_through_hole_diameter", USUAL_DRILL)) { set("min_through_hole_diameter", it) }
+            size("Track", LEAST_TRACK),
+            size("Gap between copper", LEAST_GAP),
+            Setting(
+                "Via and its drill",
+                default = inWords(USUAL_SIZES.getValue(LEAST_VIA), USUAL_SIZES.getValue(LEAST_DRILL)).takeIf { isOtherVia },
+                onDefault = { edits.change("Restore the smallest via", edits.settings.withUsualSizes(VIA_KEYS)) },
+            ) {
+                RuleLength("Via", length(LEAST_VIA)) { set(LEAST_VIA, it) }
+                RuleLength("Drill of a via", length(LEAST_DRILL)) { set(LEAST_DRILL, it) }
             },
-            size("Copper to the edge", "min_copper_edge_clearance", USUAL_EDGE),
+            size("Copper to the edge", LEAST_EDGE),
         ),
     )
 }
 
-private const val USUAL_VIA = 500_000
-private const val USUAL_DRILL = 300_000
-private const val USUAL_EDGE = 500_000
+/** These settings with the smallest sizes at [keys] as they are before anyone sets them. */
+internal fun Json.Object.withUsualSizes(keys: Collection<String> = USUAL_SIZES.keys): Json.Object =
+    keys.fold(this) { all, key -> all.with("$LEAST.$key", RulesEdits.millimetres(USUAL_SIZES.getValue(key))) }
+
+private const val LEAST = "${RulesEdits.DESIGN}.rules"
+private const val LEAST_TRACK = "min_track_width"
+private const val LEAST_GAP = "min_clearance"
+private const val LEAST_VIA = "min_via_diameter"
+private const val LEAST_DRILL = "min_through_hole_diameter"
+private const val LEAST_EDGE = "min_copper_edge_clearance"
+private val VIA_KEYS = listOf(LEAST_VIA, LEAST_DRILL)
+
+/** The smallest sizes of a design before anyone sets them. */
+private val USUAL_SIZES = LeastSizes().run {
+    mapOf(LEAST_TRACK to trackWidth, LEAST_GAP to clearance, LEAST_VIA to viaDiameter, LEAST_DRILL to hole, LEAST_EDGE to edgeClearance)
+}
 
 /** How thick print is, which a board doesn't say. */
 private const val PRINT = 10_000
@@ -198,6 +221,7 @@ private val MATERIAL = 124.dp
 
 private val USES = mapOf(
     BoardLayers.Use.SIGNAL to "Signal",
+    BoardLayers.Use.GROUND to "Ground",
     BoardLayers.Use.POWER to "Power",
     BoardLayers.Use.MIXED to "Mixed",
     BoardLayers.Use.JUMPER to "Jumper",

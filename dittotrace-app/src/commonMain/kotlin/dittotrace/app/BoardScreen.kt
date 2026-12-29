@@ -123,10 +123,13 @@ private fun routePanels(document: DesignDocument, open: OpenBoard): List<PanelSp
     )
 }
 
+/** The board as a job would leave it, or else the [open] one. */
+private fun DesignDocument.boardShown(open: OpenBoard): Board = (tools.job?.shown ?: open).view.board
+
 /** The panels over a board, but for that of a job. */
 private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
     val panels = listOf(
-        PanelSpec(LAYERS, "Layers", onRename = null) { Layers(open.view.board, document.sight) },
+        PanelSpec(LAYERS, "Layers", onRename = null) { Layers(document.boardShown(open), document.sight) },
         PanelSpec(BOARD_NETS, "Nets", onRename = null, actions = {
             IconButton(PartIcons.AutoTrace, "Auto trace all of these", { document.tools.jobs.auto(isOfChosen = false) })
         }) { BoardNets(open, document.tools.choice, document.tools.menus::onNets) },

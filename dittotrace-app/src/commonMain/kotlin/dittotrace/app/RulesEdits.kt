@@ -85,9 +85,16 @@ internal fun RowScope.RuleLength(name: String, length: Int?, width: Dp? = LENGTH
     decimals = DECIMALS,
 )
 
-/** A setting that is a [length]. */
-internal fun lengthSetting(name: String, length: Int, least: Int = 1, onSet: (Int) -> Unit) =
-    Setting(name) { RuleLength(name, length, least = least, onSet = onSet) }
+/** A setting that is a [length], and [usual] until someone changes it. */
+internal fun lengthSetting(name: String, length: Int, usual: Int, least: Int = 1, onSet: (Int) -> Unit) = Setting(
+    name,
+    default = inWords(usual).takeIf { length != usual },
+    onDefault = { onSet(usual) },
+) { RuleLength(name, length, least = least, onSet = onSet) }
+
+/** Some [lengths] in nanometres as "0.5 / 0.3 mm". */
+internal fun inWords(vararg lengths: Int): String =
+    lengths.joinToString(" / ", postfix = " mm") { "${it / FlatEye.BOARD_UNITS}".removeSuffix(".0") }
 
 private val LENGTH = 96.dp
 private const val STEP = 0.01

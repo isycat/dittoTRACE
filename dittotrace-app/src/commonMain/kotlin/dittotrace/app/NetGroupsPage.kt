@@ -30,6 +30,7 @@ import com.isycat.compose.ditto.Section
 import com.isycat.compose.ditto.SettingsAside
 import com.isycat.compose.ditto.SettingsPage
 import com.isycat.compose.ditto.SettingsSection
+import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Text
 import dittotrace.nets.NetClass
 import dittotrace.nets.NetClassFinder
@@ -194,6 +195,13 @@ private fun GroupSettings(design: DesignDocument, edits: RulesEdits, of: NetGrou
             RuleLength("Laser via", sizes.microviaDiameter, null) { set(group.copy(microviaDiameter = it)) }
             RuleLength("Drill of a laser via", sizes.microviaDrill, null) { set(group.copy(microviaDrill = it)) }
         }
+        PropertyRow("Buried via") {
+            RuleLength("Buried via", sizes.buriedViaDiameter ?: sizes.viaDiameter, null) { set(group.copy(buriedViaDiameter = it)) }
+            RuleLength("Drill of a buried via", sizes.buriedViaDrill ?: sizes.viaDrill, null) { set(group.copy(buriedViaDrill = it)) }
+        }
+        SwitchRow("Narrow at small pads", sizes.narrowsAtPads ?: design.wishes[Wishes.Wish.NARROW], {
+            set(group.copy(narrowsAtPads = it))
+        })
     }
     Section("Pair") {
         PropertyRow("Track") { RuleLength("Track of a pair", sizes.pairWidth, null) { set(group.copy(pairWidth = it)) } }

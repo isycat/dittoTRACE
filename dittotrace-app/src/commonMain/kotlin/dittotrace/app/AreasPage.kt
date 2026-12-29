@@ -35,7 +35,18 @@ internal fun areasPage(design: DesignDocument): SettingsPage {
         page.title,
         page.icon(),
         listOfNotNull(newAreas(edits), board?.let { teardrops(edits, it) }, board?.let { vias(edits, it) }),
+        onReset = { edits.resetAreas(board) },
     )
+}
+
+/** Puts all of the page back as one step. */
+private fun RulesEdits.resetAreas(board: Board?) {
+    val name = "Restore areas and copper"
+    val usual = NewAreas.put(ZoneStyle(), settings)
+    if (board == null) return change(name, usual)
+    val teardrops = TeardropStyle.DEFAULT
+    val plain = board.withTeardrops(atVias = true, { true }) { it.copy(isOn = teardrops.isOn, longest = teardrops.longest) }
+    change(name, plain.copy(setup = plain.setup.copy(vias = ViaFinish())), usual)
 }
 
 /** What new copper areas are like by the [settings][Json] of a design. */
@@ -67,24 +78,38 @@ internal object NewAreas {
 
 private fun newAreas(edits: RulesEdits): SettingsSection {
     val style = NewAreas.of(edits.settings)
+    val usual = ZoneStyle()
+    val isOtherSpoke = style.spokeWidth != usual.spokeWidth || style.thermalGap != usual.thermalGap
     fun set(changed: ZoneStyle) = edits.change("Change new copper areas", NewAreas.put(changed, edits.settings))
     return SettingsSection(
         "New copper areas",
         listOf(
-            lengthSetting("Clearance", style.clearance, least = 0) { set(style.copy(clearance = it)) },
-            lengthSetting("Thinnest copper", style.minWidth) { set(style.copy(minWidth = it)) },
-            Setting("Pads") {
+            lengthSetting("Clearance", style.clearance, usual.clearance, least = 0) { set(style.copy(clearance = it)) },
+            lengthSetting("Thinnest copper", style.minWidth, usual.minWidth) { set(style.copy(minWidth = it)) },
+            Setting(
+                "Pads",
+                default = PAD_JOINS.find { it.value == usual.padJoin }?.name.takeIf { style.padJoin != usual.padJoin },
+                onDefault = { set(style.copy(padJoin = usual.padJoin)) },
+            ) {
                 SegmentedChoice(
                     PAD_JOINS,
                     style.padJoin,
                     { set(style.copy(padJoin = it)) },
                 )
             },
-            Setting("Spokes, wide and gap") {
+            Setting(
+                "Spokes, wide and gap",
+                default = inWords(usual.spokeWidth, usual.thermalGap).takeIf { isOtherSpoke },
+                onDefault = { set(style.copy(spokeWidth = usual.spokeWidth, thermalGap = usual.thermalGap)) },
+            ) {
                 RuleLength("Spokes, wide", style.spokeWidth) { set(style.copy(spokeWidth = it)) }
                 RuleLength("Spokes, gap", style.thermalGap) { set(style.copy(thermalGap = it)) }
             },
-            Setting("Islands") {
+            Setting(
+                "Islands",
+                default = ISLANDS.find { it.value == usual.islands }?.name.takeIf { style.islands != usual.islands },
+                onDefault = { set(style.copy(islands = usual.islands)) },
+            ) {
                 SelectField(
                     ISLANDS,
                     style.islands,
@@ -114,10 +139,11 @@ private fun teardrops(edits: RulesEdits, board: Board): SettingsSection {
     val (round, other) = board.all<Footprint>().flatMap {
         it.pads
     }.partition { it.isRound }.toList().map { pads -> pads.map { it.teardrops } }
-    fun switch(name: String, styles: List<TeardropStyle>, atVias: Boolean, atPads: (Pad) -> Boolean) = Setting(name) {
+    fun switch(name: String, styles: List<TeardropStyle>, atVias: Boolean, atPads: (Pad) -> Boolean): Setting {
         val isOn = styles.any { it.isOn }.takeIf { some -> styles.all { it.isOn == some } }
         val change = { on: Boolean -> edits.change("Change teardrops", board.withTeardrops(atVias, atPads) { it.copy(isOn = on) }) }
-        Switch(isOn, change, name, enabled = styles.isNotEmpty())
+        val default = OFF.takeIf { isOn != TeardropStyle.DEFAULT.isOn }
+        return Setting(name, default = default, onDefault = { change(false) }) { Switch(isOn, change, name, enabled = styles.isNotEmpty()) }
     }
     val longest = (vias + round + other).groupingBy { it.longest }.eachCount().maxByOrNull { it.value }?.key
     return SettingsSection(
@@ -126,7 +152,7 @@ private fun teardrops(edits: RulesEdits, board: Board): SettingsSection {
             switch("On vias", vias, atVias = true) { false },
             switch("On round pads", round, atVias = false) { it.isRound },
             switch("On other pads", other, atVias = false) { !it.isRound },
-            lengthSetting("Longest", longest ?: TeardropStyle.DEFAULT.longest) { length ->
+            lengthSetting("Longest", longest ?: TeardropStyle.DEFAULT.longest, TeardropStyle.DEFAULT.longest) { length ->
                 edits.change("Change teardrops", board.withTeardrops(atVias = true, { true }) { it.copy(longest = length) })
             },
         ),
@@ -139,7 +165,11 @@ private fun vias(edits: RulesEdits, board: Board): SettingsSection {
     return SettingsSection(
         "Vias",
         listOf(
-            Setting("Covered by mask") {
+            Setting(
+                "Covered by mask",
+                default = "Both sides".takeIf { !finish.hasFrontMask || !finish.hasBackMask },
+                onDefault = { set(finish.copy(hasFrontMask = true, hasBackMask = true)) },
+            ) {
                 SegmentedChoice(
                     listOf(
                         Choice(true to true, "Both sides"),
@@ -151,9 +181,18 @@ private fun vias(edits: RulesEdits, board: Board): SettingsSection {
                     { (front, back) -> set(finish.copy(hasFrontMask = front, hasBackMask = back)) },
                 )
             },
-            Setting("Filled") { Switch(finish.isFilled, { set(finish.copy(isFilled = it)) }, "Filled") },
+            Setting(
+                "Filled",
+                default = OFF.takeIf {
+                    finish.isFilled
+                },
+                onDefault = {
+                    set(finish.copy(isFilled = false))
+                },
+            ) { Switch(finish.isFilled, { set(finish.copy(isFilled = it)) }, "Filled") },
         ),
     )
 }
 
+private const val OFF = "Off"
 private val MENU = 200.dp
