@@ -124,8 +124,15 @@ private class SketchTies(
             tie(Kind.COINCIDENT, end(side, Anchor.END), end((side + 1) % shapes.size, Anchor.START))
             tie(if (side % 2 == 0) Kind.HORIZONTAL else Kind.VERTICAL, Constraint.Member(shapes[side].id))
         }
-        for (side in 0..1) typed[side]?.let { tie(Kind.FIXED_LENGTH, end(side, Anchor.START), end(side, Anchor.END), value = it) }
+        for (side in 0..1) {
+            val shown = if (typed.size > 1) shapes.indexOf(outermost(side)) else side
+            typed[side]?.let { tie(Kind.FIXED_LENGTH, end(shown, Anchor.START), end(shown, Anchor.END), value = it) }
+        }
     }
+
+    /** The lower of a rectangle's level sides, or the right one of its upright sides: typed both, its sizes are theirs. */
+    private fun outermost(side: Int): BoardShape = listOf(shapes[side], shapes[side + 2])
+        .maxBy { shape -> (shape.figure as Figure.Segment).start.let { if (side == 0) it.y else it.x } }
 
     private fun slot() {
         val (left, right, near, far) = shapes.takeIf { it.size == PARTS_OF_SLOT } ?: return
