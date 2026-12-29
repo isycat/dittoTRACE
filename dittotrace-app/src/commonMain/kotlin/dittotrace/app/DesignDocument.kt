@@ -69,13 +69,14 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     internal val sheets = SheetSights()
     internal val small = SmallView()
     internal val tools = BoardTools(this)
+    internal val sheetTools = SheetTools(this)
     internal val boardPanels = PanelPlaces(listOf(LAYERS, BOARD_NETS), listOf(ROUTE, PLACE, WORDS), emptySet())
-    internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS), listOf(PART), setOf(NETS))
+    internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS), listOf(PART, POWER, SHEET_WORDS), setOf(NETS))
 
     override val title: String get() = project.head.name
     override val dirty: Boolean get() = project !== saved
     override val undo: UndoStack = UndoStack()
-    override val keyActions: List<KeyAction> = listOf(sight.turnOver) + tools.keyActions
+    override val keyActions: List<KeyAction> = listOf(sight.turnOver) + tools.keyActions + sheetTools.keyActions
 
     /** Null for a design in a directory, which is written file by file and not as one. */
     override fun snapshot(): DocumentSnapshot? = if (file.name == ProjectHead.FILE) null else OneFile(project)
@@ -91,6 +92,7 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
             Row(Modifier.padding(start = BESIDE_PANELS, top = 16.dp), Arrangement.spacedBy(8.dp)) {
                 ModeSelector(Side.entries.map { Mode(it, it.words) }, side, { side = it })
                 if (side == Side.BOARD && openBoard != null) ViewMenus(tools.menus.overView())
+                if (side == Side.SCHEMATIC && sheets.shown != null) ViewMenus(sheetTools.menus.overView())
             }
         }
     }
@@ -132,3 +134,5 @@ internal const val WORDS = "words"
 internal const val SHEETS = "sheets"
 internal const val NETS = "nets"
 internal const val PART = "part"
+internal const val POWER = "power"
+internal const val SHEET_WORDS = "sheet-words"

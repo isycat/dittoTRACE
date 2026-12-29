@@ -1,0 +1,125 @@
+package dittotrace.app
+
+import dittotrace.geometry.Point
+import dittotrace.schematic.Label
+import dittotrace.schematic.Line
+import dittotrace.schematic.SchematicItem
+import dittotrace.schematic.Sheet
+import dittotrace.schematic.Symbol
+import dittotrace.schematic.editing.TextKind
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class SheetToolsTest {
+    private val document = DesignType.untitled()
+    private val tools = document.sheetTools
+    private val press = Pressing(adds = false, next = false)
+
+    init {
+        look()
+    }
+
+    @Test
+    fun aWireTurnsOnceAndEndsWhereItCanJoin() {
+        draw(SheetKind.WIRE, listOf(at(0, 0), at(10, 0), at(10, 0)))
+        draw(SheetKind.WIRE, listOf(at(0, 4), at(6, 0)))
+        val lines = items().filterIsInstance<Line>()
+        assertTrue(lines.all { it.start.x == it.end.x || it.start.y == it.end.y })
+        assertTrue(lines.any { at(6, 0) in listOf(it.start, it.end) })
+        assertNotNull(tools.pen).let { assertTrue(it.points.isEmpty()) }
+    }
+
+    @Test
+    fun wiresFollowASymbolThatIsCarried() {
+        draw(SheetKind.POWER, listOf(at(4, 4)))
+        draw(SheetKind.WIRE, listOf(at(4, 4), at(4, 10), at(4, 10)))
+        tools.putAway()
+        tools.choice.choose(setOf(handle<Symbol>()))
+        assertTrue(tools.lift(at(4, 4)))
+        tools.carry(at(8, 5))
+        assertEquals(at(8, 5), items().filterIsInstance<Symbol>().single().at)
+        tools.letGo(press)
+        assertEquals(at(8, 5), saved().filterIsInstance<Symbol>().single().at)
+        assertTrue(saved().filterIsInstance<Line>().any { at(8, 5) in listOf(it.start, it.end) })
+        document.undo.undo()
+        assertEquals(at(4, 4), saved().filterIsInstance<Symbol>().single().at)
+    }
+
+    @Test
+    fun aNewNameIsChosenAndCanBeWrittenAndReachFurther() {
+        draw(SheetKind.NAME, listOf(at(3, 3)))
+        assertEquals("NET1", tools.names.words)
+        tools.names.write("CLK")
+        tools.names.change(TextKind.GLOBAL)
+        val label = saved().filterIsInstance<Label>().single()
+        assertEquals("CLK", label.text)
+        assertEquals(Label.Kind.GLOBAL, label.kind)
+    }
+
+    @Test
+    fun aSheetHasAFileOfItsOwnAndPinsForItsNames() {
+        draw(SheetKind.SHEET, listOf(at(0, 0), at(20, 16)))
+        assertEquals("Sheet 2", tools.names.words)
+        tools.edits.enter()
+        look()
+        draw(SheetKind.NAME_ABOVE, listOf(at(3, 3)))
+        document.sheets.path = null
+        look()
+        draw(SheetKind.SHEET_PIN, listOf(at(20, 5)))
+        assertEquals("NET1", saved().filterIsInstance<Sheet>().single().pins.single().name)
+    }
+
+    @Test
+    fun whatIsInAGroupIsChosenWithIt() {
+        draw(SheetKind.NAME, listOf(at(0, 0)))
+        draw(SheetKind.TEXT, listOf(at(0, 10)))
+        draw(SheetKind.NOT_CONNECTED, listOf(at(0, 20)))
+        val all = HashSet<Int>()
+        document.sheets.shown!!.view.file.items.forEach { handle, _ -> all += handle }
+        tools.choice.choose(all)
+        tools.order.group()
+        tools.choice.choose(setOf(all.first()))
+        assertEquals(all.size + 1, tools.choice.items.size)
+        assertEquals(1, tools.order.groups.size)
+    }
+
+    @Test
+    fun powerSymbolsJoinTheirNet() {
+        draw(SheetKind.POWER, listOf(at(4, 4)))
+        assertIs<Symbol>(saved().single())
+        look()
+        assertEquals(setOf("GND"), document.sheets.netsOf(handle<Symbol>()))
+        assertEquals("GND", tools.names.nameFor(at(4, 4)))
+    }
+
+    private fun draw(kind: SheetKind, points: List<Point>) {
+        tools.take(kind)
+        for (point in points) {
+            tools.hover(point)
+            tools.press(point, press)
+        }
+    }
+
+    private fun look() {
+        val open = OpenSchematic.of(document.project)!!
+        document.sheets.nets = open
+        document.sheets.read = open.sheet(open.placeShown(document.sheets)!!.path)
+        document.sheets.trial = null
+    }
+
+    private fun items(): List<SchematicItem> = document.sheets.shown!!.view.file.items.items
+
+    private fun saved(): List<SchematicItem> =
+        document.project.loadSchematic()!!.run { fileAt(hierarchy[document.sheets.shown!!.view.path]!!)!!.items.items }
+
+    private inline fun <reified T> handle(): Int {
+        var found = -1
+        document.sheets.shown!!.view.file.items.forEach { handle, item -> if (item is T) found = handle }
+        return found
+    }
+
+    private fun at(x: Int, y: Int) = Point(x * PITCH, y * PITCH)
+}

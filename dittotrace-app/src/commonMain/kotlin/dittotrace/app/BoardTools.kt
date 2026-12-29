@@ -252,7 +252,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         explains = explains,
         context = BoardSight.BOARD_KEYS,
         defaults = listOfNotNull(key, other).map { KeyChord(it, shift = shift, alt = alt) },
-        enabled = enabled,
+        enabled = { document.side == DesignDocument.Side.BOARD && enabled() },
         run = run,
     )
 

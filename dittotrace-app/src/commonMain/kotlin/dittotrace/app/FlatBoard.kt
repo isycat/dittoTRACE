@@ -152,7 +152,7 @@ private fun DrawScope.drawPlaces(tool: PutTool, eye: FlatEye, accent: Color) {
 }
 
 /** Draws the frame around what is to be chosen. */
-private fun DrawScope.drawFrame(first: Offset, second: Offset, accent: Color) {
+internal fun DrawScope.drawFrame(first: Offset, second: Offset, accent: Color) {
     val area = Rect(minOf(first.x, second.x), minOf(first.y, second.y), maxOf(first.x, second.x), maxOf(first.y, second.y))
     drawRect(accent.copy(alpha = 0.12f), area.topLeft, area.size)
     drawRect(accent, area.topLeft, area.size, style = Stroke(1.dp.toPx()))

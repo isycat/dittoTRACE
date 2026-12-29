@@ -1,0 +1,158 @@
+package dittotrace.app
+
+import com.isycat.compose.ditto.DittoIcons
+import com.isycat.compose.ditto.MenuEntry
+import com.isycat.compose.ditto.MenuItem
+import com.isycat.compose.ditto.MenuLine
+import dittotrace.geometry.Point
+import dittotrace.schematic.Label
+import dittotrace.schematic.Line
+import dittotrace.schematic.Sheet
+import dittotrace.schematic.Symbol
+import dittotrace.schematic.editing.Alignment
+import dittotrace.schematic.editing.ItemTrait
+import dittotrace.schematic.editing.TextKind
+
+/** The menus over the schematic of [document], and those that a right press opens on it. */
+internal class SheetMenus(private val document: DesignDocument) {
+    private val tools get() = document.sheetTools
+    private val choice get() = tools.choice
+    private val edits get() = tools.edits
+    private val order get() = tools.order
+    private val naming get() = tools.names
+
+    /** What stands beside the choice of the side: each menu with its name and icon. */
+    fun overView(): List<ViewMenu> = listOf(
+        ViewMenu("Add", ToolIcons.Add, ::add),
+        ViewMenu("Names", SheetIcons.Name, ::names),
+        ViewMenu("Arrange", TraceIcons.Arrange, ::arrange),
+    )
+
+    private fun add(): List<MenuEntry> = listOf(put(SheetKind.TEXT_BOX), put(SheetKind.TABLE))
+
+    private fun put(kind: SheetKind) = MenuItem(kind.title, kind.icon) { tools.take(kind) }
+
+    private fun names(): List<MenuEntry> = listOf(
+        MenuItem(SheetKind.NAME.title, SheetKind.NAME.icon, tools.keysOf("name")) { tools.take(SheetKind.NAME) },
+        put(SheetKind.NAME_EVERYWHERE),
+        put(SheetKind.NAME_ABOVE),
+        MenuLine,
+        reaches(),
+        MenuItem("Number the parts", TraceIcons.Number, submenu = {
+            listOf(
+                MenuItem("Those without a number") {
+                    naming.number(again = false)
+                },
+                MenuItem("All of them again") { naming.number(again = true) },
+            )
+        }),
+    )
+
+    /** How far the chosen names reach. */
+    private fun reaches() = MenuItem(
+        "Where the name counts",
+        TraceIcons.Net,
+        enabled = naming.labels.isNotEmpty(),
+        why = "Choose a name first",
+        submenu = {
+            val kinds = naming.labels.mapTo(HashSet()) { it.kind }
+            REACHES.map { (kind, name) -> MenuItem(name, checked = kinds.singleOrNull() == kind.first) { naming.change(kind.second) } }
+        },
+    )
+
+    private fun arrange(): List<MenuEntry> {
+        val count = choice.items.size
+        val groups = order.groups
+        return listOf(
+            MenuItem("Line up", TraceIcons.LineUp, enabled = count > 1, why = "Choose two or more things first", submenu = {
+                EDGES.map { (edge, name) -> MenuItem(name) { order.lineUp(edge) } }
+            }),
+            MenuItem("Space evenly", TraceIcons.Space, enabled = count > 2, why = "Choose three or more things first", submenu = {
+                listOf(MenuItem("Across") { order.space(isAcross = true) }, MenuItem("Down") { order.space(isAcross = false) })
+            }),
+            MenuItem("Bring onto the grid", SheetIcons.OnGrid, enabled = count > 0, why = FIRST) { order.bringToGrid() },
+            turn(),
+            flip(),
+            if (groups.isEmpty()) {
+                MenuItem("Group", SheetIcons.Group, enabled = count > 1, why = "Choose two or more things first") { order.group() }
+            } else {
+                MenuItem("Ungroup", SheetIcons.Group) { order.ungroup() }
+            },
+        )
+    }
+
+    private fun turn() = MenuItem("Turn", TraceIcons.Turn, tools.keysOf("turn"), enabled = choice.items.isNotEmpty(), why = FIRST) {
+        edits.turn()
+    }
+
+    private fun flip() = MenuItem("Flip", SheetIcons.Mirror, enabled = choice.items.isNotEmpty(), why = FIRST, submenu = {
+        listOf(MenuItem("Sideways") { edits.mirror(isSideways = true) }, MenuItem("Upside down") { edits.mirror(isSideways = false) })
+    })
+
+    /** What a right press at [at] offers for what is chosen, which is what it was on. */
+    fun onChosen(at: Point): List<MenuEntry> {
+        val locked = edits.isLocked
+        val first = when (val item = choice.chosen.firstOrNull() ?: return emptyList()) {
+            is Symbol -> listOf(turn(), flip(), texts(), alike())
+            is Sheet -> listOf(
+                MenuItem("Open this sheet", SheetIcons.OpenSheet) { edits.enter() },
+                MenuItem("Add its pins", SheetIcons.SheetPin) { edits.addPins() },
+                texts(),
+            )
+            is Label -> listOf(turn(), reaches(), alike())
+            is Line -> listOfNotNull(
+                MenuItem("Break here", DittoIcons.ContentCut) { edits.breakAt(at) }.takeIf { item.kind != Line.Kind.NOTE },
+            )
+            else -> listOf(turn())
+        }
+        return first + listOf(
+            MenuItem(if (locked) "Unlock" else "Lock", DittoIcons.Lock, tools.keysOf("lock")) { edits.lock(!locked) },
+            MenuLine,
+            MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { edits.delete() },
+        )
+    }
+
+    private fun texts() = MenuItem("Place its texts", SheetIcons.TidyTexts) { edits.placeTexts() }
+
+    private fun alike() = MenuItem("Choose all like this", TraceIcons.Alike, submenu = {
+        order.traits.mapNotNull { trait -> ALIKE[trait]?.let { MenuItem(it) { order.chooseAlike(trait) } } }
+    })
+
+    private companion object {
+        const val FIRST = "Choose something first"
+        val EDGES = listOf(
+            Alignment.LEFT to "Left edges",
+            Alignment.CENTER to "Middles, across",
+            Alignment.RIGHT to "Right edges",
+            Alignment.TOP to "Top edges",
+            Alignment.MIDDLE to "Middles, down",
+            Alignment.BOTTOM to "Bottom edges",
+        )
+        val REACHES = listOf(
+            (Label.Kind.LOCAL to TextKind.LOCAL) to "On this sheet",
+            (Label.Kind.GLOBAL to TextKind.GLOBAL) to "On all sheets",
+            (Label.Kind.HIERARCHICAL to TextKind.HIERARCHICAL) to "On the sheet above too",
+        )
+        val ALIKE = mapOf(
+            ItemTrait.VALUE to "Same value",
+            ItemTrait.FOOTPRINT to "Same footprint",
+            ItemTrait.LIBRARY_SYMBOL to "Same symbol",
+            ItemTrait.PREFIX to "Same letter",
+            ItemTrait.LABEL to "Same name",
+        )
+    }
+}
+
+/** What the eye of a schematic opens. */
+internal fun sheetViewMenu(document: DesignDocument): List<MenuEntry> {
+    val sheets = document.sheets
+    val showing = sheets.showing
+    fun switch(name: String, isOn: Boolean, change: (Boolean) -> Unit) = MenuItem(name, checked = isOn) { change(!isOn) }
+    return listOf(
+        switch("Pin numbers", showing.hasPinNumbers) { sheets.showing = showing.copy(hasPinNumbers = it) },
+        switch("Net names", showing.hasNetNames) { sheets.showing = showing.copy(hasNetNames = it) },
+        switch("Values", showing.hasValues) { sheets.showing = showing.copy(hasValues = it) },
+        switch("Footprint names", showing.hasFootprintNames) { sheets.showing = showing.copy(hasFootprintNames = it) },
+        switch("Second view", document.small.isOpen) { document.small.isOpen = it },
+    )
+}

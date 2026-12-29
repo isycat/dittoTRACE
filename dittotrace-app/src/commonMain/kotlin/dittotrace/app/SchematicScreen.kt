@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,6 +14,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.ActionBar
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.Fact
@@ -23,6 +30,7 @@ import com.isycat.compose.ditto.SearchField
 import com.isycat.compose.ditto.StatusLine
 import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
+import com.isycat.compose.ditto.ViewEye
 import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.geometry.Point
 import dittotrace.model.UuidPath
@@ -30,6 +38,7 @@ import dittotrace.painting.FlatEye
 import dittotrace.schematic.SheetPlace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import dittotrace.geometry.Box as Extent
 
 /** What is still being worked out ([isDone] false), or came to [value]. */
 internal class Worked<T>(val isDone: Boolean, val value: T?)
@@ -62,22 +71,27 @@ internal fun SchematicScreen(document: DesignDocument, modifier: Modifier) {
     }
 }
 
-/** The sheet at [place], seen by [eyes]. The part that is chosen on it is lit on the board. */
+/** The sheet at [place], seen by [eyes], under the hand of the tools where it [takesTools]. The part that is chosen on it is lit on the board. */
 @Composable
-internal fun BoxScope.ShownSheet(open: OpenSchematic, place: SheetPlace, document: DesignDocument, eyes: FlatSight) {
+internal fun BoxScope.ShownSheet(open: OpenSchematic, place: SheetPlace, document: DesignDocument, eyes: FlatSight, takesTools: Boolean) {
+    val sheets = document.sheets
     // The sheet as it was stays until it is read again after an edit.
-    val sheet by produceState<OpenSheet?>(null, open, place.path) {
-        value = withContext(Dispatchers.Default) { open.sheet(place.path)?.also { it.painting.triangles() } }
+    LaunchedEffect(open, place.path) {
+        val read = withContext(Dispatchers.Default) { open.sheet(place.path)?.also { it.painting.triangles() } }
+        sheets.nets = open
+        sheets.read = read
+        if (document.sheetTools.choice.carried == null) sheets.follow(document.project.loadSchematic())
     }
-    val sight = document.sheets[place.path]
-    val shown = sheet?.takeIf { it.view.path == place.path }
+    LaunchedEffect(document.project) { sheets.follow(document.project.loadSchematic()) }
+    val shown = sheets.shown?.takeIf { it.view.path == place.path }
     if (shown == null) {
         LoadingMark(Modifier.align(Alignment.Center))
     } else {
-        FlatSheet(shown, sight, open.parts[place.path].orEmpty(), eyes)
+        FlatSheet(shown, document, eyes, takesTools)
     }
+    val sight = sheets[place.path]
     val part = remember(open, sight.part) { sight.part?.let(open::part) }
-    LaunchedEffect(part) { document.sheets.lit = part }
+    LaunchedEffect(part) { sheets.lit = part }
 }
 
 @Composable
@@ -85,54 +99,87 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val places = open.schematic.hierarchy.places
     val place = open.placeShown(document.sheets) ?: return
     val sight = document.sheets[place.path]
-    ShownSheet(open, place, document, sight)
+    val tools = document.sheetTools
+    ShownSheet(open, place, document, sight, takesTools = true)
+    ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { sheetViewMenu(document) }
+    val what = listOfNotNull(tools.choice.refusal, chosenInWords(document, sight))
+    val where = "${place.name}, page ${place.number} of ${places.size}"
+    val facts = what + where + listOfNotNull(sight.eye?.let { "${it.percent}%" })
+    StatusLine(listOf(Fact(facts.joinToString(" \u00b7 "))), emptyList(), Modifier.align(Alignment.BottomStart), onView = true)
     val part = remember(open, sight.part) { sight.part?.let(open::part) }
-    StatusLine(
-        listOf(
-            Fact(
-                listOfNotNull(
-                    sight.chosenPart?.let {
-                        "$it chosen"
-                    },
-                    "${place.name}, page ${place.number} of ${places.size}",
-                ).joinToString(" · "),
-            ),
-        ),
-        emptyList(),
-        Modifier.align(Alignment.BottomStart),
-        onView = true,
+    val panels = listOf(
+        PanelSpec(SHEETS, "Sheets", onRename = null) { Sheets(open, document.sheets, place) },
+        PanelSpec(NETS, "Nets", onRename = null) { Nets(open.netNames) },
     )
-    PanelArea(
-        document.sheetPanels,
-        listOf(
-            PanelSpec(SHEETS, "Sheets", onRename = null) { Sheets(open, document.sheets, place) },
-            PanelSpec(NETS, "Nets", onRename = null) { Nets(open.netNames) },
-        ) + listOfNotNull(part).map { PanelSpec(PART, it.reference, onRename = null) { PartPanel(it, document) } },
-    )
+    val right = when {
+        tools.pen?.kind == SheetKind.POWER -> PanelSpec(POWER, SheetKind.POWER.title, onRename = null) { PowerPanel(tools) }
+        part != null -> PanelSpec(PART, part.reference, onRename = null) { PartPanel(part, document) }
+        tools.names.words != null -> PanelSpec(SHEET_WORDS, tools.names.heading, onRename = null) {
+            SheetWords(tools.names, tools.edits.isLocked)
+        }
+        else -> null
+    }
+    PanelArea(document.sheetPanels, panels + listOfNotNull(right))
+    ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
 }
 
-/** A sheet seen straight on. A press chooses what is under the pointer, or nothing. */
+/** What is chosen: a part by its name, which the board shows too, and else how many things there are. */
+private fun chosenInWords(document: DesignDocument, sight: SheetSight): String? {
+    val part = sight.chosenPart
+    return when {
+        part != null -> if (document.board == null) "$part chosen" else "$part chosen, lit on the board too"
+        sight.chosen.isEmpty() -> null
+        else -> if (sight.chosen.size == 1) "1 thing chosen" else "${sight.chosen.size} things chosen"
+    }
+}
+
+/** A sheet seen straight on, with what is being drawn on it. */
 @Composable
-private fun FlatSheet(sheet: OpenSheet, sight: SheetSight, parts: List<SheetPart>, eyes: FlatSight) {
-    val triangles = remember(sheet, sight.chosen) { OverlayVertices(sheet.painting.triangles(sight.chosen), version = nextVersion()) }
+private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSight, takesTools: Boolean) {
+    val sight = document.sheets[sheet.view.path]
+    val showing = document.sheets.showing
+    val triangles = remember(sheet, sight.chosen, showing) {
+        OverlayVertices(sheet.painting.triangles(sight.chosen, showing), version = nextVersion())
+    }
+    val accent = Ditto.colors.primary
+    val tools = document.sheetTools
     FlatView(
         FlatPicture(sheet.painting, triangles),
         eyes,
         Modifier.fillMaxSize(),
-        hand = object : FlatHand {
-            override fun press(at: Point, how: Pressing) = sight.choose(sheet.at(at, eyes.eye?.scale ?: 0.0), parts)
+        hand = if (takesTools) tools else remember(document) { SmallSheetHand(document, eyes) },
+        over = { eye ->
+            tools.pen?.let { drawWay(it, eye, accent) }
+            tools.choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
-    ) { width, height -> FlatEye.around(sheet.painting.box, width, height, units = FlatEye.SHEET_UNITS) }
+    ) { width, height -> FlatEye.around(sheet.area, width, height, units = FlatEye.SHEET_UNITS) }
 }
 
-/** The smallest thing at [point], as a wire in front of the sheet symbol around it. */
-private fun OpenSheet.at(point: Point, scale: Double): Int? =
-    view.hits(point, (REACH * scale * FlatEye.SHEET_UNITS).toInt()).minByOrNull { item ->
-        view.box(item).run { width.toLong() * height }
-    }
+/** In the small view a press chooses, and nothing else is done. */
+private class SmallSheetHand(private val document: DesignDocument, private val eyes: FlatSight) : FlatHand {
+    override fun press(at: Point, how: Pressing) =
+        document.sheetTools.choice.press(at, (REACH * (eyes.eye?.scale ?: 0.0) * FlatEye.SHEET_UNITS).toInt(), how.adds, how.next)
+}
 
-/** How many pixels off a thing a press still chooses it. */
+/** How many pixels off a thing a press in the small view still chooses it. */
 private const val REACH = 4
+
+/** What the first look shows: all that is on the sheet, or a part of an empty one that is large enough for a few parts. */
+private val OpenSheet.area: Extent get() = view.extent.takeIf { !it.isEmpty } ?: Extent(0, 0, EMPTY_WIDTH, EMPTY_HEIGHT)
+
+private const val EMPTY_WIDTH = 120 * PITCH
+private const val EMPTY_HEIGHT = 80 * PITCH
+
+/** Draws the corners that were pressed for something new, on to the pointer. */
+private fun DrawScope.drawWay(pen: SheetPen, eye: FlatEye, accent: Color) {
+    val places = pen.way.map { at(it, eye) }
+    if (pen.kind.shape == PenShape.BOX && places.size > 1) {
+        drawFrame(places.first(), places.last(), accent)
+    } else {
+        drawPoints(places, PointMode.Polygon, accent, 2.dp.toPx(), StrokeCap.Round)
+    }
+    places.lastOrNull()?.let { drawCircle(accent, 4.dp.toPx(), it) }
+}
 
 /** The design as a tree: its sheets with the parts on them, or all that a search finds, the nets too. */
 @Composable
@@ -170,7 +217,7 @@ private fun Sheets(open: OpenSchematic, sights: SheetSights, shown: SheetPlace) 
                 is UuidPath -> sights.path = key
                 is PartKey -> {
                     sights.path = key.sheet
-                    sights[key.sheet].choose(key.item, open.parts[key.sheet].orEmpty())
+                    sights[key.sheet].choose(setOf(key.item), open.parts[key.sheet].orEmpty())
                 }
             }
         },

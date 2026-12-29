@@ -86,7 +86,7 @@ internal fun BoxScope.SmallView(document: DesignDocument) {
 private fun BoxScope.SmallSheet(document: DesignDocument) {
     val open = openSchematic(document)?.value ?: return LoadingMark(Modifier.align(Alignment.Center))
     val place = open.placeShown(document.sheets) ?: return
-    ShownSheet(open, place, document, document.small.sheet(place.path))
+    ShownSheet(open, place, document, document.small.sheet(place.path), takesTools = false)
 }
 
 @Composable

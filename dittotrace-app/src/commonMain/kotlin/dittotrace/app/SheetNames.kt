@@ -1,0 +1,116 @@
+package dittotrace.app
+
+import dittotrace.geometry.Box
+import dittotrace.geometry.Point
+import dittotrace.model.Uuid
+import dittotrace.model.compareNatural
+import dittotrace.schematic.FieldKind
+import dittotrace.schematic.Group
+import dittotrace.schematic.Label
+import dittotrace.schematic.Line
+import dittotrace.schematic.Note
+import dittotrace.schematic.SchematicItem
+import dittotrace.schematic.Sheet
+import dittotrace.schematic.Symbol
+import dittotrace.schematic.SymbolOrientation
+import dittotrace.schematic.TextBox
+import dittotrace.schematic.editing.AddSheetPins
+import dittotrace.schematic.editing.AlignItems
+import dittotrace.schematic.editing.AlignToGrid
+import dittotrace.schematic.editing.Alignment
+import dittotrace.schematic.editing.BreakWires
+import dittotrace.schematic.editing.ChangeItems
+import dittotrace.schematic.editing.ChangeTextKind
+import dittotrace.schematic.editing.DeleteItems
+import dittotrace.schematic.editing.Grid
+import dittotrace.schematic.editing.GroupItems
+import dittotrace.schematic.editing.ItemOnSheet
+import dittotrace.schematic.editing.ItemTrait
+import dittotrace.schematic.editing.MoveItems
+import dittotrace.schematic.editing.NumberingResult
+import dittotrace.schematic.editing.OldNumbers
+import dittotrace.schematic.editing.PlaceFields
+import dittotrace.schematic.editing.TextKind
+import dittotrace.schematic.editing.TurnItems
+import dittotrace.schematic.editing.UngroupItems
+import dittotrace.schematic.editing.alike
+import dittotrace.schematic.editing.traitsOf
+import dittotrace.schematic.editing.withNumbers
+import dittotrace.schematic.renamed
+
+/** The names and texts on the sheets of a design. */
+internal class SheetNames(private val document: DesignDocument, private val choice: SheetChoice) {
+    private val items get() = choice.items
+    private val open get() = choice.sheet
+
+    /** The labels among what is chosen. */
+    val labels: List<Label> get() = choice.chosen.filterIsInstance<Label>()
+
+    /** Makes other labels or texts of those that are chosen. */
+    fun change(to: TextKind) = choice.edit("Change the name") { ChangeTextKind(it, items, to, Uuid.random(), Grid(Point(PITCH, PITCH))) }
+
+    /** Numbers the parts that have no number yet, or all of them [again]. */
+    fun number(again: Boolean) {
+        val schematic = document.project.loadSchematic() ?: return
+        when (val result = schematic.withNumbers(old = if (again) OldNumbers.REPLACE else OldNumbers.KEEP)) {
+            is NumberingResult.Done -> choice.keep("Number the parts", result.schematic)
+            is NumberingResult.SameSuffix -> choice.refusal = "${result.first.name} and ${result.second.name} give parts the same names"
+        }
+    }
+
+    /** The one thing that is chosen, or null. */
+    val chosen: SchematicItem? get() = choice.chosen.singleOrNull()
+
+    /** The nets for power that symbols of the design are for, and those that are usual. */
+    fun powerNets(): List<String> {
+        val files = open?.view?.schematic?.files?.values.orEmpty()
+        val own = files.flatMap { file -> file.items.items.filterIsInstance<Symbol>().filter { file.librarySymbol(it)?.isPower == true } }
+        return (own.mapNotNull { it.words } + PowerSymbols.USUAL).distinct().sortedWith(::compareNatural)
+    }
+
+    /** What the one thing with words that is chosen says, or null. */
+    val words: String? get() = chosen?.words
+
+    /** Writes [text] in the place of [words]. */
+    fun write(text: String) {
+        if (text.isBlank()) return
+        val name = if (chosen is Note) "Change text" else "Change name"
+        choice.edit(name) { path ->
+            ChangeItems(path, items.mapNotNull { handle -> choice.find(handle)?.let { handle to it.saying(text) } }.toMap(), Uuid.random())
+        }
+    }
+
+    /** What a new name at [at] says: that of the net there, or else one that is not on the sheet. */
+    fun nameFor(at: Point): String {
+        val all = open?.view?.file?.items?.items.orEmpty()
+        val own = choice.found(at, 1).flatMap { document.sheets.netsOf(it) }.firstOrNull {
+            !it.startsWith("Net-") &&
+                !it.startsWith("unconnected-")
+        }
+        return own?.substringAfterLast('/') ?: freeName("NET", all.filterIsInstance<Label>().map { it.text })
+    }
+}
+
+/** What something on a sheet says or is called, or null for what has no words of its own. A part has a panel instead. */
+internal val SchematicItem.words: String? get() = when (this) {
+    is Label -> text
+    is Note -> content.text
+    is TextBox -> box.content.text
+    is Sheet -> name
+    is Symbol -> fields.find { it.kind == FieldKind.VALUE }?.text?.takeIf {
+        fields.any {
+            it.kind == FieldKind.REFERENCE &&
+                it.text.startsWith('#')
+        }
+    }
+    else -> null
+}
+
+private fun SchematicItem.saying(text: String): SchematicItem = when (this) {
+    is Label -> copy(content = content.copy(text = text))
+    is Note -> copy(content = content.copy(text = text))
+    is TextBox -> copy(box = box.copy(content = box.content.copy(text = text)))
+    is Sheet -> copy(fields = fields.map { if (it.kind == FieldKind.SHEET_NAME) it.withText(text) else it })
+    is Symbol -> copy(fields = fields.map { if (it.kind == FieldKind.VALUE) it.withText(text) else it })
+    else -> this
+}
