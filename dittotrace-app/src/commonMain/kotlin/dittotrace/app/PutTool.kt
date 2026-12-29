@@ -21,6 +21,9 @@ internal enum class PutShape(val least: Int, val most: Int) {
     /** Where a line begins, turns and ends. */
     LINE(2, Int.MAX_VALUE),
 
+    /** Two places across from each other. */
+    BOX(2, 2),
+
     /** Its two ends, and how far off it stands. */
     SPAN(CORNERS, CORNERS),
 }
@@ -34,7 +37,9 @@ internal enum class PutKind(val title: String, private val symbol: () -> ImageVe
     COPPER("Copper area", { ToolIcons.Area }, PutShape.AREA),
     KEEP_OUT("Keep-out area", { ToolIcons.KeepOut }, PutShape.AREA),
     DIMENSION("Dimension", { ToolIcons.Dimension }, PutShape.SPAN),
-    DRAWING("Draw", { ToolIcons.Draw }, PutShape.LINE),
+    DRAWING("Lines", { ToolIcons.Draw }, PutShape.LINE),
+    RECTANGLE("Rectangle", { ToolIcons.Rectangle }, PutShape.BOX),
+    CIRCLE("Circle", { ToolIcons.Circle }, PutShape.BOX),
     TEXT("Text", { ToolIcons.Text }),
     BARCODE("Barcode", { ToolIcons.Barcode }),
     HOLE("Hole", { ToolIcons.Hole }),

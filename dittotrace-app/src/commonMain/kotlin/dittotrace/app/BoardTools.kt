@@ -8,8 +8,10 @@ import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.Tool
 import dittotrace.board.rules.RuleBook
 import dittotrace.geometry.Point
+import dittotrace.model.Layer
 import dittotrace.routing.RouteMode
 import dittotrace.routing.RoutingSettings
+import dittotrace.snapping.EvenGrid
 import toolkit.appshell.keys.KeyAction
 import toolkit.appshell.keys.KeyChord
 import toolkit.appshell.keys.KeyCodes
@@ -21,6 +23,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     val edits = ChoiceEdits(document, choice)
     val several = SeveralEdits(document, choice)
     val areas = AreaEdits(document)
+    val shapes = ShapeEdits(document)
     val trackEdits = TrackEdits(document, choice, edits)
     val menus = BoardMenus(document)
     val pointing = Pointing(document)
@@ -132,13 +135,20 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             held("Fill an area with copper", listOf(PutKind.COPPER, PutKind.KEEP_OUT), teardrops),
             jobs.lengthTool,
             held("Measure", listOf(PutKind.DIMENSION), distance),
-            tool(PutKind.DRAWING),
+            held("Draw", drawings),
             tool(PutKind.TEXT),
         ),
     )
 
     private val distance
         get() = Tool("Distance", TraceIcons.Measure, keys = listOf(keysOf("measure")), on = measure != null) { takeMeasure() }
+
+    /** The outline of a board is a rectangle more often than not. */
+    private val drawings
+        get() = listOf(PutKind.DRAWING, PutKind.RECTANGLE, PutKind.CIRCLE).sortedBy {
+            it == PutKind.DRAWING &&
+                document.sight.layer == Layer.EDGE_CUTS
+        }
     private val teardrops get() = Tool("Teardrops", ToolIcons.Teardrops) { edits.switchTeardrops() }
 
     private fun tool(kind: PutKind) = Tool(kind.title, kind.icon, keys = keysOf(kind), on = put?.kind == kind) { take(kind) }
@@ -168,7 +178,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     /** Takes the tool that puts something new of [kind] on the board. */
     fun take(kind: PutKind) {
         putAway()
-        lastPut = lastPut.filterTo(HashSet()) { it.shape != kind.shape } + kind
+        lastPut = lastPut.filterTo(HashSet()) { it.shape != kind.shape && !(it in DRAWN && kind in DRAWN) } + kind
         put = PutTool(kind)
     }
 
@@ -252,7 +262,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         if (choice.isInHand) return choice.letGo()
         measure?.let { return it.press(near(at)) }
         put?.let { tool ->
-            tool.press(near(at), reach)?.let { putNew(tool, it) }
+            tool.press(near(at, document.sight.snaps.evenGrid), reach)?.let { putNew(tool, it) }
             return
         }
         // A third thing begins a new pair.
@@ -265,7 +275,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     override fun hover(at: Point) {
         measure?.move(near(at))
-        put?.move(near(at))
+        put?.move(near(at, document.sight.snaps.evenGrid))
         route?.move(at, reach)
         choice.pointer = at
         if (choice.isInHand) choice.carry(at)
@@ -278,9 +288,9 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         return isFree || jobs.lift(at)
     }
 
-    private fun near(at: Point): Point {
+    private fun near(at: Point, grid: EvenGrid? = null): Point {
         val pixel = document.sight.eye?.run { scale * units } ?: return at
-        return document.openBoard?.view?.placeNear(at, pixel, document.sight.snaps) ?: at
+        return document.openBoard?.view?.placeNear(at, pixel, document.sight.snaps, grid) ?: at
     }
 
     override fun carry(to: Point) {
@@ -328,6 +338,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     )
 
     private companion object {
+        val DRAWN = setOf(PutKind.DRAWING, PutKind.RECTANGLE, PutKind.CIRCLE)
         const val TOOLS = "dittotrace.board.tools"
 
         /** How many pixels off a thing the pointer still finds it. */

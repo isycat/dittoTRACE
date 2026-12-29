@@ -30,6 +30,7 @@ kotlin {
             implementation("dittoTRACE-kernel:dittotrace-board-lengths")
             implementation("dittoTRACE-kernel:dittotrace-board-project")
             implementation("dittoTRACE-kernel:dittotrace-board-snapping")
+            implementation("dittoTRACE-kernel:dittotrace-board-sync")
             implementation("dittoTRACE-kernel:dittotrace-board-tables")
             implementation("dittoTRACE-kernel:dittotrace-board-zones")
             implementation("dittoTRACE-kernel:dittotrace-footprint-checks")

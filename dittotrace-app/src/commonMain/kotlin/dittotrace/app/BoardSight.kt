@@ -4,8 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dittotrace.board.snapping.SnapTargets
+import dittotrace.geometry.Point
 import dittotrace.model.Layer
 import dittotrace.painting.Showing
+import dittotrace.snapping.EvenGrid
 import toolkit.appshell.keys.KeyAction
 import toolkit.appshell.keys.KeyChord
 import toolkit.appshell.keys.KeyCodes
@@ -73,6 +75,9 @@ internal data class Snaps(
     /** How far apart the points of the grid are. */
     val pitch: Int = GRIDS[1],
 ) {
+    /** The grid, or null where things don't come to it. */
+    val evenGrid: EvenGrid? get() = EvenGrid(Point(pitch, pitch)).takeIf { grid }
+
     fun targets() = SnapTargets(pads = pads, tracks = tracks, graphics = false, curves = false, contacts = lines, layout = gaps)
 
     companion object {

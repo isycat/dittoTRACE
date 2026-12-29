@@ -7,6 +7,7 @@ import dittotrace.board.snapping.BoardSnapping
 import dittotrace.board.snapping.SnapQuery
 import dittotrace.board.view.BoardView
 import dittotrace.geometry.Point
+import dittotrace.snapping.EvenGrid
 import dittotrace.snapping.SnapRange
 import kotlin.math.hypot
 
@@ -36,6 +37,6 @@ internal class MeasureTool {
     }
 }
 
-/** Where a tool acts when the pointer is [at], where a pixel shows [pixel] of the board: on a pad, a track or a line that is near. */
-internal fun BoardView.placeNear(at: Point, pixel: Double, snaps: Snaps): Point =
-    BoardSnapping(this, targets = snaps.targets()).snap(SnapQuery(at, SnapRange.of(pixel))).at
+/** Where a tool acts when the pointer is [at], where a pixel shows [pixel] of the board: on a pad, a track or a line that is near, or else on the [grid]. */
+internal fun BoardView.placeNear(at: Point, pixel: Double, snaps: Snaps, grid: EvenGrid? = null): Point =
+    BoardSnapping(this, targets = snaps.targets()).snap(SnapQuery(at, SnapRange.of(pixel), grid)).at

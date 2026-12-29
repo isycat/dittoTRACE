@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Button
 import com.isycat.compose.ditto.ButtonKind
@@ -121,8 +122,12 @@ private fun ProblemPanel(problem: Violation, document: DesignDocument, open: Ope
 @Composable
 internal fun BoxScope.OnTheBoard(document: DesignDocument) {
     val job = document.tools.job
-    if (job == null) return ProblemMark(document)
     val eye = document.sight.eye ?: return
+    if (job == null) {
+        ProblemMark(document)
+        for ((at, text) in document.tools.shapes.labels()) LabelAt(at, eye, text, ViewLabelKind.Name, 20.dp)
+        return
+    }
     if (job is SwapJob) for ((at, text) in job.labels()) LabelAt(at, eye, text, ViewLabelKind.Name)
     if (job is LengthJob) for ((at, text) in job.labels()) LabelAt(at, eye, text, ViewLabelKind.Target)
 }
@@ -139,12 +144,12 @@ private fun BoxScope.ProblemMark(document: DesignDocument) {
 
 /** A label over [at] as [eye] sees it. */
 @Composable
-private fun BoxScope.LabelAt(at: Point, eye: FlatEye, text: String, kind: ViewLabelKind) {
+private fun BoxScope.LabelAt(at: Point, eye: FlatEye, text: String, kind: ViewLabelKind, above: Dp = OVER_THE_RING) {
     val (x, y) = eye.placeOf(at)
     val density = LocalDensity.current
     ViewLabel(
         text,
-        Modifier.align(Alignment.Center).offset(with(density) { x.toFloat().toDp() }, with(density) { y.toFloat().toDp() } - OVER_THE_RING),
+        Modifier.align(Alignment.Center).offset(with(density) { x.toFloat().toDp() }, with(density) { y.toFloat().toDp() } - above),
         kind,
     )
 }

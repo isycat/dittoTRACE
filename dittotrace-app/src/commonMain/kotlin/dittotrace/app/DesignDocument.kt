@@ -18,9 +18,11 @@ import com.isycat.compose.ditto.PanelPlaces
 import com.isycat.editormodule.extension.DocumentContext
 import com.isycat.editormodule.extension.DocumentSnapshot
 import com.isycat.editormodule.extension.EditorDocument
+import dittotrace.model.Layer
 import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
 import dittotrace.project.ProjectHead
+import dittotrace.project.withNewBoard
 import toolkit.appshell.keys.KeyAction
 import toolkit.files.FilePath
 import toolkit.files.FileStore
@@ -62,6 +64,14 @@ class DesignDocument(
         openBoard = worked
     }
 
+    /** Adds the first board, whose outline is drawn before anything else. */
+    internal fun startBoard() {
+        change("Start the board", project.withNewBoard(FIRST_BOARD))
+        board = project.head.boards.first()
+        sight.layer = Layer.EDGE_CUTS
+        tools.take(PutKind.RECTANGLE)
+    }
+
     /** Takes on the board in the view as it was read or filled, which is no edit. */
     internal fun take(read: OpenBoard, of: Project) {
         if (project !== of) return
@@ -89,10 +99,11 @@ class DesignDocument(
     internal val sheetProblems = SheetProblems(this)
     internal val sheetJoins = SheetJoins(this)
     internal val boardJoins = BoardJoins(this)
+    internal val toPlace = WaitingParts(this)
     internal val boardPanels =
         PanelPlaces(
-            listOf(LAYERS, CLICKS, AREA_ORDER, PROBLEMS, BOARD_NETS),
-            listOf(LENGTHS, ROUTE, GAP, PROBLEM, PAD, PLACE, SEVERAL, AREA, WORDS),
+            listOf(LAYERS, TO_PLACE, CLICKS, AREA_ORDER, PROBLEMS, BOARD_NETS),
+            listOf(LENGTHS, ROUTE, GAP, PROBLEM, PAD, PLACE, SEVERAL, AREA, SHAPE, WORDS),
             emptySet(),
         )
     internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE), emptySet())
@@ -163,6 +174,7 @@ class DesignDocument(
     internal enum class Side(val words: String) { SCHEMATIC("Schematic"), BOARD("Board"), SOLID("3D") }
 
     private companion object {
+        const val FIRST_BOARD = "Board"
         val MODES = listOf(Side.SCHEMATIC, Side.BOARD)
     }
 
@@ -193,6 +205,8 @@ internal const val WORDS = "words"
 internal const val CLICKS = "clicks"
 internal const val SEVERAL = "several"
 internal const val AREA = "area"
+internal const val SHAPE = "shape"
+internal const val TO_PLACE = "to-place"
 internal const val AREA_ORDER = "area-order"
 internal const val PROBLEMS = "problems"
 internal const val PROBLEM = "problem"

@@ -66,7 +66,7 @@ internal fun Layers(board: Board, sight: BoardSight) {
                 hidden = row.layers.all { it in sight.showing.hidden },
             )
         },
-        chosen = setOf("${sight.layer.id}"),
+        chosen = rows.filter { it.layers.singleOrNull() == sight.layer }.mapTo(HashSet()) { it.key },
         onChoose = { keys -> keys.firstNotNullOfOrNull { byKey[it]?.layers?.singleOrNull() }?.let { sight.layer = it } },
         onOpen = { key, isOpen -> open = if (isOpen) open + key else open - key },
         onHide = { keys, isHidden -> sight.show(keys.flatMap { byKey[it]?.layers.orEmpty() }, !isHidden) },

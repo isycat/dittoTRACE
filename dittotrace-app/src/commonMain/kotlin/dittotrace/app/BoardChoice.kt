@@ -126,6 +126,8 @@ internal class BoardChoice(private val document: DesignDocument) {
 
     /** Lets go. A frame that was drawn to the right chooses what is inside, and one to the left all that it touches. */
     fun letGo(adds: Boolean = false) {
+        val placed = placing
+        placing = null
         val (start, end) = frame ?: (null to null)
         val way = carried?.takeIf { it != Point.ZERO }
         val result = way?.let { carrying?.letGo(it) }
@@ -135,10 +137,13 @@ internal class BoardChoice(private val document: DesignDocument) {
             val inside = picker.inside(Box.ofCorners(start, end), isWhole)
             items = if (adds) items + inside else inside
         } else if (result != null) {
-            result.board?.let { board -> document.boardJoins.watch(items) { keep("Move", board) } }
+            result.board?.let { board -> document.boardJoins.watch(items) { document.keepMoved(board, placed) } }
             refusal = result.say
         }
     }
+
+    /** What the step is called that put what is in the hand on the board, or null where it was there before. */
+    var placing: String? = null
 
     /** Ends a frame, or puts what is carried back. Whether there was either. */
     fun putBack(): Boolean {
@@ -149,6 +154,11 @@ internal class BoardChoice(private val document: DesignDocument) {
         carried = null
         carrying = null
         tracks = Carrying.NONE
+        if (placing != null) {
+            placing = null
+            items = emptySet()
+            document.undo.undo()
+        }
         return wasDragging
     }
 
@@ -180,6 +190,21 @@ internal class BoardChoice(private val document: DesignDocument) {
     }
 
     val view get() = document.openBoard?.view
+}
+
+/** Takes what was just put on the board at [at] by the step [name] in the hand. Put back, it goes from the board again. */
+internal fun BoardChoice.takeNew(name: String, at: Point) {
+    takeInHand(at)
+    placing = name.takeIf { isInHand }
+}
+
+/** Keeps [board] after a move. Something new that is [placed] by that name comes to its place in the step that put it on the board. */
+private fun DesignDocument.keepMoved(board: Board, placed: String?) {
+    if (placed == null) return tools.choice.keep("Move", board)
+    val chosen = tools.choice.items
+    undo.undo()
+    tools.choice.keep(placed, board)
+    tools.choice.choose(chosen)
 }
 
 /** Does [command] to the board as one step that can be undone. What is locked refuses it, which is then said. */

@@ -20,15 +20,18 @@ import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Ditto
 import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.board.BoardItem
+import dittotrace.board.BoardShape
 import dittotrace.board.ItemKey
 import dittotrace.board.Track
 import dittotrace.board.TrackArc
 import dittotrace.board.Via
 import dittotrace.board.Zone
+import dittotrace.board.view.PlacedItem
 import dittotrace.geometry.ErrorSide
 import dittotrace.geometry.Point
 import dittotrace.geometry.Polygon
 import dittotrace.geometry.PolygonSet
+import dittotrace.model.Layer
 import dittotrace.model.Uuid
 import dittotrace.painting.BoardPainting
 import dittotrace.painting.FlatEye
@@ -100,10 +103,19 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
 /** The edges of the areas that are chosen, or of the one pad. */
 private fun OpenBoard.edgesOf(choice: BoardChoice): List<Polygon> {
     val pad = choice.chosenPad?.let { view[ItemKey(it.handle, ItemKey.Part.PAD, it.index)] }
-        ?: return choice.items.mapNotNull { (view.board.items.find(it) as? Zone)?.outline }
+        ?: return choice.items.flatMap { handle ->
+            when (val item = view.board.items.find(handle)) {
+                is Zone -> listOfNotNull(item.outline)
+                is BoardShape -> view[ItemKey(handle)]?.edges(item.layer).orEmpty()
+                else -> emptyList()
+            }
+        }
     val layer = pad.layers.firstOrNull { it.isCopper } ?: return emptyList()
-    return PolygonSet().also { pad.addTo(it, layer, 0, EDGE_ACCURACY, ErrorSide.OUTSIDE) }.polygons
+    return pad.edges(layer)
 }
+
+private fun PlacedItem.edges(layer: Layer): List<Polygon> =
+    PolygonSet().also { addTo(it, layer, 0, EDGE_ACCURACY, ErrorSide.OUTSIDE) }.polygons
 
 /** How far the drawn edge of a round pad may be from the real one, in nanometres. */
 private const val EDGE_ACCURACY = 5_000

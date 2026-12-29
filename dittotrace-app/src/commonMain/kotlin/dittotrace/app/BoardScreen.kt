@@ -42,8 +42,10 @@ import dittotrace.board.Track
 import dittotrace.board.Via
 import dittotrace.board.Zone
 import dittotrace.board.view.BoardView
+import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
 import dittotrace.geometry.Polygon
+import dittotrace.model.Layer
 import dittotrace.painting.FlatEye
 import dittotrace.project.ProjectBoard
 import dittotrace.routing.RouteMode
@@ -65,7 +67,12 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
     val board = document.board
     Box(modifier.fillMaxSize().background(Ditto.colors.surface)) {
         if (board == null) {
-            EmptyState("This design has no board yet", Modifier.align(Alignment.Center))
+            EmptyState(
+                "This design has no board yet",
+                Modifier.align(Alignment.Center),
+                action = "Start the board",
+                onAction = document::startBoard,
+            )
             return@Box
         }
         val project = document.project
@@ -88,6 +95,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         }
         OverBoard(document, open?.view)
         TouchQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
+        document.toPlace.KeptUp()
         if (open != null) {
             val job = document.tools.job
             PanelArea(
@@ -141,7 +149,12 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
         }
     val isFree = route == null && gap.isEmpty() && document.tools.job == null
     val clicks = listOfNotNull(document.tools.choice.picker.kinds.panel(document.tools.choice.items.size)).filter { isFree }
-    return panels + clicks + problemPanels(document, open) + routing + gap + one + place + words +
+    val toPlace = if (route != null || document.tools.job != null || document.toPlace.waiting.isEmpty()) {
+        emptyList()
+    } else {
+        listOf(PanelSpec(TO_PLACE, "Still to place", onRename = null) { StillToPlace(document.toPlace) })
+    }
+    return panels + toPlace + clicks + problemPanels(document, open) + routing + gap + one + place + words +
         (if (isFree) choicePanels(document) else emptyList()) + document.tools.job?.panels().orEmpty()
 }
 
@@ -159,6 +172,7 @@ private fun choicePanels(document: DesignDocument): List<PanelSpec> {
     val choice = document.tools.choice
     val area = document.tools.areas.area?.second
     val several = document.tools.several.parts
+    val shape = document.tools.shapes.shape
     return when {
         choice.items.size > 1 -> listOf(
             PanelSpec(
@@ -169,6 +183,14 @@ private fun choicePanels(document: DesignDocument): List<PanelSpec> {
                     several.isNotEmpty()
                 },
             ) { SeveralPanel(document) },
+        )
+        shape != null -> listOf(
+            PanelSpec(
+                SHAPE,
+                if (shape.figure is Figure.Circle) "Circle" else "Rectangle",
+                onRename = null,
+                icon = if (shape.figure is Figure.Circle) ToolIcons.Circle else ToolIcons.Rectangle,
+            ) { ShapePanel(shape, document) },
         )
         area != null -> listOf(
             PanelSpec(AREA_ORDER, "On top first", onRename = null) { AreaOrder(document) },
@@ -259,6 +281,7 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
     val pointed = document.tools.pointing.over?.let { nameOf(document, setOf(it)) }
     val open = document.openBoard
     val job = document.tools.job
+    val toPlace = document.toPlace.waiting.size.takeIf { it > 0 }?.let { "${many(it, "part")} to place" }
     val what = when {
         job != null -> job.status
         routing != null -> listOfNotNull(
@@ -269,7 +292,8 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
         document.problems.isChecking -> listOf("Checking the board")
         chosen == null && pointed != null -> listOf("$pointed under the pointer")
         chosen == null && document.problems.all.isNotEmpty() -> listOfNotNull(document.problems.inWords())
-        else -> listOfNotNull(chosen, document.board?.name, "$layers layers", "no problems".takeIf { document.problems.isClean })
+        document.sight.layer == Layer.EDGE_CUTS && chosen == null -> listOfNotNull("Board outline", toPlace)
+        else -> listOfNotNull(chosen, document.board?.name, "$layers layers", toPlace, "no problems".takeIf { document.problems.isClean })
     }
     return listOfNotNull(refused(document)) + what + listOfNotNull(document.sight.eye?.let { "${it.percent}%" })
 }

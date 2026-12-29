@@ -53,7 +53,7 @@ internal class Carrying(
     }
 
     private val snapping = BoardSnapping(rules.facts.view, items.map { ItemKey(it) }, snaps.targets())
-    private val grid = EvenGrid(Point(snaps.pitch, snaps.pitch)).takeIf { snaps.grid }
+    private val grid = snaps.evenGrid
     private val grip = snapping.dragOrigin(from, cornerReach = Int.MAX_VALUE)
     private var snapped: BoardSnap? = null
 

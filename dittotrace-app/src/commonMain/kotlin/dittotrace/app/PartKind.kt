@@ -25,6 +25,9 @@ internal enum class PartKind(val one: String, vararg val prefixes: String) {
         else -> many(count, one)
     }
 
+    /** Over a list of them. */
+    val title: String get() = many(2).substringAfter(' ').replaceFirstChar(Char::uppercase)
+
     companion object {
         fun of(reference: String): PartKind {
             val prefix = reference.takeWhile { it.isLetter() }.uppercase()
