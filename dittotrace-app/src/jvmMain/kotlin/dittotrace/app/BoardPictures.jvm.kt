@@ -2,6 +2,7 @@ package dittotrace.app
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
 import com.isycat.ditto3d.renderer.Frame
 import com.isycat.ditto3d.renderer.FrameReader
 import com.isycat.ditto3d.renderer.MemoryView
@@ -34,6 +35,8 @@ internal actual class BoardPictures actual constructor() : AutoCloseable {
         reader.render(frame, shelf?.draws(picture.solids).orEmpty(), picture.overlays, PixelTarget(MemorySegment.ofArray(pixels)))
         return bitmapOf(frame, pixels)
     }
+
+    actual fun free(drawn: ImageBitmap) = drawn.asSkiaBitmap().close()
 
     actual override fun close() {
         reader?.close()
