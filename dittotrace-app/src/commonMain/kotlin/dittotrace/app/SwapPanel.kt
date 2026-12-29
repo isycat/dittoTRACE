@@ -1,12 +1,9 @@
 package dittotrace.app
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,6 +19,7 @@ import com.isycat.compose.ditto.OneOffPanel
 import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
+import com.isycat.compose.ditto.ScrollColumn
 import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
@@ -68,7 +66,7 @@ private fun ColumnScope.Swaps(job: SwapJob) {
     } else if (swaps.isEmpty()) {
         EmptyState("Nothing here can be swapped", Modifier.fillMaxWidth().padding(vertical = 12.dp))
     } else {
-        Box(Modifier.fillMaxWidth().heightIn(max = SWAPS).verticalScroll(rememberScrollState())) {
+        ScrollColumn(Modifier.fillMaxWidth().heightIn(max = SWAPS)) {
             ItemList(
                 swaps.mapIndexed { i, swap -> ListItem(i, swap.words, icon = DittoIcons.SwapHoriz, about = crossingsInWords(swap.fewer)) },
                 swaps.indexOf(job.chosen).takeIf { it >= 0 },

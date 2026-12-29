@@ -107,6 +107,37 @@ class FootprintDocumentTest {
     }
 
     @Test
+    fun onePadBecomesARowAndStaysWhereItIs() {
+        val part = new()
+        val tools = part.footprintTools
+        part.pressed(FootprintPen.PAD, listOf(Point(1_000_000, 2_000_000)))
+        val first = part.footprint.pads.single()
+        tools.chosen = setOf(first.id)
+        assertTrue(tools.rows.canBegin)
+        tools.rows.begin(isAcross = true)
+        val (left, right) = part.footprint.pads.sortedBy { it.at.x }
+        assertEquals(first.id to first.at, left.id to left.at)
+        assertEquals("2", right.number)
+        assertEquals(left.at.y, right.at.y)
+        assertEquals(2, assertNotNull(tools.rows.chosen).columns)
+        part.undo.undo()
+        assertEquals(1, part.footprint.pads.size)
+    }
+
+    @Test
+    fun aRowThatWasMadeStaysOneBesideAnotherPad() {
+        val part = new()
+        val tools = part.footprintTools
+        part.pressed(FootprintPen.PAD, listOf(Point.ZERO, Point(50_000_000, 0)))
+        tools.chosen = setOf(part.footprint.pads.minBy { it.at.x }.id)
+        tools.rows.begin(isAcross = true)
+        val row = assertNotNull(tools.rows.chosen)
+        tools.rows.count(row, 3, 1)
+        assertEquals(3, assertNotNull(tools.rows.chosen).columns)
+        assertEquals(4, part.footprint.pads.size)
+    }
+
+    @Test
     fun boxesCirclesAndArcsAreDrawnByTheirPlaces() {
         val part = new()
         val (left, right) = Point(-1_000_000, 0) to Point(1_000_000, 0)

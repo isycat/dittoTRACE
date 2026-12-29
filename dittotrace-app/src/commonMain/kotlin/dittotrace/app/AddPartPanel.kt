@@ -1,13 +1,10 @@
 package dittotrace.app
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -23,6 +20,7 @@ import com.isycat.compose.ditto.OneOffPanel
 import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
+import com.isycat.compose.ditto.ScrollColumn
 import com.isycat.compose.ditto.SearchField
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
@@ -82,7 +80,7 @@ private fun Results(adder: PartAdder, libraries: PartLibraries) {
     if (found.isEmpty()) {
         EmptyState("Nothing found", Modifier.fillMaxWidth().padding(vertical = 12.dp))
     } else {
-        Box(Modifier.fillMaxWidth().heightIn(max = RESULTS).verticalScroll(rememberScrollState())) {
+        ScrollColumn(Modifier.fillMaxWidth().heightIn(max = RESULTS)) {
             ItemList(
                 found.map { ListItem(it.id, it.id.name, icon = SheetIcons.Part, about = it.inWords()) },
                 adder.symbol,

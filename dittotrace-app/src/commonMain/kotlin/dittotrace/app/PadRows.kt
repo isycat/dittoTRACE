@@ -12,10 +12,12 @@ import dittotrace.footprints.PadGrid
 import dittotrace.footprints.counting
 import dittotrace.footprints.padGrids
 import dittotrace.footprints.renumbered
+import dittotrace.footprints.sizeAsItLies
 import dittotrace.footprints.withCounts
 import dittotrace.footprints.withPadSize
 import dittotrace.footprints.withPitch
 import dittotrace.geometry.Point
+import dittotrace.model.Uuid
 import kotlin.math.roundToInt
 
 /** The even columns and rows of pads that are changed as a whole while all of their pads are chosen. */
@@ -23,9 +25,19 @@ internal class PadRows(private val document: PartDocument) {
     private val tools get() = document.footprintTools
     private val footprint: Footprint get() = document.footprint
 
+    /** The pads of the rows that were made last. They stay rows where another pad stands in line with them. */
+    private var made = emptySet<Uuid>()
+
     /** The rows that are chosen, or null where something else is. */
     val chosen: PadGrid?
-        get() = tools.chosen.takeIf { it.size > 1 }?.let { ids -> footprint.padGrids().find { it.pads.values.toSet() == ids } }
+        get() = tools.chosen.takeIf { it.size > 1 }?.let { ids ->
+            footprint.rowsOf(ids)
+                ?: footprint.takeIf { ids == made }?.only(ids)?.rowsOf(ids)
+        }
+
+    private fun Footprint.rowsOf(ids: Set<Uuid>) = padGrids().find { it.pads.values.toSet() == ids }
+
+    private fun Footprint.only(ids: Set<Uuid>) = copy(pads = pads.filter { it.id in ids })
 
     /** The rows that a chosen pad is in, or null where all of what is chosen is in none. */
     val around: PadGrid?
@@ -36,6 +48,21 @@ internal class PadRows(private val document: PartDocument) {
     /** Chooses all pads of the rows [around] what is chosen. */
     fun choose() {
         tools.chosen = around?.pads?.values?.toSet() ?: return
+    }
+
+    /** The one pad that is chosen, as rows of one. */
+    private val single: PadGrid?
+        get() = tools.chosen.singleOrNull()?.let { id -> footprint.pads.find { it.id == id && it.canHaveNumber } }?.let { pad ->
+            PadGrid(1, 1, Point.ZERO, pad.at, pad.sizeAsItLies(), mapOf(PadGrid.Place(0, 0) to pad.id))
+        }
+    val canBegin: Boolean get() = single != null
+
+    /** Puts a second pad right of the one that is chosen, or below it, which stays where it is. */
+    fun begin(isAcross: Boolean) {
+        val grid = single ?: return
+        val pitch = Point(apart(grid.size.x), apart(grid.size.y))
+        val way = if (isAcross) Point(pitch.x / 2, 0) else Point(0, pitch.y / 2)
+        count(grid.copy(pitch = pitch, center = grid.center + way), if (isAcross) 2 else 1, if (isAcross) 1 else 2)
     }
 
     fun space(grid: PadGrid, pitch: Point) = document.change("Change distance", footprint.withPitch(grid, pitch))
@@ -53,6 +80,7 @@ internal class PadRows(private val document: PartDocument) {
         document.change("Change number of pads", if (counting == null) changed.countedOn() else changed.renumbered(counting))
         val new = document.footprint.pads.mapTo(HashSet()) { it.id }
         tools.chosen = grid.pads.values.filterTo(HashSet()) { it in new } + (new - old)
+        made = tools.chosen
     }
 
     /** With the next free numbers for the pads that have none yet. */

@@ -1,10 +1,7 @@
 package dittotrace.app
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -23,6 +20,7 @@ import com.isycat.compose.ditto.OneOffPanel
 import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
+import com.isycat.compose.ditto.ScrollColumn
 import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 
@@ -70,7 +68,7 @@ internal fun ReplacePanel(document: DesignDocument) {
 }
 
 @Composable
-private fun Found(job: SheetReplace) = Box(Modifier.fillMaxWidth().heightIn(max = FOUND).verticalScroll(rememberScrollState())) {
+private fun Found(job: SheetReplace) = ScrollColumn(Modifier.fillMaxWidth().heightIn(max = FOUND)) {
     ItemList(
         job.rows.map { row ->
             val isTaken = row.text !in job.left
