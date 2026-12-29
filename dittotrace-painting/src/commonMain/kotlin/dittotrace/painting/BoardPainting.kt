@@ -162,12 +162,32 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         return Pair((far.reversed() + stack).filter { it !in hidden }, over.filter { it !in hidden })
     }
 
-    /** The layers that [item] is drawn on, the nearest first. Holes are seen whatever is shown, and are not among them. */
+    /**
+     * The layers that [item] is drawn on, the nearest first, and last those that aren't shown but for the shapes and names of parts.
+     * Holes are seen whatever is shown, and are not among them.
+     */
     fun layersOf(item: PlacedItem, showing: Showing): List<Layer> {
-        val isWanted = if (item is ZoneItem) showing.hasAreas else showing.hasPartNames || !item.isPartName
+        val isWanted = when {
+            item is ZoneItem -> showing.hasAreas
+            item.isPartName -> showing.hasPartNames
+            else -> showing.hasPartNotes || !item.isNoteInPart
+        }
         if (!item.isSeen || !isWanted) return emptyList()
         val (below, above) = showing.order()
-        return (below + above).asReversed().filter { it in item.layers && (item !is ZoneItem || item.isOn(it)) }
+        val shown = (below + above).asReversed().filter { it in item.layers && (item !is ZoneItem || item.isOn(it)) }
+        val others = PartSide.entries.flatMap { side -> showing.partsOn(side).map { it.first } }.flatMap { sheet ->
+            when {
+                sheet is Sheet.NamesOn && item.isPartName -> listOf(sheet.layer)
+                sheet is Sheet.Bodies && item.key in shapes.getValue(sheet.side) -> item.layers.toList()
+                else -> emptyList()
+            }
+        }
+        return shown + others.filter { it in item.layers && it !in shown }
+    }
+
+    /** The lines that show the shapes of the parts on each side. */
+    private val shapes: Map<PartSide, Set<ItemKey>> by lazy {
+        PartSide.entries.associateWith { side -> view.bodies(side).mapTo(HashSet()) { it.key } }
     }
 
     /** How many layers are drawn over [layer], or the largest number where it isn't drawn. */

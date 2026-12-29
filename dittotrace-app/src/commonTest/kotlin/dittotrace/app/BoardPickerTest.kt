@@ -15,6 +15,10 @@ class BoardPickerTest {
     }
     private val choice = document.tools.choice
 
+    init {
+        document.sight.change(document.sight.showing.copy(hasBodies = false))
+    }
+
     private fun at(x: Double, y: Double) = Point(((MIDDLE + x) * 1_000_000).toInt(), ((MIDDLE + y) * 1_000_000).toInt())
 
     private fun over(x: Double, y: Double): Int? {
@@ -37,6 +41,16 @@ class BoardPickerTest {
         document.sight.show(listOf(Layer.FRONT_SILK), isShown = false)
         assertNull(over(1.8, 0.0))
         assertEquals(part, over(0.0, 0.0))
+    }
+
+    @Test
+    fun theShapeOfAPartIsHitWhereItIsDrawn() {
+        val part = assertNotNull(over(0.0, 0.0))
+        document.sight.change(document.sight.showing.copy(hasBodies = true))
+        // It has no lines for assembly, so its courtyard is drawn. Its value isn't.
+        assertEquals(part, over(3.5, 0.0))
+        assertEquals(part, over(0.0, 3.4))
+        assertNull(over(0.0, 4.2))
     }
 
     @Test
