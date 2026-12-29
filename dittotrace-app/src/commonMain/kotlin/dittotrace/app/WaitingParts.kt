@@ -19,6 +19,7 @@ import dittotrace.board.edited
 import dittotrace.board.sync.BoardUpdate
 import dittotrace.board.sync.BoardUpdateOptions
 import dittotrace.board.sync.ChangeId
+import dittotrace.board.sync.lacking
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
 import dittotrace.model.Lookup
@@ -63,9 +64,8 @@ internal class WaitingParts(private val document: DesignDocument) {
         val leftOut = document.board?.let { document.project.scopeOf(it).leftOut }.orEmpty()
         waiting = withContext(Dispatchers.Default) {
             val source = sourceNow() ?: return@withContext emptyList()
-            val onBoard = open.view.board.all<Footprint>().mapTo(HashSet()) { it.origin.path }
-            source.netlist.parts
-                .filter { part -> !part.attributes.isExcludedFromBoard && part.paths.none { it in onBoard || it in leftOut } }
+            open.view.board.lacking(source.netlist)
+                .filter { part -> part.paths.none(leftOut::contains) }
                 .sortedWith { a, b -> compareNatural(a.reference, b.reference) }
         }
     }

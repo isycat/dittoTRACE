@@ -108,8 +108,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             togglePush()
         },
         action("drop", "Stop", "Drops the track under way, then puts the tool away", KeyCodes.ESCAPE, {
-            route != null || measure != null || put != null || choice.items.isNotEmpty() || choice.frame != null ||
-                document.problems.chosen != null || asksGap || sketcher.measure.asked != null
+            job?.asks == null && isUnderWay
         }) { stop() },
         action("delete", "Delete", "Takes what is chosen off the board", KeyCodes.DELETE, {
             isFree && pointing.hasAim
@@ -142,7 +141,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     fun bar(): List<List<Tool>> = listOf(
         listOf(
-            Tool("Select", TraceIcons.Select, on = isFree) { putAway() },
+            Tool("Select", TraceIcons.Select, on = isFree || job?.asks != null) { putAway() },
             Tool(
                 "Route a track",
                 way.icon,
@@ -199,7 +198,10 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     private val isSketching: Boolean get() = put?.kind in SKETCHED
 
     /** Whether no tool but Select is in the hand. */
-    val isFree: Boolean get() = route == null && measure == null && put == null && job == null
+    val isFree: Boolean get() = route == null && measure == null && put == null && !isBusy
+
+    /** Whether a job is open that keeps the board from being worked on. */
+    val isBusy: Boolean get() = job?.isInTheWay == true
 
     /** Takes the tool that puts something new of [kind] on the board. */
     fun take(kind: PutKind) {
@@ -225,6 +227,11 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         newText = document.chosenWords()?.id
         choice.refusal = made.refusal
     }
+
+    /** Whether there is anything to step back from. */
+    private val isUnderWay: Boolean
+        get() = route != null || measure != null || put != null || choice.items.isNotEmpty() || choice.frame != null ||
+            document.problems.chosen != null || asksGap || sketcher.measure.asked != null
 
     /** One step back: from what is under way, then from the tool, then from what is chosen. */
     private fun stop() {
@@ -316,7 +323,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     override fun press(at: Point, how: Pressing) {
         val (tool, measuring, putting) = Triple(route, measure, put)
         when {
-            job != null -> Unit
+            isBusy -> Unit
             choice.isInHand -> choice.letGo()
             measuring != null -> measuring.press(near(at))
             sketcher.kind != null -> sketcher.press(at)

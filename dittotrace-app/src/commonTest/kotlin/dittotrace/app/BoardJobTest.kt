@@ -57,10 +57,12 @@ class BoardJobTest {
         job.start()
         workOn(job) { job.result != null }
         assertEquals(AutoOutcome.DONE, job.outcome)
-        assertFalse(job.isPrompt, "What came of all nets has a panel")
+        val asked = assertNotNull(job.asks)
+        assertEquals("A traced", asked.text)
+        assertEquals(listOf("Undo", "Trace again", "Keep"), asked.answers.map { it.text })
+        assertEquals(listOf(AUTO), job.panels().map { it.key })
         assertTrue(job.traced > 0)
-        assertTrue(board.all<Track>().none(), "Nothing is on the board before it is kept")
-        job.keep()
+        asked.answer(isLikely = true)
         assertNull(tools.job)
         assertTrue(board.all<Track>().any())
     }
@@ -70,10 +72,11 @@ class BoardJobTest {
         tools.choice.nets = setOf(checkNotNull(board.nets.find("/A")))
         tools.jobs.auto()
         val job = tools.job as AutoJob
-        assertFalse(job.isPrompt)
+        assertNull(job.asks)
         job.start()
         workOn(job) { job.result != null }
-        assertTrue(job.isPrompt)
+        assertNotNull(job.asks)
+        assertTrue(job.panels().isEmpty(), "Nothing stands beside it")
         assertEquals(tools.edits.nets, job.netsToTrace)
         assertNull(job.stuck)
     }
@@ -112,14 +115,82 @@ class BoardJobTest {
     }
 
     @Test
-    fun aRunThatIsUndoneLeavesNothing() {
+    fun aRunThatIsUndoneCanBeBroughtBack() {
+        traceAll().asks?.answer(isLikely = false)
+        assertNull(tools.job)
+        assertTrue(tracks().none())
+        document.undo.redo()
+        assertTrue(tracks().any(), "Redo brings the tracks back")
+    }
+
+    @Test
+    fun aRunThatIsGivenUpLeavesNothing() {
+        tools.jobs.auto()
+        (tools.job as AutoJob).run {
+            start()
+            cancel()
+        }
+        assertNull(tools.job)
+        assertFalse(document.dirty)
+        assertNull(document.undo.nextUndo)
+    }
+
+    @Test
+    fun toGoOnWithOtherWorkKeepsTheTracks() {
+        traceAll()
+        tools.take(PutKind.VIA)
+        assertNull(tools.job)
+        assertTrue(tracks().any())
+        document.undo.undo()
+        assertTrue(tracks().none(), "One step takes them back")
+        assertNull(document.undo.nextUndo)
+    }
+
+    @Test
+    fun anEditKeepsTheTracksAndLookingAnswersNothing() {
+        val job = traceAll()
+        document.side = DesignDocument.Side.SCHEMATIC
+        document.side = DesignDocument.Side.BOARD
+        tools.press(Point((SmallDesign.LEFT + SmallDesign.RIGHT) / 2, SmallDesign.MIDDLE), Pressing(adds = false, next = false))
+        assertEquals(job, tools.job)
+        tools.choice.choose(setOf(board.items.handles.first { board.items[it] is Footprint }))
+        tools.edits.turn()
+        assertNull(tools.job)
+        assertTrue(tracks().any())
+        document.undo.undo()
+        assertTrue(tracks().any(), "The edit is a step of its own")
+        document.undo.undo()
+        assertTrue(tracks().none())
+    }
+
+    @Test
+    fun aStepBackWhileItIsAskedTakesTheTracksAway() {
+        traceAll()
+        document.undo.undo()
+        assertNull(tools.job)
+        assertTrue(tracks().none())
+    }
+
+    @Test
+    fun toTraceAgainBeginsWithoutTheTracks() {
+        val job = traceAll()
+        job.start()
+        assertTrue(tracks().none())
+        workOn(job) { job.result != null }
+        job.keep()
+        document.undo.undo()
+        assertNull(document.undo.nextUndo, "It is one step however often it ran")
+    }
+
+    /** The tracks of the design as it would be saved. */
+    private fun tracks() = OpenBoard.of(document.project, checkNotNull(document.board)).view.board.all<Track>()
+
+    private fun traceAll(): AutoJob {
         tools.jobs.auto()
         val job = tools.job as AutoJob
         job.start()
         workOn(job) { job.result != null }
-        job.cancel()
-        assertNull(tools.job)
-        assertTrue(board.all<Track>().none())
+        return job
     }
 
     @Test
