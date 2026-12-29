@@ -22,6 +22,8 @@ internal class SketchPuller(private val ground: SketchGround) {
     var to: Caught? by mutableStateOf(null)
         private set
 
+    private var pressed = Point.ZERO
+
     /** The ties that hold ends together only while something is pulled. */
     private var held: List<Uuid> = emptyList()
 
@@ -36,11 +38,13 @@ internal class SketchPuller(private val ground: SketchGround) {
         }
         val (joined, ties) = board.withEndsHeld(hold?.let { (shape, _) -> setOf(shape.id) } ?: whole)
         val new = if (hold != null) {
-            HandlePull(joined, hold.first, hold.second.id, at)
+            // What is held is the edge itself, though it was pressed a little beside.
+            HandlePull(joined, hold.first, hold.second.id, hold.first.figure.nearest(at) ?: at)
         } else {
             ShapesPull.of(joined, whole, at)?.takeIf { pull -> pull.moving.none { joined.isLocked(it) } }
         }
         held = ties
+        pressed = at
         pull = new
         return new != null
     }
@@ -51,7 +55,7 @@ internal class SketchPuller(private val ground: SketchGround) {
     fun carry(at: Point, caught: (Point) -> Caught) {
         val pull = pull ?: return
         // What is no point keeps the place on the grid that it had.
-        val aim = if (pull.isPoint) caught(at) else Caught(pull.from + (ground.free(at) - ground.free(pull.from)))
+        val aim = if (pull.isPoint) caught(at) else Caught(pull.from + (ground.free(at) - ground.free(pressed)))
         to = aim.takeIf { pull.isPoint }
         pull.pull(aim)
         pulled = pull.changed

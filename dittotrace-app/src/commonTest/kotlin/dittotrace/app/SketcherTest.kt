@@ -304,7 +304,7 @@ class SketcherTest {
     @Test
     fun aSideIsPulledAnywhereAndACircleByItsEdge() {
         draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(30.0, 20.0)))
-        pull(mm(30.0, 4.0), mm(34.0, 9.0))
+        pull(mm(30.3, 4.0), mm(34.3, 9.0))
         assertEquals(mm(34.0, 20.0), (shapes.single().figure as Figure.Rectangle).end)
         draw(SketchKind.CIRCLE, listOf(mm(60.0, 0.0), mm(65.0, 0.0)))
         pull(mm(60.0, 5.0), mm(60.0, 8.0))

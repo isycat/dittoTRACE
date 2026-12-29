@@ -80,7 +80,7 @@ internal fun BoardShape.sides(): List<Segment> = when (val figure = figure) {
 }
 
 /** The place on the edge of this figure that is nearest to [at], or null where it has none that is told here. */
-private fun Figure.nearest(at: Point): Point? = when (this) {
+internal fun Figure.nearest(at: Point): Point? = when (this) {
     is Figure.Segment -> Segment(start, end).nearestPoint(at)
     is Figure.Circle -> center.towards(at, radius.toDouble())
     is Figure.Arc -> center.towards(at, radius.toDouble()).takeIf { isAlong(it) } ?: listOf(start, end).minBy { it.distance(at) }
