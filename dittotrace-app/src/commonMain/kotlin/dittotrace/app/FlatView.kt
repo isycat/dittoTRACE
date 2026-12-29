@@ -204,7 +204,7 @@ internal fun FlatView(
             OverlayVertices(picture.under?.let { it.corners() + corners } ?: corners, version = nextVersion())
         }
         val drawn = remember(eye, size, vertices, hasBackground) {
-            Picture(frameOf(eye, size, picture.painting, groundOf(hasBackground)), Overlays(vertices))
+            Picture(frameOf(eye, size, picture.painting, groundOf(hasBackground)), Overlays(vertices), finer = size.finer)
         }
         RenderedPicture(drawn, Modifier.fillMaxSize())
         Canvas(Modifier.fillMaxSize()) {
