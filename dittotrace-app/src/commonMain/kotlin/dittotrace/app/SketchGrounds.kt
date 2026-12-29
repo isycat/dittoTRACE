@@ -37,6 +37,8 @@ internal class BoardGround(private val document: DesignDocument) : SketchGround 
     override fun refuse(why: String) {
         document.tools.choice.refusal = why
     }
+
+    override fun putAway() = document.tools.putAway()
 }
 
 /** The footprint that [tools] change, to sketch on as if it were a board. */
@@ -58,4 +60,6 @@ internal class FootprintGround(private val tools: FootprintTools) : SketchGround
     override fun take(corners: List<Point>) = Unit
 
     override fun refuse(why: String) = Unit
+
+    override fun putAway() = tools.putAway()
 }

@@ -30,6 +30,7 @@ class SketcherTest {
         val steps = ArrayList<String>()
         var area: List<Point>? = null
         var refusal: String? = null
+        var isPutAway = false
 
         /** So that a place is caught from 0.8 mm off. */
         override val pixel = 100_000.0
@@ -51,6 +52,10 @@ class SketcherTest {
 
         override fun refuse(why: String) {
             refusal = why
+        }
+
+        override fun putAway() {
+            isPutAway = true
         }
     }
 
@@ -87,6 +92,7 @@ class SketcherTest {
         fourLines()
         assertEquals(4, shapes.size)
         assertEquals(4, paper.steps.size, "Each line is a step of its own")
+        assertTrue(!paper.isPutAway)
         assertTrue(!sketcher.isBegun, "The last one ends on the first")
         val lines = shapes.map { it.figure as Figure.Segment }
         lines.zipWithNext { a, b -> assertNear(a.end, b.start) }
@@ -260,6 +266,7 @@ class SketcherTest {
         sketcher.type(0, 7.0)
         sketcher.apply()
         assertEquals(7 * MM, (shapes.single().figure as Figure.Circle).radius)
+        assertTrue(paper.isPutAway, "One circle is drawn with it")
         assertTrue(Kind.FIXED_RADIUS in ties)
     }
 
@@ -288,6 +295,8 @@ class SketcherTest {
         assertTrue(Kind.TANGENT in ties)
         assertEquals(SketchKind.LINE, sketcher.kind)
         sketcher.take(SketchKind.TANGENT_ARC)
+        assertTrue(sketcher.isBegun, "It goes on from the arc")
+        sketcher.drop()
         sketcher.press(mm(50.0, 50.0))
         assertEquals("A tangent arc starts at the end of one line or arc", paper.refusal)
     }

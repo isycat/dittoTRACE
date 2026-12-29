@@ -46,6 +46,9 @@ internal interface SketchGround {
     fun take(corners: List<Point>)
 
     fun refuse(why: String)
+
+    /** Puts the tool away, as what it drew is finished. */
+    fun putAway()
 }
 
 /**
@@ -122,10 +125,20 @@ internal class Sketcher(private val ground: SketchGround) {
     /** Whether Enter has something to finish. */
     val canFinish: Boolean get() = measure.asked != null || (kind == SketchKind.AREA && places.size >= LEAST_CORNERS)
 
+    /** Takes the tool that draws [kind], or none. The end of the last line goes on as an arc, and that of an arc as a line. */
     fun take(kind: SketchKind?) {
+        val end = places.lastOrNull()?.takeIf { goesInto(kind) }
         drop()
         this.kind = kind
+        places = listOfNotNull(end)
+        chain = end?.at
         pointer = null
+    }
+
+    /** Whether the tool for [next] goes on from what this one drew last. */
+    fun goesInto(next: SketchKind?): Boolean {
+        val kinds = setOf(kind, next)
+        return kinds == GOING_ON && places.lastOrNull()?.let { ground.board?.wayOutOf(it) } != null
     }
 
     /** Lets go of what is begun. Whether there was anything. */
@@ -234,6 +247,7 @@ internal class Sketcher(private val ground: SketchGround) {
             val end = shape.anchorPoints().filter { it.anchor != Constraint.Anchor.CENTER }.minBy { it.at.distance(all.last().at) }
             places = listOf(Caught(end.at, CaughtBy.END, end.of(shape)))
         }
+        if (!goesOn(kind)) ground.putAway()
     }
 
     /** What is drawn as far as its sizes go. */
@@ -247,7 +261,7 @@ internal class Sketcher(private val ground: SketchGround) {
         return Caught(stroke?.sized(free.at, typed) ?: free.at, isFree = false)
     }
 
-    private fun goesOn(kind: SketchKind) = kind == SketchKind.LINE || kind == SketchKind.TANGENT_ARC
+    private fun goesOn(kind: SketchKind) = kind in GOING_ON
 
     /** What is there at [at], or a place level with or straight over [line]. */
     private fun caught(at: Point, line: Point? = null): Caught {
@@ -309,6 +323,9 @@ internal class Sketcher(private val ground: SketchGround) {
 
     private companion object {
         const val LEAST_CORNERS = 3
+
+        /** What goes on from its own end, until it ends on something. */
+        val GOING_ON: Set<SketchKind?> = setOf(SketchKind.LINE, SketchKind.TANGENT_ARC)
 
         /** Up to how many pixels from the last press another one is a press on the same place. */
         const val AGAIN = 3

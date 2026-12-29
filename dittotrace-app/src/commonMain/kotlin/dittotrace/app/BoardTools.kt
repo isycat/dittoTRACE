@@ -171,7 +171,10 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         get() = PutKind.DRAWN.sortedBy { it == PutKind.DRAWING && document.sight.layer == Layer.EDGE_CUTS }
     private val teardrops get() = Tool("Teardrops", ToolIcons.Teardrops) { edits.switchTeardrops() }
 
-    private fun tool(kind: PutKind) = Tool(kind.title, kind.icon, keys = keysOf(kind), on = put?.kind == kind) { take(kind) }
+    private fun tool(kind: PutKind) = Tool(kind.title, kind.icon, keys = keysOf(kind), on = put?.kind == kind) {
+        // Its own button puts a tool away again.
+        if (put?.kind == kind) putAway() else take(kind)
+    }
 
     private fun keysOf(kind: PutKind) = when (kind) {
         PutKind.VIA -> listOf(keysOf("via"))
@@ -200,7 +203,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     /** Takes the tool that puts something new of [kind] on the board. */
     fun take(kind: PutKind) {
-        putAway()
+        if (!sketcher.goesInto(kind.sketch)) putAway()
         val family = FAMILIES.find { kind in it }.orEmpty()
         lastPut = lastPut - family.toSet() + kind
         put = PutTool(kind)

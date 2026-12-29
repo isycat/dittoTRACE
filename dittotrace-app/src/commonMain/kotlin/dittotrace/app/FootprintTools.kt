@@ -123,9 +123,6 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
         action("hole", "Add a hole", "Puts a hole without copper where you press", KeyCodes.H) { take(FootprintPen.HOLE) },
         action("draw", "Draw a line", "Starts a line with the next press", KeyCodes.D) { take(FootprintPen.LINE) },
         action("measure", "Measure", "Shows how far two places are apart", KeyCodes.M) { take(FootprintPen.MEASURE) },
-        action("finish", "Finish this line", "Keeps the line up to its last corner", KeyCodes.F, {
-            sketcher.canFinish
-        }) { sketcher.finish() },
         action("drop", "Stop", "Drops what is under way, then puts the tool away", KeyCodes.ESCAPE, {
             pen != null || chosen.isNotEmpty() || frame.ends != null || sketcher.puller.pull != null
         }) { stop() },
@@ -139,7 +136,10 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
         listOf(tool(FootprintPen.PAD), tool(FootprintPen.HOLE), draw(), tool(FootprintPen.TEXT), tool(FootprintPen.MEASURE)),
     )
 
-    private fun tool(kind: FootprintPen) = Tool(kind.title, kind.icon, keys = keysOf(kind), on = pen == kind) { take(kind) }
+    private fun tool(kind: FootprintPen) = Tool(kind.title, kind.icon, keys = keysOf(kind), on = pen == kind) {
+        // Its own button puts a tool away again.
+        if (pen == kind) putAway() else take(kind)
+    }
 
     private fun draw() = Tool(
         "Draw",
@@ -147,7 +147,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
         keys = keysOf(drawn),
         on = pen in FootprintPen.DRAWN,
         family = FootprintPen.DRAWN.map(::tool),
-    ) { take(drawn) }
+    ) { if (pen in FootprintPen.DRAWN) putAway() else take(drawn) }
 
     fun keysOf(kind: FootprintPen): List<String> = when (kind) {
         FootprintPen.PAD -> listOf(keysOf("pad"))
@@ -161,7 +161,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     fun keysOf(id: String): String = keyActions.first { it.id == "$TOOLS.$id" }.defaults.first().text()
 
     fun take(kind: FootprintPen) {
-        putAway()
+        if (!sketcher.goesInto(kind.sketch)) putAway()
         chosen = emptySet()
         pen = kind
         sketcher.take(kind.sketch)
