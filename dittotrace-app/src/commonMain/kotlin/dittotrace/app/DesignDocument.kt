@@ -81,6 +81,9 @@ class DesignDocument(
     internal val small = SmallView()
     internal val tools = BoardTools(this)
     internal val problems = BoardProblems(this)
+
+    /** What parts can be taken from. */
+    internal val shelf = PartShelf(this)
     internal val sheetTools = SheetTools(this)
     internal val sheetProblems = SheetProblems(this)
     internal val sheetJoins = SheetJoins(this)

@@ -19,6 +19,9 @@ import toolkit.ui.model.UndoStack
 internal class RulesDocument(private val design: DesignDocument) : EditorDocument {
     var page: RulesPage by mutableStateOf(RulesPage.LAYERS)
 
+    /** What the page of libraries shows. */
+    val libraries = LibrariesSight()
+
     override val file: FilePath get() = design.file
     override val untitled: Boolean get() = design.untitled
     override val title: String get() = "${design.title} rules"
