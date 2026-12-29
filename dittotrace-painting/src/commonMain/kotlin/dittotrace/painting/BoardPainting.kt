@@ -1,11 +1,10 @@
 package dittotrace.painting
 
-import dittotrace.board.FootprintField
 import dittotrace.board.ItemKey
-import dittotrace.board.Pad
 import dittotrace.board.view.BoardView
 import dittotrace.board.view.DimensionForm
 import dittotrace.board.view.DrawnItem
+import dittotrace.board.view.FootprintItem
 import dittotrace.board.view.PlacedItem
 import dittotrace.board.view.TableForm
 import dittotrace.board.view.TextBoxForm
@@ -29,12 +28,16 @@ data class Showing(
     val hasPartNames: Boolean = true,
     /** Whether the room that each part needs is shown. */
     val hasCourtyards: Boolean = false,
-    /** Whether the outlines of parts for assembly are shown. */
+    /** Whether all on the layer for assembly is shown. */
     val hasOutlines: Boolean = false,
+    /** Whether the shape and the name of each part are shown, on both sides and whatever is printed. */
+    val hasBodies: Boolean = true,
+    /** Whether what footprints have on the layer for drawings is shown. */
+    val hasPartNotes: Boolean = false,
+    /** Whether the board itself is shown within its edge. */
+    val hasFace: Boolean = true,
     /** Whether all else is darker while something is chosen. */
     val dims: Boolean = true,
-    /** Whether what is board within its outline is filled. */
-    val hasGround: Boolean = true,
 ) {
     /** Seen from the other side, where what was shown of the near side's print, mask and paste is shown of that one's. */
     fun turnedOver(): Showing {
@@ -72,18 +75,21 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
     @Volatile
     private var made: Map<Sheet, Flat> = emptyMap()
 
+    private val face: Face = on(Layer.EDGE_CUTS) { true }.let { edges -> before?.face?.takeIf { it.isOf(edges) } ?: Face(view, edges) }
+
+    /** What the board itself covers: all within its edge but what is cut out of it, or nothing where the edge isn't closed. */
+    val ground: PolygonSet get() = face.area
+    private val faceCorners: Cut by lazy { corners(Corners.KEPT) { it.add(face.area) } }
+
     /** This, with all that is seen at first worked out, or what was seen [before]: too much work to do it while a picture is drawn. */
     fun ready(): BoardPainting {
         val (below, above) = Showing().order()
-        val usual = (below + above).flatMap { listOf(Sheet.Of(it), Sheet.NamesOn(it)) } + Sheet.Rings + Sheet.Holes
+        val usual = (below + above).flatMap { listOf(Sheet.Of(it), Sheet.NamesOn(it)) } + HOLES + Sheet.Plated(isFromBack = false) +
+            PartSide.entries.flatMap { side -> side.named.map(Sheet::NamesOn) + Sheet.Bodies(side) }
         (usual + old.keys).forEach(::flat)
-        filled
+        faceCorners
         return this
     }
-
-    /** What is board within its outline, without the cut-outs. */
-    val ground: PolygonSet by lazy { view.board.ground() }
-    private val filled: Cut by lazy { corners(Corners.KEPT) { it.add(ground) } }
 
     /** Whether this is what [view] looks like. */
     fun isOf(view: BoardView): Boolean = view === this.view
@@ -113,30 +119,53 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         } else {
             layers.flatMap { listOf(Sheet.Of(it), Sheet.NamesOn(it)) }.map { flat(it).only(lit - gone) to SheetColours.CHOSEN }
         }
-        val ring = flat(Sheet.Rings).without(gone) to shown(LayerColours.RING)
-        val hole = flat(Sheet.Holes).without(gone) to LayerColours.HOLE
-        val board = listOfNotNull(
-            (filled to GROUND).takeIf {
-                showing.hasGround &&
-                    Layer.EDGE_CUTS !in showing.hidden
-            },
+        fun plain(sheet: Sheet, colour: Rgb) = flat(sheet).without(gone) to colour
+
+        fun parts(side: PartSide): List<Pair<Cut, Rgb>> = showing.partsOn(side).flatMap { (sheet, colour) ->
+            listOf(plain(sheet, shown(colour)), flat(sheet).only(lit - gone) to SheetColours.CHOSEN)
+        }
+
+        val (far, near) = if (showing.isFromBack) PartSide.FRONT to PartSide.BACK else PartSide.BACK to PartSide.FRONT
+        val face =
+            listOfNotNull(
+                (faceCorners to faint(showing.colours[Layer.EDGE_CUTS], FACE_PERCENT)).takeIf {
+                    showing.hasFace &&
+                        Layer.EDGE_CUTS !in showing.hidden
+                },
+            )
+        val rings = listOf(
+            plain(Sheet.Plated(showing.isFromBack), shown(LayerColours.RING)),
+            plain(Sheet.Rims, shown(LayerColours.RIM)),
+        )
+        // Mask and paste of the near side are often open over a hole, which must not hide it.
+        val openings = above.filter { it in OPENINGS }
+        val hole = plain(Sheet.Holes, LayerColours.HOLE)
+        val notes = listOfNotNull(
+            plain(Sheet.PartNotes, shown(showing.colours[Layer.DRAWINGS])).takeIf { showing.hasPartNotes && Layer.DRAWINGS in above },
         )
         return FlatMesh(
-            board + all(below) + ring + chosen(
-                below.filter {
-                    it.isCopper
-                },
-            ) + hole + all(above) + chosen(above - Layer.EDGE_CUTS),
+            face + all(below) + rings + chosen(below.filter { it.isCopper }) + all(openings) + hole + parts(far) + parts(near) + notes +
+                all(above - openings) + chosen(above - Layer.EDGE_CUTS),
         )
+    }
+
+    /** The shape of the parts on [side], and their names where they aren't printed on a layer that is shown. */
+    private fun Showing.partsOn(side: PartSide): List<Pair<Sheet, Rgb>> {
+        if (!hasBodies) return emptyList()
+        val isNear = (side == PartSide.BACK) == isFromBack
+        val (below, above) = order()
+        val names = if (hasPartNames) side.named.filter { it !in below && it !in above } else emptyList()
+        return listOf(Sheet.Bodies(side) to if (isNear) LayerColours.BODY else LayerColours.FAR_BODY) +
+            names.map { Sheet.NamesOn(it) to if (isNear) LayerColours.NAME else LayerColours.FAR_NAME }
     }
 
     /** The layers that are shown, from the far side to the near one: those that holes go through, and those over them. */
     private fun Showing.order(): Pair<List<Layer>, List<Layer>> {
         val stack = if (isFromBack) copper else copper.reversed()
         val (far, near) = with(Showing) { if (isFromBack) ON_FRONT to ON_BACK else ON_BACK to ON_FRONT }
-        val room = if (isFromBack) Layer.BACK_COURTYARD else Layer.FRONT_COURTYARD
+        val rooms = listOf(Layer.BACK_COURTYARD, Layer.FRONT_COURTYARD).filter { hasCourtyards }
         val outlines = if (isFromBack) Layer.BACK_FABRICATION else Layer.FRONT_FABRICATION
-        val over = near + listOfNotNull(outlines.takeIf { hasOutlines }, room.takeIf { hasCourtyards }) + Layer.DRAWINGS + Layer.EDGE_CUTS
+        val over = near + listOfNotNull(outlines.takeIf { hasOutlines }) + rooms + Layer.DRAWINGS + Layer.EDGE_CUTS
         return Pair((far.reversed() + stack).filter { it !in hidden }, over.filter { it !in hidden })
     }
 
@@ -144,34 +173,63 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
     fun shapes(handles: Set<Int>, showing: Showing): List<Pair<Rgb, PolygonSet>> {
         val items = handles.mapNotNull { view[ItemKey(it)] }.filter { it !is ZoneItem }
         val (below, above) = showing.order()
+        fun of(sheet: Sheet) = PolygonSet().also { set -> on(sheet).filter { it.key.handle in handles }.forEach { sheet.add(it, set) } }
+
         fun on(layers: List<Layer>) = layers.map { layer ->
-            showing.colours[layer] to PolygonSet().also { set -> items.forEach { if (it.isSeen) it.addTo(set, layer) } }
+            showing.colours[layer] to PolygonSet().also { set ->
+                items.flatMap { (it as? FootprintItem)?.parts ?: listOf(it) }.filter { it.isSeen && layer in it.layers && !it.isNoteInPart }
+                    .forEach { it.drawTo(set, layer, ERROR) }
+            }
         }
-        val holes = PolygonSet().also { set -> allDrilled(handles).forEach { it.hole?.addTo(set, ERROR, ErrorSide.INSIDE) } }
-        return (on(below) + (LayerColours.HOLE to holes) + on(above)).filter { it.second.isNotEmpty() }
+        val parts = PartSide.entries.flatMap { showing.partsOn(it) }.map { (sheet, colour) -> colour to of(sheet) }
+        val round = listOf(
+            LayerColours.RING to of(Sheet.Plated(showing.isFromBack)),
+            LayerColours.RIM to of(Sheet.Rims),
+            LayerColours.HOLE to of(Sheet.Holes),
+        )
+        return (on(below) + round + parts + on(above)).filter { it.second.isNotEmpty() }
     }
 
-    private fun flat(sheet: Sheet): Flat = made[sheet] ?: when (sheet) {
-        is Sheet.Of -> {
-            // Areas lie under the tracks and pads that they flow around.
-            val items = on(sheet.layer) { !it.isPartName }.sortedBy { it !is ZoneItem }
-            flat(sheet, items) { cornersOn(sheet.layer, it) }
-        }
-        is Sheet.NamesOn -> flat(sheet, on(sheet.layer) { it.isPartName }) { cornersOn(sheet.layer, it) }
-        Sheet.Rings -> flat(sheet, allDrilled()) { item ->
-            // Around a hole without copper the ring is all there is to see. Another one would hide the copper.
-            corners(
-                if ((item.item as? Pad)?.kind ==
-                    Pad.Kind.HOLE
-                ) {
-                    RIM
-                } else {
-                    Corners.KEPT
-                },
-            ) { into -> item.hole?.let { ThickSegment(it.segment, it.width + RING).addTo(into, ERROR, ErrorSide.INSIDE) } }
-        }
-        Sheet.Holes -> flat(sheet, allDrilled()) { item -> corners(Corners.KEPT) { item.hole?.addTo(it, ERROR, ErrorSide.INSIDE) } }
+    private fun flat(sheet: Sheet): Flat = made[sheet] ?: flat(sheet, on(sheet)) { item ->
+        if (sheet is Sheet.Of) cornersOn(sheet.layer, item) else corners(sheet.rim) { sheet.add(item, it) }
     }.also { made = made + (sheet to it) }
+
+    /** What is on [sheet], in the order in which it lies over each other. */
+    private fun on(sheet: Sheet): List<PlacedItem> = when (sheet) {
+        // Areas lie under the tracks and pads that they flow around.
+        is Sheet.Of -> on(sheet.layer) { !it.isPartName && !it.isNoteInPart }.sortedBy { it !is ZoneItem }
+        is Sheet.NamesOn -> on(sheet.layer) { it.isPartName }
+        is Sheet.Bodies -> view.bodies(sheet.side)
+        is Sheet.Plated -> allDrilled().filter { it.isPlated }
+        Sheet.PartNotes -> on(Layer.DRAWINGS) { it.isNoteInPart }
+        Sheet.Rims -> allDrilled().filter { !it.isPlated }
+        Sheet.Holes -> allDrilled()
+    }
+
+    /** Adds to [into] what [item] covers on this. */
+    private fun Sheet.add(item: PlacedItem, into: PolygonSet) {
+        when (this) {
+            is Sheet.Of -> item.drawTo(into, layer, ERROR)
+            is Sheet.NamesOn -> item.drawTo(into, layer, ERROR)
+            is Sheet.Bodies -> item.drawTo(into, item.layers.first(), ERROR)
+            is Sheet.Plated -> {
+                item.addRingTo(into, if (isFromBack) copper.reversed() else copper, ERROR)
+                item.hole?.widened(RING)?.addTo(into, ERROR, ErrorSide.INSIDE)
+            }
+            Sheet.PartNotes -> item.drawTo(into, Layer.DRAWINGS, ERROR)
+            Sheet.Rims -> item.hole?.widened(RING)?.addTo(into, ERROR, ErrorSide.INSIDE)
+            Sheet.Holes -> item.hole?.addTo(into, ERROR, ErrorSide.INSIDE)
+        }
+    }
+
+    /** Around a hole without copper the ring is all there is to see. The dark of a hole keeps its size, so that it hides no ring. */
+    private val Sheet.rim: Float? get() = when (this) {
+        Sheet.Rims -> RIM
+        Sheet.Holes -> Corners.KEPT
+        else -> null
+    }
+
+    private fun ThickSegment.widened(by: Int) = ThickSegment(segment, width + by)
 
     private inline fun on(layer: Layer, isWanted: (PlacedItem) -> Boolean): List<PlacedItem> {
         val items = ArrayList<PlacedItem>()
@@ -182,28 +240,19 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
     /** The corners of [item] on [layer]. The triangles of an area are kept with its copper, so they are not made a second time. */
     private fun cornersOn(layer: Layer, item: PlacedItem): Cut {
         val area = (item as? ZoneItem)?.shape(layer) as? PolygonSet
-        return if (area !=
-            null
-        ) {
+        return if (area != null) {
             Corners(this, FlatEye.BOARD_UNITS).also { it.add(area, Corners.KEPT) }.toCut()
         } else {
-            corners { item.addTo(it, layer) }
+            corners { item.drawTo(it, layer, ERROR) }
         }
     }
 
     private inline fun corners(rim: Float? = null, add: (PolygonSet) -> Unit): Cut =
         Corners(this, FlatEye.BOARD_UNITS).also { it.add(PolygonSet().also(add), rim) }.toCut()
 
-    private val PlacedItem.isPartName: Boolean
-        get() = key.part == ItemKey.Part.FIELD && footprint?.fields?.getOrNull(key.index)?.name == FootprintField.REFERENCE
-
     private val PlacedItem.isSeen: Boolean get() = (this as? DrawnItem)?.isVisible != false
 
-    private fun allDrilled(only: Set<Int>? = null): List<PlacedItem> = buildList {
-        view.forEachDrilled(view.box) { if (only == null || it.key.handle in only) add(it) }
-    }
-
-    private fun PlacedItem.addTo(into: PolygonSet, layer: Layer) = drawTo(into, layer, ERROR)
+    private fun allDrilled(): List<PlacedItem> = buildList { view.forEachDrilled(view.box) { add(it) } }
 
     /** The [items] of a [sheet], each with its [corners]. Those that the sheet had before are not worked out again. */
     private fun flat(sheet: Sheet, items: List<PlacedItem>, corners: (PlacedItem) -> Cut): Flat {
@@ -225,6 +274,8 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
 
         /** The same on one side, in millimetres. */
         const val RIM = 0.05f
+
+        val OPENINGS = setOf(Layer.FRONT_MASK, Layer.BACK_MASK, Layer.FRONT_PASTE, Layer.BACK_PASTE)
 
         /** From so many things on they are worked out by several threads. */
         const val WORTH_SHARING = 64
@@ -264,6 +315,8 @@ private fun TextBoxForm.drawTo(into: PolygonSet, error: Int) {
 /** A line that has no width is still drawn: a tenth of a millimetre wide. */
 private const val THINNEST = 100_000
 
+private val HOLES = listOf(Sheet.Rims, Sheet.Holes)
+
 /** What a painting is put together from, one over the other. */
 private sealed interface Sheet {
     /** All on [layer] but the names of the parts. */
@@ -272,7 +325,17 @@ private sealed interface Sheet {
     /** The references of the parts, which can be shown or not whatever else is on [layer]. */
     data class NamesOn(val layer: Layer) : Sheet
 
-    data object Rings : Sheet
+    /** The shapes of the parts on [side]. */
+    data class Bodies(val side: PartSide) : Sheet
+
+    /** What footprints have on the layer for drawings. */
+    data object PartNotes : Sheet
+
+    /** The copper around holes that it goes through, as it is on the outermost layer. */
+    data class Plated(val isFromBack: Boolean) : Sheet
+
+    /** The edges of holes without copper. */
+    data object Rims : Sheet
 
     data object Holes : Sheet
 }
@@ -295,13 +358,13 @@ private class Flat(private val all: List<Piece>) {
 }
 
 /** [colour] most of the way to the ground, for what isn't chosen while something else is. */
-private fun dimmed(colour: Rgb): Rgb = towardsHole(colour, DIMMED_TO)
+private fun dimmed(colour: Rgb): Rgb = faint(colour, DIMMED_TO)
 
-/** What is left of [colour] with so many hundredths [kept] of it on the ground. */
-internal fun towardsHole(colour: Rgb, kept: Int): Rgb {
+/** So many [hundredths] of [colour] over the ground. */
+private fun faint(colour: Rgb, hundredths: Int): Rgb {
     fun part(shift: Int): Int {
-        val ground = LayerColours.HOLE shr shift and FULL
-        return (ground + ((colour shr shift and FULL) - ground) * kept / HUNDRED) shl shift
+        val ground = LayerColours.GROUND shr shift and FULL
+        return (ground + ((colour shr shift and FULL) - ground) * hundredths / HUNDRED) shl shift
     }
     return part(RED) or part(GREEN) or part(0)
 }

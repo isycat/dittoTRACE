@@ -17,13 +17,10 @@ fun Board.ground(): PolygonSet {
     return BoardOutline.of(if (open.isEmpty()) this else edited { open.forEach { remove(it.first) } }, ACCURACY).area
 }
 
-/** The colour that a closed profile has in dittoCAD, before one sees through it. */
-const val PROFILE: Rgb = 0xFFB86B
-
-/** The same as it is seen over the empty view. */
-internal val GROUND: Rgb = towardsHole(PROFILE, SEEN)
-
 private const val ACCURACY = 5_000
 
-/** How many hundredths of its colour a profile has, as in dittoCAD. */
-private const val SEEN = 18
+/** How many hundredths of the colour of its edge the board itself has, so that holes and slots are seen to go through it. */
+internal const val FACE_PERCENT = 11
+
+/** The same as a share, for what is drawn over the board instead. */
+const val FACE_ALPHA = FACE_PERCENT / 100f

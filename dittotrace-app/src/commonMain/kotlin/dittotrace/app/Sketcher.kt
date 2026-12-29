@@ -127,7 +127,7 @@ internal class Sketcher(private val ground: SketchGround) {
 
     /** Takes the tool that draws [kind], or none. The end of the last line goes on as an arc, and that of an arc as a line. */
     fun take(kind: SketchKind?) {
-        val end = places.lastOrNull()?.takeIf { goesInto(kind) }
+        val end = places.lastOrNull()?.takeIf { kind != null && goesInto == kind }
         drop()
         this.kind = kind
         places = listOfNotNull(end)
@@ -135,11 +135,9 @@ internal class Sketcher(private val ground: SketchGround) {
         pointer = null
     }
 
-    /** Whether the tool for [next] goes on from what this one drew last. */
-    fun goesInto(next: SketchKind?): Boolean {
-        val kinds = setOf(kind, next)
-        return kinds == GOING_ON && places.lastOrNull()?.let { ground.board?.wayOutOf(it) } != null
-    }
+    /** The other tool that goes on from what this one drew last, or null where there is nothing to go on from. */
+    val goesInto: SketchKind?
+        get() = (GOING_ON - kind).singleOrNull()?.takeIf { places.lastOrNull()?.let { ground.board?.wayOutOf(it) } != null }
 
     /** Lets go of what is begun. Whether there was anything. */
     fun drop(): Boolean {

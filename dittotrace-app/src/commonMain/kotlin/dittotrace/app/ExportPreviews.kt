@@ -66,7 +66,9 @@ private val ORDER = listOf(LayerKind.COPPER, LayerKind.MASK, LayerKind.PRINT, La
 private fun OneLayer(open: OpenBoard, layer: Layer) {
     val triangles = remember(open, layer) {
         val others = (0 until Layer.COUNT).map(::Layer).filterTo(HashSet()) { it != layer && it != Layer.EDGE_CUTS }
-        open.painting.triangles(Showing(hidden = others, colours = LayerTints.OF_COMPUTER.colours, dims = false, hasGround = false))
+        // Only what the file of this layer has.
+        val alone = Showing(hidden = others, hasBodies = false, hasPartNotes = true, dims = false)
+        open.painting.triangles(alone.copy(colours = LayerTints.OF_COMPUTER.colours))
     }
     FlatView(
         FlatPicture(open.painting, triangles),

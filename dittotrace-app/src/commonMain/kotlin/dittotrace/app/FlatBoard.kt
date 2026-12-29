@@ -37,8 +37,8 @@ import dittotrace.geometry.PolygonSet
 import dittotrace.model.Layer
 import dittotrace.model.Uuid
 import dittotrace.painting.BoardPainting
+import dittotrace.painting.FACE_ALPHA
 import dittotrace.painting.FlatEye
-import dittotrace.painting.PROFILE
 import dittotrace.painting.Showing
 import dittotrace.painting.ground
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +71,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val triangles = remember(painting, sight.showing, lit, choice.items, choice.pad, choice.nets, gone, moving != null) {
         val standsOut =
             open.footprintsOf(lit?.onBoard.orEmpty()) + if (table == null && choice.pad == null) choice.lit(open) else emptySet()
-        painting.triangles(sight.showing.copy(hasGround = moving == null), standsOut, gone)
+        painting.triangles(sight.showing.copy(hasFace = moving == null), standsOut, gone)
     }
     val areas = remember(open, choice.items, choice.pad) { open.edgesOf(choice) }
     val pads = remember(open, choice.nets) { open.padsOn(choice.nets) }
@@ -79,6 +79,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val links = open.linksShown(sight, choice)
     val (accent, amber) = VIEW.primary to VIEW.warning
     val (writer, words) = rememberTextMeasurer() to Ditto.type.body
+    val netNames = remember(open.view, writer) { NetNames(open.view, writer) }
     FlatView(
         FlatPicture(painting, triangles),
         eyes,
@@ -86,13 +87,12 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
         hand = remember(document, eyes) { hand(eyes) },
         over = { eye ->
             val way = choice.carried ?: Point.ZERO
-            drawGround(moving, way, eye)
+            drawGround(moving, sight.showing, way, eye)
             draw(sketch?.pieces ?: (choice.tracks.first + auto.pieces), sight.layer, eye, sight.showing)
             sketch?.let { drawMadeWay(were, it.wanted, eye) }
-            if (Layer.DRAWINGS !in sight.showing.hidden) drawSigns(signs, eye)
-            drawTableFrame(document, eye, accent)
+            drawTable(document, signs, eye, accent)
             drawVariant(document, eye, amber, accent)
-            if (sight.hasNetNames) drawNetNames(open.view, sight.showing, eye, gone, writer)
+            if (sight.hasNetNames) netNames.draw(this, sight.showing, eye, gone)
             drawWhole(carried, painting, way, eye)
             for ((colour, ends) in links) drawPoints(ends.map { at(it, eye) }, PointMode.Lines, colour, 1.dp.toPx())
             if (pulled.isEmpty()) drawEdges(areas, way, eye, accent, isFilled = choice.pad != null)
@@ -136,8 +136,8 @@ private fun OpenBoard.groundWhile(tools: BoardTools, gone: Set<Int>, showing: Sh
 }
 
 /** Draws the [ground] of the board that is pulled or carried, moved by [way]. */
-private fun DrawScope.drawGround(ground: PolygonSet?, way: Point, eye: FlatEye) {
-    if (ground != null) drawPath(pathOf(ground, eye, way), Color(PROFILE or OPAQUE), GROUND)
+private fun DrawScope.drawGround(ground: PolygonSet?, showing: Showing, way: Point, eye: FlatEye) {
+    if (ground != null) drawPath(pathOf(ground, eye, way), Color(showing.colours[Layer.EDGE_CUTS] or OPAQUE), FACE_ALPHA)
 }
 
 /** Draws the points of the one shape that is chosen, while it is not under way. */
@@ -150,8 +150,10 @@ private fun DrawScope.drawHandles(tools: BoardTools, eye: FlatEye, accent: Color
 private fun Board.edges(): Set<Int> =
     buildSet { items.forEach { handle, item -> if (item is BoardShape && item.layer == Layer.EDGE_CUTS) add(handle) } }
 
-/** How strongly the ground of the board is seen while it is carried, as in the painting. */
-private const val GROUND = 0.18f
+private fun DrawScope.drawTable(document: DesignDocument, signs: List<Sign>, eye: FlatEye, accent: Color) {
+    if (Layer.DRAWINGS !in document.sight.showing.hidden) drawSigns(signs, eye)
+    drawTableFrame(document, eye, accent)
+}
 
 /** The shapes of the [things] in the hand with their colours. */
 private fun BoardPainting.coloured(things: Set<Int>, showing: Showing) =

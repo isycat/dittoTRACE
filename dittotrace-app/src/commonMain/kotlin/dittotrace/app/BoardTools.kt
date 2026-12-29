@@ -203,7 +203,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     /** Takes the tool that puts something new of [kind] on the board. */
     fun take(kind: PutKind) {
-        if (!sketcher.goesInto(kind.sketch)) putAway()
+        if (kind.sketch == null || sketcher.goesInto != kind.sketch) putAway()
         val family = FAMILIES.find { kind in it }.orEmpty()
         lastPut = lastPut - family.toSet() + kind
         put = PutTool(kind)

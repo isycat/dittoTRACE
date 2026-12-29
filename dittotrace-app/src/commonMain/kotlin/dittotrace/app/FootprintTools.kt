@@ -73,7 +73,9 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     var step: Int by mutableStateOf(STEP)
 
     /** What of it is seen. */
-    var showing: Showing by mutableStateOf(Showing(hasCourtyards = true, hasOutlines = true, dims = false, hasGround = false))
+    var showing: Showing by mutableStateOf(
+        Showing(hasCourtyards = true, hasOutlines = true, hasBodies = false, hasPartNotes = true, dims = false),
+    )
 
     /** Whether the distances between the pads are written beside them. */
     var hasDistances: Boolean by mutableStateOf(true)
@@ -161,7 +163,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     fun keysOf(id: String): String = keyActions.first { it.id == "$TOOLS.$id" }.defaults.first().text()
 
     fun take(kind: FootprintPen) {
-        if (!sketcher.goesInto(kind.sketch)) putAway()
+        if (kind.sketch == null || sketcher.goesInto != kind.sketch) putAway()
         chosen = emptySet()
         pen = kind
         sketcher.take(kind.sketch)
