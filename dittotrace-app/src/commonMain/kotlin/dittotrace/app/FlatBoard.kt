@@ -59,8 +59,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val sketch = document.tools.route?.sketch
     val whole = choice.carrying?.whole.orEmpty()
     val run = document.tools.job as? AutoJob
-    val auto = run?.copper ?: NewCopper.NONE
-    val away = sketch?.away ?: (choice.tracks.second + auto.away)
+    val away = sketch?.away ?: (choice.tracks.second + run?.copper?.away.orEmpty())
     val hidden = document.drawings.away
     val pulled = document.tools.sketcher.puller.pulled
     val gone = remember(open, whole, away, hidden, pulled.keys) { whole + open.tracksOf(away) + hidden + pulled.keys }
@@ -89,7 +88,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
         hand = remember(document, eyes) { hand(eyes) },
         over = { eye ->
             val way = choice.carried ?: Point.ZERO
-            draw(sketch?.pieces ?: (choice.tracks.first + auto.pieces), sight.layer, eye, sight.showing)
+            draw(sketch?.pieces ?: (choice.tracks.first + run?.copper?.pieces.orEmpty()), sight.layer, eye, sight.showing)
             sketch?.let { drawMadeWay(were, it.wanted, eye) }
             drawTable(document, signs, eye, accent)
             drawVariant(document, eye, amber, accent)
