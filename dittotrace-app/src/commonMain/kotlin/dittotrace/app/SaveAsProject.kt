@@ -12,9 +12,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Dialog
 import com.isycat.compose.ditto.DialogRow
@@ -34,6 +42,7 @@ internal fun SaveAsProject(asked: NewDirectory) {
     val scope = rememberCoroutineScope()
     val askForDirectory = directoryAsked()
     val design = asked.design
+    val focus = remember { FocusRequester() }
     LaunchedEffect(asked.path) {
         delay(TYPING)
         asked.check()
@@ -48,6 +57,7 @@ internal fun SaveAsProject(asked: NewDirectory) {
             enabled = asked.directory != null && asked.problem == null,
             busy = asked.isSaving,
         ) {
+            LaunchedEffect(Unit) { focus.requestFocus() }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
                 Files("File", Modifier.width(FILE_WIDTH), listOf(NewDirectory.Content("${design.title}.$DESIGN_ENDING", "", depth = 0)))
                 Icon(DittoIcons.ArrowForward, null, Modifier.padding(top = 38.dp), tint = Ditto.colors.onSurfaceVariant)
@@ -60,12 +70,18 @@ internal fun SaveAsProject(asked: NewDirectory) {
                     asked::moveTo,
                     { scope.launch { askForDirectory("Choose where the project goes")?.let(asked::moveInto) } },
                     "Where",
-                    Modifier.weight(1f),
+                    Modifier.weight(1f).focusRequester(focus).enterKey { scope.launch { asked.save() } },
                     missing = asked.problem,
                 )
             }
         }
     }
+}
+
+/** Runs [onEnter] by Enter, though the field keeps that key to itself. What starts in a coroutine finds what was typed taken over. */
+private fun Modifier.enterKey(onEnter: () -> Unit): Modifier = onPreviewKeyEvent { event ->
+    if (event.type == KeyEventType.KeyDown && (event.key == Key.Enter || event.key == Key.NumPadEnter)) onEnter()
+    false
 }
 
 @Composable

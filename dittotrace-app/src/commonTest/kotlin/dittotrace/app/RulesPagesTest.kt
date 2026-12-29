@@ -95,6 +95,16 @@ class RulesPagesTest {
     }
 
     @Test
+    fun aGroupIsRenamedUnlessTheNameIsTaken() {
+        edits.change("Add", edits.classes.with(NetClass("One")).with(NetClass("Two")))
+        edits.rename(edits.classes.classes.getValue("One"), " Two ")
+        assertEquals(setOf("One", "Two"), edits.classes.classes.keys)
+        edits.rename(edits.classes.classes.getValue("One"), "Three")
+        assertEquals(setOf("Three", "Two"), edits.classes.classes.keys)
+        assertEquals("Three", document.rules.group)
+    }
+
+    @Test
     fun aGroupSaysWhetherTracksAreNarrowAtPads() {
         fun widths(isNarrow: Boolean?): Set<Int> {
             edits.change("Default", edits.classes.with(edits.classes.default.copy(trackWidth = 2_000_000, narrowsAtPads = isNarrow)))
