@@ -83,7 +83,9 @@ private fun PinRow(pin: PartPin) = Row(
 ) {
     Text(pin.number, Modifier.width(NUMBER), color = Ditto.quietInk)
     Text(pin.name, Modifier.weight(1f))
-    Text(pin.net.removePrefix("/"), color = Ditto.quietInk)
+    // The name that a pin on its own gives its net says only that nothing is there.
+    val net = pin.net.removePrefix("/").takeUnless { it.substringAfterLast('/').startsWith("unconnected-(") }.orEmpty()
+    Text(net, color = Ditto.quietInk)
 }
 
 private val NUMBER = 32.dp

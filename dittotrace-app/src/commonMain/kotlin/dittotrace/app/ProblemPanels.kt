@@ -18,12 +18,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Button
+import com.isycat.compose.ditto.CountBadge
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Fact
 import com.isycat.compose.ditto.Icon
 import com.isycat.compose.ditto.IconButton
-import com.isycat.compose.ditto.IconSize
 import com.isycat.compose.ditto.ItemList
 import com.isycat.compose.ditto.ListItem
 import com.isycat.compose.ditto.PanelSpec
@@ -50,9 +50,12 @@ internal fun problemList(open: OpenSchematic, problems: SheetProblems, again: ()
     if (!problems.isOn || found.isEmpty()) return null
     return PanelSpec(
         PROBLEMS,
-        "Problems ${found.size}",
+        "Problems",
         onRename = null,
-        actions = { IconButton(DittoIcons.Refresh, "Check again", again, size = IconSize.Small, bare = true) },
+        actions = {
+            CountBadge(found.size)
+            IconButton(DittoIcons.Refresh, "Check again", again)
+        },
     ) {
         val rows = remember(found, open) {
             found.mapIndexed { i, one ->
