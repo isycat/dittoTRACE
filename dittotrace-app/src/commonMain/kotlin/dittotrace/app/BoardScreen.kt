@@ -95,6 +95,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         }
         OverBoard(document, open?.view)
         TouchQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
+        FootprintAsked(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
         document.inStep.Told(Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
         document.toPlace.KeptUp()
         if (open != null) {

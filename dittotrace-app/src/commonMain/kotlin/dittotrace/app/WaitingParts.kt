@@ -79,6 +79,13 @@ internal class WaitingParts(private val document: DesignDocument) {
         return known?.takeIf { it.schematic === schematic } ?: Sheets(schematic).also { known = it }
     }
 
+    /** The parts that no footprint was chosen for, though they belong on a board. */
+    fun lacking(): List<NetlistPart> =
+        sourceNow()?.netlist?.parts.orEmpty().filter { it.footprint.isEmpty() && !it.attributes.isExcludedFromBoard }
+
+    /** The part called [reference] as the schematic has it now. */
+    fun now(reference: String): NetlistPart? = sourceNow()?.netlist?.parts?.find { it.reference == reference }
+
     /** Has [parts] hang on the pointer until a press puts them on the board. */
     fun take(parts: List<NetlistPart>) {
         val choice = document.tools.choice
@@ -86,7 +93,11 @@ internal class WaitingParts(private val document: DesignDocument) {
         document.tools.putAway()
         val update = withNew(parts) ?: return
         val added = update.added.mapNotNull(update.board.handles::get)
-        if (added.isEmpty()) choice.refusal = refusalOf(parts) else hang(update.board, added, parts)
+        when {
+            added.isNotEmpty() -> hang(update.board, added, parts)
+            parts.any { it.footprint.isEmpty() } -> document.footprintQuestion.ask(parts.filter { it.footprint.isEmpty() }, isPlacing = true)
+            else -> choice.refusal = refusalOf(parts)
+        }
     }
 
     /** The board with [parts] on it, wherever there is room for them. */
@@ -103,7 +114,6 @@ internal class WaitingParts(private val document: DesignDocument) {
 
     private fun refusalOf(parts: List<NetlistPart>): String {
         val part = parts.singleOrNull() ?: return "Their footprints aren\u2019t in a library"
-        if (part.footprint.isEmpty()) return "${part.reference} has no footprint yet"
         return "The footprint of ${part.reference} isn\u2019t in a library"
     }
 

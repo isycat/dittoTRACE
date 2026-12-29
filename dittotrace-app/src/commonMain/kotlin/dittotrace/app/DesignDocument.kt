@@ -116,6 +116,7 @@ class DesignDocument(
     internal val sheetJoins = SheetJoins(this)
     internal val boardJoins = BoardJoins(this)
     internal val toPlace = WaitingParts(this)
+    internal val footprintQuestion = FootprintQuestion(this)
     internal val inStep = InStep(this)
     internal val drawings = Drawings(this)
     internal val variants = Variants(this)

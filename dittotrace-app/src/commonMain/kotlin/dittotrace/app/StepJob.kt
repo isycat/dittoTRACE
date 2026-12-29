@@ -170,7 +170,9 @@ internal class StepJob(private val document: DesignDocument) : BoardJob {
         made?.takeIf {
             it.of == wishes
         }?.let { document.change("Match schematic and ${if (hasSeveral) "boards" else "board"}", it.project) }
+        val asks = isToBoards
         cancel()
+        if (asks) document.footprintQuestion.ask(document.toPlace.lacking())
     }
 
     override fun cancel() = document.tools.jobs.leave(this)
