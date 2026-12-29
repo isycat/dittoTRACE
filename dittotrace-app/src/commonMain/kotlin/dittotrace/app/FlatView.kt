@@ -273,8 +273,11 @@ private fun PointerInputScope.isSecond(down: PointerInputChange, before: Pointer
     before != null && down.uptimeMillis - before.uptimeMillis <= viewConfiguration.doubleTapTimeoutMillis &&
         (down.position - before.position).getDistance() <= near
 
-/** Tells the [hand] of what the main button or a finger does, and [holds] of what lies under it where it is held still, or of nothing. */
-private suspend fun PointerInputScope.handles(sight: FlatSight, hand: () -> FlatHand, holds: (Offset, List<Under>) -> Unit) {
+/**
+ * Tells the [hand] of what the main button or a finger does, and [holds] of what lies under it where it is held still, or of nothing.
+ * A press that opened a list chooses nothing itself: that is left to the rows of the list.
+ */
+internal suspend fun PointerInputScope.handles(sight: FlatSight, hand: () -> FlatHand, holds: (Offset, List<Under>) -> Unit) {
     val lifts = LIFTS_AFTER.toPx()
     var before: PointerInputChange? = null
     awaitEachGesture {
@@ -286,16 +289,17 @@ private suspend fun PointerInputScope.handles(sight: FlatSight, hand: () -> Flat
         val drag = Drag(sight, size, hand())
         var isHeld = false
         val isOver = follow(down, {
-            isHeld = true
-            holds(down.position, sight.pointAt(down.position, size)?.let(hand()::under).orEmpty())
+            val things = sight.pointAt(down.position, size)?.let(hand()::under).orEmpty()
+            isHeld = things.isNotEmpty()
+            holds(down.position, things)
         }) { event, change ->
             val wasStill = !drag.isUnderWay
             drag.follow(down.position, change.position, lifts, isAlone = event.changes.size == 1)
             if (isHeld && wasStill && drag.isUnderWay) holds(down.position, emptyList())
             !drag.isUnderWay
         }
-        if (!isOver) return@awaitEachGesture
-        drag.end(how)
+        if (isHeld) before = null
+        if (isOver && (!isHeld || drag.isUnderWay)) drag.end(how)
     }
 }
 
