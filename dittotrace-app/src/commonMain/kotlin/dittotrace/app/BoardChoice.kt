@@ -75,9 +75,7 @@ internal class BoardChoice(private val document: DesignDocument) {
             adds && item == null -> items
             adds && item!! in items -> items - whole
             adds -> items + whole
-            // A second press on a group goes on to the thing itself.
-            whole.size > 1 && item!! in items -> setOf(item)
-            else -> whole
+            else -> item?.let { picker.pressed(it, items) }.orEmpty()
         }
     }
 

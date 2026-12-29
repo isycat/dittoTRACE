@@ -162,6 +162,47 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         return Pair((far.reversed() + stack).filter { it !in hidden }, over.filter { it !in hidden })
     }
 
+    /**
+     * The layers that [item] is drawn on, the nearest first, and last those that aren't shown but for the shapes and names of parts.
+     * Holes are seen whatever is shown, and are not among them.
+     */
+    fun layersOf(item: PlacedItem, showing: Showing): List<Layer> {
+        val isWanted = when {
+            item is ZoneItem -> showing.hasAreas
+            item.isPartName -> showing.hasPartNames
+            else -> showing.hasPartNotes || !item.isNoteInPart
+        }
+        if (!item.isSeen || !isWanted) return emptyList()
+        val (below, above) = showing.order()
+        val shown = (below + above).asReversed().filter { it in item.layers && (item !is ZoneItem || item.isOn(it)) }
+        val others = PartSide.entries.flatMap { side -> showing.partsOn(side).map { it.first } }.flatMap { sheet ->
+            when {
+                sheet is Sheet.NamesOn && item.isPartName -> listOf(sheet.layer)
+                sheet is Sheet.Bodies && item.key in shapes.getValue(sheet.side) -> item.layers.toList()
+                else -> emptyList()
+            }
+        }
+        return shown + others.filter { it in item.layers && it !in shown }
+    }
+
+    /** The lines that show the shapes of the parts on each side. */
+    private val shapes: Map<PartSide, Set<ItemKey>> by lazy {
+        PartSide.entries.associateWith { side -> view.bodies(side).mapTo(HashSet()) { it.key } }
+    }
+
+    /** How many layers are drawn over [layer], or the largest number where it isn't drawn. */
+    fun depth(layer: Layer, showing: Showing): Int {
+        val (below, above) = showing.order()
+        return (below + above).asReversed().indexOf(layer).takeIf { it >= 0 } ?: Int.MAX_VALUE
+    }
+
+    /** Whether anything of [item] is drawn. A footprint is, where one of its parts is. */
+    fun draws(item: PlacedItem, showing: Showing): Boolean =
+        if (item is FootprintItem) item.parts.any { draws(it, showing) } else item.hole != null || layersOf(item, showing).isNotEmpty()
+
+    /** Whether the area has copper on [layer], or keeps things off it. Nothing is drawn of the latter, but it can be found by its edge. */
+    private fun ZoneItem.isOn(layer: Layer) = item.rule != null || shape(layer) != null
+
     /** The shapes of the items with [handles] on each layer that is shown, but for areas, in the order in which they lie over each other. */
     fun shapes(handles: Set<Int>, showing: Showing): List<Pair<Rgb, PolygonSet>> {
         val items = handles.mapNotNull { view[ItemKey(it)] }.filter { it !is ZoneItem }
