@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.ActionBar
+import com.isycat.compose.ditto.BesidePanels
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Edge
 import com.isycat.compose.ditto.Fact
@@ -54,7 +56,7 @@ private val BESIDE_PANELS = 24.dp
 
 /** How wide the button is that shows the other side, and where it stands when the menus reach over its place. */
 private val TURN_OVER = 40.dp
-private val BELOW_MENUS = 60.dp
+internal val BELOW_MENUS = 60.dp
 
 /** The board of [document] over the whole window, with what floats over it. */
 @Composable
@@ -263,28 +265,28 @@ internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
 }
 
 /** Where notices stand over the board: in the middle of the window, below the menus. */
-private fun BoxScope.toldIn(): Modifier = Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES)
+@Composable
+private fun BoxScope.toldIn(): Modifier = Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES).underNotices()
 
-/** The bare buttons and the status text over the board. The button at the top stands [end] from the right, clear of the panels there. */
+/** The bare buttons and the status text over the board. The one at the top stands beside the panels, which reach [end] from the right. */
 @Composable
 private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?, end: Dp) {
     val sight = document.sight
     val top = if (document.barRoom.covers(end + TURN_OVER)) BELOW_MENUS else 12.dp
     val isFromBack = sight.showing.isFromBack
-    IconButton(
-        TraceIcons.TurnOver,
-        if (isFromBack) "See from the front" else sight.turnOver.title,
-        sight::seeOtherSide,
-        Modifier.align(Alignment.TopEnd).padding(top = top, end = end),
-        size = IconSize.Tool,
-        keys = sight.turnOver.defaults.map { it.text() },
-        tint = if (isFromBack) VIEW.primary else ON_COPPER,
-        tipSide = Side.Left,
-        bare = true,
-    )
-    EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) {
-        listOf(document.frameKey.item(), MenuLine) + viewMenu(document)
+    BesidePanels(document.boardPanels, Edge.Right, low = false, margins = PaddingValues(top = top, end = 8.dp)) {
+        IconButton(
+            TraceIcons.TurnOver,
+            if (isFromBack) "See from the front" else sight.turnOver.title,
+            sight::seeOtherSide,
+            size = IconSize.Tool,
+            keys = sight.turnOver.defaults.map { it.text() },
+            tint = if (isFromBack) VIEW.primary else ON_COPPER,
+            tipSide = Side.Left,
+            bare = true,
+        )
     }
+    EyeBeside(document.boardPanels) { listOf(document.frameKey.item(), MenuLine) + viewMenu(document) }
     val layers = view?.board?.layers?.copperCount ?: return
     ViewStatus(
         Fact(boardFacts(document, layers).joinToString(" · "), state = Tone.Failed.takeIf { document.problems.errors > 0 }),

@@ -1,9 +1,7 @@
 package dittotrace.app
 
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -26,8 +24,6 @@ import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
 import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
-import com.isycat.compose.ditto.StatusLine
-import com.isycat.compose.ditto.ViewEye
 import dittotrace.board.BoardShape
 import dittotrace.board.BoardText
 import dittotrace.board.Footprint
@@ -45,7 +41,7 @@ internal fun BoxScope.FootprintScreen(document: PartDocument) {
     val tools = document.footprintTools
     // Until the libraries are read it is not known what there is to see.
     if (document.design.shelf.libraries != null) FlatFootprint(tools)
-    EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { tools.menus.view() }
+    EyeBeside(document.footprintPanels) { tools.menus.view() }
     val measured = tools.measure.length?.let { millimetres(it.roundToInt(), FlatEye.BOARD_UNITS) }
     val grid = "grid ${millimetres(tools.step, FlatEye.BOARD_UNITS)}"
     val facts = listOfNotNull(measured ?: tools.chosenInWords(), grid, tools.sight.eye?.let { "${it.percent}%" })

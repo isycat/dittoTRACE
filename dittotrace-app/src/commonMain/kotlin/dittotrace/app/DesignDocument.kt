@@ -10,12 +10,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Edge
+import com.isycat.compose.ditto.FloatingMenus
 import com.isycat.compose.ditto.PanelPlaces
 import com.isycat.editormodule.extension.DocumentContext
 import com.isycat.editormodule.extension.DocumentSnapshot
@@ -30,9 +30,7 @@ import toolkit.appshell.keys.KeyChord
 import toolkit.appshell.keys.KeyCodes
 import toolkit.appshell.keys.KeyContext
 import toolkit.files.FilePath
-import toolkit.files.FileStore
 import toolkit.ui.MenuItem
-import toolkit.ui.clearOfNotice
 import toolkit.ui.model.Edit
 import toolkit.ui.model.UndoStack
 
@@ -110,6 +108,7 @@ class DesignDocument(
     internal val small = SmallView()
     internal val wishes = if (context == null) Wishes() else Wishes.OF_COMPUTER
     internal val places = if (context == null) KeptPlaces() else KeptPlaces.OF_COMPUTER
+    internal val cubeSpot = places.cube("solid")
     internal val tools = BoardTools(this)
     internal val frameKey = FrameKey({ flatSight }, { chosenBox() })
     internal val solidKeys = SolidKeys(this)
@@ -244,13 +243,14 @@ class DesignDocument(
             val isAddingPart = side == Side.SCHEMATIC && sheetTools.pen?.kind == SheetKind.PART
             if (wide >= NARROW && !isAddingPart) SmallView(this@DesignDocument)
             Row(
-                Modifier.padding(start = panelsShown.besideLeft, top = 16.dp).then(barRoom.watched(wide)).clearOfNotice(),
+                Modifier.padding(start = panelsShown.besideLeft, top = 16.dp, end = VIEW_EDGE).then(barRoom.watched(wide)),
                 Arrangement.spacedBy(8.dp),
             ) {
                 SideTabs(this@DesignDocument)
-                if (side != Side.SCHEMATIC && openBoard != null) ViewMenus(tools.menus.overView().fitting(wide))
-                if (side == Side.SCHEMATIC && sheets.shown != null) ViewMenus(sheetTools.menus.overView().fitting(wide))
+                if (side != Side.SCHEMATIC && openBoard != null) FloatingMenus(tools.menus.overView())
+                if (side == Side.SCHEMATIC && sheets.shown != null) FloatingMenus(sheetTools.menus.overView())
             }
+            CubeAndEye(this@DesignDocument)
         }
     }
 
