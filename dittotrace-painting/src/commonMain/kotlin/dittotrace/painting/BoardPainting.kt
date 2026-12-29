@@ -6,6 +6,7 @@ import dittotrace.board.Pad
 import dittotrace.board.view.BoardView
 import dittotrace.board.view.DimensionForm
 import dittotrace.board.view.DrawnItem
+import dittotrace.board.view.FootprintItem
 import dittotrace.board.view.PlacedItem
 import dittotrace.board.view.TableForm
 import dittotrace.board.view.TextBoxForm
@@ -120,6 +121,27 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         val over = near + listOfNotNull(outlines.takeIf { hasOutlines }, room.takeIf { hasCourtyards }) + Layer.DRAWINGS + Layer.EDGE_CUTS
         return Pair((far.reversed() + stack).filter { it !in hidden }, over.filter { it !in hidden })
     }
+
+    /** The layers that [item] is drawn on, the nearest first. Holes are seen whatever is shown, and are not among them. */
+    fun layersOf(item: PlacedItem, showing: Showing): List<Layer> {
+        val isWanted = if (item is ZoneItem) showing.hasAreas else showing.hasPartNames || !item.isPartName
+        if (!item.isSeen || !isWanted) return emptyList()
+        val (below, above) = showing.order()
+        return (below + above).asReversed().filter { it in item.layers && (item !is ZoneItem || item.isOn(it)) }
+    }
+
+    /** How many layers are drawn over [layer], or the largest number where it isn't drawn. */
+    fun depth(layer: Layer, showing: Showing): Int {
+        val (below, above) = showing.order()
+        return (below + above).asReversed().indexOf(layer).takeIf { it >= 0 } ?: Int.MAX_VALUE
+    }
+
+    /** Whether anything of [item] is drawn. A footprint is, where one of its parts is. */
+    fun draws(item: PlacedItem, showing: Showing): Boolean =
+        if (item is FootprintItem) item.parts.any { draws(it, showing) } else item.hole != null || layersOf(item, showing).isNotEmpty()
+
+    /** Whether the area has copper on [layer], or keeps things off it. Nothing is drawn of the latter, but it can be found by its edge. */
+    private fun ZoneItem.isOn(layer: Layer) = item.rule != null || shape(layer) != null
 
     /** The shapes of the items with [handles] on each layer that is shown, but for areas, in the order in which they lie over each other. */
     fun shapes(handles: Set<Int>, showing: Showing): List<Pair<Rgb, PolygonSet>> {
