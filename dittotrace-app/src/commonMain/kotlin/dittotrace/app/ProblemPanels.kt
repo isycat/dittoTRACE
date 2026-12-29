@@ -75,32 +75,36 @@ private fun LevelIcon(isError: Boolean) = Icon(
 )
 
 /** The panel of the [problem] that is looked at. */
-internal fun problemPanel(open: OpenSchematic, problems: SheetProblems, problem: Violation) =
-    PanelSpec(PROBLEM, problem.check.words, onRename = null) {
-        val involved = remember(open, problem) { open.schematic.involvedIn(problem) }
-        PropertyRows {
-            involved.take(ORDER.size).forEachIndexed { i, one ->
-                val name = if (involved.size > 1) {
-                    ORDER[i]
-                } else if (one.pin != null) {
-                    "Pin"
-                } else {
-                    "What"
-                }
-                PropertyRow(name) {
-                    ReadValue(one.words, Modifier.weight(1f))
-                    Button("Choose", { problems.chooseItem(one.id) })
-                }
+internal fun problemPanel(open: OpenSchematic, problems: SheetProblems, problem: Violation) = PanelSpec(
+    PROBLEM,
+    problem.check.words,
+    onRename = null,
+    icon = if (problems.isError(problem)) DittoIcons.Error else DittoIcons.Warning,
+) {
+    val involved = remember(open, problem) { open.schematic.involvedIn(problem) }
+    PropertyRows {
+        involved.take(ORDER.size).forEachIndexed { i, one ->
+            val name = if (involved.size > 1) {
+                ORDER[i]
+            } else if (one.pin != null) {
+                "Pin"
+            } else {
+                "What"
             }
-            involved.singleOrNull()?.pin?.let { pin ->
-                PropertyRow("Type") { ReadValue(pin.type.words, Modifier.weight(1f)) }
+            PropertyRow(name) {
+                ReadValue(one.words, Modifier.weight(1f))
+                Button("Choose", { problems.chooseItem(one.id) })
             }
         }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-            Button("Allow this one", problems::allow)
-            if (problem.check == Check.PIN_NOT_CONNECTED) Button("Mark as unused", problems::markUnused)
+        involved.singleOrNull()?.pin?.let { pin ->
+            PropertyRow("Type") { ReadValue(pin.type.words, Modifier.weight(1f)) }
         }
     }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        Button("Allow this one", problems::allow)
+        if (problem.check == Check.PIN_NOT_CONNECTED) Button("Mark as unused", problems::markUnused)
+    }
+}
 
 private val ORDER = listOf("First", "Second", "Third")
 

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.ActionBar
 import com.isycat.compose.ditto.Ditto
+import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Edge
 import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.Fact
@@ -134,8 +135,11 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
     }
 }
 
-private fun gapPanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> =
-    if (document.tools.asksGap) listOf(PanelSpec(GAP, "Why this gap?", onRename = null) { GapPanel(open, document) }) else emptyList()
+private fun gapPanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> = if (document.tools.asksGap) {
+    listOf(PanelSpec(GAP, "Why this gap?", onRename = null, icon = DittoIcons.Help) { GapPanel(open, document) })
+} else {
+    emptyList()
+}
 
 private fun routePanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
     val route = document.tools.route ?: return emptyList()
@@ -229,9 +233,7 @@ private fun choicePanels(document: DesignDocument): List<PanelSpec> {
                 SEVERAL,
                 inWords(document, choice.items),
                 onRename = null,
-                icon = PartIcons.Part.takeIf {
-                    several.isNotEmpty()
-                },
+                icon = if (several.isEmpty()) SheetIcons.Group else PartIcons.Part,
             ) { SeveralPanel(document) },
         )
         shape != null -> listOf(

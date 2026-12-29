@@ -127,23 +127,29 @@ internal class SpreadJob(private val document: DesignDocument, private val open:
     override fun cancel() = document.tools.jobs.leave(this)
 
     @Composable
-    override fun Panel() =
-        OneOffPanel("Spread tracks", ::apply, ::cancel, enabled = shown != null, why = "There is no room for them that far apart") {
-            PropertyRows {
-                PropertyRow("Apart") {
-                    NumberField(
-                        apart / FlatEye.BOARD_UNITS,
-                        { if (it > 0) apart = (it * FlatEye.BOARD_UNITS).roundToInt() },
-                        "Apart",
-                        Modifier.weight(1f),
-                        unit = Measure.Millimetres,
-                        step = STEP,
-                    )
-                }
+    override fun Panel() = OneOffPanel(
+        "Spread tracks",
+        ::apply,
+        ::cancel,
+        icon = TraceIcons.Spread,
+        enabled = shown != null,
+        why = "There is no room for them that far apart",
+    ) {
+        PropertyRows {
+            PropertyRow("Apart") {
+                NumberField(
+                    apart / FlatEye.BOARD_UNITS,
+                    { if (it > 0) apart = (it * FlatEye.BOARD_UNITS).roundToInt() },
+                    "Apart",
+                    Modifier.weight(1f),
+                    unit = Measure.Millimetres,
+                    step = STEP,
+                )
             }
-            if (isApart) NoticeBar("They are so far apart already", tone = Tone.Quiet, inPanel = true)
-            if (hasNoRoom) NoticeBar("No room to go so far apart", tone = Tone.Warning, inPanel = true)
         }
+        if (isApart) NoticeBar("They are so far apart already", tone = Tone.Quiet, inPanel = true)
+        if (hasNoRoom) NoticeBar("No room to go so far apart", tone = Tone.Warning, inPanel = true)
+    }
 
     private companion object {
         const val APART = 500_000

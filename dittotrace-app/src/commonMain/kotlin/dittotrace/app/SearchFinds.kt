@@ -111,5 +111,8 @@ internal fun usualTerms(design: DesignDocument): List<SearchResult> {
     }
     val pages = page(RulesPage.LAYERS, "stackup", "smallest sizes") + page(RulesPage.NET_GROUPS, "net classes") +
         page(RulesPage.CHECKS, "DRC and ERC", "checks for microvias") + page(RulesPage.AREAS, "thermal relief", "via tenting")
-    return onBoard + pages
+    val parts = listOf("parts table", "bill of materials").map { term ->
+        SearchResult("All parts, $term", "", SearchKind.COMMAND, PartIcons.Table) { design.showParts() }
+    }
+    return onBoard + pages + parts
 }

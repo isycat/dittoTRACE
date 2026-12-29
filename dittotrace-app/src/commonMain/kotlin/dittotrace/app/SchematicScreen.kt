@@ -173,7 +173,9 @@ private fun chosenPanel(open: OpenSchematic, part: ChosenPart?, document: Design
     val chosen = tools.choice.items
     val several = remember(open, chosen) { tools.choice.partsOf(open) }
     return when {
-        tools.pen?.kind == SheetKind.POWER -> PanelSpec(POWER, SheetKind.POWER.title, onRename = null) { PowerPanel(tools) }
+        tools.pen?.kind == SheetKind.POWER -> PanelSpec(POWER, SheetKind.POWER.title, onRename = null, icon = SheetIcons.Power) {
+            PowerPanel(tools)
+        }
         part != null -> PanelSpec(PART, part.reference, {
             tools.rows.name(part.key, it)
         }, icon = SheetIcons.Part, actions = { DatasheetButton(part) }) {

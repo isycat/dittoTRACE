@@ -32,6 +32,7 @@ internal fun SwapPanel(job: SwapJob) = OneOffPanel(
     job::apply,
     job::cancel,
     main = job.chosen?.let { "Swap ${it.words}" } ?: "Swap",
+    icon = DittoIcons.SwapHoriz,
     enabled = job.chosen != null,
     why = "Choose a swap in the list first",
 ) {

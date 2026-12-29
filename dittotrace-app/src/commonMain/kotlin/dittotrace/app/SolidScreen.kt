@@ -42,7 +42,9 @@ internal fun SolidScreen(document: DesignDocument, modifier: Modifier) {
         PanelArea(
             document.solidPanels,
             listOf(PanelSpec(PARTS, "Parts", onRename = null) { PartsPanel(open, document) }) +
-                listOfNotNull(part).map { PanelSpec(PLACE, it.reference, onRename = null) { SolidPartPanel(it, body, tools) } },
+                listOfNotNull(part).map {
+                    PanelSpec(PLACE, it.reference, onRename = null, icon = PartIcons.Part) { SolidPartPanel(it, body, tools) }
+                },
             margins = marginsBeside(document),
         )
         SolidCube(
