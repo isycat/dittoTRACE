@@ -55,10 +55,7 @@ private fun OfParts(parts: Collection<Footprint>, edits: SeveralEdits, document:
             },
             "Value",
             Modifier.weight(1f),
-            placeholder = many(values.size, "value").takeIf {
-                values.size >
-                    1
-            }.orEmpty(),
+            placeholder = if (values.size > 1) MIXED else "",
         )
     }
     val used = parts.map { it.source }.distinct()
@@ -72,7 +69,7 @@ private fun OfParts(parts: Collection<Footprint>, edits: SeveralEdits, document:
             { edits.setFootprint(it) },
             "Footprint",
             Modifier.weight(1f),
-            placeholder = many(used.size, "footprint"),
+            placeholder = MIXED,
         )
     }
     PropertyRow("Side") {
@@ -90,7 +87,7 @@ private fun OfParts(parts: Collection<Footprint>, edits: SeveralEdits, document:
             "Turn",
             Modifier.weight(1f),
             Measure.Degrees,
-            placeholder = many(turns.size, "angle"),
+            placeholder = MIXED,
         )
     }
 }

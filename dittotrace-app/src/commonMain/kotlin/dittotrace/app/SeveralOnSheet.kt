@@ -36,7 +36,7 @@ internal fun SeveralOnSheet(parts: List<ChosenPart>, document: DesignDocument) {
                 "Value",
                 Modifier.weight(1f),
                 enabled = isFree,
-                placeholder = many(values.size, "value").takeIf { values.size > 1 }.orEmpty(),
+                placeholder = if (values.size > 1) MIXED else "",
             )
         }
         val footprints = remember(parts) { parts.map { it.footprint }.distinct() }
@@ -47,7 +47,7 @@ internal fun SeveralOnSheet(parts: List<ChosenPart>, document: DesignDocument) {
                 document.shelf,
                 Modifier.weight(1f),
                 enabled = isFree,
-                placeholder = many(footprints.size, "footprint"),
+                placeholder = MIXED,
             )
         }
         SwitchRow("In the parts list", parts.map { it.isInPartsList }.common(), {

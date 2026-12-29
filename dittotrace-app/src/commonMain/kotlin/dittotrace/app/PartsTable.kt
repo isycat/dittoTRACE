@@ -188,7 +188,8 @@ private fun PickedParts(table: PartsDocument, parts: List<TablePart>) = Property
     }, enabled = canChange)
 }
 
-private const val MIXED = "Mixed"
+/** What a field says while the chosen things differ in it. */
+internal const val MIXED = "Mixed"
 private const val LISTED = "In the parts list"
 
 /** The columns that are always there, with the room between them. */

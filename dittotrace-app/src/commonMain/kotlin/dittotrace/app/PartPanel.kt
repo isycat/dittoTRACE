@@ -41,10 +41,17 @@ internal fun PartPanel(part: ChosenPart, document: DesignDocument) {
         Switchable("In the parts list", part.isInPartsList, SymbolAttribute.NOT_IN_PARTS, part, document)
         Switchable("Fitted", part.isFitted, SymbolAttribute.NOT_FITTED, part, document)
         LibraryRow(part, document)
+        LockedRow(part.isLocked, document)
     }
     Section("Pins") {
         for (pin in part.pins) PinRow(pin)
     }
+}
+
+/** Says why nothing about what is chosen on a sheet can be changed, and lets go of the lock. There is no such row while there is none. */
+@Composable
+internal fun LockedRow(isLocked: Boolean, document: DesignDocument) {
+    if (isLocked) SwitchRow("Locked", true, { document.sheetTools.edits.lock(it) })
 }
 
 /** Opens the datasheet of [part] in the browser, where it has one. */

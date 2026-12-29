@@ -7,6 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.MenuItem
@@ -38,6 +41,12 @@ private val OUTLINE = LayerRow("outline", "Board outline", listOf(Layer.EDGE_CUT
 private fun sides(layers: List<Layer>) =
     layers.reversed().zip(listOf("Print", "Paste", "Mask")) { layer, name -> LayerRow("${layer.id}", name, listOf(layer)) }
 
+/** This colour, or a darker one where it couldn't be told from a light panel. */
+private fun Color.onLight(): Color = if (luminance() > HALF) lerp(this, Color.Black, DARKER) else this
+
+private const val HALF = 0.5f
+private const val DARKER = 0.35f
+
 /** The layers of a board with their colours. The eye of each hides it, and the lit one is worked on. */
 @Composable
 internal fun Layers(board: Board, sight: BoardSight) {
@@ -50,6 +59,7 @@ internal fun Layers(board: Board, sight: BoardSight) {
     val wanted = filter.trim()
     if (copper.size > MANY_LAYERS) SearchField(filter, { filter = it }, "Filter layers")
     val rows = shownOf(copper + FRONT + BACK + OUTLINE, open, wanted)
+    val isLight = Ditto.colors.surface.luminance() > HALF
     if (rows.isEmpty()) return EmptyState("No layer is called $wanted")
     val byKey = rows.associateBy { it.key }
     Box {
@@ -60,7 +70,7 @@ internal fun Layers(board: Board, sight: BoardSight) {
                     name = row.name,
                     level = if (rows.any { row in it.parts }) 1 else 0,
                     icon = TraceIcons.Swatch,
-                    color = Color(sight.showing.colours[row.layers.last()] or OPAQUE),
+                    color = Color(sight.showing.colours[row.layers.last()] or OPAQUE).let { if (isLight) it.onLight() else it },
                     detail = row.detail,
                     open = if (row.parts.isEmpty()) null else row.key in open,
                     hidden = row.layers.all { it in sight.showing.hidden },
