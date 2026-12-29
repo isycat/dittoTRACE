@@ -102,7 +102,8 @@ private val ASIDE_BOTTOM = 80.dp
 
 /** What panels keep clear of: the text below, and at the right the menus and the small view of [document] in its corner. */
 internal fun marginsBeside(document: DesignDocument): (Edge) -> PaddingValues = { edge ->
-    val below = if (edge == Edge.Right) maxOf(BELOW_PANELS, document.small.room) else BELOW_PANELS
+    val free = document.barRoom.below(document.panelsShown.width(edge))
+    val below = if (edge == Edge.Right) maxOf(free, document.small.room) else free
     PaddingValues(VIEW_EDGE, if (edge == Edge.Right) document.barRoom.top else VIEW_EDGE, VIEW_EDGE, below)
 }
 
