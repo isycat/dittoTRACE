@@ -9,7 +9,9 @@ ktlint = "1.8.0"
 detekt = "1.23.8"
 
 # The window, documents, tabs, saving and Preferences, as every ditto app has them, and the parts of the design standard.
-editorHost = "0.48.0"
+editorHost = "0.51.0"
+# The parts of the design standard, newer than the ones that the host brings.
+dittoParts = "1.0.23"
 renderer = "0.1.0-SNAPSHOT"
 skiko = "0.156.1"
 jsJoda = "3.2.0"
@@ -17,6 +19,7 @@ jsJoda = "3.2.0"
 [libraries]
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 editor-frame = { module = "com.isycat:editor-module-frame", version.ref = "editorHost" }
+ditto-parts = { module = "com.isycat.compose:compose-lib-ditto", version.ref = "dittoParts" }
 editor-page = { module = "com.isycat:toolkit-widgets-wasm-js", version.ref = "editorHost" }
 js-joda = { module = "org.webjars.npm:js-joda__core", version.ref = "jsJoda" }
 renderer = { module = "com.isycat:ditto3d-renderer", version.ref = "renderer" }
