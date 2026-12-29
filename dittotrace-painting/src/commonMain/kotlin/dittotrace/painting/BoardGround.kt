@@ -20,7 +20,7 @@ fun Board.ground(): PolygonSet {
 private const val ACCURACY = 5_000
 
 /** How many hundredths of the colour of its edge the board itself has, so that holes and slots are seen to go through it. */
-internal const val FACE_PERCENT = 11
+internal const val FACE_PERCENT = 3
 
 /** The same as a share, for what is drawn over the board instead. */
 const val FACE_ALPHA = FACE_PERCENT / 100f

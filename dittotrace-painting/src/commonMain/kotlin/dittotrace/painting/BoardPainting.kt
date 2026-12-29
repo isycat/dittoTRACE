@@ -128,7 +128,7 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         val (far, near) = if (showing.isFromBack) PartSide.FRONT to PartSide.BACK else PartSide.BACK to PartSide.FRONT
         val face =
             listOfNotNull(
-                (faceCorners to faint(showing.colours[Layer.EDGE_CUTS], FACE_PERCENT)).takeIf {
+                (faceCorners to faint(showing.colours[Layer.EDGE_CUTS], FACE_PERCENT, LayerColours.HOLE)).takeIf {
                     showing.hasFace &&
                         Layer.EDGE_CUTS !in showing.hidden
                 },
@@ -401,10 +401,10 @@ private class Flat(private val all: List<Piece>) {
 /** [colour] most of the way to the ground, for what isn't chosen while something else is. */
 private fun dimmed(colour: Rgb): Rgb = faint(colour, DIMMED_TO)
 
-/** So many [hundredths] of [colour] over the ground. */
-private fun faint(colour: Rgb, hundredths: Int): Rgb {
+/** So many [hundredths] of [colour] over what is [behind]. */
+private fun faint(colour: Rgb, hundredths: Int, behind: Rgb = LayerColours.GROUND): Rgb {
     fun part(shift: Int): Int {
-        val ground = LayerColours.GROUND shr shift and FULL
+        val ground = behind shr shift and FULL
         return (ground + ((colour shr shift and FULL) - ground) * hundredths / HUNDRED) shl shift
     }
     return part(RED) or part(GREEN) or part(0)
