@@ -111,9 +111,9 @@ internal class SheetCopying(private val document: DesignDocument, private val to
         val (piece, middle) = Copies.ofSheet ?: return
         val path = choice.sheet?.view?.place?.file ?: return
         val before = document.project.loadSchematic() ?: return
-        // What was on the grid stays on it.
+        // What was cut comes back as itself, so that boards still know it. What was on the grid stays on it.
         val by = pointer?.let { SHEET_GRID.nearest(it - middle) } ?: ASIDE
-        when (val outcome = PasteItems(path, piece, by, Uuid.random()).applyTo(before)) {
+        when (val outcome = PasteItems(path, piece, by, Uuid.random(), keepsLost = true).applyTo(before)) {
             is Outcome.Refused -> choice.refusal = outcome.reason
             is Outcome.Done -> choice.choose(choice.keep("Paste", outcome.design))
         }

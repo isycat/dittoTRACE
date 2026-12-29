@@ -70,6 +70,30 @@ class CopyingTest {
         assertSame(project, document.project)
     }
 
+    @Test
+    fun whatIsCutComesBackAsItself() {
+        val document = sheet()
+        val tools = document.sheetTools
+        tools.run {
+            take(SheetKind.WIRE)
+            for (x in listOf(0, 4, 4)) press(Point(x * PITCH, 0), press)
+            putAway()
+        }
+        look(document)
+        val id = document.lines().single().id
+        tools.copying.run {
+            chooseAll()
+            cut()
+        }
+        look(document)
+        tools.key("Paste")
+        assertEquals(listOf(id), document.lines().map { it.id })
+        look(document)
+        tools.hover(Point(20 * PITCH, 20 * PITCH))
+        tools.key("Paste")
+        assertEquals(2, document.lines().map { it.id }.toSet().size)
+    }
+
     private fun SheetTools.key(title: String) = keyActions.single { it.title == title }.run()
 
     private fun sheet() = DesignType.untitled().also(::look)
