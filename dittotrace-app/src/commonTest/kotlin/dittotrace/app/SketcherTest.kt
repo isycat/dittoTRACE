@@ -31,7 +31,7 @@ class SketcherTest {
         var area: List<Point>? = null
         var refusal: String? = null
 
-        /** So that a place is caught from 0.9 mm off. */
+        /** So that a place is caught from 0.8 mm off. */
         override val pixel = 100_000.0
 
         override fun isSeen(item: BoardItem) = true
@@ -89,8 +89,8 @@ class SketcherTest {
         assertEquals(4, paper.steps.size, "Each line is a step of its own")
         assertTrue(!sketcher.isBegun, "The last one ends on the first")
         val lines = shapes.map { it.figure as Figure.Segment }
-        lines.zipWithNext { a, b -> assertEquals(a.end, b.start) }
-        assertEquals(lines.first().start, lines.last().end)
+        lines.zipWithNext { a, b -> assertNear(a.end, b.start) }
+        assertNear(lines.first().start, lines.last().end)
         assertEquals(listOf(4, 2, 2), listOf(Kind.COINCIDENT, Kind.HORIZONTAL, Kind.VERTICAL).map { kind -> ties.count { it == kind } })
     }
 
@@ -112,10 +112,11 @@ class SketcherTest {
         fourLines()
         val side = shapes[1]
         val from = (side.figure as Figure.Segment).run { start.halfwayTo(end) } + Point(0, 3 * MM)
+        val (near, wide) = (shapes.first().figure as Figure.Segment).run { start to end }
         pull(from, from + Point(10 * MM, 0), whole = side)
         val lines = shapes.map { it.figure as Figure.Segment }
-        assertNear(mm(50.0, 0.0), lines[0].end)
-        assertNear(mm(0.0, 0.0), lines[0].start)
+        assertNear(wide + Point(10 * MM, 0), lines[0].end)
+        assertNear(near, lines[0].start)
         assertNear(lines[1].end, lines[2].start)
     }
 
@@ -240,6 +241,79 @@ class SketcherTest {
         sketcher.press(mm(10.0, 10.0))
         assertEquals(mm(10.0, 10.0), assertNotNull(sketcher.places.singleOrNull()).at)
         assertTrue(shapes.isEmpty())
+    }
+
+    @Test
+    fun linesEndOnAnEdge() {
+        fourLines()
+        draw(SketchKind.LINE, listOf(mm(10.0, 40.0), mm(12.0, 20.2)))
+        assertTrue(!sketcher.isBegun)
+        assertTrue(Kind.POINT_ON_LINE in ties)
+    }
+
+    @Test
+    fun aCircleIsAsLargeAsItsTypedRadius() {
+        sketcher.take(SketchKind.CIRCLE)
+        sketcher.press(mm(0.0, 0.0))
+        sketcher.hover(mm(5.0, 0.0))
+        assertEquals("Radius", sketcher.sizes.single().name)
+        sketcher.type(0, 7.0)
+        sketcher.apply()
+        assertEquals(7 * MM, (shapes.single().figure as Figure.Circle).radius)
+        assertTrue(Kind.FIXED_RADIUS in ties)
+    }
+
+    @Test
+    fun anArcGoesAgainstTheClockAboutItsCentre() {
+        sketcher.take(SketchKind.ARC)
+        sketcher.press(mm(0.0, 0.0))
+        sketcher.hover(mm(5.0, 0.0))
+        sketcher.type(0, 10.0)
+        sketcher.press(mm(5.0, 0.0))
+        sketcher.press(mm(0.0, -30.0))
+        val arc = shapes.single().figure as Figure.Arc
+        assertNear(mm(0.0, 0.0), arc.center)
+        assertNear(mm(7.071, -7.071), arc.mid)
+        assertTrue(Kind.FIXED_RADIUS in ties)
+    }
+
+    @Test
+    fun aTangentArcGoesOnFromALine() {
+        draw(SketchKind.LINE, listOf(mm(0.0, 0.0), mm(20.0, 0.0)))
+        assertTrue(sketcher.bends(mm(20.0, 0.0)))
+        sketcher.carry(mm(30.0, 10.0))
+        sketcher.letGo()
+        val arc = shapes.map { it.figure }.filterIsInstance<Figure.Arc>().single()
+        assertNear(mm(20.0, 10.0), arc.center)
+        assertTrue(Kind.TANGENT in ties)
+        assertEquals(SketchKind.LINE, sketcher.kind)
+        sketcher.take(SketchKind.TANGENT_ARC)
+        sketcher.press(mm(50.0, 50.0))
+        assertEquals("A tangent arc starts at the end of one line or arc", paper.refusal)
+    }
+
+    @Test
+    fun aSideIsPulledAnywhereAndACircleByItsEdge() {
+        draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(30.0, 20.0)))
+        pull(mm(30.0, 4.0), mm(34.0, 9.0))
+        assertEquals(mm(34.0, 20.0), (shapes.single().figure as Figure.Rectangle).end)
+        draw(SketchKind.CIRCLE, listOf(mm(60.0, 0.0), mm(65.0, 0.0)))
+        pull(mm(60.0, 5.0), mm(60.0, 8.0))
+        val circle = shapes.map { it.figure }.filterIsInstance<Figure.Circle>().single()
+        assertEquals(mm(60.0, 0.0), circle.center)
+        assertEquals(8.0 * MM, circle.radius.toDouble(), 2_000.0)
+    }
+
+    @Test
+    fun anOutlineWithoutTiesStaysJoinedWhilePulled() {
+        fourLines()
+        paper.board = paper.board.edited { paper.board.all<Constraint>().forEach { remove(paper.board.handles.getValue(it.id)) } }
+        assertEquals(4, shapes.first().joined(shapes).size)
+        val corner = (shapes[1].figure as Figure.Segment).end
+        pull(corner, corner + Point(5 * MM, 5 * MM))
+        val lines = shapes.map { it.figure as Figure.Segment }
+        lines.zipWithNext { a, b -> assertNear(a.end, b.start) }
+        assertTrue(ties.isEmpty(), "Only held while pulled")
     }
 
     private companion object {

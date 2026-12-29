@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PointMode
@@ -130,18 +129,23 @@ private fun BoxScope.beside(at: Point, clearOf: Point, eye: FlatEye, hover: (Poi
     }
 }
 
-/** Draws what [sketcher] has in the hand, and where it is caught. */
+/** Draws what [sketcher] has in the hand, dashed as it is not there yet, and where it is caught. */
 internal fun DrawScope.drawSketch(sketcher: Sketcher, eye: FlatEye, accent: Color) {
-    val wide = 2.dp.toPx()
-    fun line(points: List<Point>, colour: Color = accent, width: Float = wide) =
-        drawPoints(points.map { at(it, eye) }, PointMode.Polygon, colour, width, StrokeCap.Round)
+    val thin = 1.5.dp.toPx()
+    val dashes = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx()))
+    fun line(points: List<Point>, colour: Color = accent, width: Float = thin, dashed: PathEffect? = null) =
+        drawPoints(points.map { at(it, eye) }, PointMode.Polygon, colour, width, StrokeCap.Butt, dashed)
     for (shape in sketcher.pulled.values) {
-        line(shape.figure.path(), width = maxOf(wide, (shape.graphic.stroke.width / eye.units / eye.scale).toFloat()))
+        line(shape.figure.path(), width = maxOf(thin, (shape.graphic.stroke.width / eye.units / eye.scale).toFloat()))
     }
-    for (figure in sketcher.figures) line(figure.path())
+    sketcher.ghost?.let { ghost ->
+        line(ghost.path(), accent.copy(alpha = GHOST))
+        line(listOf(sketcher.places.first().at, sketcher.next?.at ?: sketcher.places.last().at), dashed = dashes)
+    }
+    for (figure in sketcher.figures) line(figure.path(), dashed = dashes)
     val corners = sketcher.corners
-    line(corners)
-    if (corners.size > 2) line(listOf(corners.last(), corners.first()), accent.copy(alpha = 0.5f), 1.dp.toPx())
+    line(corners, dashed = dashes)
+    if (corners.size > 2) line(listOf(corners.last(), corners.first()), accent.copy(alpha = GHOST))
     sketcher.dimension?.let { dimension ->
         val middle = dimension.start.halfwayTo(dimension.end)
         val off = (dimension.kind as? Dimension.Straight)?.height?.toDouble()
@@ -154,36 +158,28 @@ internal fun DrawScope.drawSketch(sketcher: Sketcher, eye: FlatEye, accent: Colo
     sketcher.next?.let { drawCaught(it, eye, accent) }
 }
 
-/** Marks what a place is caught by: a square on an end, a triangle in a middle, a ring on a centre, a cross on an edge. */
+/** Marks what a place is caught by, as a sketch of dittoCAD does: a ring on a point, a triangle in a middle, a diamond on an edge. */
 private fun DrawScope.drawCaught(caught: Caught, eye: FlatEye, accent: Color) {
     val place = at(caught.at, eye)
-    val reach = 5.dp.toPx()
-    val thin = Stroke(1.5.dp.toPx())
-    for (guide in caught.guides) {
-        val dashes = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
-        drawLine(ON_COPPER, at(guide, eye), place, 1.dp.toPx(), pathEffect = dashes)
-    }
-    fun strokes(corners: List<Offset>) = drawPoints(corners.map { place + it * reach }, PointMode.Polygon, ON_COPPER, thin.width, StrokeCap.Round)
+    val reach = 7.dp.toPx()
+    val wide = 1.5.dp.toPx()
+    fun strokes(corners: List<Offset>) =
+        drawPoints((corners + corners.first()).map { place + it * reach }, PointMode.Polygon, accent, wide, StrokeCap.Round)
     when (caught.by) {
-        CaughtBy.END -> drawRect(ON_COPPER, place - Offset(reach, reach), Size(2 * reach, 2 * reach), style = thin)
-        CaughtBy.MIDDLE -> strokes(listOf(Offset(-1f, 1f), Offset(0f, -1f), Offset(1f, 1f), Offset(-1f, 1f)))
-        CaughtBy.CENTRE -> drawCircle(ON_COPPER, reach, place, style = thin)
-        CaughtBy.EDGE -> {
-            strokes(listOf(Offset(-1f, -1f), Offset(1f, 1f)))
-            strokes(listOf(Offset(-1f, 1f), Offset(1f, -1f)))
-        }
-        CaughtBy.NOTHING -> drawCircle(accent, 3.dp.toPx(), place)
+        CaughtBy.END, CaughtBy.CENTRE -> drawCircle(accent, reach, place, style = Stroke(wide))
+        CaughtBy.MIDDLE -> strokes(listOf(Offset(-1f, 1f), Offset(0f, -1f), Offset(1f, 1f)))
+        CaughtBy.EDGE -> strokes(listOf(Offset(0f, -1f), Offset(1f, 0f), Offset(0f, 1f), Offset(-1f, 0f)))
+        CaughtBy.NOTHING -> Unit
     }
 }
 
-/** Draws the places that [shape] is pulled by. */
+/** Draws the points that [shape] is pulled by. */
 internal fun DrawScope.drawHandles(shape: BoardShape, eye: FlatEye, accent: Color) {
-    for (handle in HandlePull.handlesOf(shape)) {
-        val place = at(handle.at, eye)
-        drawCircle(ON_COPPER, 4.dp.toPx(), place)
-        drawCircle(accent, 4.dp.toPx(), place, style = Stroke(1.5.dp.toPx()))
-    }
+    for (handle in HandlePull.placesOf(shape)) drawCircle(accent, 3.dp.toPx(), at(handle.at, eye))
 }
+
+/** How strong what only leads the eye is drawn. */
+private const val GHOST = 0.35f
 
 /** How long what this dimension measures is. */
 private val Dimension.length: Double get() = start.distance(end)

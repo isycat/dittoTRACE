@@ -11,6 +11,7 @@ import dittotrace.board.handles.HandleDrag
 import dittotrace.board.handles.handles
 import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
+import dittotrace.geometry.Segment
 import dittotrace.handles.Handle
 import dittotrace.handles.HandleId
 import dittotrace.model.Uuid
@@ -27,8 +28,8 @@ internal abstract class SketchPull(val before: Board) {
     /** What doesn't stay where it is, so that nothing can be caught on it. */
     abstract val moving: Set<Uuid>
 
-    /** The places that what is pulled can be level with. */
-    open val fixed: List<Point> get() = emptyList()
+    /** Whether it is one place that is pulled, which can go to another, and not a side, a radius or a whole thing. */
+    open val isPoint: Boolean get() = false
 
     /** Where it was held first. */
     abstract val from: Point
@@ -49,7 +50,7 @@ internal class HandlePull(before: Board, private val shape: BoardShape, private 
     val id: Uuid get() = shape.id
     override val name = "Change shape"
     override val moving = before.tiedTo(setOf(shape.id))
-    override val fixed = (shape.figure as? Figure.Segment)?.run { listOf(start, end) - from }.orEmpty()
+    override val isPoint = !held.isSide && held.index != shape.roundHandle
     private val drag = HandleDrag(before, before.handles.getValue(shape.id), held, leads = true)
 
     override fun pull(to: Caught) {
@@ -84,15 +85,35 @@ internal class HandlePull(before: Board, private val shape: BoardShape, private 
     }
 
     companion object {
-        /** The handles of [shape] that it is pulled by: all but the middle, by which it goes as a whole. */
+        /** The points of [shape] that it is pulled by, without its sides and the round of a circle or an arc. */
+        fun placesOf(shape: BoardShape): List<Handle> =
+            handlesOf(shape).filter { !it.id.isSide && it.id.index != shape.roundHandle }
+
+        /** What of [shape] is up to [reach] from [at]: one of its places, or else a side or the round all along. */
+        fun handleAt(shape: BoardShape, at: Point, reach: Double): Handle? {
+            val all = handlesOf(shape)
+            val place = placesOf(shape).minByOrNull { it.at.distance(at) }
+            if (place != null && place.at.distance(at) <= reach) return place
+            if (shape.roundHandle != null) {
+                val off = shape.figure.path().zipWithNext { a, b -> Segment(a, b).nearestPoint(at).distance(at) }.min()
+                return all.first { it.id.index == shape.roundHandle }.takeIf { off <= reach }
+            }
+            val side = shape.sides().minByOrNull { it.nearestPoint(at).distance(at) }?.takeIf { it.nearestPoint(at).distance(at) <= reach } ?: return null
+            return all.filter { it.id.isSide }.minByOrNull { it.at.distance(side.a.halfwayTo(side.b)) }
+        }
+
+        /** The handles of [shape] that it is pulled by. */
         fun handlesOf(shape: BoardShape): List<Handle> {
             val all = shape.handles()?.all.orEmpty()
             return when (shape.figure) {
                 is Figure.Rectangle -> all.filter { it.id.isSide || it.id.index < CORNERS }
-                is Figure.Circle -> all.drop(1)
                 else -> all
             }
         }
+
+        /** Which handle changes how large this round thing is, or null where it isn't round. */
+        private val BoardShape.roundHandle: Int?
+            get() = 1.takeIf { figure is Figure.Circle || figure is Figure.Arc }
 
         private const val CORNERS = 4
     }

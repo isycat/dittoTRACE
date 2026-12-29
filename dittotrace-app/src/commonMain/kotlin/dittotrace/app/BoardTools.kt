@@ -78,7 +78,9 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     fun reachWith(eyes: FlatSight): Int = (REACH * (eyes.eye?.run { scale * units } ?: 0.0)).toInt()
 
-    val keyActions: List<KeyAction> = listOf(
+    val keyActions: List<KeyAction> = sketchKeys(TOOLS, { document.side.showsBoard && isSketching }) { kind ->
+        SKETCHED.find { it.sketch == kind }?.let(::take)
+    } + listOf(
         action("route", "Route a track", "Starts a track with the next press", KeyCodes.X) { routeFromPointer() },
         action("pair", "Pair of tracks", "Routes the two nets of a pair side by side", KeyCodes.X, shift = true) {
             takeRoute(RouteWay.PAIR)
@@ -95,11 +97,6 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             }
         },
         action("area", "Copper area", "Fills what you draw around with copper", KeyCodes.Z) { take(PutKind.COPPER) },
-        sketches("draw.line", "Draw lines", "Draws lines that go on from each other", KeyCodes.L, PutKind.DRAWING),
-        sketches("draw.rectangle", "Draw a rectangle", "Draws from corner to corner", KeyCodes.R, PutKind.RECTANGLE),
-        sketches("draw.circle", "Draw a circle", "Draws around its middle", KeyCodes.C, PutKind.CIRCLE),
-        sketches("draw.arc", "Draw an arc", "Draws between two ends, through a third place", KeyCodes.A, PutKind.ARC),
-        sketches("dimension", "Dimension", "Gives something drawn a length, which it then keeps", KeyCodes.D, PutKind.DIMENSION),
         action("measure", "Measure", "Tells how far two places are apart", KeyCodes.M) { takeMeasure() },
         action("finish", "Finish this track", "Keeps the track up to its last corner", KeyCodes.F, {
             canFinish
@@ -181,12 +178,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     private fun keysOf(kind: PutKind) = when (kind) {
         PutKind.VIA -> listOf(keysOf("via"))
         PutKind.COPPER -> listOf(keysOf("area"))
-        PutKind.DRAWING -> listOf(keysOf("draw.line"))
-        PutKind.RECTANGLE -> listOf(keysOf("draw.rectangle"))
-        PutKind.CIRCLE -> listOf(keysOf("draw.circle"))
-        PutKind.ARC -> listOf(keysOf("draw.arc"))
-        PutKind.DIMENSION -> listOf(keysOf("dimension"))
-        else -> emptyList()
+        else -> if (kind in SKETCHED) sketchKeyOf(kind.sketch, isSketching) else emptyList()
     }
 
     /** The tool [name], held for others of its kind. It is the one of [kinds] that was in the hand last, or else its first one. */
@@ -201,6 +193,9 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         val shown = family.find { it.name == last?.title } ?: family.first()
         return Tool(name, shown.icon, keys = shown.keys, on = family.any { it.on }, family = family, onPick = shown.onPick)
     }
+
+    /** Whether something is drawn, or measured to be kept. */
+    private val isSketching: Boolean get() = put?.kind in SKETCHED
 
     /** Whether no tool but Select is in the hand. */
     val isFree: Boolean get() = route == null && measure == null && put == null && job == null
@@ -325,7 +320,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             if (sketcher.kind != null) sketcher.press(at) else putNew(tool, listOf(near(at, document.sight.snaps.evenGrid)))
             return
         }
-        if (route == null && asksLength(at)) return
+        if (route == null && (how.isDouble && choosesJoined(at) || asksLength(at))) return
         // A third thing begins a new pair.
         val adds = how.adds || (asksGap && choice.items.size == 1)
         val tool = route ?: return choice.press(at, reach, adds, how.next)
@@ -362,7 +357,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     override fun lift(at: Point): Boolean {
         pointing.leave()
         if (isFree && !choice.isInHand && !lifts(at)) choice.lift(at, reach)
-        return isFree || jobs.lift(at)
+        return isFree || sketcher.bends(at) || jobs.lift(at)
     }
 
     /** Begins to pull something drawn at [at] by its end, corner or side, or to move it where it is tied to other things. */
@@ -378,6 +373,15 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         return true
     }
 
+    /** Chooses all lines that are joined to the one at [at]. Whether there are any. */
+    private fun choosesJoined(at: Point): Boolean {
+        val board = document.openBoard?.view?.board ?: return false
+        val shape = choice.picker.at(at, reach).firstOrNull()?.let(board.items::find) as? BoardShape ?: return false
+        val all = shape.joined(board.all<BoardShape>())
+        if (all.size > 1) choice.choose(all.mapTo(HashSet()) { board.handles.getValue(it) })
+        return all.size > 1
+    }
+
     /** Asks for the length of the dimension at [at], where that is the one that is chosen already. */
     private fun asksLength(at: Point): Boolean {
         val one = choice.items.singleOrNull()?.takeIf { it == choice.picker.at(at, reach).firstOrNull() } ?: return false
@@ -390,11 +394,11 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     }
 
     override fun carry(to: Point) {
-        if (sketcher.pull != null) sketcher.carry(to) else if (!jobs.carry(to)) choice.carry(to)
+        if (sketcher.pull != null || sketcher.isBending) sketcher.carry(to) else if (!jobs.carry(to)) choice.carry(to)
     }
 
     override fun letGo(how: Pressing) {
-        if (sketcher.pull != null) sketcher.letGo() else if (!jobs.letGo()) choice.letGo(how.adds)
+        if (sketcher.pull != null || sketcher.isBending) sketcher.letGo() else if (!jobs.letGo()) choice.letGo(how.adds)
     }
 
     private fun keep(rules: RuleBook) {
@@ -403,10 +407,6 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     /** The first key of the action [id], as a menu writes it. */
     fun keysOf(id: String): String = keyActions.first { it.id == "$TOOLS.$id" }.defaults.first().text()
-
-    /** The letter of dittoCAD's sketch with Shift, as the letter alone does something to tracks and parts here. */
-    private fun sketches(id: String, title: String, explains: String, key: Int, kind: PutKind) =
-        action(id, title, explains, key, shift = true) { take(kind) }
 
     /** A key for what is chosen, while nothing else is under way. */
     private fun edit(id: String, title: String, explains: String, key: Int, run: () -> Unit) =
@@ -439,6 +439,8 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     )
 
     private companion object {
+        /** What is drawn as in a sketch, and has its keys. */
+        val SKETCHED = PutKind.DRAWN + PutKind.DIMENSION
         val VIAS = listOf(PutKind.VIA, PutKind.LASER_VIA, PutKind.VIA_STACK, PutKind.STITCHES)
         val AREAS = listOf(PutKind.COPPER, PutKind.KEEP_OUT)
 

@@ -33,6 +33,8 @@ data class Showing(
     val hasOutlines: Boolean = false,
     /** Whether all else is darker while something is chosen. */
     val dims: Boolean = true,
+    /** Whether what is board within its outline is filled. */
+    val hasGround: Boolean = true,
 ) {
     /** Seen from the other side, where what was shown of the near side's print, mask and paste is shown of that one's. */
     fun turnedOver(): Showing {
@@ -75,8 +77,13 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         val (below, above) = Showing().order()
         val usual = (below + above).flatMap { listOf(Sheet.Of(it), Sheet.NamesOn(it)) } + Sheet.Rings + Sheet.Holes
         (usual + old.keys).forEach(::flat)
+        filled
         return this
     }
+
+    /** What is board within its outline, without the cut-outs. */
+    val ground: PolygonSet by lazy { view.board.ground() }
+    private val filled: Cut by lazy { corners(Corners.KEPT) { it.add(ground) } }
 
     /** Whether this is what [view] looks like. */
     fun isOf(view: BoardView): Boolean = view === this.view
@@ -108,7 +115,8 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         }
         val ring = flat(Sheet.Rings).without(gone) to shown(LayerColours.RING)
         val hole = flat(Sheet.Holes).without(gone) to LayerColours.HOLE
-        return FlatMesh(all(below) + ring + chosen(below.filter { it.isCopper }) + hole + all(above) + chosen(above - Layer.EDGE_CUTS))
+        val board = listOfNotNull((filled to groundOf(showing.colours[Layer.EDGE_CUTS])).takeIf { showing.hasGround && Layer.EDGE_CUTS !in showing.hidden })
+        return FlatMesh(board + all(below) + ring + chosen(below.filter { it.isCopper }) + hole + all(above) + chosen(above - Layer.EDGE_CUTS))
     }
 
     /** The layers that are shown, from the far side to the near one: those that holes go through, and those over them. */
@@ -276,10 +284,13 @@ private class Flat(private val all: List<Piece>) {
 }
 
 /** [colour] most of the way to the ground, for what isn't chosen while something else is. */
-private fun dimmed(colour: Rgb): Rgb {
+private fun dimmed(colour: Rgb): Rgb = towardsHole(colour, DIMMED_TO)
+
+/** What is left of [colour] with so many hundredths [kept] of it on the ground. */
+internal fun towardsHole(colour: Rgb, kept: Int): Rgb {
     fun part(shift: Int): Int {
         val ground = LayerColours.HOLE shr shift and FULL
-        return (ground + ((colour shr shift and FULL) - ground) * DIMMED_TO / HUNDRED) shl shift
+        return (ground + ((colour shr shift and FULL) - ground) * kept / HUNDRED) shl shift
     }
     return part(RED) or part(GREEN) or part(0)
 }

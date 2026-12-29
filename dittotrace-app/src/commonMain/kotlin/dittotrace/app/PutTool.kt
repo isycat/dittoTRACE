@@ -18,9 +18,11 @@ internal enum class PutKind(val title: String, private val symbol: () -> ImageVe
     DIMENSION("Dimension", { ToolIcons.Dimension }, SketchKind.DIMENSION),
     DRAWING("Lines", { ToolIcons.Draw }, SketchKind.LINE),
     RECTANGLE("Rectangle", { ToolIcons.Rectangle }, SketchKind.RECTANGLE),
-    MIDDLE_RECTANGLE("Rectangle from its middle", { ToolIcons.MiddleRectangle }, SketchKind.MIDDLE_RECTANGLE),
+    MIDDLE_RECTANGLE("Centre rectangle", { ToolIcons.MiddleRectangle }, SketchKind.MIDDLE_RECTANGLE),
     CIRCLE("Circle", { ToolIcons.Circle }, SketchKind.CIRCLE),
     ARC("Arc", { DittoIcons.Curve }, SketchKind.ARC),
+    ARC_THROUGH("Arc from 3 points", { DittoIcons.Curve }, SketchKind.ARC_THROUGH),
+    TANGENT_ARC("Tangent arc", { DittoIcons.Curve }, SketchKind.TANGENT_ARC),
     SLOT("Slot", { ToolIcons.Slot }, SketchKind.SLOT),
     TEXT("Text", { ToolIcons.Text }),
     BARCODE("Barcode", { ToolIcons.Barcode }),
@@ -33,7 +35,7 @@ internal enum class PutKind(val title: String, private val symbol: () -> ImageVe
 
     companion object {
         /** What the tool Draw is held for. */
-        val DRAWN = listOf(DRAWING, RECTANGLE, MIDDLE_RECTANGLE, CIRCLE, ARC, SLOT)
+        val DRAWN = listOf(DRAWING, RECTANGLE, MIDDLE_RECTANGLE, CIRCLE, ARC, ARC_THROUGH, TANGENT_ARC, SLOT)
     }
 }
 

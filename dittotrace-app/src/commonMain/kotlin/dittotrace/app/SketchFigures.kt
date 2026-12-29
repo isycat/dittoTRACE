@@ -11,13 +11,19 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** What is drawn by pressing places, one after the other. */
+/** What is drawn by pressing places, one after the other, as in a sketch of dittoCAD. */
 internal enum class SketchKind(val places: Int?) {
     /** Goes on from the end of each line to the next. */
     LINE(null),
 
-    /** Its ends, and then a place on it. */
+    /** Its centre, where it starts, and where it ends, against the clock from there. */
     ARC(3),
+
+    /** Its ends, and then a place on it. */
+    ARC_THROUGH(3),
+
+    /** The end of a line or an arc, from which it leaves smoothly, and where it ends. */
+    TANGENT_ARC(2),
 
     /** Two corners across from each other. */
     RECTANGLE(2),
@@ -38,14 +44,19 @@ internal enum class SketchKind(val places: Int?) {
     DIMENSION(3),
 }
 
-/** The figures that this draws by [places], of which the last may be that of the pointer; none where they are too few or lie wrong. */
-internal fun SketchKind.figures(places: List<Point>): List<Figure> {
+/**
+ * The figures that this draws by [places], of which the last may be that of the pointer; none where they are too few or lie wrong. A
+ * tangent arc leaves its first place in the direction [way], in radians.
+ */
+internal fun SketchKind.figures(places: List<Point>, way: Double = 0.0): List<Figure> {
     val from = places.firstOrNull() ?: return emptyList()
     val to = places.last()
     if (places.size < 2 || (places.size == 2 && from == to)) return emptyList()
     return when (this) {
         SketchKind.LINE -> listOf(Figure.Segment(from, to))
-        SketchKind.ARC -> listOf(if (places.size == 2) Figure.Segment(from, to) else arcThrough(from, to, places[1]) ?: Figure.Segment(from, places[1]))
+        SketchKind.ARC -> listOfNotNull(if (places.size == 2) Figure.Segment(from, to) else arcAbout(from, places[1], to))
+        SketchKind.TANGENT_ARC -> listOfNotNull(arcLeaving(from, way, to))
+        SketchKind.ARC_THROUGH -> listOf(if (places.size == 2) Figure.Segment(from, to) else arcThrough(from, to, places[1]) ?: Figure.Segment(from, places[1]))
         SketchKind.RECTANGLE -> listOfNotNull(rectangle(from, to))
         SketchKind.MIDDLE_RECTANGLE -> listOfNotNull(rectangle(Point(2 * from.x - to.x, 2 * from.y - to.y), to))
         SketchKind.CIRCLE -> listOf(Figure.Circle(from, to))
@@ -56,6 +67,30 @@ internal fun SketchKind.figures(places: List<Point>): List<Figure> {
 
 private fun rectangle(a: Point, b: Point): Figure.Rectangle? =
     Figure.Rectangle(Point(minOf(a.x, b.x), minOf(a.y, b.y)), Point(maxOf(a.x, b.x), maxOf(a.y, b.y))).takeIf { a.x != b.x && a.y != b.y }
+
+/** The arc about [center] from [start] against the clock to the direction of [end], or null where that comes to nothing. */
+private fun arcAbout(center: Point, start: Point, end: Point): Figure.Arc? {
+    val radius = center.distance(start)
+    val (from, to) = center.degreesTo(start) to center.degreesTo(end)
+    val sweep = (to - from).mod(2 * HALF_TURN)
+    if (radius < 1 || sweep == 0.0) return null
+    return arcThrough(start, center.at(from + sweep / 2, radius), center.at(to, radius))
+}
+
+/** The arc from [start], which it leaves in the direction [way], to [end]; null where that lies straight on. */
+private fun arcLeaving(start: Point, way: Double, end: Point): Figure.Arc? {
+    val turn = (start.angleTo(end) - way + PI).mod(FULL_TURN) - PI
+    val chord = start.distance(end)
+    // The angle at the start is half of what the arc turns by, and its middle is seen from there at a quarter of it.
+    if (chord == 0.0 || abs(sin(turn)) <= IN_LINE) return null
+    val length = chord / 2 / cos(turn / 2)
+    val angle = way + turn / 2
+    val middle = Point((start.x + length * cos(angle)).roundToInt(), (start.y + length * sin(angle)).roundToInt())
+    return arcThrough(start, middle, end)
+}
+
+/** Up to this much of its chord aside, a tangent arc is a line. */
+private const val IN_LINE = 1e-6
 
 /** The arc between [start] and [end] through [through], or null where they are in line. */
 private fun arcThrough(start: Point, through: Point, end: Point): Figure.Arc? = NewInFootprint.arc(start, end, through)

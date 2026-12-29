@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Ditto
+import dittotrace.board.Board
 import dittotrace.board.BoardItem
 import dittotrace.board.BoardShape
 import dittotrace.board.ItemKey
@@ -38,6 +39,7 @@ import dittotrace.model.Uuid
 import dittotrace.painting.BoardPainting
 import dittotrace.painting.FlatEye
 import dittotrace.painting.Showing
+import dittotrace.painting.ground
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dittotrace.geometry.Box as Extent
@@ -62,12 +64,13 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val were = remember(open, gone, sketch?.net) {
         sketch?.let { open.tracksThatMakeWay(gone, it) }.orEmpty()
     }
+    val moving = open.groundWhile(document.tools, gone)?.takeIf { Layer.EDGE_CUTS !in sight.showing.hidden }
     val table = document.drawings.table
     val signs = remember(open, hidden) { open.signs(hidden) }
-    val triangles = remember(painting, sight.showing, lit, choice.items, choice.pad, choice.nets, gone) {
+    val triangles = remember(painting, sight.showing, lit, choice.items, choice.pad, choice.nets, gone, moving != null) {
         val standsOut =
             open.footprintsOf(lit?.onBoard.orEmpty()) + if (table == null && choice.pad == null) choice.lit(open) else emptySet()
-        painting.triangles(sight.showing, standsOut, gone)
+        painting.triangles(sight.showing.copy(hasGround = moving == null), standsOut, gone)
     }
     val areas = remember(open, choice.items, choice.pad) { open.edgesOf(choice) }
     val pads = remember(open, choice.nets) { open.padsOn(choice.nets) }
@@ -90,6 +93,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
         hand = remember(document, eyes) { hand(eyes) },
         over = { eye ->
             val way = choice.carried ?: Point.ZERO
+            moving?.let { drawPath(pathOf(it, eye, way), Color(sight.showing.colours[Layer.EDGE_CUTS] or OPAQUE), GROUND) }
             draw(sketch?.pieces ?: (choice.tracks.first + auto.pieces), sight.layer, eye, sight.showing)
             sketch?.let { drawMadeWay(were, it.wanted, eye) }
             if (Layer.DRAWINGS !in sight.showing.hidden) drawSigns(signs, eye)
@@ -105,19 +109,41 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             drawPointed(document.tools.pointing, eye, writer, words)
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
-        grid = gridOf(open, sight.snaps.pitch, document.wishes.gridOpacity),
+        grid = gridOf(painting, sight.snaps.pitch, document.wishes.gridOpacity),
         corner = document.small.corner(document),
     ) { width, height -> FlatEye.around(open.shownFirst(), width, height, sight.showing.isFromBack) }
 }
+
+/** What is board while its outline is pulled or carried, which the painting doesn't know, or null while it stays as it is. */
+@Composable
+private fun OpenBoard.groundWhile(tools: BoardTools, gone: Set<Int>): PolygonSet? {
+    val edges = remember(this) { view.board.edges() }
+    if (gone.none { it in edges }) return null
+    val pulled = tools.sketcher.pulled
+    return remember(this, pulled, gone) {
+        when {
+            pulled.isNotEmpty() -> tools.sketcher.pull?.now?.ground()
+            gone.containsAll(edges) -> painting.ground
+            else -> PolygonSet()
+        }
+    }
+}
+
+/** The handles of the lines around the board and its cut-outs. */
+private fun Board.edges(): Set<Int> =
+    buildSet { items.forEach { handle, item -> if (item is BoardShape && item.layer == Layer.EDGE_CUTS) add(handle) } }
+
+/** How strongly the ground of the board is seen while it is carried, as in the painting. */
+private const val GROUND = 0.18f
 
 /** The shapes of the [things] in the hand with their colours. */
 private fun BoardPainting.coloured(things: Set<Int>, showing: Showing) =
     shapes(things, showing).map { (colour, shape) -> Color(colour or OPAQUE) to pathOf(shape) }
 
-/** The grid around the board. */
+/** The grid around the board, whose dots end where the board begins. */
 @Composable
-private fun gridOf(open: OpenBoard, pitch: Int, opacity: Float): Grid =
-    remember(open, pitch, opacity) { Grid(pitch, opacity, open.view.board.outlineBox ?: Extent.EMPTY) }
+private fun gridOf(painting: BoardPainting, pitch: Int, opacity: Float): Grid =
+    remember(painting, pitch, opacity) { Grid(pitch, opacity, painting.ground) }
 
 /** What is seen of a board at first: all of it, or room for one of a usual size where it is empty. */
 private fun OpenBoard.shownFirst(): Extent =
@@ -247,7 +273,7 @@ private fun DrawScope.drawEdges(areas: List<Polygon>, way: Point, eye: FlatEye, 
     }
 }
 
-private fun Path.addPolygon(corners: List<Offset>) {
+internal fun Path.addPolygon(corners: List<Offset>) {
     corners.forEachIndexed { i, corner -> if (i == 0) moveTo(corner.x, corner.y) else lineTo(corner.x, corner.y) }
     close()
 }

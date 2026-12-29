@@ -5,11 +5,14 @@ import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Anchor
 import dittotrace.board.Constraint.Kind
+import dittotrace.board.constraints.AddConstraint
 import dittotrace.board.constraints.anchorPoints
 import dittotrace.board.constraints.repeats
 import dittotrace.board.edited
 import dittotrace.drawing.Figure
+import dittotrace.model.Outcome
 import dittotrace.model.Uuid
+import kotlin.math.abs
 
 /** What was typed for something drawn, by the place of its field, in nanometres or degrees. */
 internal typealias Typed = Map<Int, Double>
@@ -21,6 +24,7 @@ internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, plac
         shapes.forEach { add(it) }
         ties.forEach { add(it) }
     }
+    if (kind == SketchKind.LINE) return drawn.levelled(shapes.single())
     val rectangle = shapes.singleOrNull()?.takeIf { it.figure is Figure.Rectangle } ?: return drawn
     val held = setOfNotNull(
         ShapeTie.WIDTH.takeIf { 0 in typed },
@@ -28,6 +32,15 @@ internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, plac
         ShapeTie.MIDDLE.takeIf { kind == SketchKind.MIDDLE_RECTANGLE },
     )
     return drawn.withTies(rectangle, held)
+}
+
+/** This board with the new [line] held level or upright where it is nearly so, though its ends were caught, if what they are on allows it. */
+private fun Board.levelled(line: BoardShape): Board {
+    val figure = line.figure as Figure.Segment
+    val (wide, high) = abs(figure.end.x - figure.start.x) to abs(figure.end.y - figure.start.y)
+    val kind = if (high <= wide * NEARLY) Kind.HORIZONTAL else if (wide <= high * NEARLY) Kind.VERTICAL else return this
+    if (wide == 0 || high == 0) return this
+    return (AddConstraint(Constraint(Uuid.random(), kind, listOf(Constraint.Member(line.id)))).applyTo(this) as? Outcome.Done)?.design ?: this
 }
 
 private class SketchTies(
@@ -41,8 +54,10 @@ private class SketchTies(
     fun all(): List<Constraint> {
         when (kind) {
             SketchKind.LINE -> line()
-            SketchKind.ARC -> round(typed[0])
-            SketchKind.CIRCLE -> round(typed[0]?.let { it / 2 })
+            SketchKind.ARC -> arc()
+            SketchKind.ARC_THROUGH -> round(typed[0])
+            SketchKind.TANGENT_ARC -> tangent()
+            SketchKind.CIRCLE -> round(typed[0])
             SketchKind.SLOT -> slot()
             SketchKind.RECTANGLE, SketchKind.MIDDLE_RECTANGLE -> joinEnds(shapes)
             SketchKind.AREA, SketchKind.DIMENSION -> Unit
@@ -71,6 +86,21 @@ private class SketchTies(
         val on = places.last().on?.takeIf { places.last().by == CaughtBy.END || places.last().by == CaughtBy.CENTRE }
         if (on != null) tie(Kind.POINT_ON_LINE, on, Constraint.Member(shape.id))
         radius?.let { tie(Kind.FIXED_RADIUS, Constraint.Member(shape.id), value = it) }
+    }
+
+    private fun arc() {
+        val shape = shapes.single()
+        joinEnds(shapes)
+        // A curve through three places has its centre a hair beside where it was put.
+        val center = shape.anchorPoints().first { it.anchor == Anchor.CENTER }.of(shape)
+        places.first().tieFor(center)?.let { (kind, on) -> tie(kind, center, on) }
+        typed[0]?.let { tie(Kind.FIXED_RADIUS, Constraint.Member(shape.id), value = it) }
+    }
+
+    private fun tangent() {
+        val shape = shapes.single()
+        joinEnds(shapes)
+        places.first().on?.let { tie(Kind.TANGENT, Constraint.Member(it.id), Constraint.Member(shape.id)) }
     }
 
     private fun slot() {
@@ -119,25 +149,23 @@ internal fun Caught.tieFor(own: Constraint.Member): Pair<Kind, Constraint.Member
 /** What ties say of themselves, in the words that dittoCAD's sketches have for them. */
 internal val Kind.words: String
     get() = when (this) {
-        Kind.COINCIDENT -> "Joined"
-        Kind.HORIZONTAL -> "Horizontal"
-        Kind.VERTICAL -> "Vertical"
+        Kind.COINCIDENT -> "Coincident"
+        Kind.HORIZONTAL -> "Level"
+        Kind.VERTICAL -> "Upright"
         Kind.PARALLEL -> "Parallel"
         Kind.PERPENDICULAR -> "Perpendicular"
         Kind.COLLINEAR -> "In line"
-        Kind.SYMMETRIC -> "Symmetric"
+        Kind.SYMMETRIC -> "Mirrored about the line"
         Kind.EQUAL_LENGTH, Kind.EQUAL_RADIUS -> "Equal"
-        Kind.POINT_ON_LINE -> "On the line"
-        Kind.MIDPOINT -> "In the middle"
+        Kind.POINT_ON_LINE -> "On the curve"
+        Kind.MIDPOINT -> "Halfway along the line"
         Kind.FIXED_POSITION -> "Fixed"
         Kind.FIXED_LENGTH -> "Length"
-        Kind.CONCENTRIC -> "Same centre"
+        Kind.CONCENTRIC -> "Concentric"
         Kind.FIXED_RADIUS -> "Radius"
         Kind.ANGULAR_DIMENSION, Kind.ARC_ANGLE -> "Angle"
-        Kind.TANGENT -> "Tangent"
+        Kind.TANGENT -> "Touching"
     }
 
 /** Those of the constraints of this board that are about the shape [id]. */
 internal fun Board.tiesAbout(id: Uuid): List<Constraint> = all<Constraint>().filter { tie -> tie.members.any { it.id == id } }
-
-internal fun Constraint.isWhole(): Boolean = members.all { it.anchor == Anchor.WHOLE }

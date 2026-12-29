@@ -9,9 +9,10 @@ import dittotrace.board.BoardItem
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.board.Dimension
-import dittotrace.board.constraints.canSetLengthOf
 import dittotrace.board.constraints.ChangeDimension
 import dittotrace.board.constraints.DimensionText
+import dittotrace.board.constraints.anchorPoints
+import dittotrace.board.constraints.canSetLengthOf
 import dittotrace.board.edited
 import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
@@ -19,6 +20,7 @@ import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 import dittotrace.painting.FlatEye
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
 
 /** What a [Sketcher] draws on: a board, or a footprint as if it were one. */
@@ -90,6 +92,9 @@ internal class Sketcher(private val ground: SketchGround) {
 
     /** Where the lines that go on from each other began. */
     private var chain: Point? = null
+
+    /** The ties that hold ends together only while something is pulled. */
+    private var held: List<Uuid> = emptyList()
     private var pulledTo: Caught? by mutableStateOf(null)
 
     private val catch: SketchCatch? by derivedStateOf {
@@ -103,7 +108,25 @@ internal class Sketcher(private val ground: SketchGround) {
     /** What is drawn so far, with the pointer as its last place. */
     val figures: List<Figure> by derivedStateOf {
         val kind = kind
-        if (kind == null || places.isEmpty()) emptyList() else kind.figures((places + listOfNotNull(next)).map { it.at })
+        if (kind == null || places.isEmpty()) emptyList() else figuresBy(kind, places + listOfNotNull(next))
+    }
+
+    /** The circle on which an arc about its centre will lie, while it is not known yet where that ends. */
+    val ghost: Figure? get() = places.takeIf { kind == SketchKind.ARC && it.size == 2 }?.let { (centre, start) -> Figure.Circle(centre.at, start.at) }
+
+    private fun figuresBy(kind: SketchKind, places: List<Caught>) =
+        kind.figures(places.map { it.at }, if (kind == SketchKind.TANGENT_ARC) places.first().wayOut() ?: 0.0 else 0.0)
+
+    /** The direction in which something goes on smoothly from the end of a line or an arc that this is on, or null where it is on none. */
+    private fun Caught.wayOut(): Double? {
+        val shape = on?.takeIf { by == CaughtBy.END }?.let { ground.board?.handles?.get(it.id) }?.let { ground.board?.items?.find(it) } as? BoardShape
+        val figure = shape?.figure?.takeIf { it is Figure.Segment || it is Figure.Arc } ?: return null
+        val path = figure.path()
+        val (last, before) = if (path.first().distance(at) < path.last().distance(at)) path[0] to path[1] else path.last() to path[path.lastIndex - 1]
+        val arc = figure as? Figure.Arc ?: return before.angleTo(last)
+        // Square to the radius, on the side away from the arc.
+        val square = arc.center.angleTo(last) + FULL_TURN / 4
+        return if (cos(square - before.angleTo(last)) > 0) square else square + FULL_TURN / 2
     }
 
     /** The line around an area as far as it goes. */
@@ -116,7 +139,7 @@ internal class Sketcher(private val ground: SketchGround) {
     val isBegun: Boolean get() = places.isNotEmpty()
 
     /** Whether Enter has something to finish. */
-    val canFinish: Boolean get() = asked != null || kind == SketchKind.LINE && isBegun || kind == SketchKind.AREA && places.size >= LEAST_CORNERS
+    val canFinish: Boolean get() = asked != null || kind == SketchKind.AREA && places.size >= LEAST_CORNERS
 
     fun take(kind: SketchKind?) {
         drop()
@@ -137,6 +160,8 @@ internal class Sketcher(private val ground: SketchGround) {
         pulledTo = null
         asked = null
         chain = null
+        if (isBending) kind = SketchKind.LINE
+        isBending = false
         forget()
         return had
     }
@@ -169,36 +194,35 @@ internal class Sketcher(private val ground: SketchGround) {
         pointer = at
         // After an undo, what the next line goes on from may be gone.
         if (places.any { it.on != null && ground.board?.handles?.containsKey(it.on.id) == false }) drop()
-        val isAgain = isBegun && pressed?.let { it.distance(at) <= AGAIN * ground.pixel } == true
+        val isAgain = kind == SketchKind.AREA && isBegun && pressed?.let { it.distance(at) <= AGAIN * ground.pixel } == true
         pressed = at
         val to = placed(at)
         if (isAgain) finish() else if (places.lastOrNull()?.at != to.at) put(to)
     }
 
-    /** Ends lines that go on, or closes an area. */
+    /** Closes an area. */
     fun finish() {
         val corners = places.map { it.at }
-        if (kind == SketchKind.AREA) {
-            if (corners.size < LEAST_CORNERS) return
-            drop()
-            ground.take(corners)
-        } else if (kind == SketchKind.LINE) {
-            drop()
-        }
+        if (kind != SketchKind.AREA || corners.size < LEAST_CORNERS) return
+        drop()
+        ground.take(corners)
     }
 
     private fun put(to: Caught) {
         val kind = kind ?: return
         asked = null
         if (kind == SketchKind.DIMENSION) return measure(to)
+        if (kind == SketchKind.TANGENT_ARC && places.isEmpty() && to.wayOut() == null) {
+            return ground.refuse("A tangent arc starts at the end of one line or arc")
+        }
         if (kind == SketchKind.AREA && places.size >= LEAST_CORNERS && to.at == places.first().at) return finish()
         if (places.isEmpty()) chain = to.at
         places = places + to
         if (places.size < (kind.places ?: if (kind == SketchKind.LINE) 2 else Int.MAX_VALUE)) {
-            // The first size of a slot is how long it is, which holds once it is drawn.
-            val length = typed[0].takeIf { kind == SketchKind.SLOT }
+            // How long a slot is and how large an arc is typed before it is drawn, and holds once it is.
+            val first = typed[0].takeIf { kind == SketchKind.SLOT || kind == SketchKind.ARC }
             forget()
-            length?.let { kept = mapOf(LENGTH_OF_SLOT to it) }
+            first?.let { kept = mapOf((if (kind == SketchKind.SLOT) LENGTH_OF_SLOT else 0) to it) }
             return
         }
         draw(kind)
@@ -207,38 +231,42 @@ internal class Sketcher(private val ground: SketchGround) {
     private fun draw(kind: SketchKind) {
         val board = ground.board ?: return
         val all = places
-        val shapes = kind.figures(all.map { it.at }).map(ground::shapeOf)
-        val isWhole = (kind != SketchKind.SLOT || shapes.size > 2) && (kind != SketchKind.ARC || shapes.all { it.figure is Figure.Arc })
+        val shapes = figuresBy(kind, all).map(ground::shapeOf)
+        val isWhole = (kind != SketchKind.SLOT || shapes.size > 2) && (!kind.isArc || shapes.all { it.figure is Figure.Arc })
         if (shapes.isEmpty() || !isWhole) {
             places = all.dropLast(1)
-            return ground.refuse(if (kind == SketchKind.RECTANGLE) "A rectangle needs a width and a height" else "These places are too close together")
+            return ground.refuse(kind.whyNot)
         }
-        val sizes = if (kind == SketchKind.LINE || kind == SketchKind.SLOT) kept + typed.filterKeys { it == 0 } else typed
+        val sizes = kept + if (goesOn(kind) || kind == SketchKind.SLOT) typed.filterKeys { it == 0 } else typed
         val made = board.withSketched(kind, shapes, all, sizes)
         val from = chain
         places = emptyList()
         forget()
-        val isLine = kind == SketchKind.LINE
-        ground.keep(kind.step, made, if (isLine) emptySet() else shapes.mapTo(HashSet()) { it.id })
-        // Lines go on until one ends on something.
-        if (isLine && all.last().by != CaughtBy.END) {
+        ground.keep(kind.step, made, if (goesOn(kind)) emptySet() else shapes.mapTo(HashSet()) { it.id })
+        // Lines and tangent arcs go on until one ends on something that is drawn.
+        if (goesOn(kind) && all.last().by == CaughtBy.NOTHING) {
             chain = from
-            val on = Constraint.Member(shapes.single().id, Constraint.Anchor.END)
-            places = listOf(Caught(all.last().at, CaughtBy.END, on))
+            val shape = shapes.single()
+            val end = shape.anchorPoints().filter { it.anchor != Constraint.Anchor.CENTER }.minBy { it.at.distance(all.last().at) }
+            places = listOf(Caught(end.at, CaughtBy.END, end.of(shape)))
         }
     }
 
     /** Where the place at [at] goes, by what is there, by the places before it and by what was typed. */
     private fun placed(at: Point): Caught {
         val from = places.lastOrNull()
-        val free = caught(at, listOfNotNull(from?.at.takeIf { goesOn }, chain.takeIf { goesOn && places.isNotEmpty() }).distinct())
+        val free = caught(at, listOfNotNull(from?.at.takeIf { isLevelled }))
         if (from == null || typed.isEmpty()) return free
         return Caught(sized(from.at, free.at) ?: free.at, isFree = false)
     }
 
-    /** Whether the next place is where a line from the last one ends. */
-    private val goesOn: Boolean
-        get() = kind == SketchKind.LINE || kind == SketchKind.AREA || (places.size == 1 && (kind == SketchKind.SLOT || kind == SketchKind.ARC))
+    /** Whether the next place is where a line from the last one ends, which can be level or upright. */
+    private val isLevelled: Boolean get() = kind == SketchKind.LINE || kind == SketchKind.AREA || places.size == 1 && kind == SketchKind.SLOT
+
+    /** Whether the next place is so far from the last one as is typed. */
+    private val isAlong: Boolean get() = isLevelled || places.size == 1
+
+    private fun goesOn(kind: SketchKind) = kind == SketchKind.LINE || kind == SketchKind.TANGENT_ARC
 
     private fun caught(at: Point, lines: List<Point>): Caught {
         val reach = REACH * ground.pixel
@@ -247,7 +275,7 @@ internal class Sketcher(private val ground: SketchGround) {
         // The place before this one is no place to go to.
         val near = catch?.near(at, reach)?.takeIf { it.at != places.lastOrNull()?.at }
         if (near != null && near.by != CaughtBy.EDGE) return near
-        val line = lined(at, ground.free(at), lines, reach / 2)
+        val line = lined(at, ground.free(at), lines)
         if (near == null) return line
         return edgeAt(line, reach) ?: near
     }
@@ -275,11 +303,11 @@ internal class Sketcher(private val ground: SketchGround) {
         return when (kind) {
             SketchKind.RECTANGLE -> corner(from, aim, 1.0)
             SketchKind.MIDDLE_RECTANGLE -> corner(from, aim, 2.0)
-            SketchKind.CIRCLE -> first?.let { from.towards(aim, it / 2) }
+            SketchKind.CIRCLE -> first?.let { from.towards(aim, it) }
             SketchKind.DIMENSION, null -> null
             else -> {
-                val (start, end) = (places.first().at to from).takeIf { places.size == 2 && !goesOn } ?: return along(from, aim)
-                if (kind == SketchKind.ARC) {
+                val (start, end) = (places.first().at to from).takeIf { places.size == 2 && !isAlong } ?: return along(from, aim)
+                if (kind == SketchKind.ARC_THROUGH) {
                     first?.let { throughAtRadius(start, end, aim, it) }
                 } else {
                     first?.let { end.besides(start, end, if (offLine(start, end, aim) < 0) -it / 2 else it / 2) }
@@ -310,12 +338,14 @@ internal class Sketcher(private val ground: SketchGround) {
                     length("Height", high, Point(box?.right ?: to.x, middle.y), middle),
                 )
             }
-            SketchKind.CIRCLE -> listOf(length("Diameter", 2 * from.distance(to), to, from))
+            SketchKind.CIRCLE -> listOf(length("Radius", from.distance(to), to, from))
             SketchKind.DIMENSION, null -> emptyList()
-            else -> if (goesOn) {
+            SketchKind.ARC -> listOf(length("Radius", from.distance(to), to, from)).takeIf { places.size == 1 }.orEmpty()
+            SketchKind.TANGENT_ARC -> emptyList()
+            else -> if (isAlong) {
                 val angle = SketchSize("Angle", from.degreesTo(to), to, from, isAngle = true)
-                listOf(length("Length", from.distance(to), from.halfwayTo(to), besideLine(from, to)), angle)
-            } else if (kind == SketchKind.ARC) {
+                listOf(length("Length", from.distance(to), from.halfwayTo(to), besideLine(from, to)), angle).take(if (kind == SketchKind.LINE || kind == SketchKind.AREA) 2 else 1)
+            } else if (kind == SketchKind.ARC_THROUGH) {
                 listOf(length("Radius", (figures.singleOrNull() as? Figure.Arc)?.radius?.toDouble() ?: 0.0, to, places.first().at.halfwayTo(from)))
             } else {
                 listOf(length("Width", 2 * abs(offLine(places.first().at, from, to)), to, places.first().at.halfwayTo(from)))
@@ -402,27 +432,54 @@ internal class Sketcher(private val ground: SketchGround) {
 
     // Pulling.
 
-    /** The handle at [at] of one of [shapes], the first that has one there. */
+    /** Where a press goes on from the last line with an arc, if it is dragged: at the end of that line. Whether it is there. */
+    fun bends(at: Point): Boolean {
+        val end = places.lastOrNull()?.takeIf { kind == SketchKind.LINE && it.at.distance(at) <= REACH * ground.pixel } ?: return false
+        if (end.wayOut() == null) return false
+        kind = SketchKind.TANGENT_ARC
+        isBending = true
+        pointer = at
+        return true
+    }
+
+    /** Whether an arc is dragged from the end of a line. */
+    var isBending: Boolean = false
+        private set
+
+    /** Ends the arc that is dragged at [at], and goes on with lines. */
+    fun bend(at: Point) {
+        val from = places.lastOrNull()
+        val to = placed(at)
+        isBending = false
+        // Let go where it was pressed, it was a press on the end of the line, which ends nothing.
+        if (from != null && from.at.distance(to.at) > REACH * ground.pixel) put(to)
+        kind = SketchKind.LINE
+    }
+
+    /** The handle at [at] of one of [shapes], the first that has one there. A side is one all along. */
     fun handleAt(at: Point, shapes: List<BoardShape>): Pair<BoardShape, dittotrace.handles.Handle>? = shapes.firstNotNullOfOrNull { shape ->
-        HandlePull.handlesOf(shape).minByOrNull { it.at.distance(at) }?.takeIf { it.at.distance(at) <= REACH * ground.pixel }?.let { shape to it }
+        HandlePull.handleAt(shape, at, REACH * ground.pixel)?.let { shape to it }
     }
 
     /** Begins to pull a handle of one of [shapes] at [at], or else to move all things [whole] where they are tied shapes. Whether it did. */
     fun lift(at: Point, shapes: List<BoardShape>, whole: Set<Uuid>): Boolean {
-        val board = ground.board ?: return false
-        val (shape, handle) = handleAt(at, shapes.filter { !it.isLocked }) ?: (null to null)
-        val new = if (shape != null && handle != null) HandlePull(board, shape, handle.id, handle.at) else ShapesPull.of(board, whole, at)
+        val (shape, handle) = handleAt(at, shapes.filter { !it.isLocked })?.takeIf { whole.size <= 1 } ?: (null to null)
+        val (board, ties) = ground.board?.withEndsHeld(shape?.let { setOf(it.id) } ?: whole) ?: return false
+        val new = if (shape != null && handle != null) HandlePull(board, shape, handle.id, at) else ShapesPull.of(board, whole, at)
         if (new == null || new.moving.any { id -> board.handles[id]?.let(board.items::find)?.isLocked == true && new !is HandlePull }) return false
         asked = null
+        held = ties
         pull = new
         return true
     }
 
     fun carry(to: Point) {
+        if (isBending) return hover(to)
         val pull = pull ?: return
-        val whole = pull is ShapesPull
+        // Only a point is caught by others; a side or a radius goes by as much as the pointer does.
+        val whole = !pull.isPoint
         // A thing that goes as a whole keeps the place on the grid that it had.
-        val aim = if (whole) Caught(pull.from + (ground.free(to) - ground.free(pull.from))) else caught(to, pull.fixed)
+        val aim = if (whole) Caught(pull.from + (ground.free(to) - ground.free(pull.from))) else caught(to, emptyList())
         pulledTo = aim.takeIf { !whole }
         pull.pull(aim)
         pulled = pull.changed
@@ -430,10 +487,12 @@ internal class Sketcher(private val ground: SketchGround) {
 
     /** Lets go of what is pulled. */
     fun letGo() {
+        if (isBending) pointer?.let(::bend)
         val done = pull ?: return
         val isChanged = pulled.isNotEmpty()
+        val ties = held
         drop()
-        if (isChanged) ground.keep(done.name, done.now, emptySet())
+        if (isChanged) ground.keep(done.name, if (ties.isEmpty()) done.now else done.now.edited { ties.forEach { remove(done.now.handles.getValue(it)) } }, emptySet())
     }
 
     private companion object {
@@ -441,18 +500,28 @@ internal class Sketcher(private val ground: SketchGround) {
         const val LENGTH_OF_SLOT = 2
 
         /** How many pixels off a place it is caught. */
-        const val REACH = 9
+        const val REACH = 8
 
         /** Up to how many pixels from the last press another one is a press on the same place. */
         const val AGAIN = 3
     }
 }
 
+private val SketchKind.isArc: Boolean get() = this == SketchKind.ARC || this == SketchKind.ARC_THROUGH || this == SketchKind.TANGENT_ARC
+
+/** Why nothing can be drawn by the places that were pressed. */
+private val SketchKind.whyNot: String
+    get() = when (this) {
+        SketchKind.RECTANGLE, SketchKind.MIDDLE_RECTANGLE -> "A rectangle needs a width and a height"
+        SketchKind.TANGENT_ARC -> "No arc reaches there: it lies straight on from where the arc starts"
+        else -> "These places are too close together"
+    }
+
 /** What the step is called that draws this. */
 private val SketchKind.step: String
     get() = when (this) {
         SketchKind.LINE -> "Line"
-        SketchKind.ARC -> "Arc"
+        SketchKind.ARC, SketchKind.ARC_THROUGH, SketchKind.TANGENT_ARC -> "Arc"
         SketchKind.RECTANGLE, SketchKind.MIDDLE_RECTANGLE -> "Rectangle"
         SketchKind.CIRCLE -> "Circle"
         SketchKind.SLOT -> "Slot"

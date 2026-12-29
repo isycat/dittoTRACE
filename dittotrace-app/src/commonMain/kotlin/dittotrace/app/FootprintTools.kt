@@ -40,9 +40,11 @@ internal enum class FootprintPen(
     HOLE("Add a hole", { ToolIcons.Hole }),
     LINE("Line", { SymbolIcons.Line }, SketchKind.LINE),
     BOX("Rectangle", { SymbolIcons.Rectangle }, SketchKind.RECTANGLE),
-    MIDDLE_BOX("Rectangle from its middle", { ToolIcons.MiddleRectangle }, SketchKind.MIDDLE_RECTANGLE),
+    MIDDLE_BOX("Centre rectangle", { ToolIcons.MiddleRectangle }, SketchKind.MIDDLE_RECTANGLE),
     CIRCLE("Circle", { SymbolIcons.Circle }, SketchKind.CIRCLE),
     ARC("Arc", { DittoIcons.Curve }, SketchKind.ARC),
+    ARC_THROUGH("Arc from 3 points", { DittoIcons.Curve }, SketchKind.ARC_THROUGH),
+    TANGENT_ARC("Tangent arc", { DittoIcons.Curve }, SketchKind.TANGENT_ARC),
     SLOT("Slot", { ToolIcons.Slot }, SketchKind.SLOT),
     TEXT("Text", { SymbolIcons.Words }),
     MEASURE("Measure", { DittoIcons.Straighten }),
@@ -52,7 +54,7 @@ internal enum class FootprintPen(
 
     companion object {
         /** Those that the tool Draw is held for. */
-        val DRAWN = listOf(LINE, BOX, MIDDLE_BOX, CIRCLE, ARC, SLOT)
+        val DRAWN = listOf(LINE, BOX, MIDDLE_BOX, CIRCLE, ARC, ARC_THROUGH, TANGENT_ARC, SLOT)
     }
 }
 
@@ -71,7 +73,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     var step: Int by mutableStateOf(STEP)
 
     /** What of it is seen. */
-    var showing: Showing by mutableStateOf(Showing(hasCourtyards = true, hasOutlines = true, dims = false))
+    var showing: Showing by mutableStateOf(Showing(hasCourtyards = true, hasOutlines = true, dims = false, hasGround = false))
 
     /** Whether the distances between the pads are written beside them. */
     var hasDistances: Boolean by mutableStateOf(true)
@@ -110,13 +112,12 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     /** The one thing that is chosen, or null. */
     val one: BoardItem? get() = chosen.singleOrNull()?.let { id -> footprint.things.find { it.id == id } }
 
-    val keyActions: List<KeyAction> = listOf(
+    val keyActions: List<KeyAction> = sketchKeys(TOOLS, { sketcher.kind != null }) { kind ->
+        FootprintPen.DRAWN.find { it.sketch == kind }?.let(::take)
+    } + listOf(
         action("pad", "Add a pad", "Puts a pad where you press", KeyCodes.P) { take(FootprintPen.PAD) },
         action("hole", "Add a hole", "Puts a hole without copper where you press", KeyCodes.H) { take(FootprintPen.HOLE) },
         action("draw", "Draw a line", "Starts a line with the next press", KeyCodes.D) { take(FootprintPen.LINE) },
-        action("draw.rectangle", "Draw a rectangle", "Draws from corner to corner", KeyCodes.R, shift = true) { take(FootprintPen.BOX) },
-        action("draw.circle", "Draw a circle", "Draws around its middle", KeyCodes.C, shift = true) { take(FootprintPen.CIRCLE) },
-        action("draw.arc", "Draw an arc", "Draws between two ends, through a third place", KeyCodes.A, shift = true) { take(FootprintPen.ARC) },
         action("measure", "Measure", "Shows how far two places are apart", KeyCodes.M) { take(FootprintPen.MEASURE) },
         action("finish", "Finish this line", "Keeps the line up to its last corner", KeyCodes.F, {
             sketcher.canFinish
@@ -149,10 +150,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
         FootprintPen.HOLE -> listOf(keysOf("hole"))
         FootprintPen.LINE -> listOf(keysOf("draw"))
         FootprintPen.MEASURE -> listOf(keysOf("measure"))
-        FootprintPen.BOX -> listOf(keysOf("draw.rectangle"))
-        FootprintPen.CIRCLE -> listOf(keysOf("draw.circle"))
-        FootprintPen.ARC -> listOf(keysOf("draw.arc"))
-        FootprintPen.MIDDLE_BOX, FootprintPen.SLOT, FootprintPen.TEXT -> emptyList()
+        else -> sketchKeyOf(kind.sketch, sketcher.kind != null)
     }
 
     /** The first key of the action [id], as a menu writes it. */
@@ -205,7 +203,9 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
         val hits = hits(at)
         val now = chosen.singleOrNull()?.let(hits::indexOf) ?: -1
         val hit = if (how.next && hits.isNotEmpty()) hits[(now + 1) % hits.size] else hits.firstOrNull()
+        val line = footprint.drawings.find { it.id == hit }?.takeIf { how.isDouble } as? BoardShape
         chosen = when {
+            line != null -> line.joined(footprint.drawings.filterIsInstance<BoardShape>())
             hit == null -> if (how.adds) chosen else emptySet()
             !how.adds -> setOf(hit)
             hit in chosen -> chosen - hit
@@ -225,7 +225,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
         val hits = if (pen == null) hits(at) else emptyList()
         if (hits.isEmpty()) {
             if (pen == null) frame.begin(at)
-            return pen == null
+            return pen == null || sketcher.bends(at)
         }
         val board = footprint.things.filterIsInstance<BoardShape>().associateBy { it.id }
         val held = (chosen + hits.take(1)).mapNotNull(board::get)
@@ -241,13 +241,13 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     }
 
     override fun carry(to: Point) {
-        if (sketcher.pull != null) return sketcher.carry(to)
+        if (sketcher.pull != null || sketcher.isBending) return sketcher.carry(to)
         frame.drag(to)
         if (carried != null) carried = near(to - grip)
     }
 
     override fun letGo(how: Pressing) {
-        if (sketcher.pull != null) return sketcher.letGo()
+        if (sketcher.pull != null || sketcher.isBending) return sketcher.letGo()
         val inside = frame.take(footprint.things.map { it.id }) { footprint.boxOf(setOf(it)) }
         if (inside != null) chosen = if (how.adds) chosen + inside else inside
         val by = carried ?: return

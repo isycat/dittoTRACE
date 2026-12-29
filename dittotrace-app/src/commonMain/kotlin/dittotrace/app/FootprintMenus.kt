@@ -30,16 +30,8 @@ internal class FootprintMenus(private val document: PartDocument, private val to
         ViewMenu("Check", TraceIcons.Rules, ::check),
     )
 
-    fun onChosen(): List<MenuEntry> = holding() + arrange() + listOf(choose(), beginRow(), MenuLine) + tools.copying.onChosen(tools::keysOf) +
+    fun onChosen(): List<MenuEntry> = arrange() + listOf(choose(), beginRow(), MenuLine) + tools.copying.onChosen(tools::keysOf) +
         MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { tools.delete() }
-
-    /** What can hold the drawn shapes that are chosen, where nothing else is. */
-    private fun holding(): List<MenuEntry> {
-        val footprint = tools.document.footprint
-        val shapes = footprint.drawings.filterIsInstance<BoardShape>().filter { it.id in tools.chosen }
-        if (shapes.size != tools.chosen.size) return emptyList()
-        return holdMenu(shapes, footprint.asBoard(), { }) { name, board -> tools.document.change(name, footprint.madeOf(board)) }
-    }
 
     /** What the eye opens. */
     fun view(): List<MenuEntry> = listOf(

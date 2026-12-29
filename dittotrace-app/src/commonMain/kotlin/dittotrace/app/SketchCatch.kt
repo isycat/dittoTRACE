@@ -23,7 +23,7 @@ internal data class Caught(
     val at: Point,
     val by: CaughtBy = CaughtBy.NOTHING,
     val on: Constraint.Member? = null,
-    /** The places that it is level with or straight over, to which a dashed line leads. */
+    /** The place that it is level with or straight over. */
     val guides: List<Point> = emptyList(),
     /** Whether it lies on the grid or something else that is no drawing. */
     val isFree: Boolean = by == CaughtBy.NOTHING,
@@ -112,10 +112,10 @@ internal fun Board.tiedTo(ids: Set<Uuid>): Set<Uuid> {
     return found
 }
 
-/** Brings [at] level with or straight over one of [places] where it is nearly so, up to [reach] off. */
-internal fun lined(at: Point, free: Point, places: List<Point>, reach: Double): Caught {
-    val level = places.filter { abs(it.y - at.y) <= maxOf(reach, abs(it.x - at.x) * NEARLY) && it.x != at.x }.minByOrNull { abs(it.y - at.y) }
-    val upright = places.filter { abs(it.x - at.x) <= maxOf(reach, abs(it.y - at.y) * NEARLY) && it.y != at.y }.minByOrNull { abs(it.x - at.x) }
+/** Brings [at] level with or straight over one of [places] where it is within two degrees of it. */
+internal fun lined(at: Point, free: Point, places: List<Point>): Caught {
+    val level = places.filter { abs(it.y - at.y) <= abs(it.x - at.x) * NEARLY && it.x != at.x }.minByOrNull { abs(it.y - at.y) }
+    val upright = places.filter { abs(it.x - at.x) <= abs(it.y - at.y) * NEARLY && it.y != at.y }.minByOrNull { abs(it.x - at.x) }
     // One place can't have it both ways: then it would lie on it.
     val both = level != null && upright != null && level != upright
     val isLevel = level != null && (both || upright == null || abs(level.y - at.y) <= abs(upright.x - at.x))
@@ -125,4 +125,4 @@ internal fun lined(at: Point, free: Point, places: List<Point>, reach: Double): 
 }
 
 /** The slope of two degrees, up to which a line is meant to be level, as in dittoCAD. */
-private const val NEARLY = 0.035
+internal const val NEARLY = 0.035

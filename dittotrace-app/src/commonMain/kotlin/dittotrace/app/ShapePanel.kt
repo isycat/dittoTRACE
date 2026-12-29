@@ -162,8 +162,8 @@ internal fun ShapePanel(shape: BoardShape, document: DesignDocument) = PropertyR
     val edits = document.tools.shapes
     when (val figure = shape.figure) {
         is Figure.Rectangle -> OfRectangle(figure, edits)
-        is Figure.Circle -> PropertyRow("Across") {
-            Length("Across", (2 * figure.center.distanceTo(figure.edge)).roundToInt()) { edits.hold(Constraint.Kind.FIXED_RADIUS, it / 2) }
+        is Figure.Circle -> PropertyRow("Radius") {
+            Length("Radius", figure.center.distanceTo(figure.edge).roundToInt()) { edits.hold(Constraint.Kind.FIXED_RADIUS, it) }
         }
         is Figure.Segment -> PropertyRow("Length") {
             Length("Length", figure.start.distance(figure.end).roundToInt()) { edits.hold(Constraint.Kind.FIXED_LENGTH, it) }

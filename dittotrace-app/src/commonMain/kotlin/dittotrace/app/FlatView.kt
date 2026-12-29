@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isAltPressed
@@ -84,8 +85,8 @@ internal typealias FirstLook = (width: Int, height: Int) -> FlatEye
 /** What a view draws: a [painting] as those of its [triangles] that are shown. */
 internal class FlatPicture(val painting: FlatPainting, val triangles: FlatMesh)
 
-/** A press of the main button: whether it [adds] to what is chosen, or goes on to the [next] thing under the pointer. */
-internal class Pressing(val adds: Boolean, val next: Boolean)
+/** A press of the main button: whether it [adds] to what is chosen, or goes on to the [next] thing under the pointer, or is the second of two quick ones. */
+internal class Pressing(val adds: Boolean, val next: Boolean, val isDouble: Boolean = false)
 
 /** What the main button does in a [FlatView]. A drag lifts first, is then carried along, and in the end let go. */
 internal interface FlatHand {
@@ -209,10 +210,15 @@ internal fun Modifier.takesFocusBack(): Modifier {
 /** Tells the [hand] of what the main button or a finger does. */
 private suspend fun PointerInputScope.handles(sight: FlatSight, hand: () -> FlatHand) {
     val lifts = LIFTS_AFTER.toPx()
+    var last: PointerInputChange? = null
     awaitEachGesture {
         val down = awaitFirstDown()
         if (down.type == PointerType.Mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
-        val how = currentEvent.keyboardModifiers.run { Pressing(isCtrlPressed || isMetaPressed || isShiftPressed, isAltPressed) }
+        val isDouble = last?.let {
+            down.uptimeMillis - it.uptimeMillis <= viewConfiguration.doubleTapTimeoutMillis && (down.position - it.position).getDistance() <= lifts
+        } == true
+        last = down.takeIf { !isDouble }
+        val how = currentEvent.keyboardModifiers.run { Pressing(isCtrlPressed || isMetaPressed || isShiftPressed, isAltPressed, isDouble) }
         val drag = Drag(sight, size, hand())
         do {
             val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
