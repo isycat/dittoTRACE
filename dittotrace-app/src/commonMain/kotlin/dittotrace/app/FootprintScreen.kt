@@ -66,6 +66,8 @@ private fun panelsOf(document: PartDocument): List<PanelSpec> {
         is BoardShape -> PanelSpec(PAD, "Drawing", onRename = null) { FootprintShapeRows(one, tools) }
         else -> tools.rows.chosen?.let { grid ->
             PanelSpec(PAD, "${grid.pads.size} pads", onRename = null) { PadRowsRows(grid, tools.rows) }
+        } ?: tools.pads.takeIf { it.size > 1 }?.let { pads ->
+            PanelSpec(PAD, "${pads.size} pads", onRename = null) { SeveralPadsRows(pads, tools) }
         }
     }
     return listOfNotNull(left, chosen, PanelSpec(FOOTPRINT, "Part", onRename = null) { FootprintRows(document) })

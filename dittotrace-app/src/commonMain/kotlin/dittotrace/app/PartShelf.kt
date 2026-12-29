@@ -53,9 +53,17 @@ internal class PartShelf(private val document: DesignDocument) {
 
     /** The footprint [id] as a library has it, or as it is on a board where none does. */
     fun footprint(id: LibraryId): Footprint? {
-        val found = libraries.orEmpty().firstNotNullOfOrNull { it.kept.footprints[id] ?: it.parts.footprints[id] } ?: return null
-        return found.forLibrary().copy(source = id)
+        val all = libraries.orEmpty()
+        val found = all.firstNotNullOfOrNull { it.kept.footprints[id] ?: it.parts.footprints[id] }
+        if (found != null) return found.forLibrary().copy(source = id)
+        val (known, own) = all.filter { it.kind == PartLibrary.Kind.DESIGN }.firstNotNullOfOrNull { it.footprintCalled(id.name) }
+            ?: return null
+        return own.forLibrary().copy(source = known)
     }
+
+    /** One of the design with that [name], as symbols can still name the library that it was copied from. */
+    private fun PartLibrary.footprintCalled(name: String): Pair<LibraryId, Footprint>? =
+        listOf(kept, parts).firstNotNullOfOrNull { known -> known.footprints.entries.find { it.key.name == name }?.toPair() }
 
     private val files: FileStore get() = document.context?.files ?: systemFiles
 

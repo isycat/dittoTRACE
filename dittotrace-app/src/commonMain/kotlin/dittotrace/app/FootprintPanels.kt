@@ -59,6 +59,12 @@ internal fun PadList(document: PartDocument) {
         Modifier.heightIn(max = LONGEST),
         ordered = false,
         lazy = rememberLazyListState(),
+        menu = { tools.menus.onChosen() },
+        // The name after the number is that of the pin.
+        onRename = { id, text ->
+            tools.chosen = setOf(id)
+            tools.edit("Change number") { if (it is Pad) it.copy(number = text.trim().substringBefore(' ')) else it }
+        },
     )
 }
 
@@ -103,6 +109,23 @@ internal fun FootprintPadRows(pad: Pad, tools: FootprintTools) = PropertyRows(co
         SwitchRow("Mask open", pad.isOn(MASKS), { set("Mask open") { withOwn(MASKS, it) } })
         SwitchRow("Paste", pad.isOn(PASTES), { set("Paste") { withOwn(PASTES, it) } })
     }
+}
+
+/** What can be set for all of the [pads] that are chosen: a field says so where they differ. */
+@Composable
+internal fun SeveralPadsRows(pads: List<Pad>, tools: FootprintTools) = PropertyRows {
+    fun set(name: String, change: Pad.() -> Pad) = tools.edit(name) { if (it is Pad) it.change() else it }
+    val sizes = pads.map { it.stack.main.size }
+    PropertyRow("Size") {
+        LengthField(sizes.map { it.x }.distinct().singleOrNull(), "Size across") {
+            set("Change size") { sized(it, stack.main.size.y) }
+        }
+        LengthField(sizes.map { it.y }.distinct().singleOrNull(), "Size down") {
+            set("Change size") { sized(if (stack.main.kind == PadShape.Kind.CIRCLE) it else stack.main.size.x, it) }
+        }
+    }
+    val holes = pads.map { it.stack.drill?.size?.x }.distinct()
+    if (null !in holes) PropertyRow("Hole") { LengthField(holes.singleOrNull(), "Hole") { set("Change hole") { drilled(it) } } }
 }
 
 private fun Pad.sized(across: Int, down: Int): Pad =

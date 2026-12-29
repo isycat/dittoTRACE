@@ -76,8 +76,8 @@ internal class PartDocument(
 
     val tools = SymbolTools(this)
     val footprintTools = FootprintTools(this)
-    val panels = PanelPlaces(listOf(PINS), listOf(PIN, PART), emptySet())
-    val footprintPanels = PanelPlaces(listOf(PADS), listOf(PAD, FOOTPRINT), emptySet())
+    val panels = design.places.panels("symbol", listOf(PINS), listOf(PIN, PART))
+    val footprintPanels = design.places.panels("footprint", listOf(PADS), listOf(PAD, FOOTPRINT))
 
     /** How often it was asked to be saved. Its tab does that, as not every platform has a thread for windows that is known here. */
     private var asked by mutableIntStateOf(0)
@@ -159,6 +159,8 @@ internal class PartDocument(
             val outcome = withContext(NonCancellable) { saveAndWait() }
             if (outcome is SaveOutcome.NotSaved) design.context?.tell(Notice(outcome.why, tone = Tone.Warning))
         }
+        design.places.Keep("symbol", panels, tools.place)
+        design.places.Keep("footprint", footprintPanels, footprintTools.place)
         PartScreen(this, modifier)
     }
 

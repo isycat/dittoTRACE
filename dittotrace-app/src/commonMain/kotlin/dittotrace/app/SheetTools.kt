@@ -26,7 +26,9 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     val edits = SheetEdits(document, choice)
     val order = SheetOrder(document, choice)
     val names = SheetNames(document, choice)
+    val rows = RowNames(document, choice)
     val menus = SheetMenus(document)
+    val sights get() = document.sheets
     val adder = PartAdder(document)
     val replace = SheetReplace(document)
 
@@ -41,7 +43,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     var power: String by mutableStateOf(PowerSymbols.USUAL.first())
 
     /** Where the bar of the tools is. */
-    val place = BarPlace()
+    val place = document.places.bar("schematic" + KeptPlaces.BAR)
 
     val keyActions: List<KeyAction> = listOf(
         action("part", "Add a part", "Finds a part and puts it on the sheet", KeyCodes.A) { take(SheetKind.PART) },
@@ -177,7 +179,10 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     override fun letGo(how: Pressing) = choice.letGo(how.adds)
 
     /** What a right press at [at] opens. */
-    override fun menu(at: Point): List<MenuEntry> = if (pen == null && choice.pointAt(at, reach)) menus.onChosen(at) else emptyList()
+    override fun menu(at: Point): List<MenuEntry> {
+        val tool = pen ?: return if (choice.pointAt(at, reach)) menus.onChosen(at) else emptyList()
+        return toolMenu(::keysOf, tool.points.size > 1, ::finish, ::putAway)
+    }
 
     private val reach: Int get() {
         val sheet = choice.sheet ?: return 0

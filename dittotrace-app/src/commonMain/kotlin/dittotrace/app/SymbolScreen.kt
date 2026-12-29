@@ -50,7 +50,10 @@ internal fun PartScreen(document: PartDocument, modifier: Modifier) = Box(modifi
     document.design.shelf.Kept()
     val isSymbol = document.side == PartDocument.Side.SYMBOL
     if (isSymbol) SymbolScreen(document) else FootprintScreen(document)
-    Row(Modifier.padding(start = BESIDE_PANELS, top = VIEW_EDGE), Arrangement.spacedBy(8.dp)) {
+    Row(
+        Modifier.padding(start = (if (isSymbol) document.panels else document.footprintPanels).besideLeft, top = VIEW_EDGE),
+        Arrangement.spacedBy(8.dp),
+    ) {
         if (document.hasSymbol) ModeSelector(SIDES, document.side, { document.side = it })
         ViewMenus(if (isSymbol) document.tools.menus.overView() else document.footprintTools.menus.overView())
     }

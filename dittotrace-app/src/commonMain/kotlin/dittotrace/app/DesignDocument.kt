@@ -11,7 +11,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.Edge
 import com.isycat.compose.ditto.PanelPlaces
 import com.isycat.editormodule.extension.DocumentContext
 import com.isycat.editormodule.extension.DocumentSnapshot
@@ -99,6 +101,7 @@ class DesignDocument(
     internal val hiddenParts = HiddenParts()
     internal val small = SmallView()
     internal val wishes = if (context == null) Wishes() else Wishes.OF_COMPUTER
+    internal val places = if (context == null) KeptPlaces() else KeptPlaces.OF_COMPUTER
     internal val tools = BoardTools(this)
     internal val problems = BoardProblems(this)
 
@@ -111,13 +114,14 @@ class DesignDocument(
     internal val toPlace = WaitingParts(this)
     internal val inStep = InStep(this)
     internal val boardPanels =
-        PanelPlaces(
+        places.panels(
+            "board",
             listOf(LAYERS, TO_PLACE, CLICKS, AREA_ORDER, PROBLEMS, BOARD_NETS),
             listOf(LENGTHS, ROUTE, GAP, PROBLEM, PAD, PLACE, SEVERAL, AREA, SHAPE, WORDS),
-            emptySet(),
         )
-    internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE), emptySet())
-    internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
+    internal val solidPanels = places.panels("solid", listOf(PARTS), listOf(PLACE))
+    internal val sheetPanels =
+        places.panels("schematic", listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
 
     override val title: String get() = project.head.name
     override val dirty: Boolean get() = project !== saved
@@ -152,6 +156,7 @@ class DesignDocument(
         BoxWithConstraints(modifier) {
             val isNarrow = maxWidth < NARROW
             inStep.KeptUp()
+            KeepPlaces()
             tools.job?.let { job -> LaunchedEffect(job) { job.work() } }
             when (side) {
                 Side.SCHEMATIC -> SchematicScreen(this@DesignDocument, Modifier)
@@ -161,7 +166,7 @@ class DesignDocument(
             // A part that is added needs the room of its panel.
             val isAddingPart = side == Side.SCHEMATIC && sheetTools.pen?.kind == SheetKind.PART
             if (!isNarrow && !isAddingPart) SmallView(this@DesignDocument)
-            Row(Modifier.padding(start = BESIDE_PANELS, top = 16.dp), Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(start = panelsShown.besideLeft, top = 16.dp), Arrangement.spacedBy(8.dp)) {
                 SideTabs(this@DesignDocument)
                 if (side != Side.SCHEMATIC && openBoard != null) ViewMenus(tools.menus.overView().fitting(isNarrow))
                 if (side == Side.SCHEMATIC && sheets.shown != null) ViewMenus(sheetTools.menus.overView().fitting(isNarrow))
@@ -182,6 +187,21 @@ class DesignDocument(
         }
     }
 
+    @Composable
+    private fun KeepPlaces() {
+        places.Keep("board", boardPanels)
+        places.Keep("solid", solidPanels)
+        places.Keep("schematic", sheetPanels, sheetTools.place)
+    }
+
+    /** The panels over the view that is shown. */
+    private val panelsShown: PanelPlaces
+        get() = when (side) {
+            Side.SCHEMATIC -> sheetPanels
+            Side.BOARD -> boardPanels
+            Side.SOLID -> solidPanels
+        }
+
     internal enum class Side(val words: String) { SCHEMATIC("Schematic"), BOARD("Board"), SOLID("3D") }
 
     private companion object {
@@ -200,8 +220,8 @@ class DesignDocument(
     }
 }
 
-/** Right of the panels at the left, which are 288 wide, with 16 on both sides of them. */
-internal val BESIDE_PANELS = 320.dp
+/** Right of the panels at the left, with 16 on both sides of them. */
+internal val PanelPlaces.besideLeft: Dp get() = width(Edge.Left) + 32.dp
 
 /** The panels, by the names their places are kept under. */
 internal const val LAYERS = "layers"

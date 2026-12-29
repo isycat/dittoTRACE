@@ -139,9 +139,9 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         PanelSpec(SHEETS, "Sheets", onRename = null, actions = {
             IconButton(DittoIcons.Add, "Add a sheet", { tools.take(SheetKind.SHEET) }, size = IconSize.Small, bare = true)
         }) {
-            Sheets(open, document.sheets, place, problems)
+            Sheets(open, tools, place, problems)
         },
-        PanelSpec(NETS, "Nets", onRename = null) { Nets(open.netNames) },
+        PanelSpec(NETS, "Nets", onRename = null) { Nets(open, document.sheets) },
     ) + listOfNotNull(problemList(open, problems) { scope.launch { problems.look(open) } })
     val right = when {
         tools.pen?.kind == SheetKind.POWER -> PanelSpec(POWER, SheetKind.POWER.title, onRename = null) { PowerPanel(tools) }
@@ -261,11 +261,22 @@ private fun DrawScope.drawWay(pen: SheetPen, eye: FlatEye, accent: Color) {
 }
 
 @Composable
-private fun Nets(names: List<String>) {
+private fun Nets(open: OpenSchematic, sights: SheetSights) {
     var search by remember { mutableStateOf("") }
     SearchField(search, { search = it }, "Find a net")
-    val found = remember(names, search) { names.filter { it.contains(search.trim(), ignoreCase = true) } }
-    Tree(items = found.map { TreeItem(it, it.removePrefix("/")) }, chosen = emptySet(), onChoose = {}, ordered = false)
+    val found = remember(open, search) { open.netNames.filter { it.contains(search.trim(), ignoreCase = true) } }
+    val path = sights.shown?.view?.path
+    val items = path?.let { sights[it].chosen }.orEmpty()
+    val chosen = remember(open, path, items) {
+        val symbols = path?.let { open.parts[it] }.orEmpty().mapTo(HashSet()) { it.key.item }
+        if (path == null) emptySet() else items.filter { it !in symbols }.flatMapTo(HashSet()) { open.netsOf(path, it) }
+    }
+    Tree(
+        items = found.map { TreeItem(it, it.removePrefix("/")) },
+        chosen = chosen,
+        onChoose = { sights.chooseNets(open, it) },
+        ordered = false,
+    )
 }
 
 private val EDGE = 16.dp

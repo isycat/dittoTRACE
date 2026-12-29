@@ -10,6 +10,7 @@ import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.Tool
 import dittotrace.board.BoardItem
 import dittotrace.board.Footprint
+import dittotrace.board.Pad
 import dittotrace.board.mirrored
 import dittotrace.board.moved
 import dittotrace.board.rotated
@@ -54,7 +55,7 @@ internal enum class FootprintPen(
 internal class FootprintTools(private val document: PartDocument) : FlatHand {
     private val footprint: Footprint get() = document.footprint
     val sight = FlatSight()
-    val place = BarPlace()
+    val place = document.design.places.bar("footprint" + KeptPlaces.BAR)
     val measure = MeasureTool()
     val menus = FootprintMenus(document, this)
     val rows = PadRows(document)
@@ -99,6 +100,10 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
     /** The footprint with what is carried where it is now. */
     val shown: Footprint by derivedStateOf { carried?.let { by -> footprint.mapped(chosen) { it.moved(by) } } ?: footprint }
     val drawing: FootprintDrawing by derivedStateOf { FootprintDrawing.of(shown) }
+
+    /** The pads with copper that are chosen, or none where something else is too. */
+    val pads: List<Pad>
+        get() = footprint.pads.filter { it.id in chosen && it.kind != Pad.Kind.HOLE }.takeIf { it.size == chosen.size }.orEmpty()
 
     /** The one thing that is chosen, or null. */
     val one: BoardItem? get() = chosen.singleOrNull()?.let { id -> footprint.things.find { it.id == id } }
@@ -245,7 +250,8 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
     }
 
     override fun menu(at: Point): List<MenuEntry> {
-        val hit = hits(at).firstOrNull().takeIf { pen == null } ?: return emptyList()
+        if (pen != null) return toolMenu(::keysOf, pen == FootprintPen.LINE && way.size > 1, ::finish, ::putAway)
+        val hit = hits(at).firstOrNull() ?: return emptyList()
         if (hit !in chosen) chosen = setOf(hit)
         return menus.onChosen()
     }

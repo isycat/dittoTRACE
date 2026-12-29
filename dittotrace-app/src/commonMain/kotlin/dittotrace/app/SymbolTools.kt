@@ -34,7 +34,7 @@ internal enum class SymbolPen(val title: String, private val symbol: () -> Image
 internal class SymbolTools(private val document: PartDocument) : FlatHand {
     private val symbol: LibrarySymbol get() = document.symbol
     val sight = FlatSight()
-    val place = BarPlace()
+    val place = document.design.places.bar("symbol" + KeptPlaces.BAR)
     val menus = SymbolMenus(document, this)
 
     /** Which unit is worked on. */
@@ -180,7 +180,8 @@ internal class SymbolTools(private val document: PartDocument) : FlatHand {
     }
 
     override fun menu(at: Point): List<MenuEntry> {
-        val hit = hits(at).firstOrNull().takeIf { pen == null } ?: return emptyList()
+        if (pen != null) return toolMenu(::keysOf, way.size > 1, ::finish, ::putAway)
+        val hit = hits(at).firstOrNull() ?: return emptyList()
         if (hit !in chosen) chosen = setOf(hit)
         return menus.onChosen()
     }

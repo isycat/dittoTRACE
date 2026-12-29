@@ -169,8 +169,8 @@ internal fun RowScope.PlaceField(place: Int, name: String, onSet: (Int) -> Unit)
 )
 
 @Composable
-internal fun RowScope.LengthField(length: Int, name: String, onSet: (Int) -> Unit) = NumberField(
-    length / FlatEye.BOARD_UNITS,
+internal fun RowScope.LengthField(length: Int?, name: String, onSet: (Int) -> Unit) = NumberField(
+    length?.div(FlatEye.BOARD_UNITS),
     { if (it > 0) onSet((it * FlatEye.BOARD_UNITS).roundToInt()) },
     name,
     Modifier.weight(1f),

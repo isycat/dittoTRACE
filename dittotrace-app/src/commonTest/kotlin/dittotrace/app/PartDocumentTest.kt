@@ -32,6 +32,8 @@ class PartDocumentTest {
         assertEquals(listOf("1", "2"), part.symbol.pins.map { it.number })
         assertEquals(listOf(PinDirection.RIGHT, PinDirection.LEFT), part.symbol.pins.map { it.direction })
         assertEquals(Point(-10 * PITCH, 0), part.symbol.pins.first().at)
+        val index = part.symbol.items.indexOf(part.symbol.pins.first())
+        assertEquals("7" to "CLK in", part.symbol.withPin(index, "7 CLK in").pins.first().run { number to name })
     }
 
     @Test

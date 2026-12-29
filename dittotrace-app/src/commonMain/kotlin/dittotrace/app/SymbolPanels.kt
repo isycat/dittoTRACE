@@ -29,12 +29,21 @@ import dittotrace.painting.FlatEye
 import dittotrace.schematic.FieldKind
 import dittotrace.schematic.LibraryItem
 import dittotrace.schematic.LibraryPin
+import dittotrace.schematic.LibrarySymbol
 import dittotrace.schematic.LibraryText
 import dittotrace.schematic.PinDirection
 import dittotrace.schematic.PinShape
 import dittotrace.schematic.PinType
 import dittotrace.schematic.editing.withUnits
 import kotlin.math.roundToInt
+
+/** This with the pin at [index] called as its row says it: its number, then its name. */
+internal fun LibrarySymbol.withPin(index: Int, row: String): LibrarySymbol {
+    val pin = items[index] as? LibraryPin ?: return this
+    val (number, name) = row.trim().split(' ', limit = 2).let { it.first() to it.getOrElse(1) { "" }.trim() }
+    if (number.isEmpty()) return this
+    return copy(items = items.toMutableList().also { it[index] = pin.copy(number = number, name = name) })
+}
 
 /** The pins of the part, by their numbers. */
 @Composable
@@ -59,6 +68,8 @@ internal fun PinList(document: PartDocument) {
         Modifier.heightIn(max = LONGEST),
         ordered = false,
         lazy = rememberLazyListState(),
+        menu = { tools.menus.onChosen() },
+        onRename = { index, text -> document.change("Change name", symbol.withPin(index, text)) },
     )
 }
 

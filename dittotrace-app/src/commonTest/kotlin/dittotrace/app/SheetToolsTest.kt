@@ -1,5 +1,6 @@
 package dittotrace.app
 
+import com.isycat.compose.ditto.MenuItem
 import dittotrace.geometry.Point
 import dittotrace.schematic.FieldKind
 import dittotrace.schematic.Label
@@ -34,6 +35,42 @@ class SheetToolsTest {
         assertTrue(lines.all { it.start.x == it.end.x || it.start.y == it.end.y })
         assertTrue(lines.any { at(6, 0) in listOf(it.start, it.end) })
         assertNotNull(tools.pen).let { assertTrue(it.points.isEmpty()) }
+    }
+
+    @Test
+    fun aRightPressNeverStopsATool() {
+        tools.take(SheetKind.WIRE)
+        assertEquals(listOf("Stop"), tools.menu(at(0, 0)).filterIsInstance<MenuItem>().map { it.text })
+        tools.press(at(0, 0), press)
+        tools.press(at(4, 0), press)
+        val menu = tools.menu(at(4, 0)).filterIsInstance<MenuItem>()
+        assertEquals(listOf("Finish", "Stop"), menu.map { it.text })
+        menu.first().onClick()
+        assertEquals(1, saved().filterIsInstance<Line>().size)
+        assertNotNull(tools.pen)
+    }
+
+    @Test
+    fun netsAreChosenByTheirNames() {
+        draw(SheetKind.WIRE, listOf(at(0, 0), at(4, 0), at(4, 0)))
+        draw(SheetKind.NAME, listOf(at(0, 0)))
+        draw(SheetKind.WIRE, listOf(at(0, 9), at(4, 9), at(4, 9)))
+        look()
+        val open = document.sheets.nets!!
+        document.sheets.chooseNets(open, setOf(open.netNames.single { it.endsWith("NET1") }))
+        assertEquals(setOf(Line::class, Label::class), tools.choice.chosen.map { it::class }.toSet())
+        assertEquals(2, tools.choice.items.size)
+    }
+
+    @Test
+    fun sheetsAreRenamedInTheirList() {
+        draw(SheetKind.SHEET, listOf(at(0, 0), at(20, 20)))
+        look()
+        val place = document.sheets.nets!!.schematic.hierarchy.places.last()
+        tools.rows.name(place.path, "Power")
+        assertEquals("Power", saved().filterIsInstance<Sheet>().single().name)
+        document.undo.undo()
+        assertEquals(place.name, saved().filterIsInstance<Sheet>().single().name)
     }
 
     @Test
