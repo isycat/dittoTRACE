@@ -286,3 +286,7 @@ internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sigh
         MenuItem(turnOver.title, TraceIcons.TurnOver, checked = showing.isFromBack, onClick = ::seeOtherSide),
     )
 }
+
+/** The menu of the eye of a view in space: from where [sight] shows the board, and what of it. */
+internal fun solidViewMenu(document: DesignDocument, sight: SolidSight): List<MenuEntry> =
+    document.solidKeys.menu(sight) + MenuLine + viewMenu(document)

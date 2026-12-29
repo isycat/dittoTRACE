@@ -111,6 +111,7 @@ class DesignDocument(
     internal val wishes = if (context == null) Wishes() else Wishes.OF_COMPUTER
     internal val places = if (context == null) KeptPlaces() else KeptPlaces.OF_COMPUTER
     internal val tools = BoardTools(this)
+    internal val solidKeys = SolidKeys(this)
     internal val problems = BoardProblems(this)
 
     internal val filling = BoardWork("Filling copper", "The copper was not filled", "Fill again") { ToolIcons.Area }
@@ -146,7 +147,7 @@ class DesignDocument(
     override val dirty: Boolean get() = project !== saved
     override val undo: UndoStack = UndoStack()
     override val keyActions: List<KeyAction> =
-        listOf(sight.turnOver, exportKey(this), printKey(this)) + tools.keyActions + sheetTools.keyActions
+        listOf(sight.turnOver, exportKey(this), printKey(this)) + tools.keyActions + sheetTools.keyActions + solidKeys.actions
 
     /** The rules of this design, whose tab closes with this one. */
     internal val rules = RulesDocument(this)

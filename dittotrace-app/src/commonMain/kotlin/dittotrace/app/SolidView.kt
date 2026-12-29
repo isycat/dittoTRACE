@@ -17,18 +17,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.PointerEvent
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
-import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
-import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -49,6 +44,9 @@ import kotlinx.coroutines.withContext
 internal class SolidSight {
     /** Null until the view has a size to show everything in. */
     var eye: SolidEye? by mutableStateOf(null)
+
+    /** The board that is seen, or null until it is there. */
+    var painting: SolidPainting? by mutableStateOf(null)
 }
 
 /** The parts of a board that aren't shown in space, by the handles of their footprints. */
@@ -79,7 +77,7 @@ internal fun solidOf(open: OpenBoard): SolidPainting? {
     return painting
 }
 
-/** The board of [open] in space, seen by [sight]. A press chooses a part, the middle button turns all, and the right one moves it. */
+/** The board of [open] in space, seen by [sight]. A press chooses a part, and drags turn and move the view ([looksAround]). */
 @Composable
 internal fun SolidView(open: OpenBoard, document: DesignDocument, sight: SolidSight, modifier: Modifier) = Box(modifier) {
     val painting = solidOf(open) ?: return@Box ViewLoading(Modifier.align(Alignment.Center))
@@ -89,7 +87,7 @@ internal fun SolidView(open: OpenBoard, document: DesignDocument, sight: SolidSi
     val parts by rememberUpdatedState(shown)
     Box(
         Modifier.fillMaxSize().onSizeChanged { size = it }.takesFocusBack().pointerInput(sight) {
-            awaitPointerEventScope { while (true) sight.follow(awaitPointerEvent()) }
+            looksAround(sight)
         }.pointerInput(sight) {
             presses { at, adds ->
                 val hit = sight.eye?.ray(at)?.let { ray -> parts.hitBy(ray) }?.handle
@@ -98,6 +96,7 @@ internal fun SolidView(open: OpenBoard, document: DesignDocument, sight: SolidSi
         },
     ) {
         if (size.width == 0 || size.height == 0) return@Box
+        LaunchedEffect(sight, painting) { sight.painting = painting }
         LaunchedEffect(sight, size) {
             sight.eye = sight.eye?.copy(width = size.width, height = size.height)
                 ?: SolidEye.around(painting.width, painting.depth, size.width, size.height)
@@ -126,45 +125,32 @@ private fun Set<Int>.with(handle: Int) = if (handle in this) this - handle else 
 
 /** The cube that shows and turns the way [sight] looks. */
 @Composable
-internal fun BoxScope.SolidCube(sight: SolidSight, modifier: Modifier) {
+internal fun BoxScope.SolidCube(sight: SolidSight, keys: SolidKeys, modifier: Modifier) {
     if (sight.eye == null) return
     ViewCube(
         turn = { checkNotNull(sight.eye).turn },
         onTurn = { sight.eye = sight.eye?.copy(turn = it) },
         onDrag = { sight.eye = sight.eye?.turned(it) },
         modifier = modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 48.dp),
+        menu = { keys.menu(sight) },
         upright = Upright.YUp,
     )
 }
 
 /** Hears presses of the main button or a finger that don't become drags, with whether they add to what is chosen. */
 private suspend fun PointerInputScope.presses(onPress: (Offset, adds: Boolean) -> Unit) {
-    val still = 8.dp.toPx()
+    val still = STILL.toPx()
     awaitEachGesture {
         val down = awaitFirstDown()
         if (down.type == PointerType.Mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
         val adds = currentEvent.keyboardModifiers.run { isCtrlPressed || isMetaPressed || isShiftPressed }
         var isPress = true
         do {
-            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-            if ((change.position - down.position).getDistance() > still) isPress = false
+            val changes = awaitPointerEvent().changes
+            val change = changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+            if (changes.size > 1 || (change.position - down.position).getDistance() > still) isPress = false
         } while (change.pressed)
         if (isPress) onPress(down.position, adds)
-    }
-}
-
-private fun SolidSight.follow(event: PointerEvent) {
-    val change = event.changes.firstOrNull() ?: return
-    val eye = eye ?: return
-    val buttons = event.buttons
-    if (event.type == PointerEventType.Scroll) {
-        this.eye = eye.zoomed(change.closer, change.position)
-        change.consume()
-    } else if (event.type == PointerEventType.Move && (buttons.isTertiaryPressed || buttons.isSecondaryPressed)) {
-        val way = change.positionChange()
-        val turns = buttons.isTertiaryPressed && !event.keyboardModifiers.isShiftPressed
-        this.eye = if (turns) eye.turned(way) else eye.moved(way)
-        change.consume()
     }
 }
 

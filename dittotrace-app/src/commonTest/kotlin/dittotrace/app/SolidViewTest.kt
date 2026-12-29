@@ -52,6 +52,45 @@ class SolidViewTest {
     }
 
     @Test
+    fun withoutPerspectiveAPointIsStillOnItsRayAndWhereTheCameraPutsIt() {
+        val flat = eye.copy(isOrthographic = true)
+        val point = Vec3(-9.0, 0.5, 6.0)
+        val seen = assertNotNull(flat.at(point))
+        val ray = flat.ray(seen)
+        val way = point - ray.from
+        assertTrue((way - ray.way * (way dot ray.way)).length < 0.01)
+        val matrix = flat.camera().viewProjection
+        fun row(i: Int) = matrix[i] * point.x + matrix[4 + i] * point.y + matrix[8 + i] * point.z + matrix[12 + i]
+        assertEquals(1.0, row(3), 1e-6)
+        assertEquals(seen.x, ((row(0) + 1) * 400).toFloat(), 0.1f)
+        assertEquals(seen.y, ((1 - row(1)) * 300).toFloat(), 0.1f)
+        assertTrue(abs(row(2)) < 1)
+        assertTrue(flat.camera().orthographic)
+        val pixel = Offset(200f, 420f)
+        val (before, after) = flat.ray(pixel) to flat.zoomed(1.5, pixel).ray(pixel)
+        assertTrue((before.from - after.from).length < 1e-6)
+    }
+
+    @Test
+    fun aDragAsFarAsTheViewIsHighIsHalfATurn() {
+        val turned = eye.turned(Offset(600f, 0f))
+        assertTrue((turned.turn.right + eye.turn.right).length < 1e-6)
+    }
+
+    @Test
+    fun allOfWhatIsFramedIsInTheView() {
+        val (low, high) = Vec3(5.0, 0.0, -9.0) to Vec3(11.0, 3.0, -2.0)
+        for (from in listOf(eye, eye.lookingFrom(Vec3.X), eye.lookingFrom(Vec3.Y))) {
+            val framed = from.framing(low, high)
+            assertTrue((framed.turn.facing - from.turn.facing).length < 1e-9)
+            for (x in listOf(low.x, high.x)) for (y in listOf(low.y, high.y)) for (z in listOf(low.z, high.z)) {
+                val at = assertNotNull(framed.at(Vec3(x, y, z)))
+                assertTrue(at.x in 0f..800f && at.y in 0f..600f)
+            }
+        }
+    }
+
+    @Test
     fun theBoardIsNeverTurnedUpsideDown() {
         val turned = eye.turned(Offset(0f, 2_000f)).turned(Offset(0f, 2_000f))
         assertTrue(turned.turn.up.y >= 0)

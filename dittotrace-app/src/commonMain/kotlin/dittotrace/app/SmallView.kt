@@ -177,5 +177,7 @@ private fun BoxScope.SmallSolid(document: DesignDocument) {
     val board = document.board ?: return
     ReadBoard(document, board)
     val open = document.openBoard?.takeIf { it.board.file == board.file } ?: return ViewLoading(Modifier.align(Alignment.Center))
-    SolidView(open, document, document.small.solid, Modifier.fillMaxSize())
+    val sight = document.small.solid
+    SolidView(open, document, sight, Modifier.fillMaxSize())
+    EyeOnView(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 4.dp)) { solidViewMenu(document, sight) }
 }
