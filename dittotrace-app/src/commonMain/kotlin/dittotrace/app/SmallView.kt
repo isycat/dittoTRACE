@@ -77,7 +77,7 @@ internal fun BoxScope.SmallView(document: DesignDocument) {
             .offset(small.offset.x, small.offset.y)
             .padding(end = 16.dp, bottom = 56.dp)
             .size(small.size),
-        onSwap = ::swap,
+        onSwap = { swap() },
         onDrag = small::move,
         onSize = small::grow,
         tabs = Side.entries.map { it.words },

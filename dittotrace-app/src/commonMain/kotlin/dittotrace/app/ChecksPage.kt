@@ -148,7 +148,7 @@ private fun ownRules(design: DesignDocument, rules: OwnRules): SettingsSection {
         sight.open(rules.rules.size)
     }
     return SettingsSection("Your own rules", action = {
-        Button("Add a rule", ::add, icon = DittoIcons.Add, enabled = design.hasOpenRules, tip = design.whyClosed)
+        Button("Add a rule", { add() }, icon = DittoIcons.Add, enabled = design.hasOpenRules, tip = design.whyClosed)
     }) {
         if (rules.rules.isEmpty()) return@SettingsSection EmptyState("No rules of your own yet")
         ItemList(

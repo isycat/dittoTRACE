@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Edge
 import com.isycat.compose.ditto.PanelPlaces
 import com.isycat.editormodule.extension.DocumentContext
@@ -146,8 +147,11 @@ class DesignDocument(
     internal var parts: List<PartDocument> by mutableStateOf(emptyList())
 
     override fun commands(): List<MenuItem> = listOfNotNull(
-        MenuItem("Save as project…") { newDirectory = NewDirectory(this) }.takeIf { file.name != ProjectHead.FILE },
-        MenuItem("Export…", exportKey(this).defaults.first().text(), ExportIcons.Export) { export() },
+        MenuItem(SAVE_AS_PROJECT, icon = DittoIcons.AccountTree) { newDirectory = NewDirectory(this) }.takeIf {
+            file.name !=
+                ProjectHead.FILE
+        },
+        MenuItem(EXPORT, exportKey(this).defaults.first().text(), ExportIcons.Export) { export() },
         MenuItem("Rules", icon = TraceIcons.Rules) { showRules() },
     )
 
@@ -259,6 +263,10 @@ private fun exportKey(design: DesignDocument) = KeyAction(
 
 /** Right of the panels at the left, with 16 on both sides of them. */
 internal val PanelPlaces.besideLeft: Dp get() = width(Edge.Left) + 32.dp
+
+/** What stands beside Save in the menu. */
+internal const val SAVE_AS_PROJECT = "Save as project…"
+internal const val EXPORT = "Export…"
 
 /** The panels, by the names their places are kept under. */
 internal const val LAYERS = "layers"

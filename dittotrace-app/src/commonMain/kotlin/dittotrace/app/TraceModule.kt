@@ -22,7 +22,7 @@ class TraceModule : EditorExtension {
         host.files(DesignType)
         host.preferences(wishesPage(Wishes.OF_COMPUTER))
         // The keys are those of every design, so an empty one tells them.
-        host.keys(DesignType.untitled().keyActions)
+        host.keys(DesignType.untitled().keyActions + BRING_IN)
     }
 }
 

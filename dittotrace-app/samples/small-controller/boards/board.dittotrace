@@ -1,0 +1,275 @@
+format: dittotrace
+version: 1
+kind: board
+layers: [front-fab, front-silk, front-paste, front-glue, front-mask, front-courtyard, front, back, back-courtyard, back-mask, back-glue, back-paste, back-silk, back-fab, edge, margin, drawings, comments, eco1, eco2, user1, user2, user3, user4]
+thickness: 1.6
+sheets:
+  - sheet: /
+    path: /
+parts:
+  - part: C1
+    symbol: /c0581f3c-3436-40b3-921c-cc9c4abc5e4e
+    suits: 0* 1* 2*
+    units:
+      A: ['1', '2']
+    footprint: '0603_dc62'
+    at: 114,85 turned 90
+    fields:
+      Value: 100n
+    texts:
+      Datasheet: 0,0 on front-fab hidden
+      Description: 0,0 on front-fab hidden
+    pads:
+      1:
+        net: +3V3
+        pin: '1_1'
+      2:
+        net: GND
+        pin: '2_2'
+  - part: D1
+    symbol: /9a9b41df-7434-48dc-817c-f3838bf13959
+    suits: 0* 1* 2*
+    units:
+      A: ['2', '1']
+    footprint: '0603_dc62'
+    at: 135.5,85
+    fields:
+      Value: Green
+    pads:
+      1:
+        net: GND
+        pin: K_1
+      2:
+        net: Net-(D1-A)
+        pin: A_2
+  - part: J1
+    symbol: /da076fd7-f082-49f5-a558-8a0073edf7dc
+    suits: '*1x2'
+    units:
+      A: ['1', '2']
+    footprint: pin-header-1x2_d18b
+    at: 103,84.5
+    fields:
+      Value: 3.3 V
+    pads:
+      1:
+        net: +3V3
+        pin: '1_1'
+      2:
+        net: GND
+        pin: '2_2'
+  - part: J2
+    symbol: /02df752e-0fa7-4daa-916e-959695329ef5
+    suits: '*1x3'
+    units:
+      A: ['1', '2', '3']
+    footprint: pin-header-1x3_bb23
+    at: 103,93
+    fields:
+      Value: Program
+    pads:
+      1:
+        net: +3V3
+        pin: '1_1'
+      2:
+        net: /PROGRAM
+        pin: '2_2'
+      3:
+        net: GND
+        pin: '3_3'
+  - part: J3
+    symbol: /dd1e0e27-acb2-48dd-883f-2fb1470e4d92
+    suits: '*1x10'
+    units:
+      A: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']
+    footprint: pin-header-1x10_3309
+    at: 111,101 turned 90
+    fields:
+      Value: Pins
+    texts:
+      Datasheet: 0,0 on front-fab hidden
+      Description: 0,0 on front-fab hidden
+    pads:
+      1:
+        net: /PA1
+        pin: '1_1'
+      2:
+        net: /PA2
+        pin: '2_2'
+      3:
+        net: /PA3
+        pin: '3_3'
+      4:
+        net: /PA5
+        pin: '4_4'
+      5:
+        net: /PA6
+        pin: '5_5'
+      6:
+        net: /PA7
+        pin: '6_6'
+      7:
+        net: /PB0
+        pin: '7_7'
+      8:
+        net: /PB1
+        pin: '8_8'
+      9:
+        net: /PB2
+        pin: '9_9'
+      10:
+        net: /PB3
+        pin: '10_10'
+  - part: R1
+    symbol: /eec2f67a-c8e9-403c-a7bf-77975ad2e56f
+    suits: 0* 1* 2*
+    units:
+      A: ['1', '2']
+    footprint: '0603_dc62'
+    at: 131,85
+    fields:
+      Value: 1k
+    pads:
+      1:
+        net: /LIGHT
+        pin: '1_1'
+      2:
+        net: Net-(D1-A)
+        pin: '2_2'
+  - part: U1
+    symbol: /e8b38e13-2775-445f-83f3-c928273eee30
+    suits: SOIC-14
+    units:
+      A: ['10', '11', '12', '13', '2', '3', '4', '5', '1', '14', '9', '8', '7', '6']
+    footprint: soic-14_3c92
+    at: 122,90 turned 90
+    fields:
+      Value: ATtiny1614
+    texts:
+      Datasheet: 0,0 on front-fab hidden
+      Description: 0,0 on front-fab hidden
+    pads:
+      1:
+        net: +3V3
+        pin: VDD_1
+        type: power_in
+      2:
+        net: /LIGHT
+        pin: PA4_2
+        type: bidirectional
+      3:
+        net: /PA5
+        pin: PA5_3
+        type: bidirectional
+      4:
+        net: /PA6
+        pin: PA6_4
+        type: bidirectional
+      5:
+        net: /PA7
+        pin: PA7_5
+        type: bidirectional
+      6:
+        net: /PB3
+        pin: PB3_6
+        type: bidirectional
+      7:
+        net: /PB2
+        pin: PB2_7
+        type: bidirectional
+      8:
+        net: /PB1
+        pin: PB1_8
+        type: bidirectional
+      9:
+        net: /PB0
+        pin: PB0_9
+        type: bidirectional
+      10:
+        net: /PROGRAM
+        pin: PA0_10
+        type: bidirectional
+      11:
+        net: /PA1
+        pin: PA1_11
+        type: bidirectional
+      12:
+        net: /PA2
+        pin: PA2_12
+        type: bidirectional
+      13:
+        net: /PA3
+        pin: PA3_13
+        type: bidirectional
+      14:
+        net: GND
+        pin: GND_14
+        type: power_in
+tracks:
+  +3V3:
+    - front 0.2 105,86.475 105.6,85.875 113.6,85.875 114,85.875
+    - front 0.2 114,85.825 114,88.285 118.19,92.475
+    - back 0.2 103,84.5 104.975,86.475 105,86.475 105,91 103,93
+    - via 105,86.475 0.6 hole 0.3
+  /LIGHT:
+    - front 0.2 119.4,92.475 119.8,92.075 119.8,91.875 120,91.675 120,91.475 122,89.475 124,89.475 124.4,89.875 125.4,89.875 125.8,89.475 126,89.475 127.6,87.875 127.8,87.875 128,87.675 128,87.275 128.8,86.475 128.8,85.875 129.6,85.075 130.2,85.075
+  /PA1:
+    - front 0.2 119.4,90.475 120.024999,90.475 122,88.499999 122,87.525
+    - back 0.2 111,101 111,98.875 119.4,90.475
+    - via 119.4,90.475 0.6 hole 0.3
+  /PA2:
+    - front 0.2 119.8,89.275 120.73,88.345
+    - back 0.2 113.54,101 120,94.54 120,89.475 119.8,89.275
+    - via 119.8,89.275 0.6 hole 0.3
+  /PA3:
+    - front 0.2 115.8,92.875 116.08,93.155 116.08,101
+    - front 0.2 118.4,90.275 118.4,89.559999 119.46,88.499999 119.46,87.525
+    - back 0.2 115.8,92.875 118.4,90.275
+    - via 115.8,92.875 0.6 hole 0.3
+    - via 118.4,90.275 0.6 hole 0.3
+  /PA5:
+    - front 0.2 118.62,101 120.73,98.89 120.73,92.475
+  /PA6:
+    - front 0.2 121.16,101 122,100.16 122,92.475
+  /PA7:
+    - front 0.2 123.27,92.475 123.27,100.57
+  /PB0:
+    - front 0.2 124.54,87.525 124.54,89.215 124.6,89.275
+    - back 0.2 124.6,89.275 124.6,99.36 126.24,101
+    - via 124.6,89.275 0.5 hole 0.3
+  /PB1:
+    - front 0.2 125.8,88.875 125.81,88.865 125.81,87.525
+    - back 0.2 125.8,88.875 125.8,98.02 128.78,101
+    - via 125.8,88.875 0.5 hole 0.3
+  /PB2:
+    - front 0.2 125.81,92.475 125.81,94.485 127.4,96.075
+    - back 0.2 127.4,96.075 127.4,97.08 131.32,101
+    - via 127.4,96.075 0.5 hole 0.3
+  /PB3:
+    - front 0.2 124.54,92.475 124.54,94.015 127.6,97.075 129.935,97.075 133.86,101
+  /PROGRAM:
+    - front 0.2 115,84.075 120.794999,84.075 123.27,86.550001 123.27,87.525
+    - back 0.2 103,95.54 114.465,84.075 115,84.075
+    - via 115,84.075 0.5 hole 0.3
+  GND:
+    - front 0.2 103,98.08 101.8,96.88 101.8,88.24 103,87.04 105.865,84.175 114,84.175 114,84.575 116.3,86.875 117.6,86.875
+    - front 0.2 117.4,86.875 117.6,86.875
+    - front 0.2 117.6,86.875 117.6,86.935 118.19,87.525
+    - front 0.2 121.8,90.875 128.8,90.875 134.675,85
+    - back 0.2 117.4,86.875 118.4,86.875 121.8,90.275 121.8,90.875
+    - via 117.4,86.875 0.6 hole 0.3
+    - via 121.8,90.875 0.6 hole 0.3
+  Net-(D1-A):
+    - front 0.2 131.825,85 132.75,84.075 135.4,84.075 136.325,85
+areas:
+  - area: filled
+    net: GND
+    layers: [back]
+    outline:
+      - 100.5,80.5
+      - 139.5,80.5
+      - 139.5,103.5
+      - 100.5,103.5
+drawings:
+  edge:
+    - rectangle 100,80 140,104 width 0.05 style default

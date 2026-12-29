@@ -3,20 +3,22 @@ package dittotrace.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Setting
 import com.isycat.compose.ditto.SettingsSection
 import com.isycat.compose.ditto.Tool
 import com.isycat.compose.ditto.asSettingWide
-import com.isycat.editormodule.frame.HostStart
 import com.isycat.editormodule.host.ActionBarPiece
 import com.isycat.editormodule.host.EditorProgram
 import com.isycat.editormodule.host.HostDocuments
+import com.isycat.editormodule.host.HostMenu
 import toolkit.appshell.InterfaceSettings
 import toolkit.appshell.PreferencesPage
 import toolkit.appshell.filesSection
 import toolkit.appshell.interfaceSection
 import toolkit.ui.Dropdown
+import toolkit.ui.MenuItem
 
 /** What dittoTRACE shows as a program of its own, beside what its module brings. */
 object TraceProgram {
@@ -31,12 +33,22 @@ object TraceProgram {
             return ActionBarPiece(listOf(tools), listOf(tools, ActionButtons.example))
         }
 
+    /** What it is known by, in its own colours. */
+    val mark: Painter get() = TraceMark
+
+    /** Its name as it writes it, large. */
+    @Composable
+    fun Name() = TraceName()
+
     fun pages(state: HostDocuments): List<PreferencesPage> = listOf(generalPage(state.settings.interfaceSettings, SaveWish.OF_COMPUTER))
+
+    /** The menu, in the order of every ditto app. */
+    fun menu(state: HostDocuments, rows: HostMenu): List<MenuItem> = traceMenu(state, rows)
 
     /** The page without a design. When it is first seen, it asks how new designs are saved, after how many buttons there should be. */
     @Composable
     fun Start(state: HostDocuments, program: EditorProgram) {
-        HostStart(state, program)
+        StartScreen(state, program)
         if (!state.settings.interfaceSettings.asksActionBar) GitQuestion(SaveWish.OF_COMPUTER)
     }
 

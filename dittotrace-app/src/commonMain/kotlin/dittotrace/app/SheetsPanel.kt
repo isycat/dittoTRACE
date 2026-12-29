@@ -16,9 +16,9 @@ import dittotrace.schematic.SheetPlace
 /** The parts of one [kind] on a sheet, which stand in a row of their own. */
 internal data class PartGroup(val sheet: UuidPath, val kind: String)
 
-/** All sheets with their parts, and what is found by a search. */
+/** All sheets with their parts under the [title] of the design, and what is found by a search. */
 @Composable
-internal fun Sheets(open: OpenSchematic, tools: SheetTools, shown: SheetPlace, problems: SheetProblems) {
+internal fun Sheets(title: String, open: OpenSchematic, tools: SheetTools, shown: SheetPlace, problems: SheetProblems) {
     val sights = tools.sights
     var search by remember { mutableStateOf("") }
     // Sheets begin unfolded and groups of parts folded: this holds those that are the other way round.
@@ -28,8 +28,8 @@ internal fun Sheets(open: OpenSchematic, tools: SheetTools, shown: SheetPlace, p
     val counts = remember(problems.found, problems.isOn) {
         problems.found.takeIf { problems.isOn }.orEmpty().groupingBy { it.sheet }.eachCount()
     }
-    val items = remember(open, wanted, turned, counts) {
-        if (wanted.isEmpty()) open.sheetRows(turned, counts) else open.rowsFor(wanted)
+    val items = remember(open, title, wanted, turned, counts) {
+        if (wanted.isEmpty()) open.rowsUnder(title, turned, counts) else open.rowsFor(wanted)
     }
     Tree(
         items = items,
@@ -40,13 +40,14 @@ internal fun Sheets(open: OpenSchematic, tools: SheetTools, shown: SheetPlace, p
             when (val key = chosen.firstOrNull()) {
                 null -> sights[shown.path].choose(emptySet(), emptyList())
                 is UuidPath if parts.isEmpty() -> sights.path = key
+                WholeDesign -> open.schematic.hierarchy.places.firstOrNull()?.let { sights.path = it.path }
                 is PartGroup if parts.isEmpty() -> turned = if (key in turned) turned - key else turned + key
                 else -> if (parts.isEmpty()) sights.chooseNets(open, nets.toSet()) else sights.chooseParts(open, parts)
             }
         },
         onRename = tools.rows::name,
         menu = { key -> if (key is PartKey && key.sheet == shown.path) tools.menus.onChosen(Point.ZERO) else emptyList() },
-        onOpen = { key, isOpen -> turned = if (isOpen == key is UuidPath) turned - key else turned + key },
+        onOpen = { key, isOpen -> turned = if (isOpen == (key is UuidPath || key == WholeDesign)) turned - key else turned + key },
         ordered = false,
     )
 }
@@ -71,14 +72,22 @@ internal fun SheetSights.chooseNets(open: OpenSchematic, names: Set<String>) {
     this[sheet].choose(open.drawnOf(sheet, names), emptyList())
 }
 
+/** The row at the top, under which all sheets are. */
+private object WholeDesign
+
+private fun OpenSchematic.rowsUnder(title: String, turned: Set<Any>, problems: Map<UuidPath, Int>): List<TreeItem<Any>> {
+    val isOpen = WholeDesign !in turned
+    val row = TreeItem<Any>(WholeDesign, title, icon = SheetIcons.Sheet, open = isOpen)
+    return listOf(row) + if (isOpen) sheetRows(turned, problems) else emptyList()
+}
+
 private fun OpenSchematic.sheetRows(turned: Set<Any>, problems: Map<UuidPath, Int>): List<TreeItem<Any>> {
     val unfolded = inTree(schematic.hierarchy.places).filter { place -> place.upward.drop(1).none { it.path in turned } }
     return unfolded.flatMap { place ->
-        val level = place.upward.count() - 1
+        val level = place.upward.count()
         val isOpen = place.path !in turned
         val about = problems[place.path]?.let { if (it == 1) "1 problem" else "$it problems" } ?: "page ${place.page}"
-        val icon = if (level == 0) SheetIcons.Sheet else DittoIcons.Description
-        val row = TreeItem<Any>(place.path, place.name, level, icon, detail = about, open = isOpen)
+        val row = TreeItem<Any>(place.path, place.name, level, DittoIcons.Description, detail = about, open = isOpen)
         listOf(row) + if (isOpen) partRows(place.path, parts[place.path].orEmpty(), level + 1, turned) else emptyList()
     }
 }

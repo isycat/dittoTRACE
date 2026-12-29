@@ -165,8 +165,8 @@ internal fun PresetNaming(presets: Presets<*>, name: String, onRename: (String) 
         onClose()
     }
     OverWindow {
-        Dialog("Rename the preset", "Rename", ::rename, onClose, enabled = problem == null) {
-            NewName(draft, "There is one with this name".takeIf { problem == Presets.NameProblem.TAKEN }, ::rename) { draft = it }
+        Dialog("Rename the preset", "Rename", { rename() }, onClose, enabled = problem == null) {
+            NewName(draft, "There is one with this name".takeIf { problem == Presets.NameProblem.TAKEN }, { rename() }) { draft = it }
         }
     }
 }

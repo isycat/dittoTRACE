@@ -1,0 +1,287 @@
+format: dittotrace
+version: 1
+kind: sheet
+id: e8ee4e9d-5c9d-45df-88b0-9a369e431270
+symbols:
+  - symbol: '#PWR01'
+    id: 015d5874-ad7e-4688-b24c-8a1f28435366
+    from: power:+3V3
+    symbol file: 3v3_c2e1
+    at: 101.6,53.34
+    fields:
+      Value: +3V3
+    auto texts: true
+    texts:
+      Value: 0,-3.81
+  - symbol: '#PWR02'
+    id: 280801b4-e6c2-4876-a5dd-36a3924a87c9
+    from: power:GND
+    symbol file: gnd_3a93
+    at: 101.6,101.6
+    fields:
+      Value: GND
+    auto texts: true
+    texts:
+      Value: 0,3.81
+  - symbol: '#PWR03'
+    id: 51e98ed0-9b18-45d7-bc25-3aa13776f7dd
+    from: power:+3V3
+    symbol file: 3v3_c2e1
+    at: 137.16,53.34
+    fields:
+      Value: +3V3
+    auto texts: true
+    texts:
+      Value: 0,-3.81
+  - symbol: '#PWR04'
+    id: db407adb-6243-446a-ba53-3771d82f187a
+    from: power:GND
+    symbol file: gnd_3a93
+    at: 137.16,71.12
+    fields:
+      Value: GND
+    auto texts: true
+    texts:
+      Value: 0,3.81
+  - symbol: '#PWR05'
+    id: 03fcfb9c-38dd-414d-9c5b-f6a6158ac53b
+    from: power:GND
+    symbol file: gnd_3a93
+    at: 60.96,101.6
+    fields:
+      Value: GND
+    auto texts: true
+    texts:
+      Value: 0,3.81
+  - symbol: '#PWR06'
+    id: 91134522-e0f6-4df3-affd-0637f7d3c601
+    from: power:+3V3
+    symbol file: 3v3_c2e1
+    at: 167.64,53.34
+    fields:
+      Value: +3V3
+    auto texts: true
+    texts:
+      Value: 0,-3.81
+  - symbol: '#PWR07'
+    id: 4e568d2d-c481-4f5a-b784-9e1b679d2d45
+    from: power:GND
+    symbol file: gnd_3a93
+    at: 167.64,60.96
+    fields:
+      Value: GND
+    auto texts: true
+    texts:
+      Value: 0,3.81
+  - symbol: '#PWR08'
+    id: fa4ad302-f2ee-41b3-9350-3be42f167b44
+    from: power:PWR_FLAG
+    symbol file: pwr-flag_2ef9
+    at: 157.48,55.88
+    fields:
+      Value: PWR_FLAG
+    auto texts: true
+    texts:
+      Value: 0,-3.81
+  - symbol: '#PWR09'
+    id: feaa8c72-e3ea-4022-991f-5a58ef199008
+    from: power:PWR_FLAG
+    symbol file: pwr-flag_2ef9
+    at: 144.78,58.42
+    fields:
+      Value: PWR_FLAG
+    auto texts: true
+    texts:
+      Value: 0,-3.81
+  - symbol: '#PWR010'
+    id: d6a300a5-7c46-46ec-99b9-91eced8e9da0
+    from: power:+3V3
+    symbol file: 3v3_c2e1
+    at: 160.02,68.58
+    fields:
+      Value: +3V3
+    auto texts: true
+    texts:
+      Value: 0,-3.81
+  - symbol: '#PWR011'
+    id: ca065dd1-4037-4449-a46a-4518ed8c7ab3
+    from: power:GND
+    symbol file: gnd_3a93
+    at: 160.02,73.66
+    fields:
+      Value: GND
+    auto texts: true
+    texts:
+      Value: 0,3.81
+  - symbol: C1
+    id: c0581f3c-3436-40b3-921c-cc9c4abc5e4e
+    from: ditto parts:Capacitor
+    symbol file: capacitor_4b18
+    at: 137.16,62.23
+    fields:
+      Value: 100n
+      Footprint: ditto parts:0603
+    auto texts: true
+    texts:
+      Reference: -3.81,-1.2701 right
+      Value: -3.81,1.2699 right
+  - symbol: D1
+    id: 9a9b41df-7434-48dc-817c-f3838bf13959
+    from: ditto parts:Light
+    symbol file: light_b4ae
+    at: 60.96,92.71 turned 270
+    fields:
+      Value: Green
+      Footprint: ditto parts:0603
+    auto texts: true
+    texts:
+      Reference: 5.08,-0.6351 turned 90 left
+      Value: 5.08,1.9049 turned 90 left
+  - symbol: J1
+    id: da076fd7-f082-49f5-a558-8a0073edf7dc
+    from: ditto parts:Connector 1x2
+    symbol file: connector-1x2_2d01
+    at: 182.88,55.88
+    fields:
+      Value: 3.3 V
+      Footprint: ditto parts:Pin header 1x2
+    auto texts: true
+    texts:
+      Reference: 2.54,-0.0001 left
+      Value: 2.54,2.5399 left
+  - symbol: J2
+    id: 02df752e-0fa7-4daa-916e-959695329ef5
+    from: ditto parts:Connector 1x3
+    symbol file: connector-1x3_42b7
+    at: 182.88,71.12
+    fields:
+      Value: Program
+      Footprint: ditto parts:Pin header 1x3
+    auto texts: true
+    texts:
+      Reference: 2.54,-1.2701 left
+      Value: 2.54,1.2699 left
+  - symbol: J3
+    id: dd1e0e27-acb2-48dd-883f-2fb1470e4d92
+    from: ditto parts:Connector 1x10
+    symbol file: connector-1x10_4018
+    at: 182.88,93.98
+    fields:
+      Value: Pins
+      Footprint: ditto parts:Pin header 1x10
+    auto texts: true
+    texts:
+      Reference: 2.54,-0.0001 left
+      Value: 2.54,2.5399 left
+  - symbol: R1
+    id: eec2f67a-c8e9-403c-a7bf-77975ad2e56f
+    from: ditto parts:Resistor
+    symbol file: resistor_9c99
+    at: 60.96,82.55
+    fields:
+      Value: 1k
+      Footprint: ditto parts:0603
+    auto texts: true
+    texts:
+      Reference: 2.54,-1.2701 left
+      Value: 2.54,1.2699 left
+  - symbol: U1
+    id: e8b38e13-2775-445f-83f3-c928273eee30
+    from: ditto parts:ATtiny1614
+    symbol file: attiny1614_99a5
+    at: 101.6,76.2
+    fields:
+      Value: ATtiny1614
+      Footprint: ditto parts:SOIC-14
+    auto texts: true
+    texts:
+      Reference: 2.2195,-17.78 left
+      Value: 2.2195,-15.24 left
+wires:
+  - 60.96,78.74 60.96,76.2 91.44,76.2
+  - 60.96,86.36 60.96,88.9
+  - 60.96,96.52 60.96,101.6
+  - 81.28,66.04 91.44,66.04
+  - 81.28,68.58 91.44,68.58
+  - 81.28,71.12 91.44,71.12
+  - 81.28,73.66 91.44,73.66
+  - 81.28,78.74 91.44,78.74
+  - 81.28,81.28 91.44,81.28
+  - 81.28,83.82 91.44,83.82
+  - 101.6,53.34 101.6,60.96
+  - 101.6,91.44 101.6,101.6
+  - 111.76,71.12 121.92,71.12
+  - 111.76,73.66 121.92,73.66
+  - 111.76,76.2 121.92,76.2
+  - 111.76,78.74 121.92,78.74
+  - 137.16,53.34 137.16,58.42
+  - 137.16,66.04 137.16,71.12
+  - 144.78,58.42 167.64,58.42
+  - 157.48,55.88 167.64,55.88
+  - 160.02,68.58 177.8,68.58
+  - 160.02,73.66 177.8,73.66
+  - 167.64,53.34 167.64,55.88
+  - 167.64,55.88 177.8,55.88
+  - 167.64,58.42 167.64,60.96
+  - 167.64,58.42 177.8,58.42
+  - 167.64,71.12 177.8,71.12
+  - 167.64,83.82 177.8,83.82
+  - 167.64,86.36 177.8,86.36
+  - 167.64,88.9 177.8,88.9
+  - 167.64,91.44 177.8,91.44
+  - 167.64,93.98 177.8,93.98
+  - 167.64,96.52 177.8,96.52
+  - 167.64,99.06 177.8,99.06
+  - 167.64,101.6 177.8,101.6
+  - 167.64,104.14 177.8,104.14
+  - 167.64,106.68 177.8,106.68
+junctions:
+  - 167.64,55.88
+  - 167.64,58.42
+labels:
+  - label: LIGHT
+    at: 81.28,76.2 right middle
+  - label: PA1
+    at: 81.28,68.58 right middle
+  - label: PA1
+    at: 167.64,83.82 right middle
+  - label: PA2
+    at: 81.28,71.12 right middle
+  - label: PA2
+    at: 167.64,86.36 right middle
+  - label: PA3
+    at: 81.28,73.66 right middle
+  - label: PA3
+    at: 167.64,88.9 right middle
+  - label: PA5
+    at: 81.28,78.74 right middle
+  - label: PA5
+    at: 167.64,91.44 right middle
+  - label: PA6
+    at: 81.28,81.28 right middle
+  - label: PA6
+    at: 167.64,93.98 right middle
+  - label: PA7
+    at: 81.28,83.82 right middle
+  - label: PA7
+    at: 167.64,96.52 right middle
+  - label: PB0
+    at: 121.92,71.12 right middle
+  - label: PB0
+    at: 167.64,99.06 right middle
+  - label: PB1
+    at: 121.92,73.66 right middle
+  - label: PB1
+    at: 167.64,101.6 right middle
+  - label: PB2
+    at: 121.92,76.2 right middle
+  - label: PB2
+    at: 167.64,104.14 right middle
+  - label: PB3
+    at: 121.92,78.74 right middle
+  - label: PB3
+    at: 167.64,106.68 right middle
+  - label: PROGRAM
+    at: 81.28,66.04 right middle
+  - label: PROGRAM
+    at: 167.64,71.12 right middle

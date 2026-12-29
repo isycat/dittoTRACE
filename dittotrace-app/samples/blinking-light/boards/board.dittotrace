@@ -1,0 +1,237 @@
+format: dittotrace
+version: 1
+kind: board
+layers: [front-fab, front-silk, front-paste, front-glue, front-mask, front-courtyard, front, back, back-courtyard, back-mask, back-glue, back-paste, back-silk, back-fab, edge, margin, drawings, comments, eco1, eco2, user1, user2, user3, user4]
+thickness: 1.6
+sheets:
+  - sheet: /
+    path: /
+parts:
+  - part: C1
+    symbol: /094f0fff-c3e9-4383-8419-be8dbe58c304
+    suits: 0* 1* 2*
+    units:
+      A: ['1', '2']
+    footprint: '0805_61e0'
+    at: 115,94.5
+    fields:
+      Value: 10u
+    pads:
+      1:
+        net: /CHARGE
+        pin: '1_1'
+      2:
+        net: GND
+        pin: '2_2'
+  - part: C2
+    symbol: /77dc51d0-b073-40a2-aa5b-b3d9cb80c172
+    suits: 0* 1* 2*
+    units:
+      A: ['1', '2']
+    footprint: '0603_dc62'
+    at: 120.5,93 turned 90
+    fields:
+      Value: 10n
+    texts:
+      Datasheet: 0,0 on front-fab hidden
+      Description: 0,0 on front-fab hidden
+    pads:
+      1:
+        net: /STEADY
+        pin: '1_1'
+      2:
+        net: GND
+        pin: '2_2'
+  - part: C3
+    symbol: /7e7d20d2-f3c4-4529-af19-cfe9b4566c13
+    suits: 0* 1* 2*
+    units:
+      A: ['1', '2']
+    footprint: '0603_dc62'
+    at: 115,83.8
+    fields:
+      Value: 100n
+    pads:
+      1:
+        net: +5V
+        pin: '1_1'
+      2:
+        net: GND
+        pin: '2_2'
+  - part: D1
+    symbol: /d715e8f1-0239-41e0-859f-9ffed69d30a1
+    suits: 0* 1* 2*
+    units:
+      A: ['2', '1']
+    footprint: '0603_dc62'
+    at: 128,87
+    fields:
+      Value: Red
+    pads:
+      1:
+        net: GND
+        pin: K_1
+      2:
+        net: Net-(D1-A)
+        pin: A_2
+  - part: J1
+    symbol: /f189f70d-89af-44b6-8c01-cd8656526ec9
+    suits: '*1x2'
+    units:
+      A: ['1', '2']
+    footprint: pin-header-1x2_d18b
+    at: 103,89
+    fields:
+      Value: 5 V
+    pads:
+      1:
+        net: +5V
+        pin: '1_1'
+      2:
+        net: GND
+        pin: '2_2'
+  - part: R1
+    symbol: /8dd70c6f-adf2-4df5-b998-a9d64037deb6
+    suits: 0* 1* 2*
+    units:
+      A: ['1', '2']
+    footprint: '0603_dc62'
+    at: 109,84
+    fields:
+      Value: 10k
+    pads:
+      1:
+        net: +5V
+        pin: '1_1'
+      2:
+        net: /DISCHARGE
+        pin: '2_2'
+  - part: R2
+    symbol: /91c57c96-38e5-49fd-ad37-b723e200e313
+    suits: 0* 1* 2*
+    units:
+      A: ['1', '2']
+    footprint: '0603_dc62'
+    at: 109,94 turned 180
+    fields:
+      Value: 68k
+    texts:
+      Datasheet: 0,0 on front-fab hidden
+      Description: 0,0 on front-fab hidden
+    pads:
+      1:
+        net: /DISCHARGE
+        pin: '1_1'
+      2:
+        net: /CHARGE
+        pin: '2_2'
+  - part: R3
+    symbol: /f3a09434-9551-4acb-8fa7-1a2578a254c2
+    suits: 0* 1* 2*
+    units:
+      A: ['1', '2']
+    footprint: '0603_dc62'
+    at: 123,87
+    fields:
+      Value: '330'
+    pads:
+      1:
+        net: /LIGHT
+        pin: '1_1'
+      2:
+        net: Net-(D1-A)
+        pin: '2_2'
+  - part: U1
+    symbol: /a96d4f37-b9d7-44eb-98ea-62f5e53a0e65
+    suits: SOIC-8
+    units:
+      A: ['7', '6', '2', '4', '1', '8', '3', '5']
+    footprint: soic-8_f754
+    at: 115,89
+    fields:
+      Value: NE555
+    pads:
+      1:
+        net: GND
+        pin: GND_1
+        type: power_in
+      2:
+        net: /CHARGE
+        pin: TRIG_2
+        type: input
+      3:
+        net: /LIGHT
+        pin: OUT_3
+        type: output
+      4:
+        net: +5V
+        pin: RESET_4
+        type: input
+      5:
+        net: /STEADY
+        pin: CTRL_5
+      6:
+        net: /CHARGE
+        pin: THR_6
+        type: input
+      7:
+        net: /DISCHARGE
+        pin: DIS_7
+      8:
+        net: +5V
+        pin: VCC_8
+        type: power_in
+tracks:
+  +5V:
+    - front 0.2 103,89 108,84
+    - front 0.2 108.175,84 109.175,83 110.225,83 111.025,83.8 114.025,83.8
+    - front 0.2 111.025,90.2 111.73,90.905
+    - front 0.2 114.18,83.8 117.475,87.095
+    - back 0.2 111.025,83.8 111.025,90.2
+    - via 111.025,83.8 0.5 hole 0.3
+    - via 111.025,90.2 0.5 hole 0.3
+  /CHARGE:
+    - front 0.2 108.175,94 109.175,95 113.5875,95 114.0875,94.5 114.0875,92.5375 116.99,89.635
+    - front 0.2 112.525,88.365 112.96,88.8 116.225,88.8 117.025,89.6
+  /DISCHARGE:
+    - front 0.2 109.825,84 111.825,86
+    - front 0.2 109.825,94 109.825,88 111.825,86
+    - front 0.2 111.825,86 113.825,86 116.19,88.365 117.475,88.365
+  /LIGHT:
+    - front 0.2 112.525,89.635 115.66,89.635 115.825,89.8
+    - front 0.2 121.425,87 122.175,87
+    - back 0.2 115.825,89.8 118.625,87 121.425,87
+    - via 115.825,89.8 0.5 hole 0.3
+    - via 121.425,87 0.5 hole 0.3
+  /STEADY:
+    - front 0.2 117.475,90.905 118.57,92 118.825,92
+    - front 0.2 119.625,93.6 119.85,93.825 120.5,93.825
+    - back 0.2 118.825,92 119.625,92.8 119.625,93.6
+    - via 118.825,92 0.5 hole 0.3
+    - via 119.625,93.6 0.5 hole 0.3
+  GND:
+    - front 0.2 103,91.54 109.165,91.54 109.225,91.6
+    - front 0.2 112.525,87.095 113.73,87.095 113.825,87
+    - front 0.2 115.825,83.8 115.825,84.6
+    - front 0.2 115.825,93.4 115.9125,93.4875 115.9125,94.5 117.325,94.5 119.65,92.175 120.5,92.175 125.675,87 127.175,87
+    - back 0.2 109.225,91.6 112.225,91.6 114.025,89.8
+    - back 0.2 114.025,89.8 113.825,89.6 113.825,87 115.825,85 115.825,84.6
+    - back 0.2 114.025,89.8 115.825,91.6 115.825,93.4
+    - via 109.225,91.6 0.6 hole 0.3
+    - via 113.825,87 0.5 hole 0.3
+    - via 115.825,84.6 0.5 hole 0.3
+    - via 115.825,93.4 0.6 hole 0.3
+  Net-(D1-A):
+    - front 0.2 123.825,87 124.825,86 127.825,86 128.825,87
+areas:
+  - area: filled
+    net: GND
+    layers: [back]
+    outline:
+      - 100.5,80.5
+      - 131.5,80.5
+      - 131.5,97.5
+      - 100.5,97.5
+drawings:
+  edge:
+    - rectangle 100,80 132,98 width 0.05 style default

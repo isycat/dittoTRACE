@@ -10,9 +10,10 @@ internal val trace: EditorProgram = EditorProgram(
     id = PRODUCT,
     name = "dittoTRACE",
     newMakesDocument = true,
+    menuOrder = TraceProgram::menu,
     pages = TraceProgram::pages,
     barStart = { TraceProgram.KeepBars(it) },
-    about = ProgramAbout(line = "", version = "0.1"),
+    about = ProgramAbout(line = "", version = "0.1", mark = { TraceProgram.mark }, wordmark = { TraceProgram.Name() }),
     actionBar = TraceProgram.actionBar,
     start = { TraceProgram.Start(it, trace) },
 )
