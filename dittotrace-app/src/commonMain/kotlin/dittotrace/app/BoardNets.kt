@@ -124,6 +124,12 @@ private fun lines(count: Int) = if (count == 1) "1 line" else "$count lines"
 /** A length of the board in tenths of a millimetre, as `12.4 mm`. */
 internal fun tenths(length: Double): String = (length / UNITS_IN_TENTH).roundToLong().let { "${it / TEN}.${it % TEN} mm" }
 
+/** How long tracks are together, as `6.55 m`, or in tenths of a millimetre where that is less than a metre. */
+internal fun tracksInWords(length: Double): String =
+    if (length < UNITS_IN_METRE) tenths(length) else millimetres(length / MILLIMETRES_IN_METRE).replace(" mm", " m")
+
+private const val UNITS_IN_METRE = 1e9
+private const val MILLIMETRES_IN_METRE = 1000
 private const val UNITS_IN_TENTH = 100_000.0
 private const val TEN = 10
 

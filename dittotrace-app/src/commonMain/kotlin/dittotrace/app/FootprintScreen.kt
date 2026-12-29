@@ -40,7 +40,7 @@ internal fun BoxScope.FootprintScreen(document: PartDocument) {
     val tools = document.footprintTools
     // Until the libraries are read it is not known what there is to see.
     if (document.design.shelf.libraries != null) FlatFootprint(tools)
-    SketchOnView(tools.sketcher, tools.sight.eye, tools.chosen)
+    SketchOnView(tools.sketcher, tools.sight.eye, tools.chosen, document.footprintPanels)
     EyeBeside(document.footprintPanels) { tools.menus.view() }
     val measured = tools.measure.length?.let { millimetres(it.roundToInt(), FlatEye.BOARD_UNITS) }
     val grid = "grid ${millimetres(tools.step, FlatEye.BOARD_UNITS)}"

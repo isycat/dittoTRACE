@@ -99,7 +99,14 @@ internal class SketchStroke(private val kind: SketchKind, private val places: Li
         val reach = from.distance(to) / 2
         val arc = (0..TURN_STEPS).map { from.at(degrees * it / TURN_STEPS, reach) }
         return DrawnSize("Angle", degrees, isAngle = true) { view ->
-            SketchSize.Angle(view.at(from), arc.map(view::at), listOf(arc.first(), arc.last()).map(view::at), angleWords(degrees))
+            SketchSize.Angle(
+                view.at(from),
+                arc.map(view::at),
+                listOf(0.0, degrees).map {
+                    view.at(from.at(it, reach * ARM_REACH))
+                },
+                angleWords(degrees),
+            )
         }
     }
 

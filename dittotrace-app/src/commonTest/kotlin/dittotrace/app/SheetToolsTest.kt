@@ -3,6 +3,8 @@ package dittotrace.app
 import com.isycat.compose.ditto.MenuItem
 import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
+import dittotrace.nets.NetPattern
+import dittotrace.project.withSchematic
 import dittotrace.schematic.Drawing
 import dittotrace.schematic.FieldKind
 import dittotrace.schematic.Label
@@ -101,6 +103,30 @@ class SheetToolsTest {
         document.undo.undo()
         assertEquals(place.name, saved().filterIsInstance<Sheet>().single().name)
     }
+
+    @Test
+    fun netGroupsGoAlongWithTheNameOfASheet() {
+        draw(SheetKind.SHEET, listOf(at(0, 0), at(20, 20)))
+        look()
+        val path = document.sheets.nets!!.schematic.hierarchy.places.last().path
+        tools.rows.name(path, "Power")
+        val names = listOf("/Power/VIN", "/Power/*", "/Powerful", "VIN")
+        val schematic = document.project.loadSchematic()!!
+        val classes = schematic.settings.netClasses.copy(patterns = names.map { NetPattern(it, "Wide") })
+        val before = document.project.withSchematic(schematic.withSettings(schematic.settings.copy(netClasses = classes)))
+        document.change("Groups", before)
+        look()
+        tools.rows.name(path, "In/Out")
+        assertEquals(listOf("/In{slash}Out/VIN", "/In{slash}Out/*", "/Powerful", "VIN"), groupedNets())
+        document.undo.undo()
+        assertEquals(names, groupedNets())
+        look()
+        tools.choice.choose(setOf(handle<Sheet>()))
+        tools.names.write("Input")
+        assertEquals(listOf("/Input/VIN", "/Input/*", "/Powerful", "VIN"), groupedNets())
+    }
+
+    private fun groupedNets() = document.project.loadSchematic()!!.settings.netClasses.patterns.map { it.pattern }
 
     @Test
     fun wiresFollowASymbolThatIsCarried() {

@@ -11,16 +11,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.DittoColors
@@ -28,6 +35,7 @@ import com.isycat.compose.ditto.Elevation
 import com.isycat.compose.ditto.Field
 import com.isycat.compose.ditto.Measure
 import com.isycat.compose.ditto.OnModelField
+import com.isycat.compose.ditto.PanelPlaces
 import com.isycat.compose.ditto.outerShadow
 import dittotrace.app.sketch.SketchMark
 import dittotrace.app.sketch.SketchMarks
@@ -45,6 +53,7 @@ import dittotrace.app.sketch.sketchWay
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.board.Dimension
+import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
 import dittotrace.model.Uuid
 import dittotrace.painting.FlatEye
@@ -70,11 +79,12 @@ private class Lit(private val curves: Set<Uuid>, private val points: Set<Constra
 
 /** The open sketch of [sketcher] on the view of [eye], and what is drawn into it now, as dittoCAD shows its sketches. */
 @Composable
-internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, chosen: Set<Uuid>) {
+internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, chosen: Set<Uuid>, panels: PanelPlaces) {
     if (eye == null) return
     val open = sketcher.open
     val scene = open.scene
-    BoxWithConstraints(Modifier.matchParentSize()) {
+    var corner by remember { mutableStateOf(Offset.Zero) }
+    BoxWithConstraints(Modifier.matchParentSize().onGloballyPositioned { corner = it.positionInWindow() }) {
         val view = OnView(eye, Offset(constraints.maxWidth / 2f, constraints.maxHeight / 2f))
         val hovered = sketcher.pointed
         val picked = Lit(chosen, emptySet(), open.heldBy(open.tie))
@@ -84,7 +94,8 @@ internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, chosen: Se
             drawDrawn(sketcher, view)
         }
         if (scene != null) Signs(scene, open, view)
-        SizesOnView(sketcher, view)
+        val room = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+        SizesOnView(sketcher, view, panels.covered.map { it.translate(-corner) } + remember(room) { around(room) })
     }
 }
 
@@ -120,12 +131,11 @@ private fun DrawScope.drawDrawn(sketcher: Sketcher, view: OnView) {
         line(ghost.path(), ghost = true)
         line(listOf(sketcher.places.first().at, sketcher.next?.at ?: sketcher.places.last().at))
     }
-    for (figure in sketcher.figures) line(figure.path())
+    if (sketcher.ghost == null && sketcher.figures.isNotEmpty()) line(outline(sketcher.figures))
     val corners = sketcher.corners
     if (corners.size > 1) line(corners)
     if (corners.size > 2) line(listOf(corners.last(), corners.first()), ghost = true)
     sketcher.dimension?.let { drawDimension(it, view, colors) }
-    for (place in sketcher.places) sketchPoint(view.at(place.at), colors, SketchState.FREE)
     val next = sketcher.next ?: return
     val on = when (next.by) {
         CaughtBy.END, CaughtBy.CENTRE, CaughtBy.ORIGIN -> SketchSnap.POINT
@@ -144,6 +154,26 @@ private fun DrawScope.drawDimension(dimension: Dimension, view: OnView, colors: 
     val leads = if (off == null) listOf(dimension.start.halfwayTo(dimension.end) to dimension.text.at) else ends.zip(moved)
     for ((from, to) in leads) sketchPreview(listOf(view.at(from), view.at(to)), colors, ghost = true)
 }
+
+/** The paths of [figures] that go on from each other, as one. */
+private fun outline(figures: List<Figure>): List<Point> {
+    val left = figures.mapTo(ArrayList()) { it.path() }
+    val way = left.removeAt(0).toMutableList()
+    while (left.isNotEmpty()) {
+        val next = left.minBy { minOf(it.first().distance(way.last()), it.last().distance(way.last())) }
+        left -= next
+        way += if (next.first().distance(way.last()) <= next.last().distance(way.last())) next else next.reversed()
+    }
+    return way
+}
+
+/** What lies around a view of this [size], where no size may stand. */
+private fun around(size: Size): List<Rect> = listOf(
+    Rect(-OUTSIDE, -OUTSIDE, 0f, size.height + OUTSIDE),
+    Rect(size.width, -OUTSIDE, size.width + OUTSIDE, size.height + OUTSIDE),
+    Rect(-OUTSIDE, -OUTSIDE, size.width + OUTSIDE, 0f),
+    Rect(-OUTSIDE, size.height, size.width + OUTSIDE, size.height + OUTSIDE),
+)
 
 /** The signs of the constraints of [scene]. */
 @Composable
@@ -164,7 +194,7 @@ private fun Signs(scene: SketchScene, open: OpenSketch, view: OnView) = SketchMa
 
 /** The sizes of the open sketch and of what is drawn now. A digit types the first of these, Tab goes on, Enter places. */
 @Composable
-private fun SizesOnView(sketcher: Sketcher, view: OnView) {
+private fun SizesOnView(sketcher: Sketcher, view: OnView, covered: List<Rect>) {
     val open = sketcher.open
     val home = remember { FocusRequester() }
     val typing = remember(sketcher.step) { SizeTyping(sketcher) }
@@ -180,6 +210,7 @@ private fun SizesOnView(sketcher: Sketcher, view: OnView) {
     SketchSizes(
         there.map { it.on(view) } + drawn.map { it.value.on(view) },
         SketchSizeActions(onOpen = { open.asked = it as SizeKey }).takeIf { sketcher.kind == null },
+        covered,
         open = opened,
         typed = drawn.indexOfFirst { it.index == active }.takeIf { it >= 0 }?.plus(there.size),
         unplaced = { open.asked = null },
@@ -242,6 +273,8 @@ private fun DrawnField(typing: SizeTyping, active: Int, home: FocusRequester) {
 
 private const val SIZE_DECIMALS = 4
 private val FIELD_WIDTH = 160.dp
+
+private const val OUTSIDE = 10_000f
 
 /** How far the axes of a sketch go, 1 m, which is past every board. */
 private const val AXIS = 1_000_000_000

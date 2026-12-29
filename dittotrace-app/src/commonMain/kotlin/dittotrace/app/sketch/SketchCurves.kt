@@ -65,7 +65,7 @@ internal fun DrawScope.sketchRegion(loops: List<List<Offset>>, colors: DittoColo
         fill.close()
     }
     fill.fillType = PathFillType.EvenOdd
-    drawPath(fill, colors.picked.copy(alpha = if (picked) REGION_PICKED else REGION_HOVERED))
+    drawPath(fill, colors.sketchPicked.copy(alpha = if (picked) REGION_PICKED else REGION_HOVERED))
 }
 
 /** One of the sketch's own axes, between two places far outside the view. */
@@ -77,8 +77,8 @@ internal fun DrawScope.sketchAxis(from: Offset, to: Offset, colors: DittoColors)
 internal fun DrawScope.sketchBox(from: Offset, to: Offset, colors: DittoColors, crossing: Boolean) {
     val topLeft = Offset(minOf(from.x, to.x), minOf(from.y, to.y))
     val size = Size(abs(to.x - from.x), abs(to.y - from.y))
-    drawRect(colors.picked.copy(alpha = BOX_FILL), topLeft, size)
-    drawRect(colors.picked, topLeft, size, style = Stroke(STROKE.toPx(), pathEffect = if (crossing) dashes() else null))
+    drawRect(colors.sketchPicked.copy(alpha = BOX_FILL), topLeft, size)
+    drawRect(colors.sketchPicked, topLeft, size, style = Stroke(STROKE.toPx(), pathEffect = if (crossing) dashes() else null))
 }
 
 /** A double-headed arrow through the free point [at], along a way it can go: [way] is its direction, of any length. */
@@ -128,7 +128,7 @@ internal fun DrawScope.sketchSnap(at: Offset, on: SketchSnap, colors: DittoColor
 internal fun DrawScope.sketchTrimmed(points: List<Offset>, colors: DittoColors): Unit = polyline(points, colors.error, BOLD.toPx())
 
 private fun DittoColors.sketch(state: SketchState, isPicked: Boolean): Color = when {
-    isPicked -> picked
+    isPicked -> sketchPicked
     state == SketchState.CONFLICT -> error
     state == SketchState.FREE -> primary
     else -> onSurface
@@ -164,4 +164,4 @@ private const val GHOST = 0.35f
 private const val FADED = 0.3f
 
 /** What is picked in a sketch, in every scheme: its curves, points, regions and signs. */
-internal val DittoColors.picked: Color get() = Color(0xFFFFB86B)
+internal val DittoColors.sketchPicked: Color get() = Color(0xFFFFB86B)

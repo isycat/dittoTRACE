@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import com.isycat.compose.ditto.PanelSpec
 import dittotrace.autorouting.AutoRouteOptions
 import dittotrace.autorouting.AutoRouteResult
 import dittotrace.autorouting.OpenJoint
@@ -46,7 +47,12 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
     /** Whether it was stopped, and only what is left open is still looked through. */
     var isStopping: Boolean by mutableStateOf(false)
         private set
-    override val shown: OpenBoard? get() = after.takeIf { !showsBefore }
+
+    /** Whether the design has the traced board, as one step that can be undone. */
+    private var isLaid: Boolean by mutableStateOf(false)
+    override val shown: OpenBoard? get() = if (showsBefore) open else after.takeIf { !isLaid }
+    override val asks: Question? get() = questionOf(this)
+    override val isInTheWay: Boolean get() = asks == null || shown != null
 
     private val nets: Set<Int> get() = open.nets.nets.filter {
         !it.isWhole && (!isOfChosen || it.net in chosen)
@@ -81,8 +87,8 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
             }
         }
 
-    /** What came of chosen nets is asked about in short, unless there is more to read than one line. */
-    override val isPrompt: Boolean
+    /** Whether what came of chosen nets is told in one line, with no panels beside it. */
+    val isShort: Boolean
         get() = isOfChosen && (outcome == AutoOutcome.DONE || (outcome == AutoOutcome.STUCK && stuck != null))
 
     /** The one net that found no way, or null where that is none or several. */
@@ -92,6 +98,7 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
     val missing: List<OpenJoint> get() = result?.open.orEmpty().sortedByDescending { it.reason == OpenJoint.Reason.IMPOSSIBLE }
 
     fun start() {
+        takeBack()
         result = null
         after = null
         progress = null
@@ -119,15 +126,34 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
         )
         val end = traceBeside(open, wanted, { brake.isPulled }) { if (!brake.isPulled) progress = it }
         after = end.after
+        if (document.tools.job === this) lay(end.after)
         result = end.result
     }
 
+    /** Gives the design the [traced] board. So whatever is done next goes on from there, and one step back takes the tracks away. */
+    private fun lay(traced: OpenBoard) {
+        if (traced.view.board === open.view.board || document.board?.isLocked == true) return
+        document.tools.jobs.changeFor { document.change("Auto trace", traced) }
+        document.tools.choice.keepIn(traced.view.board)
+        isLaid = true
+    }
+
+    /** Takes the traced board back out of the design, from where Redo brings it again. */
+    private fun takeBack() {
+        if (!isLaid) return
+        document.tools.jobs.changeFor { document.undo.undo() }
+        isLaid = false
+    }
+
     fun keep() {
-        after?.takeIf { it.view.board !== open.view.board }?.let {
-            document.change("Auto trace", it)
-            document.tools.choice.choose(emptySet())
-        }
+        if (!isLaid && after.let { it != null && it.view.board !== open.view.board }) document.tools.choice.refuseLocked()
+        if (isLaid) document.tools.choice.choose(emptySet())
         document.tools.jobs.leave(this)
+    }
+
+    fun undo() {
+        takeBack()
+        cancel()
     }
 
     override fun cancel() {
@@ -151,6 +177,8 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
 
     @Composable
     override fun Panel() = AutoPanel(this)
+
+    override fun panels(): List<PanelSpec> = autoPanels(this)
 
     /** Asked from the threads that trace. */
     private class Brake {

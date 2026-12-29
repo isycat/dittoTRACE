@@ -125,7 +125,7 @@ private fun SketchScene.angle(key: SizeKey, tie: Constraint): SceneSize? {
     val turn = (vertex.angleTo(second) - from + PI).mod(FULL_TURN) - PI
     val arc = (0..ARC_STEPS).map { vertex.along(from + turn * it / ARC_STEPS, reach) }
     val degrees = abs(turn) * HALF_TURN / PI
-    val arms = listOf(vertex.along(from, reach), vertex.along(from + turn, reach))
+    val arms = listOf(from, from + turn).map { vertex.along(it, reach * ARM_REACH) }
     return SceneSize(key, degrees, "Angle", isAngle = true) { view ->
         SketchSize.Angle(view.at(vertex), arc.map(view::at), arms.map(view::at), angleWords(degrees), key)
     }
@@ -168,3 +168,6 @@ private const val HALF_TURN = 180.0
 /** An angle's arc is this share of its shorter arm away, and drawn in so many steps. */
 private const val ARC_REACH = 0.4
 private const val ARC_STEPS = 32
+
+/** The lines to the ends of an angle's arc go on past it. */
+internal const val ARM_REACH = 1.5
