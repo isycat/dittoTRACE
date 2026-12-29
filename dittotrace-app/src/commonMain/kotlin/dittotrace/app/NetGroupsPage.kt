@@ -141,7 +141,6 @@ private fun ColumnScope.GroupList(design: DesignDocument, edits: RulesEdits, gro
         },
         design.rules.group,
         { design.rules.group = it },
-        Modifier.renameKey(design.rules.group.let { it != null && it != edits.classes.default.name }) { renaming = design.rules.group },
         menu = { name ->
             val group = groups.first { it.group.name == name }.group
             if (group.isDefault) {
