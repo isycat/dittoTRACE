@@ -124,7 +124,7 @@ internal class WaitingParts(private val document: DesignDocument) {
 private val NetlistPart.paths: List<UuidPath> get() = (otherIds + id).map { sheet + it }
 
 /** This with the [parts] beside each other in rows around [middle]. One alone is right there. */
-private fun Board.inRows(parts: List<Int>, middle: Point, boxOf: (Int) -> Box): Board = edited {
+internal fun Board.inRows(parts: List<Int>, middle: Point, boxOf: (Int) -> Box): Board = edited {
     val placed = parts.mapNotNull { handle -> (get(handle) as? Footprint)?.let { handle to it } }
     val boxes = placed.map { (handle, _) -> boxOf(handle).inflated(APART) }
     val wide = sqrt(boxes.sumOf { it.width.toDouble() * it.height }).coerceAtLeast(boxes.maxOf { it.width }.toDouble()).toInt()

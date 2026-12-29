@@ -47,7 +47,7 @@ internal class BoardJoins(private val document: DesignDocument) {
         val known = before.touches(items).mapTo(HashSet()) { (a, b) -> a.net to b.net }
         val (own, other) = touches(items).firstOrNull { (a, b) -> (a.net to b.net) !in known } ?: return null
         fun name(net: Int) = view.board.nets.name(net).removePrefix("/")
-        return NetTouch(nameOf(document, items), name(own.net), name(other.net), other.inWords())
+        return NetTouch(nameOf(document, setOf(own.key.handle)), name(own.net), name(other.net), other.inWords())
     }
 
     private fun OpenBoard.touches(items: Set<Int>): Sequence<Pair<PlacedItem, PlacedItem>> =

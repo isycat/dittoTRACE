@@ -15,7 +15,12 @@ import dittotrace.schematic.whole
 import dittotrace.syntax.SyntaxError
 
 /** The symbols and footprints that a design has in its own libraries, on its sheets and on its boards. */
-internal class PartLibraries(val symbols: Map<LibraryId, LibrarySymbol>, val footprints: Map<LibraryId, Footprint>) {
+internal class PartLibraries(
+    val symbols: Map<LibraryId, LibrarySymbol>,
+    val footprints: Map<LibraryId, Footprint>,
+    /** The finished blocks. */
+    val blocks: Map<LibraryId, PartBlock> = emptyMap(),
+) {
     private val entries by lazy {
         symbols.entries.flatMap { (id, symbol) -> LibraryEntry.ofSymbols(id.library, mapOf(id.name to symbol)) } +
             footprints.entries.map { (id, footprint) -> LibraryEntry.of(id.library, footprint) }
@@ -23,7 +28,7 @@ internal class PartLibraries(val symbols: Map<LibraryId, LibrarySymbol>, val foo
     private val index by lazy { LibraryIndex(entries) }
     private val symbolEntries by lazy { entries.filter { it.kind == LibraryEntry.Kind.SYMBOL }.associateBy { it.id } }
 
-    val isEmpty: Boolean get() = symbols.isEmpty() && footprints.isEmpty()
+    val isEmpty: Boolean get() = symbols.isEmpty() && footprints.isEmpty() && blocks.isEmpty()
 
     /** The symbols that all words of [text] are found in, the best first, or all by their names. */
     fun search(text: String, most: Int = MOST): List<LibraryEntry> = if (text.isBlank()) {
@@ -55,7 +60,7 @@ internal class PartLibraries(val symbols: Map<LibraryId, LibrarySymbol>, val foo
                 for (symbol in file.symbols.values) if (!symbol.isPower) symbols.getOrPut(symbol.id) { symbol }
             }
             for (footprint in board?.all<Footprint>().orEmpty()) footprints.getOrPut(footprint.source) { footprint }
-            return PartLibraries(symbols, footprints)
+            return PartLibraries(symbols, footprints, own.blocks)
         }
 
         /** The libraries whose files are in [project]. */
@@ -76,16 +81,17 @@ internal class PartLibraries(val symbols: Map<LibraryId, LibrarySymbol>, val foo
                     readable { readFootprint(bytes).value }?.let { footprints[id] = it.copy(source = id) }
                 }
             }
-            return PartLibraries(symbols.filterValues { !it.isPower }, footprints)
+            return PartLibraries(symbols.filterValues { !it.isPower }, footprints, PartBlock.read(files, nameOf))
         }
 
         /** Whether a file at [path] holds parts. */
-        fun isOfParts(path: String): Boolean = path.endsWith(SYMBOLS) || path.endsWith(FOOTPRINT)
+        fun isOfParts(path: String): Boolean = path.endsWith(SYMBOLS) || path.endsWith(FOOTPRINT) || PartBlock.isOfBlock(path)
 
         /** All of [libraries] as one. */
         fun all(libraries: List<PartLibraries>): PartLibraries = PartLibraries(
             libraries.asReversed().fold(emptyMap()) { all, each -> all + each.symbols },
             libraries.asReversed().fold(emptyMap()) { all, each -> all + each.footprints },
+            libraries.asReversed().fold(emptyMap()) { all, each -> all + each.blocks },
         )
 
         private fun symbolsOf(library: String, bytes: ByteArray): Map<LibraryId, LibrarySymbol> {

@@ -38,6 +38,7 @@ import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.board.Barcode
 import dittotrace.board.Board
 import dittotrace.board.Footprint
+import dittotrace.board.Group
 import dittotrace.board.Track
 import dittotrace.board.Via
 import dittotrace.board.Zone
@@ -306,7 +307,8 @@ private fun netsInWords(document: DesignDocument, nets: Set<Int>): String {
 /** A part by its reference, and else what the one thing is or how many there are. */
 internal fun nameOf(document: DesignDocument, items: Set<Int>): String {
     val item = items.singleOrNull()
-        ?: return if (document.tools.several.parts.size == items.size) many(items.size, "part") else "${items.size} things"
+        ?: return groupName(document)
+            ?: if (document.tools.several.parts.size == items.size) many(items.size, "part") else "${items.size} things"
     return when (val it = document.openBoard?.placed(setOf(item))?.singleOrNull()?.item) {
         is Footprint -> it.reference.ifEmpty { "Part" }
         is Track -> "Track"
@@ -315,3 +317,7 @@ internal fun nameOf(document: DesignDocument, items: Set<Int>): String {
         else -> "1 thing"
     }
 }
+
+/** What the group is called that all that is chosen makes up, or null where it is none or has no name. */
+private fun groupName(document: DesignDocument): String? = document.tools.several.group
+    ?.let { document.openBoard?.view?.board?.items?.find(it) as? Group }?.name?.ifEmpty { null }

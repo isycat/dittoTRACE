@@ -11,7 +11,6 @@ import dittotrace.geometry.Point
 internal class BoardJobs(private val document: DesignDocument, private val tools: BoardTools) {
     /** What is done to the board in a panel of its own, or null while nothing is. */
     var now: BoardJob? by mutableStateOf(null)
-        private set
 
     /** Where the area for a job began that is being drawn, or null while none is. */
     private var from: Point? = null

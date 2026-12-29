@@ -128,7 +128,7 @@ internal class SwapJob(private val document: DesignDocument, private val open: O
     }
 
     /** Around the pads of each of the two that are swapped. */
-    fun outlines(): List<Box> = sides.map(::boxOf)
+    override val outlines: List<Box> get() = sides.map(::boxOf)
 
     private val sides get() = chosen?.pair?.toList().orEmpty()
 

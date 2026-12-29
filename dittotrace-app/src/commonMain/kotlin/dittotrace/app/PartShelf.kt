@@ -112,6 +112,7 @@ internal class PartShelf(private val document: DesignDocument) {
         val kinds = setOfNotNull(
             LibraryTable.Kind.SYMBOLS.takeIf { parts.symbols.isNotEmpty() },
             LibraryTable.Kind.FOOTPRINTS.takeIf { parts.footprints.isNotEmpty() },
+            LibraryTable.Kind.DESIGN_BLOCKS.takeIf { parts.blocks.isNotEmpty() },
         )
         change(edit) { kind, rows ->
             val at = rows.indexOfFirst { it.name == name }
@@ -136,7 +137,7 @@ internal class PartShelf(private val document: DesignDocument) {
         val project = document.project
         val changed = LibraryTable.Kind.entries.mapNotNull { kind ->
             val before = project.head.libraries.find { it.kind == kind }
-            val after = if (kind == LibraryTable.Kind.DESIGN_BLOCKS) before?.rows.orEmpty() else rows(kind, before?.rows.orEmpty())
+            val after = rows(kind, before?.rows.orEmpty())
             LibraryTable(kind, after).takeIf { after.isNotEmpty() || before != null }
         }
         document.change(name, project.withLibraries(changed))
@@ -177,8 +178,7 @@ internal class PartShelf(private val document: DesignDocument) {
         private val LibraryTable.Row.isInProject get() = uri.startsWith("\${KIPRJMOD}/")
 
         /** The names of the libraries of [project] that lie outside it, and where. */
-        private fun placesOf(project: Project): Map<String, String> = project.head.libraries
-            .filter { it.kind != LibraryTable.Kind.DESIGN_BLOCKS }.flatMap { it.rows }
+        private fun placesOf(project: Project): Map<String, String> = project.head.libraries.flatMap { it.rows }
             .filter { !it.isInProject && !it.isDisabled && !it.uri.startsWith('$') }.associate { it.name to it.uri }
 
         private fun freeName(wanted: String, taken: Set<String>): String =

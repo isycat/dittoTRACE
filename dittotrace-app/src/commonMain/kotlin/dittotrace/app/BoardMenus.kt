@@ -36,6 +36,10 @@ internal class BoardMenus(private val document: DesignDocument) {
     )
 
     private fun add(): List<MenuEntry> = listOf(
+        MenuItem(BlockJob.TITLE, ToolIcons.Block) {
+            tools.putAway()
+            tools.jobs.now = document.openBoard?.let { BlockJob(document, it) }
+        },
         put(PutKind.BARCODE),
         MenuItem("Table", ToolIcons.Table, submenu = {
             listOf(PutKind.HOLE_TABLE, PutKind.LAYER_TABLE).map { kind -> MenuItem(kind.title) { tools.take(kind) } }

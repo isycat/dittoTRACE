@@ -118,6 +118,13 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         edit("net", "Choose the whole net", "Chooses all tracks of the net that is chosen", KeyCodes.U) { trackEdits.chooseNets() },
     )
 
+    /** A part begins on the schematic, and then waits there to be placed. */
+    private fun addPart() {
+        putAway()
+        document.side = DesignDocument.Side.SCHEMATIC
+        document.sheetTools.take(SheetKind.PART)
+    }
+
     fun bar(): List<List<Tool>> = listOf(
         listOf(
             Tool("Select", TraceIcons.Select, on = isFree) { putAway() },
@@ -133,6 +140,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             jobs.autoTool,
             held("Add a via", listOf(PutKind.VIA, PutKind.LASER_VIA, PutKind.VIA_STACK, PutKind.STITCHES)),
             held("Fill an area with copper", listOf(PutKind.COPPER, PutKind.KEEP_OUT), teardrops),
+            Tool(SheetKind.PART.title, SheetIcons.Part) { addPart() },
             jobs.lengthTool,
             held("Measure", listOf(PutKind.DIMENSION), distance),
             held("Draw", drawings),

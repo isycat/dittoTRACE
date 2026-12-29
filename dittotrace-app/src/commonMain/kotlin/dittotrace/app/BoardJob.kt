@@ -2,6 +2,7 @@ package dittotrace.app
 
 import androidx.compose.runtime.Composable
 import com.isycat.compose.ditto.PanelSpec
+import dittotrace.geometry.Box
 
 /** Something that is done to a board once, in a panel of its own. Until it is applied the design stays as it was. */
 internal interface BoardJob {
@@ -10,6 +11,9 @@ internal interface BoardJob {
 
     /** What the status text says of it. */
     val status: List<String>
+
+    /** What is outlined on the board while it is open. */
+    val outlines: List<Box> get() = emptyList()
 
     /** What stands under its panel. */
     fun panels(): List<PanelSpec> = emptyList()

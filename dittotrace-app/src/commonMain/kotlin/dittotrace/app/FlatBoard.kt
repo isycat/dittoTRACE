@@ -93,7 +93,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             drawMeasured(document.tools, eye)
             document.tools.put?.let { drawPlaces(it, eye, accent) }
             (document.tools.job as? AutoJob)?.let { drawAuto(it, eye, accent, amber) }
-            (document.tools.job as? SwapJob)?.outlines()?.forEach { drawOutline(it, eye, accent) }
+            document.tools.job?.outlines.orEmpty().forEach { drawOutline(it, eye, accent) }
             drawPointed(document.tools.pointing, eye, writer, words)
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
