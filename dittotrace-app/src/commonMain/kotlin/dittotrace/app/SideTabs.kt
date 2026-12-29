@@ -1,44 +1,21 @@
 package dittotrace.app
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Dialog
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
-import com.isycat.compose.ditto.Floating
-import com.isycat.compose.ditto.FloatingContent
-import com.isycat.compose.ditto.Icon
-import com.isycat.compose.ditto.Menu
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.MenuLine
 import com.isycat.compose.ditto.Mode
 import com.isycat.compose.ditto.ModeSelector
-import com.isycat.compose.ditto.Text
-import com.isycat.compose.ditto.floating
-import com.isycat.compose.ditto.opensMenu
-import com.isycat.compose.ditto.pressable
 import dittotrace.app.DesignDocument.Side
 import dittotrace.board.Board
 import dittotrace.project.ProjectBoard
@@ -56,29 +33,14 @@ internal fun SideTabs(document: DesignDocument) {
     if (document.project.head.boards.size < 2 || board == null) {
         return ModeSelector(sides.map { Mode(it, it.words) }, side, { document.side = it })
     }
-    var isOpen by remember { mutableStateOf(false) }
     val warning = Ditto.colors.warning
     val removing = remember { mutableStateOf<ProjectBoard?>(null) }
     val naming = remember { mutableStateOf<ProjectBoard?>(null) }
-    // The shared choice of modes has no menu in it, so this is drawn as that is.
-    Row(Modifier.floating(Floating.Bar).height(BAR).padding(horizontal = 6.dp), Arrangement.spacedBy(2.dp)) {
-        FloatingContent {
-            Tab("Schematic", side == Side.SCHEMATIC, hasMenu = false) { document.side = Side.SCHEMATIC }
-            Box {
-                Tab("Board, ${board.name}", side == Side.BOARD, hasMenu = side == Side.BOARD) {
-                    if (side == Side.BOARD) isOpen = true else document.side = Side.BOARD
-                }
-                if (isOpen) {
-                    Menu({ isOpen = false }, least = LIST) {
-                        boardList(document, warning, naming::value::set, removing::value::set) {
-                            isOpen =
-                                false
-                        }
-                    }
-                }
-            }
-        }
-    }
+    val modes = listOf(
+        Mode(Side.SCHEMATIC, Side.SCHEMATIC.words),
+        Mode(Side.BOARD, "${Side.BOARD.words}, ${board.name}") { boardList(document, warning, naming::value::set, removing::value::set) },
+    )
+    ModeSelector(modes, side, { document.side = it })
     naming.value?.let { board -> Naming(document, board) { naming.value = null } }
     removing.value?.let { gone -> Removing(document, gone) { removing.value = null } }
 }
@@ -98,43 +60,15 @@ private fun Removing(document: DesignDocument, gone: ProjectBoard, onClose: () -
     )
 }
 
-@Composable
-private fun Tab(word: String, isLit: Boolean, hasMenu: Boolean, onPress: () -> Unit) = Box(
-    Modifier.fillMaxHeight().then(if (hasMenu) Modifier.opensMenu() else Modifier).pressable(
-        RectangleShape,
-        role = Role.Tab,
-        onClick = onPress,
-    ).padding(horizontal = 10.dp).width(IntrinsicSize.Max),
-    Alignment.Center,
-) {
-    val ink = if (isLit) Ditto.colors.accentText else Ditto.colors.onSurfaceVariant
-    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(word, style = if (isLit) Ditto.type.label.copy(fontWeight = FontWeight.Bold) else Ditto.type.label, color = ink)
-        if (hasMenu) Icon(DittoIcons.KeyboardArrowDown, null, size = 14.dp, tint = ink)
-    }
-    if (isLit) {
-        val shape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)
-        Box(
-            Modifier.align(
-                Alignment.BottomCenter,
-            ).fillMaxWidth().padding(horizontal = 2.dp).height(3.dp).background(Ditto.colors.primary, shape),
-        )
-    }
-}
-
 /** The boards, and what can be done to the one in the view. */
 private fun boardList(
     document: DesignDocument,
     warning: Color,
     onRename: (ProjectBoard?) -> Unit,
     onRemove: (ProjectBoard?) -> Unit,
-    onClose: () -> Unit,
 ): List<MenuEntry> {
     val rows = document.project.head.boards.map { board ->
-        document.rowOf(board, warning) {
-            onClose()
-            document.show(board)
-        }
+        document.rowOf(board, warning) { document.show(board) }
     }
     val shown = document.board ?: return rows
     return rows + MenuLine + listOf(
@@ -223,5 +157,3 @@ internal val Board.sizeInWords: String
 /** A tenth of a millimetre, in nanometres. */
 private const val TENTH = 100_000
 private const val PER_MM = 10.0
-private val BAR = 34.dp
-private val LIST = 320.dp

@@ -1,6 +1,7 @@
 package dittotrace.app
 
 import com.isycat.compose.ditto.DittoIcons
+import com.isycat.compose.ditto.FloatingMenu
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.MenuLine
@@ -19,11 +20,11 @@ internal class BoardMenus(private val document: DesignDocument) {
     private val trackEdits get() = tools.trackEdits
 
     /** What stands beside the choice of the side: each menu with its name and icon. */
-    fun overView(): List<ViewMenu> = listOf(
-        ViewMenu("Add", ToolIcons.Add, ::add),
-        ViewMenu("Tracks", TraceIcons.Tracks, ::tracks),
-        ViewMenu("Arrange", DittoIcons.GridView, ::arrange),
-        ViewMenu("Check", PartIcons.Check, ::check),
+    fun overView(): List<FloatingMenu> = listOf(
+        FloatingMenu("Add", ToolIcons.Add, entries = ::add),
+        FloatingMenu("Tracks", TraceIcons.Tracks, entries = ::tracks),
+        FloatingMenu("Arrange", DittoIcons.GridView, entries = ::arrange),
+        FloatingMenu("Check", PartIcons.Check, entries = ::check),
     )
 
     private fun check(): List<MenuEntry> = listOf(
