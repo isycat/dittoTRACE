@@ -20,7 +20,6 @@ import dittotrace.board.Board
 import dittotrace.board.ExtrudedModel
 import dittotrace.board.FileModel
 import dittotrace.board.Footprint
-import dittotrace.geometry.Angle
 import dittotrace.model.Command
 import dittotrace.model.Outcome
 import dittotrace.model.compareNatural
@@ -125,9 +124,7 @@ internal fun SolidPartPanel(part: Footprint, solid: SolidPart?, tools: BoardTool
     PropertyRow("Side") {
         PanelChoice(listOf(Choice(false, "Front"), Choice(true, "Back")), part.isOnBack, { if (it != part.isOnBack) edits.flip() })
     }
-    PropertyRow("Turn") {
-        NumberField(part.transform.rotation.degrees, { edits.turnTo(Angle(it)) }, "Turn", Modifier.weight(1f), Measure.Degrees)
-    }
+    TurnRow(part.transform.rotation, edits::turnTo)
     PlaceRow("Position", part.at, STEP, edits::place)
     if (solid != null) {
         PropertyRow("Height") {

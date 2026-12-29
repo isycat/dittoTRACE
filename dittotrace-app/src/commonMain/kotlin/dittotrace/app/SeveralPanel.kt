@@ -11,15 +11,12 @@ import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Button
 import com.isycat.compose.ditto.Choice
 import com.isycat.compose.ditto.Field
-import com.isycat.compose.ditto.Measure
-import com.isycat.compose.ditto.NumberField
 import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import dittotrace.board.Footprint
-import dittotrace.geometry.Angle
 
 /** What the things that are chosen together have in common. What is changed here changes for all of them. */
 @Composable
@@ -80,16 +77,7 @@ private fun OfParts(parts: Collection<Footprint>, edits: SeveralEdits, document:
         )
     }
     val turns = parts.map { it.transform.rotation }.distinct()
-    PropertyRow("Turn") {
-        NumberField(
-            turns.singleOrNull()?.degrees,
-            { edits.turnTo(Angle(it)) },
-            "Turn",
-            Modifier.weight(1f),
-            Measure.Degrees,
-            placeholder = MIXED,
-        )
-    }
+    TurnRow(turns.singleOrNull(), edits::turnTo)
 }
 
 /** What all of them say, or null where they differ. */

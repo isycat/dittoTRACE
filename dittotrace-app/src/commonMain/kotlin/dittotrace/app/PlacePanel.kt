@@ -5,13 +5,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.isycat.compose.ditto.Button
 import com.isycat.compose.ditto.Choice
-import com.isycat.compose.ditto.Measure
-import com.isycat.compose.ditto.NumberField
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.SwitchRow
 import dittotrace.board.Footprint
-import dittotrace.geometry.Angle
 import dittotrace.geometry.Point
 
 /** Where [part] is on the board, also while it is carried, and what becomes of its tracks when it moves. */
@@ -28,9 +25,7 @@ internal fun PlacePanel(part: Footprint, tools: BoardTools, onFootprint: () -> U
     ) {
         HoleRow(part.pads.single()) { width -> choice.changePad(ChosenPad(handle, part, 0)) { drilled(width) } }
     }
-    PropertyRow("Turn") {
-        NumberField(part.transform.rotation.degrees, { edits.turnTo(Angle(it)) }, "Turn", Modifier.weight(1f), Measure.Degrees)
-    }
+    TurnRow(part.transform.rotation, edits::turnTo)
     PropertyRow("Side") {
         PanelChoice(listOf(Choice(false, "Front"), Choice(true, "Back")), part.isOnBack, { if (it != part.isOnBack) edits.flip() })
     }

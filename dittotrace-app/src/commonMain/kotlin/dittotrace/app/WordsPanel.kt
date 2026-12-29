@@ -8,8 +8,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextRange
 import com.isycat.compose.ditto.Field
-import com.isycat.compose.ditto.Measure
-import com.isycat.compose.ditto.NumberField
 import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
@@ -21,7 +19,6 @@ import dittotrace.board.BoardText
 import dittotrace.board.ItemKey
 import dittotrace.board.LayerItem
 import dittotrace.board.editing.ChangeItems
-import dittotrace.geometry.Angle
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
 import dittotrace.painting.copperLayers
@@ -80,14 +77,8 @@ internal fun WordsPanel(item: BoardItem, document: DesignDocument) = PropertyRow
         PropertyRow("Height") {
             RuleLength("Height", item.content.format.size.y, null) { change("Change height", item.asHighAs(it)) }
         }
-        PropertyRow("Turn") {
-            NumberField(
-                item.content.format.angle.degrees,
-                { change("Turn", item.copy(content = item.content.copy(format = item.content.format.copy(angle = Angle(it))))) },
-                "Turn",
-                Modifier.weight(1f),
-                Measure.Degrees,
-            )
+        TurnRow(item.content.format.angle) {
+            change("Turn", item.copy(content = item.content.copy(format = item.content.format.copy(angle = it))))
         }
     }
     if (item is Barcode) {
@@ -105,9 +96,7 @@ internal fun WordsPanel(item: BoardItem, document: DesignDocument) = PropertyRow
             PropertyRow("Size") { RuleLength("Size", item.size.x, null) { change("Change size", item.copy(size = Point(it, it))) } }
         }
         SwitchRow("Text below", item.showsText, { change("Text below", item.copy(showsText = it)) })
-        PropertyRow("Turn") {
-            NumberField(item.angle.degrees, { change("Turn", item.copy(angle = Angle(it))) }, "Turn", Modifier.weight(1f), Measure.Degrees)
-        }
+        TurnRow(item.angle) { change("Turn", item.copy(angle = it)) }
     }
     if (item is LayerItem) OnLayer(item.layer, document) { change("Change layer", item.movedTo(it)) }
     SwitchRow("Locked", item.isLocked, { document.tools.edits.lock(it) })
