@@ -1,16 +1,10 @@
 package dittotrace.app
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -18,16 +12,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Button
-import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.EmptyState
-import com.isycat.compose.ditto.Icon
+import com.isycat.compose.ditto.ItemList
+import com.isycat.compose.ditto.ListItem
 import com.isycat.compose.ditto.Option
+import com.isycat.compose.ditto.ReadValue
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.Setting
 import com.isycat.compose.ditto.SettingsPage
 import com.isycat.compose.ditto.SettingsSection
-import com.isycat.compose.ditto.Text
 import dittotrace.board.Board
 import dittotrace.board.BoardLayers
 import dittotrace.board.StackLayer
@@ -62,14 +56,13 @@ internal fun layersPage(design: DesignDocument): SettingsPage {
     val stack = SettingsSection("Stack", action = { Button("Add a layer", presets::addLayers, icon = DittoIcons.Add) }) {
         StackPresetRow(presets)
         val colours = design.sight.showing.colours
-        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
-            board.stackup.layers.forEachIndexed { index, layer ->
-                if (layer.kind == StackLayer.Kind.SOLDER_PASTE) return@forEachIndexed
-                val own = if (layer.kind == StackLayer.Kind.SOLDER_MASK) INK_OF[layer.sheets.firstOrNull()?.color] else null
-                val seen = if (layer.kind == StackLayer.Kind.DIELECTRIC) CORE else Color(colours[layer.layer] or OPAQUE_INK)
-                StackRow(edits, board, index, own ?: seen)
-            }
+        val rows = board.stackup.layers.mapIndexedNotNull { index, layer ->
+            if (layer.kind == StackLayer.Kind.SOLDER_PASTE) return@mapIndexedNotNull null
+            val own = if (layer.kind == StackLayer.Kind.SOLDER_MASK) INK_OF[layer.sheets.firstOrNull()?.color] else null
+            val seen = if (layer.kind == StackLayer.Kind.DIELECTRIC) CORE else Color(colours[layer.layer] or OPAQUE_INK)
+            ListItem(index, layer.inWords(), icon = TraceIcons.Swatch, color = own ?: seen, trail = { StackFields(edits, board, index) })
         }
+        ItemList(rows, null, {}, oneColumn = true)
     }
     return SettingsPage(page.name, page.title, page.icon(), listOf(stack, smallestSizes(edits)), onReset = edits::resetSizes)
 }
@@ -111,24 +104,15 @@ internal fun Board.withSheet(index: Int, sheet: StackSheet): Board {
 }
 
 @Composable
-private fun StackRow(edits: RulesEdits, board: Board, index: Int, color: Color) {
+private fun StackFields(edits: RulesEdits, board: Board, index: Int) {
     val layer = board.stackup.layers[index]
     val sheet = layer.sheets.firstOrNull() ?: StackLayer.usualSheet(layer.kind)
     val name = layer.inWords()
     fun set(changed: StackSheet) = edits.change("Change $name", board.withSheet(index, changed))
-    Row(
-        Modifier.fillMaxWidth().background(
-            Ditto.colors.surfaceContainer,
-            RoundedCornerShape(4.dp),
-        ).heightIn(min = 36.dp).padding(horizontal = 12.dp),
-        Arrangement.spacedBy(12.dp),
-        Alignment.CenterVertically,
-    ) {
-        Icon(TraceIcons.Swatch, null, tint = color)
-        Text(name, Modifier.width(104.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (layer.layer.isCopper) UseField(edits, board, layer.layer, name) else Spacer(Modifier.width(USE))
         when (layer.kind) {
-            StackLayer.Kind.COPPER -> SelectField(listOf(Option("", "Copper")), "", {}, "What $name is of", Modifier.width(MATERIAL))
+            StackLayer.Kind.COPPER -> ReadValue("Copper", Modifier.width(MATERIAL))
             StackLayer.Kind.DIELECTRIC -> Material(name, sheet.material, MATERIALS.associateWith { it }) { set(sheet.copy(material = it)) }
             StackLayer.Kind.SILKSCREEN -> Material(name, sheet.color, INKS) { set(sheet.copy(color = it)) }
             else -> Material(name, sheet.color, MASKS) { set(sheet.copy(color = it)) }
@@ -180,12 +164,12 @@ private fun smallestSizes(edits: RulesEdits): SettingsSection {
             size("Track", LEAST_TRACK),
             size("Gap between copper", LEAST_GAP),
             Setting(
-                "Via and its drill",
+                "Via",
                 default = inWords(USUAL_SIZES.getValue(LEAST_VIA), USUAL_SIZES.getValue(LEAST_DRILL)).takeIf { isOtherVia },
                 onDefault = { edits.change("Restore the smallest via", edits.settings.withUsualSizes(VIA_KEYS)) },
             ) {
-                RuleLength("Via", length(LEAST_VIA)) { set(LEAST_VIA, it) }
-                RuleLength("Drill of a via", length(LEAST_DRILL)) { set(LEAST_DRILL, it) }
+                RuleLength("Via", length(LEAST_VIA), word = SIZE_AND_DRILL.first) { set(LEAST_VIA, it) }
+                RuleLength("Drill of a via", length(LEAST_DRILL), word = SIZE_AND_DRILL.second) { set(LEAST_DRILL, it) }
             },
             size("Copper to the edge", LEAST_EDGE),
         ),

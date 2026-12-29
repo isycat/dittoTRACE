@@ -23,7 +23,7 @@ internal class FootprintMenus(private val document: PartDocument, private val to
 
     fun overView(): List<ViewMenu> = listOf(
         ViewMenu("Add", ToolIcons.Add, ::add),
-        ViewMenu("Arrange", TraceIcons.Arrange) { arrange() + listOf(choose(), beginRow()) + listOf(MenuLine, number(), grid()) },
+        ViewMenu("Arrange", DittoIcons.GridView) { arrange() + listOf(choose(), beginRow()) + listOf(MenuLine, number(), grid()) },
         ViewMenu("Check", TraceIcons.Rules, ::check),
     )
 
@@ -86,7 +86,7 @@ internal class FootprintMenus(private val document: PartDocument, private val to
 
     /** Makes a row of one pad, whose number of pads then stands in the panel. */
     private fun beginRow() =
-        MenuItem("Make a row", PartIcons.Repeat, enabled = tools.rows.canBegin, why = "Choose one pad first", submenu = {
+        MenuItem("Make a row", DittoIcons.GridView, enabled = tools.rows.canBegin, why = "Choose one pad first", submenu = {
             listOf(MenuItem("Across") { tools.rows.begin(isAcross = true) }, MenuItem("Down") { tools.rows.begin(isAcross = false) })
         })
 

@@ -55,9 +55,9 @@ internal fun LayerPreview(asked: Exporting, modifier: Modifier = Modifier) = Col
         shown = layers[(at + by + layers.size) % layers.size]
     }
     Row(Modifier.align(Alignment.CenterHorizontally), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-        IconButton(ExportIcons.Before, "Layer before", { turn(-1) })
+        IconButton(DittoIcons.KeyboardArrowLeft, "Layer before", { turn(-1) })
         Text("${nameOf(layer)}, ${at + 1} of ${layers.size}", style = Ditto.type.caption, color = Ditto.colors.onSurfaceVariant)
-        IconButton(ExportIcons.Next, "Next layer", { turn(1) })
+        IconButton(DittoIcons.KeyboardArrowRight, "Next layer", { turn(1) })
     }
 }
 

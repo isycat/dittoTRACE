@@ -21,7 +21,7 @@ private val HIDDEN = listOf(FieldKind.REFERENCE to "Show the letter", FieldKind.
 internal class SymbolMenus(private val document: PartDocument, private val tools: SymbolTools) {
     fun overView(): List<ViewMenu> = listOf(
         ViewMenu("Add", ToolIcons.Add, ::add),
-        ViewMenu("Arrange", TraceIcons.Arrange) { arrange() + listOf(MenuLine, grid()) },
+        ViewMenu("Arrange", DittoIcons.GridView) { arrange() + listOf(MenuLine, grid()) },
         ViewMenu("Check", TraceIcons.Rules, ::check),
     )
 

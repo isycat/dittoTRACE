@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.isycat.compose.ditto.DittoIcons
 import dittotrace.board.Board
 import dittotrace.board.BoardShape
 import dittotrace.board.BoardText
@@ -28,7 +29,7 @@ import dittotrace.geometry.Box as Extent
 
 /** What is drawn beside a board to tell of it, and is not made with it. */
 internal enum class DrawingKind(val title: String, val icon: ImageVector) {
-    SIZES("Sizes", TraceIcons.Measure),
+    SIZES("Sizes", DittoIcons.Straighten),
     HOLES("Drill table", ToolIcons.Table),
     LAYERS("Layer table", ToolIcons.Table),
     NOTES("Notes", ToolIcons.Text),

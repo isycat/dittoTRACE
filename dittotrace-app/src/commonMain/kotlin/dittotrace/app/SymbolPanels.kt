@@ -1,6 +1,5 @@
 package dittotrace.app
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -19,7 +18,6 @@ import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.SearchField
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Tree
@@ -34,7 +32,6 @@ import dittotrace.schematic.LibraryText
 import dittotrace.schematic.PinDirection
 import dittotrace.schematic.PinShape
 import dittotrace.schematic.PinType
-import dittotrace.schematic.editing.withUnits
 import kotlin.math.roundToInt
 
 /** This with the pin at [index] called as its row says it: its number, then its name. */
@@ -107,11 +104,9 @@ internal fun PinRows(pins: List<LibraryPin>, tools: SymbolTools) = PropertyRows 
             step = PITCH / FlatEye.SHEET_UNITS,
         )
     }
-    // The four words need the whole width.
-    PropertyRow("Points") {}
-    SegmentedChoice(WAYS, same { it.direction }, { way ->
-        if (way != null) set("Turn") { copy(direction = way) }
-    }, Modifier.fillMaxWidth(), fill = true)
+    PropertyRow("Points") {
+        PanelChoice(WAYS, same { it.direction }, { way -> if (way != null) set("Turn") { copy(direction = way) } })
+    }
     SwitchRow("Hidden", same { !it.isVisible }, { set("Hidden") { copy(isVisible = !it) } })
 }
 

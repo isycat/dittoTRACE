@@ -1,14 +1,7 @@
 package dittotrace.app
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -17,16 +10,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
@@ -58,22 +46,7 @@ internal fun colourOf(colour: Rgb): Color = Color(colour or OPAQUE)
 /** What can be read on [ground]. */
 internal fun inkOn(ground: Color): Color = if (ground.luminance() > READS_DARK) DARK_INK else Color.White
 
-/** The colour of [layer] with its letter. A press opens its colour. */
-@Composable
-internal fun TintButton(layer: Layer, colour: Color, isOpen: Boolean, onOpen: () -> Unit) {
-    val shape = RoundedCornerShape(5.dp)
-    val ring = if (isOpen) Modifier.border(2.dp, Ditto.colors.onSurface, RoundedCornerShape(8.dp)) else Modifier
-    Box(ring.padding(3.dp)) {
-        Box(
-            Modifier.size(26.dp, 18.dp).background(colour, shape).clickable(role = Role.Button, onClick = onOpen).semantics {
-                contentDescription = "Change the colour of ${nameOf(layer)}"
-            },
-            Alignment.Center,
-        ) {
-            Text(letterOf(layer), style = Ditto.type.small.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold), color = inkOn(colour))
-        }
-    }
-}
+internal fun rgbOf(colour: Color): Rgb = colour.toArgb() and OPAQUE.inv()
 
 /** The colour of [layer] to change, beside where it is called. What is chosen shows at once and is kept when it closes. */
 @Composable
@@ -94,7 +67,7 @@ internal fun TintPicker(layer: Layer, tints: LayerTints, onClose: () -> Unit) {
                 }
                 ColourPicker(
                     colourOf(tints.colours[layer]),
-                    { tints.show(layer, it.toArgb() and OPAQUE.inv()) },
+                    { tints.show(layer, rgbOf(it)) },
                     swatches = EVERY_COPPER.map { colourOf(LayerColours.standard(it)) },
                 )
             }

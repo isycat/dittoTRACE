@@ -17,8 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.Badge
 import com.isycat.compose.ditto.Button
-import com.isycat.compose.ditto.Chip
 import com.isycat.compose.ditto.ColourField
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
@@ -200,18 +200,24 @@ private fun GroupSettings(design: DesignDocument, edits: RulesEdits, of: NetGrou
         }
         PropertyRow("Track") { RuleLength("Track", sizes.trackWidth, null) { set(group.copy(trackWidth = it)) } }
         PropertyRow("Clearance") { RuleLength("Clearance", sizes.clearance, null, least = 0) { set(group.copy(clearance = it)) } }
-        PropertyRow("Via") {
-            RuleLength("Via", sizes.viaDiameter, null) { set(group.copy(viaDiameter = it)) }
-            RuleLength("Drill of a via", sizes.viaDrill, null) { set(group.copy(viaDrill = it)) }
-        }
-        PropertyRow("Laser via") {
-            RuleLength("Laser via", sizes.microviaDiameter, null) { set(group.copy(microviaDiameter = it)) }
-            RuleLength("Drill of a laser via", sizes.microviaDrill, null) { set(group.copy(microviaDrill = it)) }
-        }
-        PropertyRow("Buried via") {
-            RuleLength("Buried via", sizes.buriedViaDiameter ?: sizes.viaDiameter, null) { set(group.copy(buriedViaDiameter = it)) }
-            RuleLength("Drill of a buried via", sizes.buriedViaDrill ?: sizes.viaDrill, null) { set(group.copy(buriedViaDrill = it)) }
-        }
+        LengthsRow(
+            "Via",
+            SIZE_AND_DRILL,
+            length(sizes.viaDiameter) { set(group.copy(viaDiameter = it)) },
+            length(sizes.viaDrill) { set(group.copy(viaDrill = it)) },
+        )
+        LengthsRow(
+            "Laser via",
+            SIZE_AND_DRILL,
+            length(sizes.microviaDiameter) { set(group.copy(microviaDiameter = it)) },
+            length(sizes.microviaDrill) { set(group.copy(microviaDrill = it)) },
+        )
+        LengthsRow(
+            "Buried via",
+            SIZE_AND_DRILL,
+            length(sizes.buriedViaDiameter ?: sizes.viaDiameter) { set(group.copy(buriedViaDiameter = it)) },
+            length(sizes.buriedViaDrill ?: sizes.viaDrill) { set(group.copy(buriedViaDrill = it)) },
+        )
         SwitchRow("Narrow at small pads", sizes.narrowsAtPads ?: design.wishes[Wishes.Wish.NARROW], {
             set(group.copy(narrowsAtPads = it))
         })
@@ -229,7 +235,7 @@ private fun GroupSettings(design: DesignDocument, edits: RulesEdits, of: NetGrou
 private fun GroupNets(edits: RulesEdits, of: NetGroup) {
     val group = of.group
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        of.nets.take(MOST_CHIPS).forEach { Chip(it.removePrefix("/"), on = false, onChange = {}) }
+        of.nets.take(MOST_CHIPS).forEach { Badge(it.removePrefix("/")) }
     }
     PropertyRows {
         PropertyRow("Names like") {

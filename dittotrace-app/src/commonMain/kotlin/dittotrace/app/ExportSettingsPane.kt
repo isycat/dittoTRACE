@@ -5,14 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.ButtonGroup
 import com.isycat.compose.ditto.Choice
-import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Field
 import com.isycat.compose.ditto.IconButton
@@ -20,7 +19,7 @@ import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.ScrollColumn
-import com.isycat.compose.ditto.SegmentedChoice
+import com.isycat.compose.ditto.Section
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Text
@@ -95,7 +94,7 @@ private fun VariantRow(asked: Exporting) {
 /** Two ways to have something, of which the first is meant by [isFirst]. */
 @Composable
 private fun EitherRow(name: String, first: String, second: String, isFirst: Boolean, onChoose: (Boolean) -> Unit) = PropertyRow(name) {
-    SegmentedChoice(listOf(Choice(true, first), Choice(false, second)), isFirst, onChoose, Modifier.weight(1f), fill = true)
+    ButtonGroup(listOf(Choice(true, first), Choice(false, second)), isFirst, onChoose, Modifier.weight(1f), fill = true)
 }
 
 @Composable
@@ -117,21 +116,19 @@ private val StartPoint.words
     }
 
 @Composable
-private fun Heading(name: String) = Text(name, Modifier.padding(top = 12.dp), Ditto.type.title, Ditto.colors.onSurface)
-
-@Composable
 private fun SetRows(asked: Exporting) {
     FileRow(asked)
     VariantRow(asked)
-    Heading("In the set")
-    val settings = asked.choices.settings
-    for ((kinds, name) in Exporting.IN_SET) {
-        SwitchRow(
-            name,
-            settings.files.any { it in kinds },
-            { isOn -> asked.set { copy(files = if (isOn) files + kinds.withTest() else files - kinds.withTest()) } },
-            about = asked.inWords(kinds),
-        )
+    Section("In the set") {
+        val settings = asked.choices.settings
+        for ((kinds, name) in Exporting.IN_SET) {
+            SwitchRow(
+                name,
+                settings.files.any { it in kinds },
+                { isOn -> asked.set { copy(files = if (isOn) files + kinds.withTest() else files - kinds.withTest()) } },
+                about = asked.inWords(kinds),
+            )
+        }
     }
 }
 
@@ -162,10 +159,11 @@ private fun GerberRows(asked: Exporting) {
     LayerRows(asked)
     // Gerber drill files always have them apart.
     if (excellon != null) {
-        Heading("Holes")
-        SwitchRow("Plated and bare apart", !excellon.isMerged, {
-            asked.set { copy(drills = drills.copy(excellon = excellon.copy(isMerged = !it))) }
-        })
+        Section("Holes") {
+            SwitchRow("Plated and bare apart", !excellon.isMerged, {
+                asked.set { copy(drills = drills.copy(excellon = excellon.copy(isMerged = !it))) }
+            })
+        }
     }
 }
 
@@ -173,12 +171,13 @@ private fun GerberRows(asked: Exporting) {
 private fun LayerRows(asked: Exporting) {
     val board = asked.exportable?.open?.view?.board ?: return
     val chosen = asked.choices.settings.layers
-    Heading("Layers")
-    for (kind in LayerKind.entries) {
-        val layers = LayerKind.layers(board, setOf(kind))
-        val count = (0 until Layer.COUNT).count { Layer(it) in layers }
-        val name = if (kind == LayerKind.OUTLINE) "Board outline" else "${kind.words}, $count"
-        SwitchRow(name, kind in chosen, { isOn -> asked.set { copy(layers = if (isOn) this.layers + kind else this.layers - kind) } })
+    Section("Layers") {
+        for (kind in LayerKind.entries) {
+            val layers = LayerKind.layers(board, setOf(kind))
+            val count = (0 until Layer.COUNT).count { Layer(it) in layers }
+            val name = if (kind == LayerKind.OUTLINE) "Board outline" else "${kind.words}, $count"
+            SwitchRow(name, kind in chosen, { isOn -> asked.set { copy(layers = if (isOn) this.layers + kind else this.layers - kind) } })
+        }
     }
 }
 
@@ -191,9 +190,10 @@ private fun IpcRows(asked: Exporting) {
     VariantRow(asked)
     EitherRow("Revision", "C", "B", !ipc.isRevisionB) { asked.set { copy(ipc = ipc.copy(isRevisionB = !it)) } }
     EitherRow("Units", "mm", "inch", ipc.isMetric) { asked.set { copy(ipc = ipc.copy(isMetric = it)) } }
-    Heading("What it tells")
-    SwitchRow("Names of nets", !ipc.hidesNetNames, { asked.set { copy(ipc = ipc.copy(hidesNetNames = !it)) } })
-    SwitchRow("Names of parts", !ipc.hidesReferences, { asked.set { copy(ipc = ipc.copy(hidesReferences = !it)) } })
+    Section("What it tells") {
+        SwitchRow("Names of nets", !ipc.hidesNetNames, { asked.set { copy(ipc = ipc.copy(hidesNetNames = !it)) } })
+        SwitchRow("Names of parts", !ipc.hidesReferences, { asked.set { copy(ipc = ipc.copy(hidesReferences = !it)) } })
+    }
 }
 
 @Composable
@@ -216,22 +216,24 @@ private fun PlacementRows(asked: Exporting) {
     EitherRow("Type", "CSV", "Text", placement.isTable) { asked.set { copy(placement = placement.copy(isTable = it)) } }
     EitherRow("Units", "mm", "inch", placement.isMetric) { asked.set { copy(placement = placement.copy(isMetric = it)) } }
     StartRow(asked)
-    Heading("Parts")
-    SwitchRow("On the front", choice.hasFront, { asked.set { copy(placement = placement.copy(choice = choice.copy(hasFront = it))) } })
-    SwitchRow("On the back", choice.hasBack, { asked.set { copy(placement = placement.copy(choice = choice.copy(hasBack = it))) } })
-    SwitchRow("With holes", !choice.withoutHoles, {
-        asked.set { copy(placement = placement.copy(choice = choice.copy(withoutHoles = !it))) }
-    })
+    Section("Parts") {
+        SwitchRow("On the front", choice.hasFront, { asked.set { copy(placement = placement.copy(choice = choice.copy(hasFront = it))) } })
+        SwitchRow("On the back", choice.hasBack, { asked.set { copy(placement = placement.copy(choice = choice.copy(hasBack = it))) } })
+        SwitchRow("With holes", !choice.withoutHoles, {
+            asked.set { copy(placement = placement.copy(choice = choice.copy(withoutHoles = !it))) }
+        })
+    }
 }
 
 @Composable
 private fun DrawingRows(asked: Exporting) {
     val drawing = asked.choices.settings.drawing
     FileRow(asked)
-    Heading("On it")
-    SwitchRow("Holes", drawing.hasHoles, { asked.set { copy(drawing = drawing.copy(hasHoles = it)) } })
-    SwitchRow("Stack", drawing.hasStack, { asked.set { copy(drawing = drawing.copy(hasStack = it)) } })
-    SwitchRow("Frame and title", drawing.hasDrawingSheet, { asked.set { copy(drawing = drawing.copy(hasDrawingSheet = it)) } })
+    Section("On it") {
+        SwitchRow("Holes", drawing.hasHoles, { asked.set { copy(drawing = drawing.copy(hasHoles = it)) } })
+        SwitchRow("Stack", drawing.hasStack, { asked.set { copy(drawing = drawing.copy(hasStack = it)) } })
+        SwitchRow("Frame and title", drawing.hasDrawingSheet, { asked.set { copy(drawing = drawing.copy(hasDrawingSheet = it)) } })
+    }
 }
 
 @Composable
@@ -263,20 +265,21 @@ private fun ModelRows(asked: Exporting) {
     FileRow(asked)
     VariantRow(asked)
     StartRow(asked)
-    Heading("On the board")
-    SwitchRow("Parts", model.hasParts, { asked.set { copy(model = model.copy(hasParts = it)) } })
-    val copper = if (model.copper.isShown) {
-        model.copper.copy(
-            tracks = false,
-            pads = false,
-            zones = false,
-        )
-    } else {
-        model.copper.copy(true, true, true)
+    Section("On the board") {
+        SwitchRow("Parts", model.hasParts, { asked.set { copy(model = model.copy(hasParts = it)) } })
+        val copper = if (model.copper.isShown) {
+            model.copper.copy(
+                tracks = false,
+                pads = false,
+                zones = false,
+            )
+        } else {
+            model.copper.copy(true, true, true)
+        }
+        SwitchRow("Copper", model.copper.isShown, {
+            asked.set { copy(model = model.copy(copper = copper)) }
+        }, about = "Makes the file much larger")
+        SwitchRow("Print", model.hasPrint, { asked.set { copy(model = model.copy(hasPrint = it)) } })
+        SwitchRow("Mask", model.hasMask, { asked.set { copy(model = model.copy(hasMask = it)) } })
     }
-    SwitchRow("Copper", model.copper.isShown, {
-        asked.set { copy(model = model.copy(copper = copper)) }
-    }, about = "Makes the file much larger")
-    SwitchRow("Print", model.hasPrint, { asked.set { copy(model = model.copy(hasPrint = it)) } })
-    SwitchRow("Mask", model.hasMask, { asked.set { copy(model = model.copy(hasMask = it)) } })
 }

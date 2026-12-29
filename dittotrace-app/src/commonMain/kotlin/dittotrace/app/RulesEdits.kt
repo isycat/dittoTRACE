@@ -75,15 +75,17 @@ internal class RulesEdits(val design: DesignDocument) {
 
 /** A field for a [length] in nanometres. */
 @Composable
-internal fun RowScope.RuleLength(name: String, length: Int?, width: Dp? = LENGTH, least: Int = 1, onSet: (Int) -> Unit) = NumberField(
-    length?.let { it / FlatEye.BOARD_UNITS },
-    { value -> (value * FlatEye.BOARD_UNITS).roundToInt().let { if (it >= least) onSet(it) } },
-    name,
-    if (width == null) Modifier.weight(1f) else Modifier.width(width),
-    unit = Measure.Millimetres,
-    step = STEP,
-    decimals = DECIMALS,
-)
+internal fun RowScope.RuleLength(name: String, length: Int?, width: Dp? = LENGTH, least: Int = 1, word: String = "", onSet: (Int) -> Unit) =
+    NumberField(
+        length?.let { it / FlatEye.BOARD_UNITS },
+        { value -> (value * FlatEye.BOARD_UNITS).roundToInt().let { if (it >= least) onSet(it) } },
+        name,
+        if (width == null) Modifier.weight(1f) else Modifier.width(width),
+        unit = Measure.Millimetres,
+        step = STEP,
+        decimals = DECIMALS,
+        word = word,
+    )
 
 /** A setting that is a [length], and [usual] until someone changes it. */
 internal fun lengthSetting(name: String, length: Int, usual: Int, least: Int = 1, onSet: (Int) -> Unit) = Setting(

@@ -25,7 +25,7 @@ internal class SheetMenus(private val document: DesignDocument) {
     fun overView(): List<ViewMenu> = listOf(
         ViewMenu("Add", ToolIcons.Add, ::add),
         ViewMenu("Names", SheetIcons.Name, ::names),
-        ViewMenu("Arrange", TraceIcons.Arrange, ::arrange),
+        ViewMenu("Arrange", DittoIcons.GridView, ::arrange),
         ViewMenu("Check", TraceIcons.Rules, ::check),
     )
 
@@ -88,7 +88,7 @@ internal class SheetMenus(private val document: DesignDocument) {
         val count = choice.items.size
         val groups = order.groups
         return listOf(
-            MenuItem("Line up", TraceIcons.LineUp, enabled = count > 1, why = "Choose two or more things first", submenu = {
+            MenuItem("Line up", DittoIcons.AlignHorizontalLeft, enabled = count > 1, why = "Choose two or more things first", submenu = {
                 EDGES.map { (edge, name) -> MenuItem(name) { order.lineUp(edge) } }
             }),
             MenuItem("Space evenly", TraceIcons.Space, enabled = count > 2, why = "Choose three or more things first", submenu = {
@@ -126,7 +126,7 @@ internal class SheetMenus(private val document: DesignDocument) {
                 alike(),
             )
             is Sheet -> listOf(
-                MenuItem("Open this sheet", SheetIcons.OpenSheet) { edits.enter() },
+                MenuItem("Open this sheet", DittoIcons.OpenInNew) { edits.enter() },
                 MenuItem("Add its pins", SheetIcons.SheetPin) { edits.addPins() },
                 texts(),
             )

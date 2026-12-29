@@ -1,26 +1,18 @@
 package dittotrace.app
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.unit.dp
-import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Field
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
+import com.isycat.compose.ditto.ItemList
+import com.isycat.compose.ditto.ListItem
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
-import com.isycat.compose.ditto.ReadValue
 import com.isycat.compose.ditto.Section
 import com.isycat.compose.ditto.SwitchRow
-import com.isycat.compose.ditto.Text
 import dittotrace.project.withSchematic
 import dittotrace.schematic.FieldKind
 import dittotrace.schematic.editing.SymbolAttribute
@@ -44,7 +36,7 @@ internal fun PartPanel(part: ChosenPart, document: DesignDocument) {
         LockedRow(part.isLocked, document)
     }
     Section("Pins") {
-        for (pin in part.pins) PinRow(pin)
+        ItemList(part.pins.mapIndexed { i, pin -> ListItem(i, pin.name, pin.netInWords, before = pin.number) }, null, {})
     }
 }
 
@@ -82,20 +74,9 @@ private fun Switchable(name: String, isOn: Boolean, left: SymbolAttribute, part:
     enabled = !part.isLocked,
 )
 
-@Composable
-private fun PinRow(pin: PartPin) = Row(
-    Modifier.fillMaxWidth().heightIn(min = Ditto.sizes.control),
-    Arrangement.spacedBy(8.dp),
-    Alignment.CenterVertically,
-) {
-    Text(pin.number, Modifier.width(NUMBER), color = Ditto.quietInk)
-    Text(pin.name, Modifier.weight(1f))
-    // The name that a pin on its own gives its net says only that nothing is there.
-    val net = pin.net.removePrefix("/").takeUnless { it.substringAfterLast('/').startsWith("unconnected-(") }.orEmpty()
-    Text(net, color = Ditto.quietInk)
-}
-
-private val NUMBER = 32.dp
+/** The net it is on. The name that a pin on its own gives its net says only that nothing is there. */
+private val PartPin.netInWords: String
+    get() = net.removePrefix("/").takeUnless { it.substringAfterLast('/').startsWith("unconnected-(") }.orEmpty()
 
 /** Changes the part that [key] names, as one step that can be undone by that [name]. */
 internal fun DesignDocument.changePart(

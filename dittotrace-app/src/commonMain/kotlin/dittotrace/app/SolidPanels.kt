@@ -21,7 +21,6 @@ import dittotrace.board.ExtrudedModel
 import dittotrace.board.FileModel
 import dittotrace.board.Footprint
 import dittotrace.geometry.Angle
-import dittotrace.geometry.Point
 import dittotrace.model.Command
 import dittotrace.model.Outcome
 import dittotrace.model.compareNatural
@@ -129,15 +128,7 @@ internal fun SolidPartPanel(part: Footprint, solid: SolidPart?, tools: BoardTool
     PropertyRow("Turn") {
         NumberField(part.transform.rotation.degrees, { edits.turnTo(Angle(it)) }, "Turn", Modifier.weight(1f), Measure.Degrees)
     }
-    PropertyRow("Position") {
-        val at = part.at
-        NumberField(at.x / FlatEye.BOARD_UNITS, {
-            edits.place(Point(units(it), at.y))
-        }, "Position across", Modifier.weight(1f), Measure.Millimetres, step = STEP)
-        NumberField(at.y / FlatEye.BOARD_UNITS, {
-            edits.place(Point(at.x, units(it)))
-        }, "Position down", Modifier.weight(1f), Measure.Millimetres, step = STEP)
-    }
+    PlaceRow("Position", part.at, STEP, edits::place)
     if (solid != null) {
         PropertyRow("Height") {
             NumberField(solid.height, { tools.choice.raise(units(it)) }, "Height", Modifier.weight(1f), Measure.Millimetres, step = STEP)

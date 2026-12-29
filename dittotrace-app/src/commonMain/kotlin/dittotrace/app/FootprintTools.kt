@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.isycat.compose.ditto.BarPlace
+import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.Tool
 import dittotrace.board.BoardItem
@@ -38,9 +39,9 @@ internal enum class FootprintPen(
     LINE("Line", { SymbolIcons.Line }, places = null),
     BOX("Rectangle", { SymbolIcons.Rectangle }, places = 2),
     CIRCLE("Circle", { SymbolIcons.Circle }, places = 2),
-    ARC("Arc", { SymbolIcons.Arc }, places = 3),
+    ARC("Arc", { DittoIcons.Curve }, places = 3),
     TEXT("Text", { SymbolIcons.Words }),
-    MEASURE("Measure", { TraceIcons.Measure }),
+    MEASURE("Measure", { DittoIcons.Straighten }),
     ;
 
     val icon: ImageVector get() = symbol()

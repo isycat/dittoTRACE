@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.isycat.compose.ditto.DittoIcons
 import dittotrace.geometry.Point
 import kotlin.math.abs
 
@@ -31,9 +32,9 @@ internal enum class SheetKind(val title: String, private val symbol: () -> Image
     NAME_EVERYWHERE("Name on all sheets", { SheetIcons.Name }),
     NAME_ABOVE("Name for the sheet above", { SheetIcons.Name }),
     POWER("Add power", { SheetIcons.Power }),
-    SHEET("Sheet", { SheetIcons.Sheet }, PenShape.BOX),
+    SHEET("Sheet", { DittoIcons.AccountTree }, PenShape.BOX),
     SHEET_PIN("Pin on a sheet", { SheetIcons.SheetPin }),
-    NOT_CONNECTED("Mark as not connected", { SheetIcons.NotConnected }),
+    NOT_CONNECTED("Mark as not connected", { DittoIcons.Close }),
     DRAWING("Draw", { ToolIcons.Draw }, PenShape.LINE),
     RECTANGLE("Rectangle", { ToolIcons.Rectangle }, PenShape.BOX),
     CIRCLE("Circle", { ToolIcons.Circle }, PenShape.BOX),

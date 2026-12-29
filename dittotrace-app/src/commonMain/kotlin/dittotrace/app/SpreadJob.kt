@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Measure
 import com.isycat.compose.ditto.NoticeBar
 import com.isycat.compose.ditto.NumberField
@@ -131,7 +132,7 @@ internal class SpreadJob(private val document: DesignDocument, private val open:
         "Spread tracks",
         ::apply,
         ::cancel,
-        icon = TraceIcons.Spread,
+        icon = DittoIcons.Spacer,
         enabled = shown != null,
         why = "There is no room for them that far apart",
     ) {

@@ -33,7 +33,7 @@ internal val SheetNames.heading: String
 internal val SheetNames.icon: ImageVector
     get() = when (chosen) {
         is Label -> SheetIcons.Name
-        is Sheet -> SheetIcons.Sheet
+        is Sheet -> DittoIcons.AccountTree
         is Symbol -> SheetIcons.Power
         else -> ToolIcons.Text
     }

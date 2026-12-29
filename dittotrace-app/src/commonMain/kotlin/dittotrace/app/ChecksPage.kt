@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.isycat.compose.ditto.Button
+import com.isycat.compose.ditto.ButtonGroup
 import com.isycat.compose.ditto.Choice
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
@@ -14,7 +15,6 @@ import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.ItemList
 import com.isycat.compose.ditto.ListItem
 import com.isycat.compose.ditto.MenuItem
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.Setting
 import com.isycat.compose.ditto.SettingsPage
 import com.isycat.compose.ditto.SettingsSection
@@ -121,7 +121,7 @@ private val Severity.title: String
 @Composable
 internal fun LevelChoice(level: Severity, isOpen: Boolean = true, canBeOff: Boolean = true, onChoose: (Severity) -> Unit) {
     fun ink(of: Severity, color: Color) = if (level == of) color else Color.Unspecified
-    SegmentedChoice(
+    ButtonGroup(
         listOfNotNull(
             Choice(Severity.ERROR, "Error", DittoIcons.Error, color = ink(Severity.ERROR, Ditto.colors.error), enabled = isOpen),
             Choice(Severity.WARNING, "Warning", DittoIcons.Warning, color = ink(Severity.WARNING, Ditto.colors.warning), enabled = isOpen),

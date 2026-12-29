@@ -168,10 +168,7 @@ internal fun ShapePanel(shape: BoardShape, document: DesignDocument) = PropertyR
 private fun OfRectangle(figure: Figure.Rectangle, edits: ShapeEdits) {
     val box = figure.box
     val (width, height) = box.width.toInt() to box.height.toInt()
-    PropertyRow("Size") {
-        Length("Width", width) { edits.resize(it, height) }
-        Length("Height", height) { edits.resize(width, it) }
-    }
+    LengthsRow("Size", WIDE_AND_HIGH, length(width) { edits.resize(it, height) }, length(height) { edits.resize(width, it) })
     PropertyRow("Corners") { RuleLength("Corners", figure.cornerRadius, null, least = 0) { edits.round(it) } }
     PropertyRow("Ties") { TieMenu(edits) }
 }

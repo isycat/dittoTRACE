@@ -92,15 +92,17 @@ internal fun WordsPanel(item: BoardItem, document: DesignDocument) = PropertyRow
     }
     if (item is Barcode) {
         PropertyRow("Type") {
-            SelectField(BARCODES, item.kind, { change("Change kind", item.ofKind(it)) }, "Type", Modifier.weight(1f))
+            SelectField(BARCODES, item.kind, { change("Change type", item.ofKind(it)) }, "Type", Modifier.weight(1f))
         }
-        PropertyRow("Size") {
-            if (item.kind.isOfBars) {
-                RuleLength("Size, wide", item.size.x, null) { change("Change size", item.copy(size = Point(it, item.size.y))) }
-                RuleLength("Size, high", item.size.y, null) { change("Change size", item.copy(size = Point(item.size.x, it))) }
-            } else {
-                RuleLength("Size", item.size.x, null) { change("Change size", item.copy(size = Point(it, it))) }
-            }
+        if (item.kind.isOfBars) {
+            LengthsRow(
+                "Size",
+                WIDE_AND_HIGH,
+                length(item.size.x) { change("Change size", item.copy(size = Point(it, item.size.y))) },
+                length(item.size.y) { change("Change size", item.copy(size = Point(item.size.x, it))) },
+            )
+        } else {
+            PropertyRow("Size") { RuleLength("Size", item.size.x, null) { change("Change size", item.copy(size = Point(it, it))) } }
         }
         SwitchRow("Text below", item.showsText, { change("Text below", item.copy(showsText = it)) })
         PropertyRow("Turn") {

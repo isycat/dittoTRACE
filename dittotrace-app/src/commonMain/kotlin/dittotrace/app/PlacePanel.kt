@@ -13,8 +13,6 @@ import com.isycat.compose.ditto.SwitchRow
 import dittotrace.board.Footprint
 import dittotrace.geometry.Angle
 import dittotrace.geometry.Point
-import dittotrace.painting.FlatEye
-import kotlin.math.roundToInt
 
 /** Where [part] is on the board, also while it is carried, and what becomes of its tracks when it moves. */
 @Composable
@@ -22,14 +20,7 @@ internal fun PlacePanel(part: Footprint, tools: BoardTools, onFootprint: () -> U
     val choice = tools.choice
     val edits = tools.edits
     val at = part.at + (choice.carried ?: Point.ZERO)
-    PropertyRow("Position") {
-        NumberField(at.x / FlatEye.BOARD_UNITS, {
-            edits.place(Point(units(it), at.y))
-        }, "Position across", Modifier.weight(1f), Measure.Millimetres, step = STEP)
-        NumberField(at.y / FlatEye.BOARD_UNITS, {
-            edits.place(Point(at.x, units(it)))
-        }, "Position down", Modifier.weight(1f), Measure.Millimetres, step = STEP)
-    }
+    PlaceRow("Position", at, STEP, edits::place)
     // The hole is all there is to it, so its size is at hand without choosing it in there.
     val handle = choice.items.singleOrNull()
     if (part.isHole &&
@@ -50,7 +41,5 @@ internal fun PlacePanel(part: Footprint, tools: BoardTools, onFootprint: () -> U
     SwitchRow("Locked", part.isLocked, { edits.lock(it) })
     if (!part.isHole) Button(OPEN_FOOTPRINT, onFootprint, Modifier.fillMaxWidth())
 }
-
-private fun units(millimetres: Double) = (millimetres * FlatEye.BOARD_UNITS).roundToInt()
 
 private const val STEP = 0.1

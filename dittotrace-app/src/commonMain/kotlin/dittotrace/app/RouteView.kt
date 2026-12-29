@@ -73,10 +73,12 @@ internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, tools: BoardTools)
     if (tool.way == RouteWay.SEVERAL) {
         ApartRow(tool) { tools.together = it }
     } else {
-        PropertyRow("Via") {
-            SizeField(via.diameter, "Size of the via") { if (it > via.drill) tool.choose(choices.copy(via = via.copy(diameter = it))) }
-            SizeField(via.drill, "Size of its hole") { if (it < via.diameter) tool.choose(choices.copy(via = via.copy(drill = it))) }
-        }
+        LengthsRow(
+            "Via",
+            SIZE_AND_DRILL,
+            length(via.diameter) { if (it > via.drill) tool.choose(choices.copy(via = via.copy(diameter = it))) },
+            length(via.drill) { if (it < via.diameter) tool.choose(choices.copy(via = via.copy(drill = it))) },
+        )
     }
     CornersRow(settings, onChange)
     if (tool.way == RouteWay.SEVERAL) {

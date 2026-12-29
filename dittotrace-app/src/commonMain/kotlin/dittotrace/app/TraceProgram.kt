@@ -29,7 +29,7 @@ object TraceProgram {
             val tools = listOf(
                 Tool("Select", TraceIcons.Select, on = true) {},
                 Tool("Route a track", TraceIcons.Tracks) {},
-                Tool("Distance", TraceIcons.Measure) {},
+                Tool("Distance", DittoIcons.Straighten) {},
             )
             return ActionBarPiece(listOf(tools), listOf(tools, ActionButtons.example))
         }
