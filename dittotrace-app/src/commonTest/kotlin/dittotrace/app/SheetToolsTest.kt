@@ -1,6 +1,7 @@
 package dittotrace.app
 
 import dittotrace.geometry.Point
+import dittotrace.schematic.FieldKind
 import dittotrace.schematic.Label
 import dittotrace.schematic.Line
 import dittotrace.schematic.SchematicItem
@@ -93,6 +94,29 @@ class SheetToolsTest {
         look()
         assertEquals(setOf("GND"), document.sheets.netsOf(handle<Symbol>()))
         assertEquals("GND", tools.names.nameFor(at(4, 4)))
+    }
+
+    @Test
+    fun aPartHangsOnThePointerUntilItIsPlacedAndThenTheNext() {
+        val lamp = PowerSymbols.of("Lamp").run {
+            copy(power = null, fields = fields.map { if (it.kind == FieldKind.REFERENCE) it.withText("H") else it })
+        }
+        tools.take(SheetKind.PART)
+        tools.adder.libraries = PartLibraries(mapOf(lamp.id to lamp), emptyMap())
+        assertEquals(listOf(lamp.id), tools.adder.libraries!!.search("lam").map { it.id })
+        tools.adder.choose(lamp.id)
+        assertEquals("H1", tools.adder.shownName)
+        tools.adder.start()
+        tools.hover(at(4, 4))
+        assertEquals(1, items().size)
+        assertTrue(saved().isEmpty())
+        tools.press(at(5, 5), press)
+        assertEquals("H2", tools.adder.shownName)
+        tools.hover(at(9, 9))
+        assertEquals(2, items().size)
+        tools.putAway()
+        assertEquals(1, items().size)
+        assertEquals(at(5, 5), saved().filterIsInstance<Symbol>().single().at)
     }
 
     private fun draw(kind: SheetKind, points: List<Point>) {

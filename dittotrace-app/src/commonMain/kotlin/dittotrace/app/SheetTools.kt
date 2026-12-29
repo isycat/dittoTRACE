@@ -27,6 +27,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     val order = SheetOrder(choice)
     val names = SheetNames(document, choice)
     val menus = SheetMenus(document)
+    val adder = PartAdder(document)
 
     /** Puts something new on the sheet, while that is the tool in the hand. */
     var pen: SheetPen? by mutableStateOf(null)
@@ -42,6 +43,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     val place = BarPlace()
 
     val keyActions: List<KeyAction> = listOf(
+        action("part", "Add a part", "Finds a part and puts it on the sheet", KeyCodes.A) { take(SheetKind.PART) },
         action("wire", "Draw a wire", "Starts a wire with the next press", KeyCodes.W) { take(SheetKind.WIRE) },
         action("bus", "Draw a bus", "Starts a bus with the next press", KeyCodes.W, shift = true) { take(SheetKind.BUS) },
         action("name", "Name a wire", "Puts a name on the wire that you press", KeyCodes.N) { take(SheetKind.NAME) },
@@ -54,13 +56,16 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
             pen != null || choice.items.isNotEmpty() || choice.frame != null
         }) { stop() },
         edit("delete", "Delete", "Takes what is chosen off the sheet", KeyCodes.DELETE) { edits.delete() },
-        edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { edits.turn() },
+        action("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R, {
+            adder.hangs || (pen == null && choice.items.isNotEmpty())
+        }) { if (adder.hangs) adder.turn() else edits.turn() },
         edit("lock", "Lock", "Keeps what is chosen where it is, or lets it go again", KeyCodes.L) { edits.lock(!edits.isLocked) },
     )
 
     fun bar(): List<List<Tool>> = listOf(
         listOf(
             Tool("Select", TraceIcons.Select, on = pen == null) { putAway() },
+            tool(SheetKind.PART),
             held("Draw a wire", listOf(SheetKind.WIRE, SheetKind.BUS)),
             tool(SheetKind.NAME),
             tool(SheetKind.POWER),
@@ -74,6 +79,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     private fun tool(kind: SheetKind) = Tool(kind.title, kind.icon, keys = keysOf(kind), on = pen?.kind == kind) { take(kind) }
 
     private fun keysOf(kind: SheetKind) = when (kind) {
+        SheetKind.PART -> "part"
         SheetKind.WIRE -> "wire"
         SheetKind.BUS -> "bus"
         SheetKind.NAME -> "name"
@@ -90,12 +96,14 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
 
     /** Takes the tool that puts something new of [kind] on a sheet. */
     fun take(kind: SheetKind) {
+        adder.drop()
         pen = SheetPen(kind)
         lastPut = lastPut.filterTo(HashSet()) { it.shape != kind.shape } + kind
         choice.choose(emptySet())
     }
 
     fun putAway() {
+        adder.drop()
         pen = null
     }
 
@@ -103,7 +111,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     private fun stop() {
         val tool = pen
         if (tool != null) {
-            if (!tool.drop()) pen = null
+            if (!adder.drop() && !tool.drop()) pen = null
         } else if (!choice.putBack()) {
             choice.choose(emptySet())
         }
@@ -122,6 +130,13 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
         choice.refusal = made.refusal
     }
 
+    private fun placePart(at: Point) {
+        if (!adder.hangs) return
+        val made = adder.placeAt(at) ?: return
+        choice.keep(SheetKind.PART.title, made)
+        adder.goOn()
+    }
+
     /** What has words is chosen at once, so that they can be written. */
     fun keepNew(kind: SheetKind, schematic: Schematic) {
         val new = choice.keep(kind.title, schematic)
@@ -131,11 +146,13 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     override fun press(at: Point, how: Pressing) {
         val tool = pen ?: return choice.press(at, reach, how.adds, how.next)
         val place = near(at)
+        if (tool.kind == SheetKind.PART) return placePart(place)
         tool.press(place, ends = joinsAt(place))?.let { putNew(tool.kind, it) }
     }
 
     override fun hover(at: Point) {
-        pen?.move(near(at))
+        val tool = pen ?: return
+        if (tool.kind == SheetKind.PART) adder.hangAt(near(at)) else tool.move(near(at))
     }
 
     override fun lift(at: Point): Boolean {
@@ -157,7 +174,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
 
     /** The place nearest to [at] where something can be joined, or else that on the grid. */
     private fun near(at: Point): Point {
-        val view = choice.sheet?.view ?: return at
+        val view = (if (pen?.kind == SheetKind.PART) adder.settled() else choice.sheet)?.view ?: return at
         val places = view.hits(at, reach).flatMap { view.file.connectionPoints(view.file.items[it]) }
         val nearest = places.minByOrNull { (it - at).run { dot(this) } }
         return nearest?.takeIf { (it - at).run { dot(this) } <= reach.toLong() * reach } ?: SHEET_GRID.nearest(at)

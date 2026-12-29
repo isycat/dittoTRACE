@@ -14,10 +14,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.ActionBar
 import com.isycat.compose.ditto.Ditto
@@ -102,7 +106,10 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val tools = document.sheetTools
     ShownSheet(open, place, document, sight, takesTools = true)
     ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { sheetViewMenu(document) }
-    val what = listOfNotNull(tools.choice.refusal, chosenInWords(document, sight))
+    val what = listOfNotNull(
+        tools.choice.refusal,
+        tools.adder.symbol?.name?.takeIf { tools.pen?.kind == SheetKind.PART } ?: chosenInWords(document, sight),
+    )
     val where = "${place.name}, page ${place.number} of ${places.size}"
     val facts = what + where + listOfNotNull(sight.eye?.let { "${it.percent}%" })
     StatusLine(listOf(Fact(facts.joinToString(" \u00b7 "))), emptyList(), Modifier.align(Alignment.BottomStart), onView = true)
@@ -119,7 +126,12 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         }
         else -> null
     }
-    PanelArea(document.sheetPanels, panels + listOfNotNull(right))
+    val adds = tools.pen?.kind == SheetKind.PART
+    PanelArea(
+        document.sheetPanels,
+        panels + listOfNotNull(right.takeIf { !adds }),
+        oneOff = if (adds) ({ AddPartPanel(document) }) else null,
+    )
     ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
 }
 
@@ -150,6 +162,7 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
         hand = if (takesTools) tools else remember(document) { SmallSheetHand(document, eyes) },
         over = { eye ->
             tools.pen?.let { drawWay(it, eye, accent) }
+            tools.adder.outline?.let { drawOutline(it, eye, accent) }
             tools.choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
     ) { width, height -> FlatEye.around(sheet.area, width, height, units = FlatEye.SHEET_UNITS) }
@@ -169,6 +182,15 @@ private val OpenSheet.area: Extent get() = view.extent.takeIf { !it.isEmpty } ?:
 
 private const val EMPTY_WIDTH = 120 * PITCH
 private const val EMPTY_HEIGHT = 80 * PITCH
+
+/** Draws a dashed line around the part that hangs on the pointer. */
+private fun DrawScope.drawOutline(box: Extent, eye: FlatEye, accent: Color) {
+    val room = 6.dp.toPx()
+    val (from, to) = at(box.origin, eye) to at(box.end, eye)
+    val dashes = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
+    val size = Size(to.x - from.x + 2 * room, to.y - from.y + 2 * room)
+    drawRect(accent, from - Offset(room, room), size, style = Stroke(1.dp.toPx(), pathEffect = dashes))
+}
 
 /** Draws the corners that were pressed for something new, on to the pointer. */
 private fun DrawScope.drawWay(pen: SheetPen, eye: FlatEye, accent: Color) {

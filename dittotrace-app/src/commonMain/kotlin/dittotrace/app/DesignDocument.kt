@@ -88,7 +88,8 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
                 Side.SCHEMATIC -> SchematicScreen(this@DesignDocument, Modifier)
                 Side.BOARD -> BoardScreen(this@DesignDocument, Modifier)
             }
-            SmallView(this@DesignDocument)
+            // A part that is added needs the room of its panel.
+            if (side == Side.BOARD || sheetTools.pen?.kind != SheetKind.PART) SmallView(this@DesignDocument)
             Row(Modifier.padding(start = BESIDE_PANELS, top = 16.dp), Arrangement.spacedBy(8.dp)) {
                 ModeSelector(Side.entries.map { Mode(it, it.words) }, side, { side = it })
                 if (side == Side.BOARD && openBoard != null) ViewMenus(tools.menus.overView())

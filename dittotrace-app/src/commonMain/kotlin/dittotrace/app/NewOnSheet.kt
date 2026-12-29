@@ -75,7 +75,8 @@ internal class NewOnSheet(private val schematic: Schematic, private val path: St
         )
         val fields = library.fields.map { field ->
             val placed = field.copy(at = plain.placed(field.at))
-            if (field.kind == FieldKind.FOOTPRINT && footprint != null) placed.withText(footprint) else placed
+            // What a part is mounted on is shown by the eye.
+            if (field.kind == FieldKind.FOOTPRINT) placed.withText(footprint ?: field.text).copy(isVisible = false) else placed
         }
         val symbol = plain.copy(fields = fields, pins = plain.pinsOf(library) { Uuid.random() }.map { it.second })
         val added = AddItems(path, listOf(symbol), Uuid.random()).applyTo(schematic.withFile(path, draft.done()))
