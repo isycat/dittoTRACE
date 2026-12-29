@@ -32,7 +32,8 @@ internal class SolidKeys(private val document: DesignDocument) {
 
     /** What can be done to the view of [sight], with the keys for it. */
     fun menu(sight: SolidSight): List<MenuEntry> = listOf(
-        frame.item(sight),
+        // Beside a flat view its key is that of the flat one.
+        frame.item(sight, hasKey = document.side == DesignDocument.Side.SOLID),
         MenuItem("Look from", submenu = { listOf(front, right, top).map { it.item(sight) } }),
         projection.item(sight, isOn = sight.eye?.isOrthographic == true),
     )
@@ -66,8 +67,8 @@ internal class SolidKeys(private val document: DesignDocument) {
     )
 
     private class Action(val key: KeyAction, private val run: (SolidSight) -> Unit) {
-        fun item(sight: SolidSight, isOn: Boolean = false) =
-            MenuItem(key.title, keys = key.defaults.first().text(), checked = isOn) { run(sight) }
+        fun item(sight: SolidSight, isOn: Boolean = false, hasKey: Boolean = true) =
+            MenuItem(key.title, keys = if (hasKey) key.defaults.first().text() else "", checked = isOn) { run(sight) }
     }
 
     private companion object {

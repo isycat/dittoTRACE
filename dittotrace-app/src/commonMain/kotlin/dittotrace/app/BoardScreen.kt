@@ -20,6 +20,7 @@ import com.isycat.compose.ditto.Edge
 import com.isycat.compose.ditto.Fact
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
+import com.isycat.compose.ditto.MenuLine
 import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.Side
@@ -281,7 +282,9 @@ private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?, end: 
         tipSide = Side.Left,
         bare = true,
     )
-    EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { viewMenu(document) }
+    EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) {
+        listOf(document.frameKey.item(), MenuLine) + viewMenu(document)
+    }
     val layers = view?.board?.layers?.copperCount ?: return
     ViewStatus(
         Fact(boardFacts(document, layers).joinToString(" · "), state = Tone.Failed.takeIf { document.problems.errors > 0 }),

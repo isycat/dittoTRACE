@@ -41,7 +41,7 @@ internal class FootprintMenus(private val document: PartDocument, private val to
         shows("Paste", Layer.FRONT_PASTE),
         MenuItem("Distances", checked = tools.hasDistances) { tools.hasDistances = !tools.hasDistances },
         MenuLine,
-        MenuItem("Show all of it") { tools.sight.eye = null },
+        document.frameKey.item(),
     )
 
     private fun shows(name: String, layer: Layer): MenuItem {
