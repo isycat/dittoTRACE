@@ -1,9 +1,11 @@
 package dittotrace.app
 
 import com.isycat.editormodule.extension.SaveOutcome
+import dittotrace.board.BoardShape
 import dittotrace.board.Footprint
 import dittotrace.board.Pad
 import dittotrace.board.PadShape
+import dittotrace.drawing.Figure
 import dittotrace.files.LibraryTable
 import dittotrace.geometry.Point
 import dittotrace.model.LibraryId
@@ -18,6 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class FootprintDocumentTest {
@@ -54,7 +57,7 @@ class FootprintDocumentTest {
         val tools = part.footprintTools
         part.pressed(FootprintPen.PAD, listOf(Point.ZERO))
         part.pressed(
-            FootprintPen.DRAW,
+            FootprintPen.LINE,
             listOf(Point(3_000_000, 0), Point(4_000_000, 0), Point(4_000_000, 1_000_000), Point(4_000_000, 1_000_000)),
         )
         assertEquals(2, part.footprint.drawings.size)
@@ -72,6 +75,53 @@ class FootprintDocumentTest {
         tools.delete()
         assertTrue(part.footprint.pads.isEmpty())
         assertTrue(tools.drawing.triangles(emptySet(), tools.showing).isNotEmpty())
+    }
+
+    @Test
+    fun rowsOfPadsAreChangedAsAWhole() {
+        val part = new()
+        val tools = part.footprintTools
+        fun places() = part.footprint.pads.associate { it.number to it.at }
+        part.pressed(
+            FootprintPen.PAD,
+            listOf(Point(-2_000_000, 0), Point(-2_000_000, 2_000_000), Point(2_000_000, 2_000_000), Point(2_000_000, 0)),
+        )
+        tools.chosen = setOf(part.footprint.pads.first().id)
+        assertNull(tools.rows.chosen)
+        tools.rows.choose()
+        val grid = assertNotNull(tools.rows.chosen)
+        assertEquals(2 to 2, grid.columns to grid.rows)
+        tools.rows.space(grid, Point(6_000_000, 1_000_000))
+        assertEquals(Point(-3_000_000, 500_000), places()["1"])
+        tools.rows.count(tools.rows.chosen!!, 2, 4)
+        assertEquals(8, part.footprint.pads.size)
+        val corners = places()
+        assertEquals(listOf(-3_000_000, -3_000_000, 3_000_000, 3_000_000), listOf("1", "4", "5", "8").map { corners.getValue(it).x })
+        assertEquals(corners.getValue("1").y, corners.getValue("8").y)
+        assertEquals(8, assertNotNull(tools.rows.chosen).pads.size)
+        tools.rows.count(tools.rows.chosen!!, 1, 4)
+        assertEquals(setOf("1", "2", "3", "4"), places().keys)
+        tools.rows.count(tools.rows.chosen!!, 1, 1)
+        tools.rows.choose()
+        assertEquals(1, part.footprint.pads.size)
+    }
+
+    @Test
+    fun boxesCirclesAndArcsAreDrawnByTheirPlaces() {
+        val part = new()
+        val (left, right) = Point(-1_000_000, 0) to Point(1_000_000, 0)
+        part.pressed(FootprintPen.BOX, listOf(Point(-2_000_000, -1_000_000), Point(2_000_000, 1_000_000)))
+        part.pressed(FootprintPen.CIRCLE, listOf(Point.ZERO, right))
+        for (top in listOf(1_000_000, -1_000_000)) part.pressed(FootprintPen.ARC, listOf(left, right, Point(0, top)))
+        part.pressed(FootprintPen.ARC, listOf(left, right, Point.ZERO))
+        val figures = part.footprint.drawings.map { assertIs<BoardShape>(it).graphic.figure }
+        assertEquals(4, figures.size)
+        assertEquals(1_000_000, assertIs<Figure.Circle>(figures[1]).radius)
+        assertEquals(listOf(1_000_000, -1_000_000), figures.drop(2).map { assertIs<Figure.Arc>(it).mid.y })
+        part.pressed(FootprintPen.ARC, listOf(left, right))
+        part.footprintTools.hover(Point(0, 1_000_000))
+        assertTrue(part.footprintTools.drawnWay.any { it.y > 990_000 })
+        assertTrue(part.footprintTools.drawnWay.none { it.y < -10_000 })
     }
 
     @Test

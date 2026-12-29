@@ -43,7 +43,7 @@ internal class SymbolTools(private val document: PartDocument) : FlatHand {
     /** How far apart the points are that things are put on. */
     var step: Int by mutableStateOf(PITCH)
 
-    /** The places of what is chosen among the items of the symbol. */
+    /** The places of what is chosen among the items of the symbol, and below zero of its texts as in [textsSeen]. */
     var chosen: Set<Int> by mutableStateOf(emptySet())
 
     /** How far what is chosen is carried, or null while it is not. */
@@ -149,7 +149,7 @@ internal class SymbolTools(private val document: PartDocument) : FlatHand {
     /** What is at [at], the smallest first. */
     private fun hits(at: Point): List<Int> {
         val reach = (REACH * (sight.eye?.scale ?: 0.0) * FlatEye.SHEET_UNITS).toInt()
-        return symbol.itemsIn(unit).map {
+        return (symbol.itemsIn(unit) + symbol.textsSeen()).map {
             it to symbol.boxOf(it)
         }.filter { (_, box) -> at in box.inflated(reach) }.sortedBy { (_, box) -> box.area }
             .map { it.first }
@@ -188,7 +188,8 @@ internal class SymbolTools(private val document: PartDocument) : FlatHand {
     /** Lets go of what is no longer in [symbol], which another state of the part has. */
     fun keepIn(symbol: LibrarySymbol) {
         carried = null
-        chosen = chosen.filterTo(HashSet()) { it in symbol.items.indices }
+        val texts = symbol.textsSeen()
+        chosen = chosen.filterTo(HashSet()) { it in symbol.items.indices || it in texts }
         unit = unit.coerceAtMost(symbol.unitCount)
     }
 
@@ -198,8 +199,10 @@ internal class SymbolTools(private val document: PartDocument) : FlatHand {
 
     fun delete() {
         val left = symbol.items.filterIndexed { index, _ -> index !in chosen }
+        // Every symbol has its texts, so that these are only hidden.
+        val texts = symbol.fields.mapIndexed { i, field -> if (-1 - i in chosen) field.copy(isVisible = false) else field }
         chosen = emptySet()
-        document.change("Delete", symbol.copy(items = left))
+        document.change("Delete", symbol.copy(items = left, fields = texts))
     }
 
     /** Changes the one item that is chosen. */

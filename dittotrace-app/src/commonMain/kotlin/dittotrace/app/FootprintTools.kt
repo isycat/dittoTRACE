@@ -26,15 +26,28 @@ import toolkit.appshell.keys.KeyCodes
 import toolkit.appshell.keys.KeyContext
 
 /** What a tool puts into a footprint. */
-internal enum class FootprintPen(val title: String, private val symbol: () -> ImageVector) {
+internal enum class FootprintPen(
+    val title: String,
+    private val symbol: () -> ImageVector,
+    /** How many places make one, or null where that goes on until it is finished. */
+    val places: Int? = 1,
+) {
     PAD("Add a pad", { SymbolIcons.Pad }),
     HOLE("Add a hole", { ToolIcons.Hole }),
-    DRAW("Draw", { ToolIcons.Draw }),
+    LINE("Line", { SymbolIcons.Line }, places = null),
+    BOX("Rectangle", { SymbolIcons.Rectangle }, places = 2),
+    CIRCLE("Circle", { SymbolIcons.Circle }, places = 2),
+    ARC("Arc", { SymbolIcons.Arc }, places = 3),
     TEXT("Text", { SymbolIcons.Words }),
     MEASURE("Measure", { TraceIcons.Measure }),
     ;
 
     val icon: ImageVector get() = symbol()
+
+    companion object {
+        /** Those that the tool Draw is held for. */
+        val DRAWN = listOf(LINE, BOX, CIRCLE, ARC)
+    }
 }
 
 /** The tools for the footprint of the part in [document], of which one is in the hand. */
@@ -44,6 +57,7 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
     val place = BarPlace()
     val measure = MeasureTool()
     val menus = FootprintMenus(document, this)
+    val rows = PadRows(document)
 
     /** How far apart the points are that things are put on. */
     var step: Int by mutableStateOf(STEP)
@@ -65,10 +79,22 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
     var pen: FootprintPen? by mutableStateOf(null)
         private set
 
-    /** The corners of the line that is drawn, and the place of the pointer. */
+    /** What was drawn last, which the tool Draw stands for. */
+    private var drawn: FootprintPen by mutableStateOf(FootprintPen.LINE)
+
+    /** The places that were pressed for what is drawn, and that of the pointer. */
     private var way: List<Point> by mutableStateOf(emptyList())
     private var pointer: Point? by mutableStateOf(null)
-    val drawnWay: List<Point> get() = way + listOfNotNull(pointer.takeIf { way.isNotEmpty() })
+
+    /** The line along what is drawn, with the pointer as its next place. */
+    val drawnWay: List<Point>
+        get() = (
+            way + listOfNotNull(
+                pointer.takeIf {
+                    way.isNotEmpty()
+                },
+            )
+            ).let { all -> pen?.let { NewInFootprint.outline(it, all) } ?: all }
 
     /** The footprint with what is carried where it is now. */
     val shown: Footprint by derivedStateOf { carried?.let { by -> footprint.mapped(chosen) { it.moved(by) } } ?: footprint }
@@ -80,9 +106,11 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
     val keyActions: List<KeyAction> = listOf(
         action("pad", "Add a pad", "Puts a pad where you press", KeyCodes.P) { take(FootprintPen.PAD) },
         action("hole", "Add a hole", "Puts a hole without copper where you press", KeyCodes.H) { take(FootprintPen.HOLE) },
-        action("draw", "Draw a line", "Starts a line with the next press", KeyCodes.D) { take(FootprintPen.DRAW) },
+        action("draw", "Draw a line", "Starts a line with the next press", KeyCodes.D) { take(FootprintPen.LINE) },
         action("measure", "Measure", "Shows how far two places are apart", KeyCodes.M) { take(FootprintPen.MEASURE) },
-        action("finish", "Finish this line", "Keeps the line up to its last corner", KeyCodes.F, { way.size > 1 }) { finish() },
+        action("finish", "Finish this line", "Keeps the line up to its last corner", KeyCodes.F, {
+            pen == FootprintPen.LINE && way.size > 1
+        }) { finish() },
         action("drop", "Stop", "Drops what is under way, then puts the tool away", KeyCodes.ESCAPE, {
             pen != null || chosen.isNotEmpty()
         }) { stop() },
@@ -93,15 +121,25 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
 
     fun bar(): List<List<Tool>> = listOf(
         listOf(Tool("Select", TraceIcons.Select, keys = listOf("Esc"), on = pen == null) { putAway() }),
-        FootprintPen.entries.map { kind -> Tool(kind.title, kind.icon, keys = keysOf(kind), on = pen == kind) { take(kind) } },
+        listOf(tool(FootprintPen.PAD), tool(FootprintPen.HOLE), draw(), tool(FootprintPen.TEXT), tool(FootprintPen.MEASURE)),
     )
+
+    private fun tool(kind: FootprintPen) = Tool(kind.title, kind.icon, keys = keysOf(kind), on = pen == kind) { take(kind) }
+
+    private fun draw() = Tool(
+        "Draw",
+        if (drawn == FootprintPen.LINE) ToolIcons.Draw else drawn.icon,
+        keys = keysOf(drawn),
+        on = pen in FootprintPen.DRAWN,
+        family = FootprintPen.DRAWN.map(::tool),
+    ) { take(drawn) }
 
     fun keysOf(kind: FootprintPen): List<String> = when (kind) {
         FootprintPen.PAD -> listOf(keysOf("pad"))
         FootprintPen.HOLE -> listOf(keysOf("hole"))
-        FootprintPen.DRAW -> listOf(keysOf("draw"))
+        FootprintPen.LINE -> listOf(keysOf("draw"))
         FootprintPen.MEASURE -> listOf(keysOf("measure"))
-        FootprintPen.TEXT -> emptyList()
+        FootprintPen.BOX, FootprintPen.CIRCLE, FootprintPen.ARC, FootprintPen.TEXT -> emptyList()
     }
 
     /** The first key of the action [id], as a menu writes it. */
@@ -111,6 +149,7 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
         putAway()
         chosen = emptySet()
         pen = kind
+        if (kind in FootprintPen.DRAWN) drawn = kind
     }
 
     private fun putAway() {
@@ -133,12 +172,12 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
     private fun finish() {
         val corners = way
         way = emptyList()
-        if (corners.size > 1) add("Draw", NewInFootprint.lines(corners))
+        if (corners.size > 1) add(FootprintPen.LINE.title, NewInFootprint.lines(corners))
     }
 
     private fun add(name: String, things: List<BoardItem>) {
         document.change(name, NewInFootprint.with(footprint, things))
-        if (pen != FootprintPen.DRAW) chosen = things.mapTo(HashSet()) { it.id }
+        if (pen != FootprintPen.LINE) chosen = things.mapTo(HashSet()) { it.id }
         if (pen == FootprintPen.TEXT) pen = null
     }
 
@@ -150,8 +189,20 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
             FootprintPen.HOLE -> add("Add a hole", listOf(NewInFootprint.hole(next)))
             FootprintPen.TEXT -> add("Text", listOf(NewInFootprint.text(next)))
             FootprintPen.MEASURE -> measure.press(next)
-            FootprintPen.DRAW -> if (way.lastOrNull() == next) finish() else way = way + next
+            FootprintPen.LINE -> if (way.lastOrNull() == next) finish() else way = way + next
+            FootprintPen.BOX, FootprintPen.CIRCLE, FootprintPen.ARC -> put(next)
         }
+    }
+
+    /** Takes [next] as another place of the figure that is drawn, which is made once it has all of them. */
+    private fun put(next: Point) {
+        val kind = pen ?: return
+        if (next == way.lastOrNull()) return
+        way = way + next
+        if (way.size != kind.places) return
+        val figure = NewInFootprint.figure(kind, way)
+        way = emptyList()
+        if (figure != null) add(kind.title, listOf(NewInFootprint.shape(figure)))
     }
 
     private fun choose(at: Point, how: Pressing) {

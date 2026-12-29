@@ -4,6 +4,7 @@ import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.MenuLine
+import dittotrace.schematic.FieldKind
 import dittotrace.schematic.LibraryItem
 import dittotrace.schematic.LibraryPin
 import dittotrace.schematic.LibrarySymbol
@@ -12,6 +13,9 @@ import dittotrace.schematic.checks.SymbolFault
 import dittotrace.schematic.checks.faults
 import dittotrace.schematic.editing.withPinUnstacked
 import dittotrace.schematic.editing.withPinsStacked
+
+/** The texts of a symbol that can be shown again after they were deleted, and what that is called. */
+private val HIDDEN = listOf(FieldKind.REFERENCE to "Show the letter", FieldKind.VALUE to "Show the name")
 
 /** The menus over the symbol of the part in [document], and that which a right press opens on it. */
 internal class SymbolMenus(private val document: PartDocument, private val tools: SymbolTools) {
@@ -40,11 +44,18 @@ internal class SymbolMenus(private val document: PartDocument, private val tools
     }
 
     private fun add(): List<MenuEntry> =
-        SymbolPen.entries.map { kind -> MenuItem(kind.title, kind.icon, tools.keysOf(kind).firstOrNull().orEmpty()) { tools.take(kind) } }
+        SymbolPen.entries.map { kind -> MenuItem(kind.title, kind.icon, tools.keysOf(kind).firstOrNull().orEmpty()) { tools.take(kind) } } +
+            HIDDEN.mapNotNull { (kind, name) ->
+                val field = document.symbol.field(kind)?.takeIf { !it.isVisible } ?: return@mapNotNull null
+                MenuItem(name, SymbolIcons.Words) {
+                    val fields = document.symbol.fields.map { if (it === field) it.copy(isVisible = true) else it }
+                    document.change(name, document.symbol.copy(fields = fields))
+                }
+            }
 
     private fun arrange(): List<MenuEntry> {
-        val stacked = document.symbol.withPinsStacked(tools.chosen)
-        val unstacked = tools.chosen.singleOrNull()?.let(document.symbol::withPinUnstacked)
+        val stacked = document.symbol.withPinsStacked(tools.chosen.filterTo(HashSet()) { it >= 0 })
+        val unstacked = tools.chosen.singleOrNull()?.takeIf { it >= 0 }?.let(document.symbol::withPinUnstacked)
         return listOf(
             turning("Turn", "turn", SymbolOrientation.TURN_90),
             turning("Mirror", "mirror", SymbolOrientation.MIRROR_Y),

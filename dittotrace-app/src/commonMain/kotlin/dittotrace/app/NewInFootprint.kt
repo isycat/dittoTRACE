@@ -18,10 +18,16 @@ import dittotrace.drawing.TextFormat
 import dittotrace.footprint.libraries.NO_REFERENCE
 import dittotrace.geometry.Angle
 import dittotrace.geometry.Point
+import dittotrace.geometry.arcThrough
+import dittotrace.geometry.corners
+import dittotrace.geometry.normalized180
+import dittotrace.geometry.rotated
 import dittotrace.model.Layer
 import dittotrace.model.LayerSet
 import dittotrace.model.LibraryId
 import dittotrace.model.Uuid
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Makes what a tool puts into a footprint. */
 internal object NewInFootprint {
@@ -51,7 +57,37 @@ internal object NewInFootprint {
     )
 
     fun lines(corners: List<Point>): List<BoardShape> = corners.zipWithNext { from, to ->
-        BoardShape(Uuid.random(), Graphic(Figure.Segment(from, to), Stroke(LINE)), Layer.FRONT_SILK)
+        shape(Figure.Segment(from, to))
+    }
+
+    fun shape(figure: Figure) = BoardShape(Uuid.random(), Graphic(figure, Stroke(LINE)), Layer.FRONT_SILK)
+
+    /** What [kind] draws by its [places]: a box between corners, a circle about the first, or an arc between two through the third. */
+    fun figure(kind: FootprintPen, places: List<Point>): Figure? = when (kind) {
+        FootprintPen.BOX -> Figure.Rectangle(places[0], places[1]).takeIf { it.box.width > 0 && it.box.height > 0 }
+        FootprintPen.CIRCLE -> Figure.Circle(places[0], places[1])
+        FootprintPen.ARC -> arc(places[0], places[1], places[2])
+        else -> null
+    }
+
+    /** The arc between [start] and [end] through [through], or null where they are in line. */
+    private fun arc(start: Point, end: Point, through: Point): Figure.Arc? {
+        val center = arcThrough(start, through, end)?.center?.run { Point(x.roundToInt(), y.roundToInt()) } ?: return null
+        // An arc goes the way that the angle grows, so that its ends may have to change places.
+        return listOf(Figure.Arc.about(center, start, end), Figure.Arc.about(center, end, start)).minBy { arc ->
+            abs((Angle.between(center, through) - Angle.between(center, arc.mid)).normalized180().degrees)
+        }
+    }
+
+    /** A line along what [kind] draws by the [places] that it has so far, or null where that is one through them. */
+    fun outline(kind: FootprintPen, places: List<Point>): List<Point>? {
+        if (kind !in FootprintPen.DRAWN || places.size != kind.places) return null
+        return when (val figure = figure(kind, places)) {
+            is Figure.Rectangle -> figure.box.corners() + figure.box.corners().first()
+            is Figure.Circle -> (0..STEPS).map { figure.edge.rotated(figure.center, Angle.FULL * (it.toDouble() / STEPS)) }
+            is Figure.Arc -> (0..STEPS).map { figure.start.rotated(figure.center, -figure.sweep * (it.toDouble() / STEPS)) }
+            else -> null
+        }
     }
 
     fun text(at: Point): BoardText = text("Text", at, Layer.FRONT_SILK)
@@ -80,6 +116,7 @@ internal object NewInFootprint {
 
     private const val PAD = 1_000_000
     private const val HOLE = 1_000_000
+    private const val STEPS = 64
     private const val LINE = 120_000
     private const val TEXT = 1_000_000
     private const val OFF = 3_000_000

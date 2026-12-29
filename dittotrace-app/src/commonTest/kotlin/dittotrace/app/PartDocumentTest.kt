@@ -1,5 +1,6 @@
 package dittotrace.app
 
+import com.isycat.compose.ditto.MenuItem
 import com.isycat.editormodule.extension.SaveOutcome
 import dittotrace.geometry.Point
 import dittotrace.model.LibraryId
@@ -55,6 +56,23 @@ class PartDocumentTest {
     }
 
     @Test
+    fun textsMoveAndAreHiddenAndShownAgain() {
+        val part = new()
+        val tools = part.tools
+        val letter = part.symbol.field(FieldKind.REFERENCE)!!
+        tools.chosen = setOf(-1)
+        assertTrue(tools.lift(letter.at))
+        tools.carry(letter.at + Point(3 * PITCH, 0))
+        tools.letGo(plain)
+        assertEquals(letter.at + Point(3 * PITCH, 0), part.symbol.field(FieldKind.REFERENCE)!!.at)
+        tools.delete()
+        assertEquals(false, part.symbol.field(FieldKind.REFERENCE)!!.isVisible)
+        val again = tools.menus.overView().first().entries().filterIsInstance<MenuItem>().single { it.text == "Show the letter" }
+        again.onClick!!()
+        assertEquals(true, part.symbol.field(FieldKind.REFERENCE)!!.isVisible)
+    }
+
+    @Test
     fun everyItemIsDrawnAndCanBeLit() {
         val part = new()
         val drawing = assertNotNull(SymbolDrawing.of(part.symbol, 1))
@@ -74,6 +92,27 @@ class PartDocumentTest {
         assertEquals(SaveOutcome.Saved, part.saveAndWait())
         assertEquals(listOf("Other"), PartLibraries.ofFiles(design.project).symbols.keys.map { it.name })
         assertIs<SaveOutcome.NotSaved>(new().apply { change("Rename", symbol.copy(id = LibraryId("x", "Other"))) }.saveAndWait())
+    }
+
+    @Test
+    fun partsFollowTheFootprintThatCameWithTheApp() = runTest {
+        val empty = design.project.loadSchematic()!!
+        val resistor = DittoParts.libraries.symbols.values.first { it.name == "Resistor" }
+        val usual = assertNotNull(DittoParts.libraries.footprints.keys.firstOrNull())
+        val path = empty.files.keys.first()
+        val sheet = NewOnSheet(
+            empty,
+            path,
+        ).symbol(resistor.with(FieldKind.FOOTPRINT, "$usual"), Point.ZERO, footprint = "$usual").schematic!!
+        design.change("Add", design.project.withSchematic(sheet))
+        PartDocument.openFootprint(design, usual, null)
+        val part = design.parts.single()
+        part.change("Change", part.footprint.copy(pads = part.footprint.pads.drop(1)))
+        assertEquals(SaveOutcome.Saved, part.saveAndWait())
+        val placed = design.project.loadSchematic()!!.files.values.first().items.items.filterIsInstance<Symbol>().single()
+        val name = assertNotNull(LibraryId.parse(placed.fields.first { it.kind == FieldKind.FOOTPRINT }.text))
+        assertEquals(usual.name, name.name)
+        assertTrue(name.library != DittoParts.NAME)
     }
 
     @Test

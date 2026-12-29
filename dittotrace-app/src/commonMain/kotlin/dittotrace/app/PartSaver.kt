@@ -71,7 +71,9 @@ internal class PartSaver(private val design: DesignDocument) {
     }
 
     private fun saveInDesign(part: PartToSave): SavedPart {
-        val mounted = part.footprint?.let { FootprintsInDesign(design.project).with(it) }
+        // A part of the app that was opened from its library is copied, and what is mounted on it stays as it is.
+        val isCopy = part.symbol != null && part.keptAs == null
+        val mounted = part.footprint?.let { FootprintsInDesign(design.project).with(it, isCopy) }
         val project = mounted?.first ?: design.project
         val footprint = mounted?.second
         val symbol = part.symbol?.on(footprint)
@@ -188,9 +190,10 @@ internal class PartSaver(private val design: DesignDocument) {
 internal class FootprintsInDesign(private val project: Project) {
     /**
      * The design with [footprint] in a library of its own, and what it is called there. It keeps the library that it is known by where no
-     * other place has that, so that what the design is mounted on follows.
+     * other place has that, so that what the design is mounted on follows. Parts that are mounted on one that comes with the app get
+     * this one instead, unless it [isCopy] beside that.
      */
-    fun with(footprint: Footprint): Pair<Project, LibraryId> {
+    fun with(footprint: Footprint, isCopy: Boolean = false): Pair<Project, LibraryId> {
         val name = footprint.source.name.trim()
         val table = project.head.libraries.find { it.kind == LibraryTable.Kind.FOOTPRINTS } ?: LibraryTable(LibraryTable.Kind.FOOTPRINTS)
         fun rowOf(library: String): LibraryTable.Row? {
@@ -204,12 +207,38 @@ internal class FootprintsInDesign(private val project: Project) {
         val old = project.files[path]?.let { mapOf(name to it) }.orEmpty()
         val new = footprint.copy(source = id)
         val bytes = FootprintLibrary(row.name, old).with(new).files.getValue(name)
-        return project.withFile(path, bytes).withRow(LibraryTable.Kind.FOOTPRINTS, row).mountedOn(new, footprint.source) to id
+        return project.withFile(path, bytes).withRow(LibraryTable.Kind.FOOTPRINTS, row).let { made ->
+            val old = footprint.source
+            if (old.library == DittoParts.NAME &&
+                !isCopy
+            ) {
+                made.onSheets(old, id).mountedOn(new, old)
+            } else {
+                made.mountedOn(new, if (isCopy) id else old)
+            }
+        } to id
+    }
+
+    /** This with [new] as the footprint of all parts on its sheets that have [old]. */
+    private fun Project.onSheets(old: LibraryId, new: LibraryId): Project {
+        val schematic = loadSchematic() ?: return this
+        fun Symbol.isOnOld() = fields.any { it.kind == FieldKind.FOOTPRINT && it.text == "$old" }
+        val files = schematic.files.mapValues { (_, file) ->
+            val items = file.items.edited {
+                file.items.forEach { handle, item ->
+                    if (item is Symbol && item.isOnOld()) {
+                        set(handle, item.copy(fields = item.fields.map { if (it.kind == FieldKind.FOOTPRINT) it.withText("$new") else it }))
+                    }
+                }
+            }
+            if (items === file.items) file else file.copy(items = items)
+        }
+        return withSchematic(schematic.withFiles(files))
     }
 
     /** This with [footprint] for all parts on its boards that have one of that name, or the one that was [known] without a library. */
     private fun Project.mountedOn(footprint: Footprint, known: LibraryId): Project {
-        val names = setOfNotNull(footprint.source, known.takeIf { it.library.isEmpty() })
+        val names = setOfNotNull(footprint.source, known.takeIf { it.library.isEmpty() || it.library == DittoParts.NAME })
         val changed = head.boards.mapNotNull { board ->
             val content = readBoard(board)
             val new = HashMap<Int, Footprint>()

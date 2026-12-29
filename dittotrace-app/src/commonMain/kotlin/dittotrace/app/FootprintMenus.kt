@@ -23,12 +23,12 @@ internal class FootprintMenus(private val document: PartDocument, private val to
 
     fun overView(): List<ViewMenu> = listOf(
         ViewMenu("Add", ToolIcons.Add, ::add),
-        ViewMenu("Arrange", TraceIcons.Arrange) { arrange() + listOf(MenuLine, number(), grid()) },
+        ViewMenu("Arrange", TraceIcons.Arrange) { arrange() + choose() + listOf(MenuLine, number(), grid()) },
         ViewMenu("Check", TraceIcons.Rules, ::check),
     )
 
     fun onChosen(): List<MenuEntry> =
-        arrange() + MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { tools.delete() }
+        arrange() + choose() + MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { tools.delete() }
 
     /** What the eye opens. */
     fun view(): List<MenuEntry> = listOf(
@@ -77,6 +77,11 @@ internal class FootprintMenus(private val document: PartDocument, private val to
             MenuItem("Turn", TraceIcons.Turn, tools.keysOf("turn"), enabled = hasChosen, why = NOTHING) { tools.turn() },
             MenuItem("Mirror", SheetIcons.Mirror, tools.keysOf("mirror"), enabled = hasChosen, why = NOTHING) { tools.mirror() },
         )
+    }
+
+    /** Chooses the rows that a pad is in, which are then changed as a whole. */
+    private fun choose() = MenuItem("Choose its rows", TraceIcons.Alike, enabled = tools.rows.around != null, why = "Choose a pad first") {
+        tools.rows.choose()
     }
 
     /** Numbers the pads that are chosen, or all. */
