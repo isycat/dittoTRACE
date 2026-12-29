@@ -24,7 +24,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     /** What is chosen, by the tool that is there when no other is in the hand. */
     val choice = SheetChoice(document)
     val edits = SheetEdits(document, choice)
-    val order = SheetOrder(choice)
+    val order = SheetOrder(document, choice)
     val names = SheetNames(document, choice)
     val menus = SheetMenus(document)
     val adder = PartAdder(document)

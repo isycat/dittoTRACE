@@ -2,6 +2,7 @@ package dittotrace.app
 
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
+import dittotrace.model.Command
 import dittotrace.model.Uuid
 import dittotrace.model.compareNatural
 import dittotrace.schematic.FieldKind
@@ -9,6 +10,7 @@ import dittotrace.schematic.Group
 import dittotrace.schematic.Label
 import dittotrace.schematic.Line
 import dittotrace.schematic.Note
+import dittotrace.schematic.Schematic
 import dittotrace.schematic.SchematicItem
 import dittotrace.schematic.Sheet
 import dittotrace.schematic.Symbol
@@ -39,18 +41,18 @@ import dittotrace.schematic.editing.withNumbers
 import dittotrace.schematic.renamed
 
 /** Puts what is chosen on a sheet in order, and finds more like it. */
-internal class SheetOrder(private val choice: SheetChoice) {
+internal class SheetOrder(private val document: DesignDocument, private val choice: SheetChoice) {
     private val items get() = choice.items
     private val open get() = choice.sheet
 
     val groups: Set<Int> get() = items.filterTo(HashSet()) { choice.find(it) is Group }
 
-    fun lineUp(alignment: Alignment) = choice.edit("Line up") { AlignItems(it, items, alignment, seed = Uuid.random()) }
+    fun lineUp(alignment: Alignment) = edit("Line up") { AlignItems(it, items, alignment, seed = Uuid.random()) }
 
-    fun bringToGrid() = choice.edit("Bring onto the grid") { AlignToGrid(it, items, Grid(Point(PITCH, PITCH)), seed = Uuid.random()) }
+    fun bringToGrid() = edit("Bring onto the grid") { AlignToGrid(it, items, Grid(Point(PITCH, PITCH)), seed = Uuid.random()) }
 
     /** Puts the middles of what is chosen at equal steps between the first and the last, as near as the grid allows. */
-    fun space(isAcross: Boolean) = choice.edit("Space evenly") { path ->
+    fun space(isAcross: Boolean) = edit("Space evenly") { path ->
         val view = open!!.view
         fun along(point: Point) = if (isAcross) point.x else point.y
         val middles = items.associateWith { along(view.box(it).center) }.entries.sortedBy { it.value }
@@ -62,6 +64,9 @@ internal class SheetOrder(private val choice: SheetChoice) {
         }
         MoveItems(path, moves.toMap(), Uuid.random())
     }
+
+    /** An edit that can bring things onto wires of other nets. */
+    private fun edit(name: String, make: (path: String) -> Command<Schematic>) = document.sheetJoins.watch { choice.edit(name, make) }
 
     fun group() = choice.edit("Group") { GroupItems(it, items - groups, Uuid.random()) }
 

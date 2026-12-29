@@ -30,6 +30,18 @@ internal class SheetJoins(private val document: DesignDocument) {
     var joined: NetJoin? by mutableStateOf(null)
         private set
 
+    /** Asks about what [edit] joins, which puts the chosen things elsewhere. */
+    fun watch(edit: () -> Unit) {
+        val items = document.sheetTools.choice.items
+        val before = document.project.loadSchematic()
+        val on = items.flatMapTo(HashSet(), document.sheets::netsOf)
+        edit()
+        val then = document.project.loadSchematic()
+        if (before == null || then == null || before === then) return
+        val what = document.sheets.shown?.nameOf(items.singleOrNull()) ?: "What you moved"
+        drag = NetDrag(what, on, before to then, document.project)
+    }
+
     /** Finds out what [drag] joined. */
     suspend fun look(drag: NetDrag) {
         joined = null

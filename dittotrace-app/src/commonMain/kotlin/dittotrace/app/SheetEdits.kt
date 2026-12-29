@@ -55,7 +55,9 @@ internal class SheetEdits(private val document: DesignDocument, private val choi
         if (isSideways) SymbolOrientation.MIRROR_Y else SymbolOrientation.MIRROR_X,
     )
 
-    private fun turn(name: String, by: SymbolOrientation) = choice.edit(name) { TurnItems(it, items, by, center(), Uuid.random()) }
+    private fun turn(name: String, by: SymbolOrientation) = document.sheetJoins.watch {
+        choice.edit(name) { TurnItems(it, items, by, center(), Uuid.random()) }
+    }
 
     /** One thing turns about its own place, and several about their middle on the grid. */
     private fun center(): Point {
