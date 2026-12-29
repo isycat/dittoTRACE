@@ -58,7 +58,7 @@ fun registerPage(name: String, variant: String, binaries: String) = tasks.regist
     from(layout.buildDirectory.dir("$output/$binaries")) { include("*.wasm") }
     val archives = serviceOf<ArchiveOperations>()
     from(pageLibraries.elements.map { files -> files.map { archives.zipTree(it.asFile) } }) {
-        include("skiko.mjs", "skiko.wasm", "js-reexport-symbols.mjs", "ditto-fonts/**")
+        include("skiko.mjs", "skiko.wasm", "js-reexport-symbols.mjs", "fonts/**", "ditto-fonts/**")
         include("**/dist/js-joda.esm.js", "**/js-joda__core/*/LICENSE")
         eachFile { if ("webjars" in relativePath.segments) path = "js-joda/${this.name}" }
         includeEmptyDirs = false
@@ -69,3 +69,20 @@ fun registerPage(name: String, variant: String, binaries: String) = tasks.regist
 
 registerPage("page", "production", "optimized")
 registerPage("developmentPage", "development", "kotlin")
+
+// A native program reads the fonts of its interface from beside itself. Without them the letters are those of the system.
+kotlin.targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
+    binaries.configureEach {
+        val program = this
+        val archives = serviceOf<ArchiveOperations>()
+        val fonts = tasks.register<Copy>("fontsFor${linkTaskName.removePrefix("link")}") {
+            description = "Lays the fonts of the interface beside the program."
+            from(pageLibraries.elements.map { files -> files.map { archives.zipTree(it.asFile) } }) {
+                include("fonts/**", "ditto-fonts/**")
+                includeEmptyDirs = false
+            }
+            into(program.outputDirectoryProperty)
+        }
+        linkTaskProvider.configure { finalizedBy(fonts) }
+    }
+}
