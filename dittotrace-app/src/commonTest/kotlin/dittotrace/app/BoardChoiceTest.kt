@@ -2,8 +2,11 @@ package dittotrace.app
 
 import dittotrace.board.Footprint
 import dittotrace.board.Track
+import dittotrace.board.TrackSegment
+import dittotrace.board.edited
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
+import dittotrace.model.Uuid
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,6 +31,25 @@ class BoardChoiceTest {
         assertEquals(1, choice.items.size)
         choice.press(empty, REACH)
         assertTrue(choice.items.isEmpty())
+    }
+
+    @Test
+    fun aDoublePressTakesThePadUnderTheEndOfATrack() {
+        choice.press(left, REACH)
+        val part = choice.items
+        val board = checkNotNull(document.openBoard).view.board
+        val net = checkNotNull(board.nets.find("/A"))
+        val track = TrackSegment(Uuid.ofName("track"), left, right, 250_000, Layer.FRONT_COPPER, net = net)
+        choice.keep("Track", board.edited { add(track) })
+        choice.press(left, REACH)
+        val chosen = choice.items
+        assertTrue(chosen != part, "The track lies in the pad and is thinner")
+        choice.press(left, REACH, goesIn = true)
+        assertEquals(part to 0, choice.items to choice.pad)
+        val between = Point(left.x + 3_000_000, left.y)
+        choice.press(between, REACH)
+        choice.press(between, REACH, goesIn = true)
+        assertEquals(chosen to null, choice.items to choice.pad)
     }
 
     @Test
