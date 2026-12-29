@@ -40,7 +40,7 @@ internal fun DrawScope.draw(pieces: List<RoutePiece>, worked: Layer, eye: FlatEy
     for (track in tracks.sortedBy { it.layer == worked }) {
         val path = Path()
         track.points.map { at(it, eye) }.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
-        val stroke = Stroke(pixels(track.width), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val stroke = Stroke(pixels(track.width).coerceAtLeast(1f), cap = StrokeCap.Round, join = StrokeJoin.Round)
         drawPath(path, Color(showing.colours[track.layer!!] or OPAQUE), style = stroke)
     }
     for (via in vias) {

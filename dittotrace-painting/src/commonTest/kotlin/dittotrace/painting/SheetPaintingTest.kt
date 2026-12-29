@@ -13,7 +13,7 @@ class SheetPaintingTest {
 
     @Test
     fun aWireIsWhereItWasDrawn() {
-        val corners = painting.triangles().toList().chunked(NUMBERS)
+        val corners = painting.triangles().corners().toList().chunked(NUMBERS)
         assertEquals(10f, corners.maxOf { it[0] } - corners.minOf { it[0] }, 0.2f)
         assertEquals(20.0, painting.fromX, 0.01)
         assertEquals(30.0, painting.fromY, 0.01)
@@ -21,11 +21,11 @@ class SheetPaintingTest {
 
     @Test
     fun whatIsChosenIsLit() {
-        val wire = painting.triangles()
-        val lit = painting.triangles(setOf(0))
+        val wire = painting.triangles().corners()
+        val lit = painting.triangles(setOf(0)).corners()
         assertEquals(wire.size, lit.size)
         assertTrue(lit.colours().single() != wire.colours().single())
-        assertEquals(wire.colours(), painting.triangles(setOf(7)).colours())
+        assertEquals(wire.colours(), painting.triangles(setOf(7)).corners().colours())
     }
 
     private fun FloatArray.colours() = toList().chunked(NUMBERS).map { it.drop(3) }.toSet()

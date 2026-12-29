@@ -25,7 +25,6 @@ import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.TableColumn
 import com.isycat.compose.ditto.TabularList
 import com.isycat.compose.ditto.Text
-import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.export.ExportKind
 import dittotrace.export.ExportPurpose
 import dittotrace.export.LayerKind
@@ -65,15 +64,12 @@ private val ORDER = listOf(LayerKind.COPPER, LayerKind.MASK, LayerKind.PRINT, La
 
 @Composable
 private fun OneLayer(open: OpenBoard, layer: Layer) {
-    val vertices = remember(open, layer) {
+    val triangles = remember(open, layer) {
         val others = (0 until Layer.COUNT).map(::Layer).filterTo(HashSet()) { it != layer && it != Layer.EDGE_CUTS }
-        OverlayVertices(
-            open.painting.triangles(Showing(hidden = others, colours = LayerTints.OF_COMPUTER.colours, dims = false)),
-            version = nextVersion(),
-        )
+        open.painting.triangles(Showing(hidden = others, colours = LayerTints.OF_COMPUTER.colours, dims = false))
     }
     FlatView(
-        FlatPicture(open.painting, vertices),
+        FlatPicture(open.painting, triangles),
         remember(open) {
             FlatSight()
         },

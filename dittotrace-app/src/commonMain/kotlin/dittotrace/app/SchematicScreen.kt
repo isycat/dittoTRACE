@@ -40,7 +40,6 @@ import com.isycat.compose.ditto.StatusLine
 import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
 import com.isycat.compose.ditto.ViewEye
-import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
 import dittotrace.schematic.SheetPlace
@@ -208,7 +207,7 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
     val sight = document.sheets[sheet.view.path]
     val showing = document.sheets.showing
     val triangles = remember(sheet, sight.chosen, showing) {
-        OverlayVertices(sheet.painting.triangles(sight.chosen, showing), version = nextVersion())
+        sheet.painting.triangles(sight.chosen, showing)
     }
     val accent = VIEW.primary
     val fault = VIEW.error

@@ -2,6 +2,7 @@ package dittotrace.painting
 
 import dittotrace.board.FootprintField
 import dittotrace.board.ItemKey
+import dittotrace.board.Pad
 import dittotrace.board.view.BoardView
 import dittotrace.board.view.DimensionForm
 import dittotrace.board.view.DrawnItem
@@ -81,11 +82,11 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
     fun isOf(view: BoardView): Boolean = view === this.view
 
     /**
-     * What [showing] asks for as triangles that lie one over the other: seven numbers a corner, for its place and its colour. The
+     * What [showing] asks for as triangles that lie one over the other. The
      * items with the handles in [lit] stand out, footprints with their pads and print. An area does not, because it would hide the board.
      * Those with the handles in [gone] are left out, but for areas.
      */
-    fun triangles(showing: Showing, lit: Set<Int> = emptySet(), gone: Set<Int> = emptySet()): FloatArray {
+    fun triangles(showing: Showing, lit: Set<Int> = emptySet(), gone: Set<Int> = emptySet()): FlatMesh {
         val (below, above) = showing.order()
 
         val isDimmed = showing.dims && lit.isNotEmpty()
@@ -103,11 +104,11 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         fun chosen(layers: List<Layer>) = if (lit.isEmpty()) {
             emptyList()
         } else {
-            layers.map { flat(Sheet.Of(it)).only(lit - gone) + flat(Sheet.NamesOn(it)).only(lit - gone) to SheetColours.CHOSEN }
+            layers.flatMap { listOf(Sheet.Of(it), Sheet.NamesOn(it)) }.map { flat(it).only(lit - gone) to SheetColours.CHOSEN }
         }
         val ring = flat(Sheet.Rings).without(gone) to shown(LayerColours.RING)
         val hole = flat(Sheet.Holes).without(gone) to LayerColours.HOLE
-        return coloured(all(below) + ring + chosen(below.filter { it.isCopper }) + hole + all(above) + chosen(above - Layer.EDGE_CUTS))
+        return FlatMesh(all(below) + ring + chosen(below.filter { it.isCopper }) + hole + all(above) + chosen(above - Layer.EDGE_CUTS))
     }
 
     /** The layers that are shown, from the far side to the near one: those that holes go through, and those over them. */
@@ -139,9 +140,18 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         }
         is Sheet.NamesOn -> flat(sheet, on(sheet.layer) { it.isPartName }) { cornersOn(sheet.layer, it) }
         Sheet.Rings -> flat(sheet, allDrilled()) { item ->
-            corners { into -> item.hole?.let { ThickSegment(it.segment, it.width + RING).addTo(into, ERROR, ErrorSide.INSIDE) } }
+            // Around a hole without copper the ring is all there is to see. Another one would hide the copper.
+            corners(
+                if ((item.item as? Pad)?.kind ==
+                    Pad.Kind.HOLE
+                ) {
+                    RIM
+                } else {
+                    Corners.KEPT
+                },
+            ) { into -> item.hole?.let { ThickSegment(it.segment, it.width + RING).addTo(into, ERROR, ErrorSide.INSIDE) } }
         }
-        Sheet.Holes -> flat(sheet, allDrilled()) { item -> corners { item.hole?.addTo(it, ERROR, ErrorSide.INSIDE) } }
+        Sheet.Holes -> flat(sheet, allDrilled()) { item -> corners(Corners.KEPT) { item.hole?.addTo(it, ERROR, ErrorSide.INSIDE) } }
     }.also { made = made + (sheet to it) }
 
     private inline fun on(layer: Layer, isWanted: (PlacedItem) -> Boolean): List<PlacedItem> {
@@ -151,13 +161,19 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
     }
 
     /** The corners of [item] on [layer]. The triangles of an area are kept with its copper, so they are not made a second time. */
-    private fun cornersOn(layer: Layer, item: PlacedItem): FloatArray {
+    private fun cornersOn(layer: Layer, item: PlacedItem): Cut {
         val area = (item as? ZoneItem)?.shape(layer) as? PolygonSet
-        return if (area != null) Corners(this, FlatEye.BOARD_UNITS).also { it.add(area) }.toArray() else corners { item.addTo(it, layer) }
+        return if (area !=
+            null
+        ) {
+            Corners(this, FlatEye.BOARD_UNITS).also { it.add(area, Corners.KEPT) }.toCut()
+        } else {
+            corners { item.addTo(it, layer) }
+        }
     }
 
-    private inline fun corners(add: (PolygonSet) -> Unit): FloatArray =
-        Corners(this, FlatEye.BOARD_UNITS).also { it.add(PolygonSet().also(add)) }.toArray()
+    private inline fun corners(rim: Float? = null, add: (PolygonSet) -> Unit): Cut =
+        Corners(this, FlatEye.BOARD_UNITS).also { it.add(PolygonSet().also(add), rim) }.toCut()
 
     private val PlacedItem.isPartName: Boolean
         get() = key.part == ItemKey.Part.FIELD && footprint?.fields?.getOrNull(key.index)?.name == FootprintField.REFERENCE
@@ -171,7 +187,7 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
     private fun PlacedItem.addTo(into: PolygonSet, layer: Layer) = drawTo(into, layer, ERROR)
 
     /** The [items] of a [sheet], each with its [corners]. Those that the sheet had before are not worked out again. */
-    private fun flat(sheet: Sheet, items: List<PlacedItem>, corners: (PlacedItem) -> FloatArray): Flat {
+    private fun flat(sheet: Sheet, items: List<PlacedItem>, corners: (PlacedItem) -> Cut): Flat {
         val known = old[sheet]?.pieces.orEmpty()
         val pieces = items.map { item -> known[item.key]?.takeIf { it.item === item } }
         val fresh = pieces.indices.filter { pieces[it] == null }
@@ -187,6 +203,9 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
 
         /** How much wider than its hole a ring is: 50 micrometres on each side. */
         const val RING = 100_000
+
+        /** The same on one side, in millimetres. */
+        const val RIM = 0.05f
 
         /** From so many things on they are worked out by several threads. */
         const val WORTH_SHARING = 64
@@ -239,30 +258,20 @@ private sealed interface Sheet {
     data object Holes : Sheet
 }
 
-/** The [corners] of the triangles of an [item], two numbers each. */
-private class Piece(val item: PlacedItem, val corners: FloatArray)
+/** The triangles of an [item]. */
+private class Piece(val item: PlacedItem, val cut: Cut)
 
 /** The things on a sheet in the order in which they lie over each other. Areas are the first. */
 private class Flat(private val all: List<Piece>) {
     val pieces: Map<ItemKey, Piece> by lazy { all.associateBy { it.item.key } }
-    private val whole by lazy { joined(all) }
+    private val whole by lazy { all.map { it.cut }.joined() }
 
-    fun only(handles: Set<Int>): FloatArray = joined(all.filter { it.item !is ZoneItem && it.item.key.handle in handles })
+    fun only(handles: Set<Int>): Cut = all.filter { it.item !is ZoneItem && it.item.key.handle in handles }.map { it.cut }.joined()
 
     /** All but what has one of [handles], where areas stay with [hasAreas] whatever they have. */
-    fun without(handles: Set<Int>, hasAreas: Boolean = true): FloatArray = when {
+    fun without(handles: Set<Int>, hasAreas: Boolean = true): Cut = when {
         hasAreas && handles.isEmpty() -> whole
-        else -> joined(all.filter { if (it.item is ZoneItem) hasAreas else it.item.key.handle !in handles })
-    }
-
-    private fun joined(pieces: List<Piece>): FloatArray {
-        val corners = FloatArray(pieces.sumOf { it.corners.size })
-        var at = 0
-        for (piece in pieces) {
-            piece.corners.copyInto(corners, at)
-            at += piece.corners.size
-        }
-        return corners
+        else -> all.filter { if (it.item is ZoneItem) hasAreas else it.item.key.handle !in handles }.map { it.cut }.joined()
     }
 }
 

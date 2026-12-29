@@ -50,12 +50,12 @@ internal object DesignPictures {
     internal fun pictureOf(project: Project): ImageBitmap? {
         val board = project.head.boards.firstOrNull() ?: return OpenSchematic.of(project)?.let { schematic ->
             val sheet = schematic.schematic.hierarchy.places.firstOrNull()?.let { schematic.sheet(it.path) } ?: return null
-            drawn(sheet.painting, sheet.painting.triangles(), sheet.painting.box, FlatEye.SHEET_UNITS)
+            drawn(sheet.painting, sheet.painting.triangles().corners(), sheet.painting.box, FlatEye.SHEET_UNITS)
         }
         val open = OpenBoard.of(project, board)
         return drawn(
             open.painting,
-            open.painting.triangles(Showing(colours = LayerTints.OF_COMPUTER.colours, hasPartNames = false)),
+            open.painting.triangles(Showing(colours = LayerTints.OF_COMPUTER.colours, hasPartNames = false)).corners(),
             open.view.box,
             FlatEye.BOARD_UNITS,
         )

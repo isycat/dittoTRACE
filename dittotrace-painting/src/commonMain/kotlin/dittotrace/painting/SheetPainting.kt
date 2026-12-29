@@ -64,7 +64,7 @@ class SheetPainting(private val view: SheetView, private val fonts: FontSource =
     private class Piece(
         val item: Int,
         val layer: Layer,
-        val corners: FloatArray,
+        val cut: Cut,
         val colour: Rgb,
         val isGround: Boolean,
         val isFootprintName: Boolean = false,
@@ -94,7 +94,7 @@ class SheetPainting(private val view: SheetView, private val fonts: FontSource =
                 part is Drawn.Text && part.layer == Layer.FIELD && part.text == footprint ->
                     own +=
                         ArrayList<Piece>().also { it.add(handle, part) }.map {
-                            Piece(handle, it.layer, it.corners, it.colour, isGround = false, isFootprintName = true)
+                            Piece(handle, it.layer, it.cut, it.colour, isGround = false, isFootprintName = true)
                         }
                 else -> own.add(handle, part)
             }
@@ -114,13 +114,13 @@ class SheetPainting(private val view: SheetView, private val fonts: FontSource =
         all
     }
 
-    /** All triangles, seven numbers a corner for its place and its colour. The items [chosen], by their handles, are lit. */
-    fun triangles(chosen: Set<Int> = emptySet(), showing: SheetShowing = SheetShowing()): FloatArray {
+    /** All triangles. The items [chosen], by their handles, are lit. */
+    fun triangles(chosen: Set<Int> = emptySet(), showing: SheetShowing = SheetShowing()): FlatMesh {
         val shown =
             pieces.filter { !showing.hides(it.layer) && (showing.hasFootprintNames || !it.isFootprintName) } +
                 if (showing.hasFootprintNames) footprintNames else emptyList()
         val (lit, others) = shown.partition { it.item in chosen && !it.isGround }
-        return coloured(others.map { it.corners to it.colour } + lit.map { it.corners to SheetColours.CHOSEN })
+        return FlatMesh(others.map { it.cut to it.colour } + lit.map { it.cut to SheetColours.CHOSEN })
     }
 
     private fun MutableList<Piece>.add(item: Int, part: Drawn) {
@@ -170,8 +170,8 @@ class SheetPainting(private val view: SheetView, private val fonts: FontSource =
         isGround: Boolean = false,
         draw: (PolygonSet) -> Unit,
     ) {
-        val corners = Corners(this@SheetPainting, FlatEye.SHEET_UNITS).also { it.add(PolygonSet().also(draw)) }.toArray()
-        if (corners.isNotEmpty()) add(Piece(item, layer, corners, colour, isGround))
+        val cut = Corners(this@SheetPainting, FlatEye.SHEET_UNITS).also { it.add(PolygonSet().also(draw)) }.toCut()
+        if (cut.numbers.isNotEmpty()) add(Piece(item, layer, cut, colour, isGround))
     }
 
     /** The colour that something has of its own, or else that of its [layer]; closer to the ground for what is not fitted. */

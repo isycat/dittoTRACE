@@ -37,7 +37,6 @@ import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.StatusLine
 import com.isycat.compose.ditto.ViewEye
-import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
 import dittotrace.schematic.LibraryPin
@@ -129,7 +128,7 @@ private fun chosenInWords(document: PartDocument): String? {
 private fun FlatSymbol(tools: SymbolTools) {
     val shown = tools.shown
     val drawing = remember(shown, tools.unit) { SymbolDrawing.of(shown, tools.unit) } ?: return
-    val triangles = remember(drawing, tools.chosen) { OverlayVertices(drawing.triangles(tools.chosen), version = nextVersion()) }
+    val triangles = remember(drawing, tools.chosen) { drawing.triangles(tools.chosen) }
     val accent = VIEW.primary
     val quiet = Ditto.quietInk
     FlatView(
