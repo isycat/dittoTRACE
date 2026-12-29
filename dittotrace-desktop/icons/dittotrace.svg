@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The mark of TraceMark.kt. dittotrace.ico is this at 16 to 256 pixels. -->
+  <path d="M6 22L32 8L58 22L32 36Z" fill="#b58cff"/>
+  <path d="M6 22L32 36V58L6 44Z" fill="#7a4df0"/>
+  <path d="M58 22L32 36V58L58 44Z" fill="#9a70ff"/>
+  <path d="M19 22L29 16.6L39 22L46 18.2" fill="none" stroke="#f1eaff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="19" cy="22" rx="4.6" ry="2.7" fill="#f1eaff"/>
+  <ellipse cx="46" cy="18.4" rx="4.6" ry="2.7" fill="#f1eaff"/>
+</svg>
