@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Floating
@@ -20,14 +21,15 @@ import com.isycat.compose.ditto.floating
 /** A menu over a view, by its [name]. */
 internal class ViewMenu(val name: String, val icon: ImageVector, val entries: () -> List<MenuEntry>)
 
-/** These menus where there is room for all, and else the first two and one with the rest in it. */
-internal fun List<ViewMenu>.fitting(isNarrow: Boolean): List<ViewMenu> = if (!isNarrow || size <= FIRST + 1) {
-    this
-} else {
-    take(FIRST) + ViewMenu("More", DittoIcons.MoreHoriz) { drop(FIRST).map { MenuItem(it.name, it.icon, submenu = it.entries) } }
+/** These menus where a view that is [wide] has room for all, and else the first ones and one with the rest in it. */
+internal fun List<ViewMenu>.fitting(wide: Dp): List<ViewMenu> {
+    val first = if (wide < TIGHT) 1 else 2
+    if (wide >= NARROW || size <= first + 1) return this
+    return take(first) + ViewMenu("More", DittoIcons.MoreHoriz) { drop(first).map { MenuItem(it.name, it.icon, submenu = it.entries) } }
 }
 
-private const val FIRST = 2
+/** Under this width there is room for one menu only beside the panels at the left. */
+private val TIGHT = 800.dp
 
 /** Under this width a window has no second view, and fewer menus. */
 internal val NARROW = 1100.dp

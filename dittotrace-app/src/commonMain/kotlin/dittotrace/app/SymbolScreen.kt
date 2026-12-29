@@ -110,7 +110,18 @@ private fun BoxScope.Panels(document: PartDocument) {
 
 /** What the panels of a part editor keep clear of: the menus, where those reach over the right ones, and the button to save. */
 internal fun marginsOf(document: PartDocument): (Edge) -> PaddingValues = { edge ->
-    PaddingValues(VIEW_EDGE, if (edge == Edge.Right) document.barRoom.top else VIEW_EDGE, VIEW_EDGE, BELOW_SAVE)
+    PaddingValues(
+        VIEW_EDGE,
+        if (edge ==
+            Edge.Right
+        ) {
+            document.barRoom.top
+        } else {
+            VIEW_EDGE
+        },
+        VIEW_EDGE,
+        maxOf(BELOW_SAVE, document.barRoom.below()),
+    )
 }
 
 /** What is chosen in the symbol, in words, or null. */

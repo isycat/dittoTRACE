@@ -109,14 +109,17 @@ internal interface FlatHand {
 
 /**
  * What of a view of this [size] nothing stands on: neither the panels at the left, nor the bars, nor what is as large as [corner]
- * in the lower corner at the right. Beside that and over it are both given, as a wide thing is seen larger over it.
+ * in the lower corner at the right. Beside that and over it are both given, as a wide thing is seen larger over it. In a wide view
+ * it is clear of the panels at the right too, which come as soon as something is chosen or routed.
  */
 private fun Density.freeOf(size: IntSize, corner: DpSize): List<IntRect> {
     val left = PANELS.roundToPx()
     if (left >= size.width / LEAST_FREE) return listOf(IntRect(IntOffset.Zero, size))
-    val all = IntRect(left, TOP_BAR.roundToPx(), size.width, size.height - BOTTOM_BAR.roundToPx())
-    if (corner == DpSize.Zero) return listOf(all)
-    val beside = all.copy(right = size.width - corner.width.roundToPx())
+    val right = if (size.width - left * 2 >= ROOMY.roundToPx()) size.width - left else size.width
+    val all = IntRect(left, TOP_BAR.roundToPx(), right, size.height - BOTTOM_BAR.roundToPx())
+    // A narrow window has no small view.
+    if (corner == DpSize.Zero || size.width < NARROW.roundToPx()) return listOf(all)
+    val beside = all.copy(right = minOf(right, size.width - corner.width.roundToPx()))
     val over = all.copy(bottom = size.height - corner.height.roundToPx())
     return listOf(beside, over).filter {
         it.width > size.width / LEAST_FREE && it.height > size.height / LEAST_FREE
@@ -129,6 +132,9 @@ private fun IntRect.look(size: IntSize, first: FirstLook): FlatEye =
 
 /** A part of the width that is this small is too little to look at something in. */
 private const val LEAST_FREE = 3
+
+/** Between the panels at both sides there must be this much for a view to keep clear of the right ones before they are there. */
+private val ROOMY = 360.dp
 private val TOP_BAR = 52.dp
 private val BOTTOM_BAR = 60.dp
 
