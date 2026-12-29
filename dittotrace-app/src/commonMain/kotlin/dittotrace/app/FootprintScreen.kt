@@ -28,7 +28,6 @@ import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.StatusLine
 import com.isycat.compose.ditto.ViewEye
-import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.board.BoardShape
 import dittotrace.board.BoardText
 import dittotrace.board.Footprint
@@ -89,7 +88,7 @@ private fun FootprintTools.chosenInWords(): String? {
 private fun FlatFootprint(tools: FootprintTools) {
     val drawing = tools.drawing
     val triangles = remember(drawing, tools.chosen, tools.showing) {
-        OverlayVertices(drawing.triangles(tools.chosen, tools.showing), version = nextVersion())
+        drawing.triangles(tools.chosen, tools.showing)
     }
     val shown = tools.shown
     val spans = remember(shown, tools.hasDistances) { if (tools.hasDistances) shown.spans() else emptyList() }

@@ -18,6 +18,7 @@ import dittotrace.model.LayerSet
 import dittotrace.model.Table
 import dittotrace.model.Uuid
 import dittotrace.painting.BoardPainting
+import dittotrace.painting.FlatMesh
 import dittotrace.painting.Showing
 
 /**
@@ -28,7 +29,7 @@ internal class FootprintDrawing private constructor(val painting: BoardPainting,
     val box: Box get() = view.box
 
     /** The triangles, with the things that have the ids [chosen] lit. */
-    fun triangles(chosen: Set<Uuid>, showing: Showing): FloatArray =
+    fun triangles(chosen: Set<Uuid>, showing: Showing): FlatMesh =
         painting.triangles(showing, ids.indices.filterTo(HashSet()) { ids[it] in chosen })
 
     /** What is at [at] or up to [reach] away from it, the smallest first. */

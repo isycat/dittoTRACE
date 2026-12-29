@@ -97,9 +97,9 @@ class PartDocumentTest {
     fun everyItemIsDrawnAndCanBeLit() {
         val part = new()
         val drawing = assertNotNull(SymbolDrawing.of(part.symbol, 1))
-        val plain = drawing.triangles(emptySet())
+        val plain = drawing.triangles(emptySet()).corners()
         assertTrue(plain.isNotEmpty())
-        assertTrue(!plain.contentEquals(drawing.triangles(setOf(0))))
+        assertTrue(!plain.contentEquals(drawing.triangles(setOf(0)).corners()))
     }
 
     @Test
