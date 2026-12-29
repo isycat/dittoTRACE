@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -61,26 +62,14 @@ private val Violation.icon get() = if (severity == Severity.ERROR) DittoIcons.Er
 @Composable
 private fun ProblemList(problems: BoardProblems, open: OpenBoard) {
     val board = open.view.board
-    ItemList(
-        problems.all.mapIndexed { i, problem ->
-            ListItem(i, problem.check.words, about = problem.where(board), picture = {
-                Icon(
-                    problem.icon,
-                    null,
-                    size = 16.dp,
-                    tint = if (problem.severity ==
-                        Severity.ERROR
-                    ) {
-                        Ditto.colors.error
-                    } else {
-                        Ditto.colors.warning
-                    },
-                )
-            })
-        },
-        problems.all.indexOfFirst { it === problems.chosen }.takeIf { it >= 0 },
-        { problems.choose(it?.let(problems.all::getOrNull)) },
-    )
+    val rows =
+        remember(problems.all, board) { problems.all.map { ProblemRow(it.check.words, it.where(board), it.severity == Severity.ERROR) } }
+    ProblemRows(
+        rows,
+        problems.all.indexOfFirst {
+            it === problems.chosen
+        }.takeIf { it >= 0 },
+    ) { problems.choose(it?.let(problems.all::getOrNull)) }
 }
 
 @Composable

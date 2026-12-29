@@ -34,17 +34,33 @@ internal class NewerPart(
     val about: String,
     private val symbols: Map<String, Map<Int, LibrarySymbol>> = emptyMap(),
     private val footprints: Map<ProjectBoard, Map<Int, Footprint>> = emptyMap(),
+    /** What brings the block that this is up to date, or null for parts. */
+    private val block: BlockUpdater? = null,
 ) {
+    val isBlock: Boolean get() = block != null
+
     val key: String get() = "$about $name $parts"
 
     /** The parts, and what they are where that is one. */
-    val title: String get() = if (parts.size == 1) "${parts.single()}, $name" else inShort(parts)
+    val title: String get() = if (isBlock) {
+        name
+    } else if (parts.size == 1) {
+        "${parts.single()}, $name"
+    } else {
+        inShort(parts)
+    }
 
     companion object {
         /** All that is newer in [libraries] than in [project]. */
         fun of(project: Project, libraries: PartLibraries): List<NewerPart> =
             (project.loadSchematic()?.let { symbols(it, libraries) }.orEmpty() + footprints(project, libraries))
-                .sortedWith { a, b -> compareNatural(a.parts.first(), b.parts.first()) }
+                .sortedWith { a, b -> compareNatural(a.parts.first(), b.parts.first()) } + blocks(project, libraries)
+
+        /** The placed blocks that follow their library and are other there. */
+        private fun blocks(project: Project, libraries: PartLibraries): List<NewerPart> = libraries.blocks.values.mapNotNull { block ->
+            val updater = BlockUpdater(block, libraries.footprints)
+            updater.changeIn(project)?.let { NewerPart(emptyList(), block.id.name, it, block = updater) }
+        }.sortedWith { a, b -> compareNatural(a.name, b.name) }
 
         /** [project] with all of [chosen] as the libraries have it. */
         fun update(project: Project, chosen: List<NewerPart>): Project {
@@ -63,7 +79,8 @@ internal class NewerPart(
                     it.footprints
                 },
             ).filterKeys { !it.isLocked }.mapValues { (board, new) -> exchanged(project.readBoard(board), new) }
-            return if (boards.isEmpty()) drawn else drawn.withBoards(boards, filled = false)
+            val exchanged = if (boards.isEmpty()) drawn else drawn.withBoards(boards, filled = false)
+            return chosen.mapNotNull { it.block }.fold(exchanged) { now, block -> block.update(now) }
         }
 
         private fun <K, T> merged(maps: List<Map<K, Map<Int, T>>>): Map<K, Map<Int, T>> =

@@ -58,21 +58,13 @@ internal fun problemList(open: OpenSchematic, problems: SheetProblems, again: ()
         },
     ) {
         val rows = remember(found, open) {
-            found.mapIndexed { i, one ->
-                val about = open.schematic.involvedIn(one).joinToString(", ") { it.words }
-                ListItem(i, one.check.words, picture = { LevelIcon(problems.isError(one)) }, about = about)
+            found.map { one ->
+                ProblemRow(one.check.words, open.schematic.involvedIn(one).joinToString(", ") { it.words }, problems.isError(one))
             }
         }
-        ItemList(rows, found.indexOf(problems.chosen).takeIf { it >= 0 }, { at -> problems.choose(at?.let(found::get)) })
+        ProblemRows(rows, found.indexOf(problems.chosen).takeIf { it >= 0 }) { at -> problems.choose(at?.let(found::get)) }
     }
 }
-
-@Composable
-private fun LevelIcon(isError: Boolean) = Icon(
-    if (isError) DittoIcons.Error else DittoIcons.Warning,
-    label = if (isError) "Error" else "Warning",
-    tint = if (isError) Ditto.colors.error else Ditto.colors.warning,
-)
 
 /** The panel of the [problem] that is looked at. */
 internal fun problemPanel(open: OpenSchematic, problems: SheetProblems, problem: Violation) = PanelSpec(

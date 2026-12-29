@@ -117,9 +117,13 @@ private fun PresetChoice(choices: ExportChoices) {
 private fun RowScope.Facts(asked: Exporting) {
     val problem = asked.problem
     val plan = asked.plan
-    if (problem != null) return Text(problem, Modifier.weight(1f), color = Ditto.colors.error, lines = 2)
+    if (problem != null || plan == null) {
+        val words = problem ?: if (asked.exportable == null) "Reading the design" else "Working out the files"
+        val colour = if (problem != null) Ditto.colors.error else Ditto.colors.onSurfaceVariant
+        return Text(words, Modifier.weight(1f), color = colour, lines = 2)
+    }
     if (asked.page == ExportPage.PARTS) {
-        plan?.let { Text("${many(it.partCount, "part")}, ${many(it.parts.size, "line")}", color = Ditto.colors.onSurfaceVariant) }
+        plan.let { Text("${many(it.partCount, "part")}, ${many(it.parts.size, "line")}", color = Ditto.colors.onSurfaceVariant) }
         return
     }
     val found = asked.problems.all.size

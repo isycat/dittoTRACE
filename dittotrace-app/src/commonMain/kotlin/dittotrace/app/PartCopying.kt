@@ -11,9 +11,11 @@ import dittotrace.model.Uuid
 import dittotrace.schematic.LibraryGraphic
 import dittotrace.schematic.LibraryItem
 import dittotrace.schematic.LibraryPin
+import dittotrace.schematic.LibrarySymbol
 import dittotrace.schematic.LibraryText
 import dittotrace.schematic.LibraryTextBox
 import dittotrace.schematic.SymbolOrientation
+import dittotrace.schematic.editing.withUnits
 import dittotrace.snapping.EvenGrid
 import dittotrace.schematic.placed as movedBy
 
@@ -105,6 +107,15 @@ private fun BoardItem.asNew(): BoardItem? = when (this) {
     is BoardShape -> copy(id = Uuid.random())
     is BoardText -> copy(id = Uuid.random())
     else -> null
+}
+
+/** This with so many units. New ones are drawn as the first, and their pins have the next free numbers, as no two units share a pin. */
+internal fun LibrarySymbol.withNumberedUnits(count: Int): LibrarySymbol {
+    val made = withUnits(count)
+    val taken = pins.mapTo(HashSet()) { it.number }
+    return made.copy(
+        items = made.items.map { if (it is LibraryPin && it.unit > unitCount) it.copy(number = freeNumber(it.number, taken)) else it },
+    )
 }
 
 /** [number], or where that is [taken] the next one after it that is not. It is taken from then on. */

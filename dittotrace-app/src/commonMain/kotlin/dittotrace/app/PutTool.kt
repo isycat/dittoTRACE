@@ -43,8 +43,8 @@ internal enum class PutKind(val title: String, private val symbol: () -> ImageVe
     TEXT("Text", { ToolIcons.Text }),
     BARCODE("Barcode", { ToolIcons.Barcode }),
     HOLE("Hole", { ToolIcons.Hole }),
-    HOLE_TABLE("Holes", { ToolIcons.Table }),
-    LAYER_TABLE("Layers", { ToolIcons.Table }),
+    HOLE_TABLE("Drill table", { ToolIcons.Table }),
+    LAYER_TABLE("Layer table", { ToolIcons.Table }),
     ;
 
     val icon: ImageVector get() = symbol()

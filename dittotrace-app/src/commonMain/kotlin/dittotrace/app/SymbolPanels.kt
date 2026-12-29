@@ -142,7 +142,7 @@ internal fun PartRows(document: PartDocument) = PropertyRows {
     LibraryRow(document)
     PropertyRow("Units") {
         NumberField(symbol.unitCount.toDouble(), {
-            document.change("Change units", symbol.withUnits(it.roundToInt()))
+            document.change("Change units", symbol.withNumberedUnits(it.roundToInt()))
         }, "Units", Modifier.weight(1f), limits = Limits(1.0, MOST_UNITS), steppers = true)
     }
     if (symbol.unitCount > 1) {

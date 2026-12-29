@@ -75,9 +75,6 @@ private val BESIDE_PANELS = 24.dp
 private val TURN_OVER = 40.dp
 private val BELOW_MENUS = 60.dp
 
-/** What notices leave free for that button in a narrow window. */
-private val BESIDE_BUTTON = 48.dp
-
 /** The board of [document] over the whole window, with what floats over it. */
 @Composable
 internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
@@ -104,7 +101,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         }
         if (open != null) OnTheBoard(document)
         Shade(Modifier.align(Alignment.TopCenter))
-        val told = toldIn(document)
+        val told = toldIn()
         document.tools.choice.carried?.let {
             DragNumber(wayInWords(it), told)
         }
@@ -114,13 +111,6 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         val panels = open?.let { panelsOf(document, it) }.orEmpty()
         val isBeside = open != null && (document.tools.job != null || document.boardPanels.docked(Edge.Right, panels.map { it.key }))
         OverBoard(document, open?.view, if (isBeside) document.boardPanels.width(Edge.Right) + BESIDE_PANELS else 8.dp)
-        // One below the other, as work can go on while something is asked.
-        Column(told, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-            TouchQuestion(document, Modifier)
-            FootprintAsked(document, Modifier)
-            WorkTold(document, Modifier)
-            document.inStep.Told(Modifier)
-        }
         document.toPlace.KeptUp()
         if (open != null) {
             val job = document.tools.job
@@ -133,6 +123,13 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
             val tools = document.tools
             val isAny = tools.isFree && tools.choice.items.isNotEmpty()
             ActionBar(ActionButtons.beside(tools.bar(), isAny, tools.edits::delete), document.tools.place, Modifier.fillMaxSize())
+        }
+        // Over the panels, where a narrow window has no room beside them. One below the other, as work can go on while something is asked.
+        Column(told, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+            TouchQuestion(document, Modifier)
+            FootprintAsked(document, Modifier)
+            WorkTold(document, Modifier)
+            document.inStep.Told(Modifier)
         }
     }
 }
@@ -283,12 +280,8 @@ internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
     LaunchedEffect(document.openBoard, document.problems.asked) { document.openBoard?.let { document.problems.checkOn(it) } }
 }
 
-/** Where notices stand over the board: below the menus, and in a narrow window between the panels and the button at the right. */
-private fun BoxScope.toldIn(document: DesignDocument): Modifier {
-    val isTight = document.barRoom.isTight
-    val beside = if (isTight) document.boardPanels.besideLeft else 0.dp
-    return Modifier.align(Alignment.TopCenter).padding(start = beside, top = UNDER_THE_SIDES, end = if (isTight) BESIDE_BUTTON else 0.dp)
-}
+/** Where notices stand over the board: in the middle of the window, below the menus. */
+private fun BoxScope.toldIn(): Modifier = Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES)
 
 /** The bare buttons and the status text over the board. The button at the top stands [end] from the right, clear of the panels there. */
 @Composable

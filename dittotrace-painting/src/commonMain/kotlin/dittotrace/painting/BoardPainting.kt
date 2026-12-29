@@ -28,6 +28,8 @@ data class Showing(
     val hasPartNames: Boolean = true,
     /** Whether the room that each part needs is shown. */
     val hasCourtyards: Boolean = false,
+    /** Whether the outlines of parts for assembly are shown. */
+    val hasOutlines: Boolean = false,
     /** Whether all else is darker while something is chosen. */
     val dims: Boolean = true,
 ) {
@@ -113,7 +115,8 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         val stack = if (isFromBack) copper else copper.reversed()
         val (far, near) = with(Showing) { if (isFromBack) ON_FRONT to ON_BACK else ON_BACK to ON_FRONT }
         val room = if (isFromBack) Layer.BACK_COURTYARD else Layer.FRONT_COURTYARD
-        val over = near + listOfNotNull(room.takeIf { hasCourtyards }) + Layer.DRAWINGS + Layer.EDGE_CUTS
+        val outlines = if (isFromBack) Layer.BACK_FABRICATION else Layer.FRONT_FABRICATION
+        val over = near + listOfNotNull(outlines.takeIf { hasOutlines }, room.takeIf { hasCourtyards }) + Layer.DRAWINGS + Layer.EDGE_CUTS
         return Pair((far.reversed() + stack).filter { it !in hidden }, over.filter { it !in hidden })
     }
 

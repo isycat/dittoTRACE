@@ -16,6 +16,7 @@ import dittotrace.model.LibraryId
 import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 import dittotrace.painting.FlatEye
+import dittotrace.project.Project
 import dittotrace.project.toKicad
 import dittotrace.project.withSchematic
 import dittotrace.schematic.Line
@@ -59,9 +60,9 @@ class BlockJobTest {
         return document
     }
 
-    /** The files of a block with two parts, 10 mm apart, and a track between them. */
-    private fun files(): Map<String, ByteArray> {
-        val source = design(2)
+    /** The files of a block with so many [parts], each [apart] from the one before it, and a track between the first two. */
+    private fun files(parts: Int = 2, apart: Int = TEN): Map<String, ByteArray> {
+        val source = design(parts)
         runTest {
             source.shelf.take(source.project)
             source.toPlace.look(checkNotNull(source.openBoard))
@@ -74,9 +75,9 @@ class BlockJobTest {
             for (handle in board.items.handles.filter { board.items[it] is Footprint }) {
                 val part = get(handle) as Footprint
                 set(handle, part.copy(transform = part.transform.copy(offset = Point(x, 0))))
-                x += TEN
+                x += apart
             }
-            add(TrackSegment(Uuid.random(), Point.ZERO, Point(TEN, 0), 200_000, Layer.FRONT_COPPER, 0))
+            add(TrackSegment(Uuid.random(), Point.ZERO, Point(apart, 0), 200_000, Layer.FRONT_COPPER, 0))
         }
         source.tools.choice.keep("Lay out", laid)
         val files = source.project.toKicad().files
@@ -220,6 +221,45 @@ class BlockJobTest {
         assertEquals(2, checkNotNull(block.board).all<Footprint>().count())
         assertEquals(2, checkNotNull(block.schematic).files.values.single().let { it.items.handles.count { at -> it.items[at] is Symbol } })
         assertNull(assertNotNull(BlockPlacer(open, null, emptyMap()).with(block, middle, keepsTracks = true, follows = true)).lack)
+    }
+
+    private fun newer(open: OpenBoard, block: PartBlock) =
+        NewerPart.of(open.project, PartLibraries(emptyMap(), emptyMap(), mapOf(id to block))).filter { it.isBlock }
+
+    private fun Project.parts() = readBoard(head.boards.first()).all<Footprint>().toList()
+
+    @Test
+    fun aBlockThatIsAsItsLibraryHasItIsNotNewerThere() {
+        assertEquals(emptyList(), newer(placed().open, block).map { it.about })
+        assertEquals(emptyList(), newer(placed(keepsTracks = false).open, block).map { it.about })
+    }
+
+    @Test
+    fun aBlockIsLaidOutAsItsLibraryHasItNow() {
+        val wide = PartLibraries.read(files(apart = 2 * TEN)) { it.nameInPath }.blocks.getValue(id)
+        assertEquals(emptyList(), newer(placed(follows = false).open, wide).map { it.about })
+        val open = placed().open
+        val found = newer(open, wide)
+        assertEquals(listOf("Block changed, board"), found.map { it.about })
+        val after = NewerPart.update(open.project, found)
+        assertEquals(2 * TEN, after.parts().run { maxOf { it.at.x } - minOf { it.at.x } })
+        assertEquals(setOf("R3", "R4"), after.parts().map { it.reference }.toSet())
+        assertEquals(1, after.readBoard(after.head.boards.first()).all<TrackSegment>().count())
+        assertEquals(emptyList(), newer(OpenBoard.of(after, after.head.boards.first()), wide).map { it.about })
+    }
+
+    @Test
+    fun aBlockGetsThePartThatItsLibraryHasMoreAndLosesItAgain() {
+        val more = PartLibraries.read(files(parts = 3)) { it.nameInPath }.blocks.getValue(id)
+        val open = placed().open
+        val found = newer(open, more)
+        assertEquals(listOf("Block changed, schematic"), found.map { it.about })
+        val after = NewerPart.update(open.project, found)
+        assertEquals(3, after.parts().size)
+        assertEquals(2 * TEN, after.parts().run { maxOf { it.at.x } - minOf { it.at.x } })
+        val again = OpenBoard.of(after, after.head.boards.first())
+        assertEquals(emptyList(), newer(again, more).map { it.about })
+        assertEquals(2, NewerPart.update(after, newer(again, block)).parts().size)
     }
 
     private companion object {
