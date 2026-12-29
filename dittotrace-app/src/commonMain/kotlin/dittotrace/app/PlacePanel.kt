@@ -1,9 +1,6 @@
 package dittotrace.app
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import com.isycat.compose.ditto.Button
 import com.isycat.compose.ditto.Choice
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
@@ -13,7 +10,7 @@ import dittotrace.geometry.Point
 
 /** Where [part] is on the board, also while it is carried, and what becomes of its tracks when it moves. */
 @Composable
-internal fun PlacePanel(part: Footprint, tools: BoardTools, onFootprint: () -> Unit) = PropertyRows {
+internal fun PlacePanel(part: Footprint, tools: BoardTools) = PropertyRows {
     val choice = tools.choice
     val edits = tools.edits
     val at = part.at + (choice.carried ?: Point.ZERO)
@@ -34,7 +31,6 @@ internal fun PlacePanel(part: Footprint, tools: BoardTools, onFootprint: () -> U
     }
     SwitchRow("Push tracks aside", tools.routing.pushes, { tools.togglePush() })
     SwitchRow("Locked", part.isLocked, { edits.lock(it) })
-    if (!part.isHole) Button(OPEN_FOOTPRINT, onFootprint, Modifier.fillMaxWidth())
 }
 
 private const val STEP = 0.1

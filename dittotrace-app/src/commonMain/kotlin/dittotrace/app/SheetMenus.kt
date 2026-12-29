@@ -119,7 +119,7 @@ internal class SheetMenus(private val document: DesignDocument) {
         val locked = edits.isLocked
         val first = when (val item = choice.chosen.firstOrNull() ?: return emptyList()) {
             is Symbol -> listOf(
-                MenuItem("Edit part", DittoIcons.Edit, tools.keysOf("part.edit")) { edits.editPart() },
+                MenuItem(EDIT_PART, DittoIcons.Edit, tools.keysOf("part.edit")) { edits.editPart() },
                 turn(),
                 flip(),
                 texts(),
@@ -143,6 +143,16 @@ internal class SheetMenus(private val document: DesignDocument) {
         ) + tools.copying.onChosen(tools::keysOf) + listOf(
             MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { edits.delete() },
         )
+    }
+
+    /**
+     * What a right press on the part [key] offers in the list of sheets, where a press chooses it first. The view shows
+     * another sheet only later, so all but opening the part waits until its sheet is there.
+     */
+    fun onPart(open: OpenSchematic, key: PartKey): List<MenuEntry> {
+        if (choice.sheet?.view?.path == key.sheet) return onChosen(Point.ZERO)
+        val symbol = open.symbol(key) ?: return emptyList()
+        return listOf(MenuItem(EDIT_PART, DittoIcons.Edit, tools.keysOf("part.edit")) { PartDocument.open(document, symbol) })
     }
 
     private fun texts() = MenuItem("Place its texts", SheetIcons.TidyTexts) { edits.placeTexts() }

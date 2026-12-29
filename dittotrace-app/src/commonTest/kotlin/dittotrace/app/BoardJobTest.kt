@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -56,11 +57,25 @@ class BoardJobTest {
         job.start()
         workOn(job) { job.result != null }
         assertEquals(AutoOutcome.DONE, job.outcome)
+        assertFalse(job.isPrompt, "What came of all nets has a panel")
         assertTrue(job.traced > 0)
         assertTrue(board.all<Track>().none(), "Nothing is on the board before it is kept")
         job.keep()
         assertNull(tools.job)
         assertTrue(board.all<Track>().any())
+    }
+
+    @Test
+    fun whatCameOfChosenNetsIsOnlyAskedAbout() {
+        tools.choice.nets = setOf(checkNotNull(board.nets.find("/A")))
+        tools.jobs.auto()
+        val job = tools.job as AutoJob
+        assertFalse(job.isPrompt)
+        job.start()
+        workOn(job) { job.result != null }
+        assertTrue(job.isPrompt)
+        assertEquals(tools.edits.nets, job.netsToTrace)
+        assertNull(job.stuck)
     }
 
     @Test

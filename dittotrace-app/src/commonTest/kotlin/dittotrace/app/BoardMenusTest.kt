@@ -33,11 +33,10 @@ class BoardMenusTest {
         assertTrue(tools.choice.pointAt(left, REACH))
         val names = tools.menus.onChosen().filterIsInstance<MenuItem>().map { it.text }
         assertEquals(
-            listOf("Move", "Turn", "Turn to the back", "Auto trace its nets", "Fan out its pins", "Choose all like this") +
+            listOf("Move", "Turn", "Turn to the back", "Auto trace its nets", "Fan out its pins", "Choose all like this", EDIT_PART) +
                 listOf(
                     "Update from the library",
                     "Compare with the library",
-                    OPEN_FOOTPRINT,
                     "Save as a block",
                     "Lock",
                     "Delete",

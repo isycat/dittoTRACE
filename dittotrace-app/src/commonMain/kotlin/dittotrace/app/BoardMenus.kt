@@ -37,7 +37,6 @@ internal class BoardMenus(private val document: DesignDocument) {
     )
 
     private fun add(): List<MenuEntry> = listOf(
-        addBoard(document),
         MenuItem(BlockJob.TITLE, ToolIcons.Block) {
             tools.putAway()
             tools.jobs.now = document.openBoard?.let { BlockJob(document, it) }
@@ -74,11 +73,8 @@ internal class BoardMenus(private val document: DesignDocument) {
             MenuItem("Push tracks aside", DittoIcons.SwapVert, tools.keysOf("push"), checked = tools.routing.pushes) {
                 tools.togglePush()
             },
-            MenuItem("Match lengths", PartIcons.Lengths, enabled = edits.nets.size > 1, why = "Choose two or more nets first") {
-                tools.jobs.matchLengths()
-            },
             MenuLine,
-            MenuItem("Take out tracks", DittoIcons.Delete, deletes = true, submenu = ::takeOut),
+            MenuItem("Remove all tracks", DittoIcons.Delete, deletes = true, submenu = ::takeOut),
         )
     }
 
@@ -96,7 +92,7 @@ internal class BoardMenus(private val document: DesignDocument) {
             MenuItem("Of the chosen nets", enabled = nets.isNotEmpty(), why = "Choose something of a net first", deletes = true) {
                 trackEdits.takeOut(nets)
             },
-            MenuItem("All tracks", deletes = true) { trackEdits.takeOut(null) },
+            MenuItem("All tracks and vias", deletes = true) { trackEdits.takeOut(null) },
             // Auto trace joins its tracks to the vias that are there, so they show it the way.
             MenuItem("All tracks, keep vias", deletes = true) { trackEdits.takeOut(null, keepsVias = true) },
         )
@@ -187,19 +183,13 @@ internal class BoardMenus(private val document: DesignDocument) {
             MenuItem("Auto trace its nets", PartIcons.AutoTrace, tools.keysOf("auto")) { tools.jobs.auto() },
             MenuItem("Fan out its pins", TraceIcons.FanOut) { trackEdits.fanOut() },
             MenuItem("Choose all like this", TraceIcons.Alike, submenu = ::alike),
+            MenuItem(EDIT_PART, DittoIcons.Edit, tools.keysOf("footprint.open"), enabled = edits.part != null, why = "Choose one part") {
+                document.openChosenFootprint()
+            }.takeUnless { edits.part?.isHole == true },
             MenuItem(LibraryJob.UPDATE, RulesIcons.Update) { tools.jobs.library(isUpdate = true) },
             MenuItem(LibraryJob.COMPARE, RulesIcons.Compare, enabled = choice.items.size == 1, why = "Choose one part") {
                 tools.jobs.library(isUpdate = false)
             },
-            MenuItem(
-                OPEN_FOOTPRINT,
-                DittoIcons.Edit,
-                tools.keysOf("footprint.open"),
-                enabled = edits.part != null,
-                why = "Choose one part",
-            ) {
-                document.openChosenFootprint()
-            }.takeUnless { edits.part?.isHole == true },
             saveBlock(document),
             MenuItem(if (locked) "Unlock" else "Lock", DittoIcons.Lock, tools.keysOf("lock")) { edits.lock(!locked) },
         )

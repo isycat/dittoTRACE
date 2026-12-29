@@ -66,7 +66,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
         action("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R, {
             adder.hangs || (pen == null && choice.items.isNotEmpty())
         }) { if (adder.hangs) adder.turn() else edits.turn() },
-        edit("part.edit", "Edit part", "Opens the symbol of the chosen part in a tab of its own", KeyCodes.E) { edits.editPart() },
+        edit("part.edit", EDIT_PART, "Opens the symbol of the chosen part in a tab of its own", KeyCodes.E) { edits.editPart() },
         edit("lock", "Lock", "Keeps what is chosen where it is, or lets it go again", KeyCodes.L) { edits.lock(!edits.isLocked) },
     ) + copying.keys { id, (title, explains), key, enabled, run -> action(id, title, explains, key, enabled, ctrl = true, run = run) }
 

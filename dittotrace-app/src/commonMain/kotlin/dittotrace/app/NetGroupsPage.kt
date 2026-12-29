@@ -187,11 +187,6 @@ private fun GroupSettings(design: DesignDocument, edits: RulesEdits, of: NetGrou
     val sizes = of.sizes
     fun set(changed: NetClass) = edits.change("Change ${of.title}", edits.classes.with(changed, group.name))
     PropertyRows {
-        if (!group.isDefault) {
-            PropertyRow("Name") {
-                Field(group.name, { edits.rename(group, it) }, "Name", Modifier.weight(1f))
-            }
-        }
         PropertyRow("Colour") {
             ColourField(Paint.Solid(group.ink), {
                 set(group.copy(boardColor = KernelColor(it.red.toDouble(), it.green.toDouble(), it.blue.toDouble())))

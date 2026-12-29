@@ -11,6 +11,7 @@ import dittotrace.painting.SheetPainting
 import dittotrace.painting.SheetShowing
 import dittotrace.project.Project
 import dittotrace.schematic.FieldKind
+import dittotrace.schematic.LibrarySymbol
 import dittotrace.schematic.NetFacts
 import dittotrace.schematic.PlacedSymbol
 import dittotrace.schematic.PlacedSymbols
@@ -38,6 +39,13 @@ internal class OpenSchematic private constructor(val schematic: Schematic, priva
 
     /** What [key] names, or null where that is gone. */
     fun part(key: PartKey): ChosenPart? = schematic.part(key, nets)
+
+    /** The symbol of the part [key] as it is drawn in the design, or null where that is gone. */
+    fun symbol(key: PartKey): LibrarySymbol? {
+        val file = schematic.hierarchy[key.sheet]?.let(schematic::fileAt)
+        val part = file?.items?.find(key.item) as? Symbol ?: return null
+        return file.librarySymbol(part)?.asOn(part)
+    }
 
     /** The sheet at [path], or null where the schematic has none there. */
     fun sheet(path: UuidPath): OpenSheet? =

@@ -52,7 +52,8 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
         !it.isWhole && (!isOfChosen || it.net in chosen)
     }.mapTo(HashSet()) { it.net }
 
-    /** How many nets there are to trace. */
+    /** The nets there are to trace. */
+    val netsToTrace: Set<Int> get() = nets
     val netCount: Int get() = nets.size
     val lineCount: Int get() = nets.sumOf { open.nets[it]?.missing ?: 0 }
     val connected: Int get() = netCount - (result?.open?.distinctBy { it.net }?.size ?: 0)
@@ -79,6 +80,13 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
                 else -> AutoOutcome.FAULTS
             }
         }
+
+    /** What came of chosen nets is asked about in short, unless there is more to read than one line. */
+    override val isPrompt: Boolean
+        get() = isOfChosen && (outcome == AutoOutcome.DONE || (outcome == AutoOutcome.STUCK && stuck != null))
+
+    /** The one net that found no way, or null where that is none or several. */
+    val stuck: Int? get() = missing.map { it.net }.distinct().singleOrNull()
 
     /** The connections that could not be made, those that never can first. */
     val missing: List<OpenJoint> get() = result?.open.orEmpty().sortedByDescending { it.reason == OpenJoint.Reason.IMPOSSIBLE }
@@ -126,6 +134,8 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
         stop()
         document.tools.jobs.leave(this)
     }
+
+    fun openRules() = document.showRules()
 
     fun drawArea(from: Point, to: Point) {
         area = from to to

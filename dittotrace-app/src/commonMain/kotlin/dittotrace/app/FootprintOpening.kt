@@ -5,7 +5,10 @@ import androidx.compose.runtime.LaunchedEffect
 import dittotrace.board.Footprint
 import dittotrace.schematic.Symbol
 
-/** What opens the footprint of a part on the board. */
+/** What opens a part to be changed: its symbol from the schematic, its footprint from the board. */
+internal const val EDIT_PART = "Edit part"
+
+/** What opens the footprint of a pad's part. */
 internal const val OPEN_FOOTPRINT = "Open footprint"
 
 /** Opens the footprint of the part that is chosen, but for a bare hole, whose panel has all there is to it. */

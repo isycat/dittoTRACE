@@ -18,10 +18,13 @@ internal interface BoardJob {
     /** Whether it is about the whole design, so that its panel stands over the schematic too. */
     val isOfDesign: Boolean get() = false
 
+    /** Whether it asks over the view now, in the place of its panel. */
+    val isPrompt: Boolean get() = false
+
     /** What stands under its panel. */
     fun panels(): List<PanelSpec> = emptyList()
 
-    /** Its panel, on top of the others at the right. */
+    /** Its panel, on top of the others at the right, or what it asks. */
     @Composable
     fun Panel()
 

@@ -92,7 +92,8 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
             DragNumber(millimetres(it), told)
         }
         val panels = open?.let { panelsOf(document, it) }.orEmpty()
-        val isBeside = open != null && (document.tools.job != null || document.boardPanels.docked(Edge.Right, panels.map { it.key }))
+        val isBeside = open != null &&
+            (document.tools.job?.isPrompt == false || document.boardPanels.docked(Edge.Right, panels.map { it.key }))
         OverBoard(document, open?.view, if (isBeside) document.boardPanels.width(Edge.Right) + BESIDE_PANELS else 8.dp)
         document.toPlace.KeptUp()
         if (open != null) {
@@ -101,7 +102,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
                 document.boardPanels,
                 panels,
                 margins = marginsBeside(document),
-                oneOff = job?.let { { it.Panel() } },
+                oneOff = job?.takeIf { !it.isPrompt }?.let { { it.Panel() } },
             )
             val tools = document.tools
             val isAny = tools.isFree && tools.choice.items.isNotEmpty()
@@ -110,6 +111,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         NoProblems(document.problems, Modifier.align(Alignment.BottomCenter).padding(bottom = TOOLS_HIGH))
         // Over the panels, where a narrow window has no room beside them. One below the other, as work can go on while something is asked.
         Column(told, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+            document.tools.job?.takeIf { it.isPrompt }?.Panel()
             TouchQuestion(document, Modifier)
             FootprintAsked(document, Modifier)
             WorkTold(document, Modifier)
@@ -141,7 +143,7 @@ private fun DesignDocument.boardShown(open: OpenBoard): OpenBoard = tools.job?.s
 private fun placePanel(part: Footprint, document: DesignDocument) = PanelSpec(PLACE, part.title, onRename = null, icon = PartIcons.Part) {
     // Fields of their own for each part: those at the same place would share what undo brings back.
     keyed(part.reference) {
-        PlacePanel(part, document.tools) { document.footprintWanted = part }
+        PlacePanel(part, document.tools)
         document.tools.choice.items.singleOrNull()?.let { PartInVariant(document, it) }
     }
 }
