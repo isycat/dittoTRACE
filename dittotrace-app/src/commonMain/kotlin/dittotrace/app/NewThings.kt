@@ -39,6 +39,7 @@ import dittotrace.model.LayerSet
 import dittotrace.model.LibraryId
 import dittotrace.model.Uuid
 import dittotrace.model.copperStack
+import dittotrace.project.boardSettings
 import dittotrace.routing.Router
 import dittotrace.routing.RoutingSettings
 import dittotrace.routing.startDrag
@@ -171,7 +172,12 @@ internal class NewThings(
         return if (hasMore) Put(made) else Put(null, "There is no room for a via in it")
     }
 
-    private fun area(points: List<Point>) = Zone(Uuid.random(), Polygon(Polyline(points, closed = true)), LayerSet.of(layer))
+    private fun area(points: List<Point>) = Zone(
+        Uuid.random(),
+        Polygon(Polyline(points, closed = true)),
+        LayerSet.of(layer),
+        style = NewAreas.of(open.project.boardSettings(open.board)),
+    )
 
     /** The net that is chosen, or that of what is under its first corner, or else ground. */
     private fun netOfArea(points: List<Point>): Int = net

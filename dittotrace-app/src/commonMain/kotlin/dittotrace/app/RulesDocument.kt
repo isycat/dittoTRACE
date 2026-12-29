@@ -19,6 +19,9 @@ import toolkit.ui.model.UndoStack
 internal class RulesDocument(private val design: DesignDocument) : EditorDocument {
     var page: RulesPage by mutableStateOf(RulesPage.LAYERS)
 
+    /** The name of the net group whose settings are open. */
+    var group: String? by mutableStateOf(null)
+
     /** What the page of libraries shows. */
     val libraries = LibrariesSight()
 
