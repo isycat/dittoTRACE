@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Mode
 import com.isycat.compose.ditto.ModeSelector
 import com.isycat.compose.ditto.PanelPlaces
+import com.isycat.editormodule.extension.DocumentContext
 import com.isycat.editormodule.extension.DocumentSnapshot
 import com.isycat.editormodule.extension.EditorDocument
 import dittotrace.project.Project
@@ -23,11 +24,18 @@ import dittotrace.project.ProjectHead
 import toolkit.appshell.keys.KeyAction
 import toolkit.files.FilePath
 import toolkit.files.FileStore
+import toolkit.ui.MenuItem
 import toolkit.ui.model.Edit
 import toolkit.ui.model.UndoStack
 
 /** A design that is open: its [project], and which of its boards is shown. */
-class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : EditorDocument {
+class DesignDocument(
+    file: FilePath,
+    project: Project,
+    untitled: Boolean,
+    /** What the program has open beside this, or null where it is in none. */
+    internal val context: DocumentContext? = null,
+) : EditorDocument {
     override var file: FilePath by mutableStateOf(file)
         private set
     override var untitled: Boolean by mutableStateOf(untitled)
@@ -84,6 +92,21 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     override val dirty: Boolean get() = project !== saved
     override val undo: UndoStack = UndoStack()
     override val keyActions: List<KeyAction> = listOf(sight.turnOver) + tools.keyActions + sheetTools.keyActions
+
+    /** The rules of this design, whose tab closes with this one. */
+    internal val rules = RulesDocument(this)
+
+    override fun commands(): List<MenuItem> = listOf(MenuItem("Rules", icon = TraceIcons.Rules) { showRules() })
+
+    /** Shows the rules in their tab, at [page] where one is given. */
+    internal fun showRules(page: RulesPage? = null) {
+        page?.let { rules.page = it }
+        context?.show(rules)
+    }
+
+    override fun close() {
+        context?.close(rules)
+    }
 
     /** Null for a design in a directory, which is written file by file and not as one. */
     override fun snapshot(): DocumentSnapshot? = if (file.name == ProjectHead.FILE) null else OneFile(project)
