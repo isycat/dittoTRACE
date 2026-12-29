@@ -24,22 +24,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToLong
 
-private enum class NetsShown { TO_ROUTE, ALL }
+private enum class NetsShown { UNROUTED, ALL }
 
 /** The nets of a board: those with connections missing, or all of them with the lengths of their tracks. */
 @Composable
 internal fun BoardNets(open: OpenBoard, choice: BoardChoice, menu: () -> List<MenuEntry>) {
-    var shown by remember { mutableStateOf(NetsShown.TO_ROUTE) }
+    var shown by remember { mutableStateOf(NetsShown.UNROUTED) }
     var search by remember { mutableStateOf("") }
     var unfolded by remember { mutableStateOf(emptySet<String>()) }
     // The last list stays until the next one is there, so that nothing flickers while a track is kept.
     val list by produceState<NetList?>(null, open) { value = withContext(Dispatchers.Default) { open.nets } }
-    PanelChoice(listOf(Choice(NetsShown.TO_ROUTE, "To route"), Choice(NetsShown.ALL, "All, with lengths")), shown, { shown = it })
+    PanelChoice(listOf(Choice(NetsShown.UNROUTED, "Unrouted"), Choice(NetsShown.ALL, "All")), shown, { shown = it })
     SearchField(search, { search = it }, "Filter nets")
     val nets = list?.nets ?: return LoadingMark()
-    val rows = remember(nets, shown, search, unfolded) { netRows(nets, shown == NetsShown.TO_ROUTE, search.trim(), unfolded) }
+    val rows = remember(nets, shown, search, unfolded) { netRows(nets, shown == NetsShown.UNROUTED, search.trim(), unfolded) }
     if (rows.isEmpty()) {
-        EmptyState(if (search.isBlank() && shown == NetsShown.TO_ROUTE) "Every net is routed" else "No net found")
+        EmptyState(if (search.isBlank() && shown == NetsShown.UNROUTED) "Every net is routed" else "No net found")
     } else {
         Box(Modifier.escapeLeaves(choice.nets.isNotEmpty()) { choice.nets = emptySet() }) {
             Tree(
