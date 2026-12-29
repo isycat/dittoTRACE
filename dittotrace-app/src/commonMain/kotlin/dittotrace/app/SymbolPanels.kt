@@ -131,9 +131,7 @@ internal fun PartRows(document: PartDocument) = PropertyRows {
         val letter = symbol.field(FieldKind.REFERENCE)?.text.orEmpty()
         Field(letter, { document.change("Change letter", symbol.with(FieldKind.REFERENCE, it.trim())) }, "Letter", Modifier.weight(1f))
     }
-    PropertyRow("Library") {
-        SelectField(homesOf(document).map { Option(it, it.name) }, document.home, document::move, "Library", Modifier.weight(1f))
-    }
+    LibraryRow(document)
     PropertyRow("Units") {
         NumberField(symbol.unitCount.toDouble(), {
             document.change("Change units", symbol.withUnits(it.roundToInt()))
@@ -161,6 +159,12 @@ internal fun PartRows(document: PartDocument) = PropertyRows {
             document.change("Change footprint", symbol.with(FieldKind.FOOTPRINT, it))
         }, "Footprint", Modifier.weight(1f), placeholder = "None")
     }
+}
+
+/** Where the part is kept. */
+@Composable
+internal fun LibraryRow(document: PartDocument) = PropertyRow("Library") {
+    SelectField(homesOf(document).map { Option(it, it.name) }, document.home, document::move, "Library", Modifier.weight(1f))
 }
 
 /** The libraries that a part can be saved in: all but that of the app. */

@@ -1,0 +1,254 @@
+package dittotrace.app
+
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.isycat.compose.ditto.BarPlace
+import com.isycat.compose.ditto.MenuEntry
+import com.isycat.compose.ditto.Tool
+import dittotrace.board.BoardItem
+import dittotrace.board.Footprint
+import dittotrace.board.mirrored
+import dittotrace.board.moved
+import dittotrace.board.rotated
+import dittotrace.geometry.Angle
+import dittotrace.geometry.Point
+import dittotrace.geometry.Segment
+import dittotrace.model.Uuid
+import dittotrace.painting.FlatEye
+import dittotrace.painting.Showing
+import dittotrace.snapping.EvenGrid
+import toolkit.appshell.keys.KeyAction
+import toolkit.appshell.keys.KeyChord
+import toolkit.appshell.keys.KeyCodes
+import toolkit.appshell.keys.KeyContext
+
+/** What a tool puts into a footprint. */
+internal enum class FootprintPen(val title: String, private val symbol: () -> ImageVector) {
+    PAD("Add a pad", { SymbolIcons.Pad }),
+    HOLE("Add a hole", { ToolIcons.Hole }),
+    DRAW("Draw", { ToolIcons.Draw }),
+    TEXT("Text", { SymbolIcons.Words }),
+    MEASURE("Measure", { TraceIcons.Measure }),
+    ;
+
+    val icon: ImageVector get() = symbol()
+}
+
+/** The tools for the footprint of the part in [document], of which one is in the hand. */
+internal class FootprintTools(private val document: PartDocument) : FlatHand {
+    private val footprint: Footprint get() = document.footprint
+    val sight = FlatSight()
+    val place = BarPlace()
+    val measure = MeasureTool()
+    val menus = FootprintMenus(document, this)
+
+    /** How far apart the points are that things are put on. */
+    var step: Int by mutableStateOf(STEP)
+
+    /** What of it is seen. */
+    var showing: Showing by mutableStateOf(Showing(hasCourtyards = true, dims = false))
+
+    /** Whether the distances between the pads are written beside them. */
+    var hasDistances: Boolean by mutableStateOf(true)
+
+    /** The ids of what is chosen in the footprint. */
+    var chosen: Set<Uuid> by mutableStateOf(emptySet())
+
+    /** How far what is chosen is carried, or null while it is not. */
+    var carried: Point? by mutableStateOf(null)
+        private set
+    private var grip = Point.ZERO
+
+    var pen: FootprintPen? by mutableStateOf(null)
+        private set
+
+    /** The corners of the line that is drawn, and the place of the pointer. */
+    private var way: List<Point> by mutableStateOf(emptyList())
+    private var pointer: Point? by mutableStateOf(null)
+    val drawnWay: List<Point> get() = way + listOfNotNull(pointer.takeIf { way.isNotEmpty() })
+
+    /** The footprint with what is carried where it is now. */
+    val shown: Footprint by derivedStateOf { carried?.let { by -> footprint.mapped(chosen) { it.moved(by) } } ?: footprint }
+    val drawing: FootprintDrawing by derivedStateOf { FootprintDrawing.of(shown) }
+
+    /** The one thing that is chosen, or null. */
+    val one: BoardItem? get() = chosen.singleOrNull()?.let { id -> footprint.things.find { it.id == id } }
+
+    val keyActions: List<KeyAction> = listOf(
+        action("pad", "Add a pad", "Puts a pad where you press", KeyCodes.P) { take(FootprintPen.PAD) },
+        action("hole", "Add a hole", "Puts a hole without copper where you press", KeyCodes.H) { take(FootprintPen.HOLE) },
+        action("draw", "Draw a line", "Starts a line with the next press", KeyCodes.D) { take(FootprintPen.DRAW) },
+        action("measure", "Measure", "Shows how far two places are apart", KeyCodes.M) { take(FootprintPen.MEASURE) },
+        action("finish", "Finish this line", "Keeps the line up to its last corner", KeyCodes.F, { way.size > 1 }) { finish() },
+        action("drop", "Stop", "Drops what is under way, then puts the tool away", KeyCodes.ESCAPE, {
+            pen != null || chosen.isNotEmpty()
+        }) { stop() },
+        edit("delete", "Delete", "Takes what is chosen out of the footprint", KeyCodes.DELETE) { delete() },
+        edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { turn() },
+        edit("mirror", "Mirror", "Swaps left and right of what is chosen", KeyCodes.X) { mirror() },
+    )
+
+    fun bar(): List<List<Tool>> = listOf(
+        listOf(Tool("Select", TraceIcons.Select, keys = listOf("Esc"), on = pen == null) { putAway() }),
+        FootprintPen.entries.map { kind -> Tool(kind.title, kind.icon, keys = keysOf(kind), on = pen == kind) { take(kind) } },
+    )
+
+    fun keysOf(kind: FootprintPen): List<String> = when (kind) {
+        FootprintPen.PAD -> listOf(keysOf("pad"))
+        FootprintPen.HOLE -> listOf(keysOf("hole"))
+        FootprintPen.DRAW -> listOf(keysOf("draw"))
+        FootprintPen.MEASURE -> listOf(keysOf("measure"))
+        FootprintPen.TEXT -> emptyList()
+    }
+
+    /** The first key of the action [id], as a menu writes it. */
+    fun keysOf(id: String): String = keyActions.first { it.id == "$TOOLS.$id" }.defaults.first().text()
+
+    fun take(kind: FootprintPen) {
+        putAway()
+        chosen = emptySet()
+        pen = kind
+    }
+
+    private fun putAway() {
+        pen = null
+        way = emptyList()
+        measure.drop()
+    }
+
+    private fun stop() {
+        when {
+            carried != null -> carried = null
+            way.isNotEmpty() -> way = emptyList()
+            measure.drop() -> Unit
+            pen != null -> pen = null
+            else -> chosen = emptySet()
+        }
+    }
+
+    /** Keeps the line that is drawn. */
+    private fun finish() {
+        val corners = way
+        way = emptyList()
+        if (corners.size > 1) add("Draw", NewInFootprint.lines(corners))
+    }
+
+    private fun add(name: String, things: List<BoardItem>) {
+        document.change(name, NewInFootprint.with(footprint, things))
+        if (pen != FootprintPen.DRAW) chosen = things.mapTo(HashSet()) { it.id }
+        if (pen == FootprintPen.TEXT) pen = null
+    }
+
+    override fun press(at: Point, how: Pressing) {
+        val next = near(at)
+        when (pen) {
+            null -> choose(at, how)
+            FootprintPen.PAD -> add("Add a pad", listOf(NewInFootprint.pad(footprint, next)))
+            FootprintPen.HOLE -> add("Add a hole", listOf(NewInFootprint.hole(next)))
+            FootprintPen.TEXT -> add("Text", listOf(NewInFootprint.text(next)))
+            FootprintPen.MEASURE -> measure.press(next)
+            FootprintPen.DRAW -> if (way.lastOrNull() == next) finish() else way = way + next
+        }
+    }
+
+    private fun choose(at: Point, how: Pressing) {
+        val hits = hits(at)
+        val now = chosen.singleOrNull()?.let(hits::indexOf) ?: -1
+        val hit = if (how.next && hits.isNotEmpty()) hits[(now + 1) % hits.size] else hits.firstOrNull()
+        chosen = when {
+            hit == null -> if (how.adds) chosen else emptySet()
+            !how.adds -> setOf(hit)
+            hit in chosen -> chosen - hit
+            else -> chosen + hit
+        }
+    }
+
+    private fun hits(at: Point): List<Uuid> = drawing.at(at, (REACH * (sight.eye?.scale ?: 0.0) * FlatEye.BOARD_UNITS).toInt(), showing)
+
+    override fun hover(at: Point) {
+        if (pen != null) pointer = near(at)
+        if (pen == FootprintPen.MEASURE) measure.move(near(at))
+    }
+
+    override fun lift(at: Point): Boolean {
+        val hits = if (pen == null) hits(at) else emptyList()
+        if (hits.isEmpty()) return false
+        if (hits.none { it in chosen }) chosen = setOf(hits.first())
+        grip = at
+        carried = Point.ZERO
+        return true
+    }
+
+    override fun carry(to: Point) {
+        if (carried != null) carried = near(to - grip)
+    }
+
+    override fun letGo(how: Pressing) {
+        val by = carried ?: return
+        val moved = shown
+        carried = null
+        if (by != Point.ZERO) document.change("Move", moved)
+    }
+
+    override fun menu(at: Point): List<MenuEntry> {
+        val hit = hits(at).firstOrNull().takeIf { pen == null } ?: return emptyList()
+        if (hit !in chosen) chosen = setOf(hit)
+        return menus.onChosen()
+    }
+
+    /** Lets go of what is no longer in [footprint], which another state of the part has. */
+    fun keepIn(footprint: Footprint) {
+        carried = null
+        val there = footprint.things.mapTo(HashSet()) { it.id }
+        chosen = chosen.filterTo(HashSet()) { it in there }
+    }
+
+    private fun near(at: Point): Point = EvenGrid(Point(step, step)).nearest(at)
+
+    /** The point of the grid in the middle of what is chosen, which that is turned about. */
+    private fun middle(): Point = one?.let { NewInFootprint.anchorOf(it) } ?: near(footprint.boxOf(chosen).center)
+
+    fun turn() = middle().let { middle -> document.change("Turn", footprint.mapped(chosen) { it.rotated(middle, Angle.QUARTER) }) }
+
+    fun mirror() {
+        val middle = middle()
+        document.change("Mirror", footprint.mapped(chosen) { it.mirrored(Segment(middle, middle + Point(0, step))) })
+    }
+
+    fun delete() {
+        val left = footprint.without(chosen)
+        chosen = emptySet()
+        document.change("Delete", left)
+    }
+
+    /** Changes the one thing that is chosen. */
+    fun edit(name: String, change: (BoardItem) -> BoardItem) = document.change(name, footprint.mapped(chosen, change))
+
+    private fun edit(id: String, title: String, explains: String, key: Int, run: () -> Unit) =
+        action(id, title, explains, key, { pen == null && chosen.isNotEmpty() }, run)
+
+    private fun action(id: String, title: String, explains: String, key: Int, enabled: () -> Boolean = { true }, run: () -> Unit) =
+        KeyAction(
+            id = "$TOOLS.$id",
+            title = title,
+            explains = explains,
+            context = FOOTPRINT_KEYS,
+            defaults = listOf(KeyChord(key)),
+            enabled = enabled,
+            run = run,
+        )
+
+    private companion object {
+        const val TOOLS = "dittotrace.footprint.tools"
+        val FOOTPRINT_KEYS = KeyContext("dittotrace.footprint", "Footprint of a part")
+
+        /** How many pixels off a thing a press still chooses it. */
+        const val REACH = 4
+
+        /** A tenth of a millimetre. */
+        const val STEP = 100_000
+    }
+}

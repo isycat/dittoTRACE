@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 import dittotrace.board.Board
 import dittotrace.board.Footprint
 import dittotrace.files.LibraryTable
+import dittotrace.footprint.libraries.forLibrary
+import dittotrace.model.LibraryId
 import dittotrace.model.Table
 import dittotrace.project.Project
 import dittotrace.project.withLibraries
@@ -48,6 +50,12 @@ internal class PartShelf(private val document: DesignDocument) {
     /** What can be newer than the design: the libraries on the computer, before those whose files are in it. */
     val newest: PartLibraries
         get() = PartLibraries.all(libraries.orEmpty().sortedByDescending { it.kind }.map { it.kept })
+
+    /** The footprint [id] as a library has it, or as it is on a board where none does. */
+    fun footprint(id: LibraryId): Footprint? {
+        val found = libraries.orEmpty().firstNotNullOfOrNull { it.kept.footprints[id] ?: it.parts.footprints[id] } ?: return null
+        return found.forLibrary().copy(source = id)
+    }
 
     private val files: FileStore get() = document.context?.files ?: systemFiles
 

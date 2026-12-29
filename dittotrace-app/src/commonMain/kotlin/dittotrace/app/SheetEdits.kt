@@ -51,7 +51,7 @@ internal class SheetEdits(private val document: DesignDocument, private val choi
     fun editPart() {
         val part = choice.chosen.firstNotNullOfOrNull { it as? Symbol } ?: return
         val symbol = open?.view?.file?.librarySymbol(part)?.takeIf { !it.isPower } ?: return
-        PartDocument.open(document, symbol.copy(id = part.source))
+        PartDocument.open(document, symbol.asOn(part))
     }
 
     fun turn() = turn("Turn", SymbolOrientation.TURN_90)

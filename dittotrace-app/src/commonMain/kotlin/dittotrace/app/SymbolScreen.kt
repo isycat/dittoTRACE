@@ -28,6 +28,8 @@ import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Fact
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
+import com.isycat.compose.ditto.Mode
+import com.isycat.compose.ditto.ModeSelector
 import com.isycat.compose.ditto.PageButton
 import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
@@ -42,19 +44,36 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import dittotrace.geometry.Box as Extent
 
-/** The symbol of the part in [document] over the whole window, with what floats over it. */
+/** The part in [document], of which either the symbol or the footprint is over the whole window. */
 @Composable
-internal fun SymbolScreen(document: PartDocument, modifier: Modifier) = Box(modifier.fillMaxSize().background(Ditto.colors.surface)) {
-    val tools = document.tools
+internal fun PartScreen(document: PartDocument, modifier: Modifier) = Box(modifier.fillMaxSize().background(Ditto.colors.surface)) {
     document.design.shelf.Kept()
+    val isSymbol = document.side == PartDocument.Side.SYMBOL
+    if (isSymbol) SymbolScreen(document) else FootprintScreen(document)
+    Row(Modifier.padding(start = BESIDE_PANELS, top = VIEW_EDGE), Arrangement.spacedBy(8.dp)) {
+        if (document.hasSymbol) ModeSelector(SIDES, document.side, { document.side = it })
+        ViewMenus(if (isSymbol) document.tools.menus.overView() else document.footprintTools.menus.overView())
+    }
+    PageButton(
+        "Save part",
+        document::save,
+        Modifier.align(Alignment.BottomEnd).padding(end = BESIDE_EYE, bottom = VIEW_EDGE),
+        SymbolIcons.Save,
+    )
+}
+
+private val SIDES = PartDocument.Side.entries.map { Mode(it, it.words) }
+
+/** The symbol of the part in [document] with what floats over it. */
+@Composable
+private fun BoxScope.SymbolScreen(document: PartDocument) {
+    val tools = document.tools
     FlatSymbol(tools)
     ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { tools.menus.view() }
     val facts = listOfNotNull(chosenInWords(document), "grid ${millimetres(tools.step)}", tools.sight.eye?.let { "${it.percent}%" })
     StatusLine(listOf(Fact(facts.joinToString(" \u00b7 "))), emptyList(), Modifier.align(Alignment.BottomStart), onView = true)
     Panels(document)
     ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
-    Row(Modifier.padding(start = BESIDE_PANELS, top = EDGE), Arrangement.spacedBy(8.dp)) { ViewMenus(tools.menus.overView()) }
-    PageButton("Save part", document::save, Modifier.align(Alignment.BottomEnd).padding(end = BESIDE_EYE, bottom = EDGE), SymbolIcons.Save)
 }
 
 @Composable
@@ -73,7 +92,7 @@ private fun BoxScope.Panels(document: PartDocument) {
     PanelArea(
         document.panels,
         listOfNotNull(left, chosen, part),
-        margins = PaddingValues(EDGE, EDGE, EDGE, BELOW_SAVE),
+        margins = PaddingValues(VIEW_EDGE, VIEW_EDGE, VIEW_EDGE, BELOW_SAVE),
     )
 }
 
@@ -137,9 +156,9 @@ private fun DrawScope.drawNew(tools: SymbolTools, eye: FlatEye, accent: Color) {
     }
 }
 
-/** [units] of a symbol as a length, with as many digits as it needs. */
-internal fun millimetres(units: Int): String {
-    val thousandths = (units / FlatEye.SHEET_UNITS * THOUSAND).roundToInt()
+/** [length] as millimetres, of which each has that many [units], with as many digits as it needs. */
+internal fun millimetres(length: Int, units: Double = FlatEye.SHEET_UNITS): String {
+    val thousandths = (length / units * THOUSAND).roundToInt()
     return "${thousandths / THOUSAND}.${"${thousandths % THOUSAND}".padStart(DIGITS, '0')}".trimEnd('0').trimEnd('.') + " mm"
 }
 
@@ -148,8 +167,8 @@ private const val DIGITS = 3
 
 /** The scale at which a small symbol is seen first, where it is four times as large as on a sheet. */
 private const val NEAREST = FlatEye.TRUE_SIZE / 400
-private val EDGE = 16.dp
+internal val VIEW_EDGE = 16.dp
 private val BESIDE_EYE = 56.dp
 
 /** Keeps the panels clear of the button at the bottom right. */
-private val BELOW_SAVE = 72.dp
+internal val BELOW_SAVE = 72.dp

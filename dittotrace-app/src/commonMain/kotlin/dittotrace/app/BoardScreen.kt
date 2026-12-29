@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -46,7 +47,9 @@ import dittotrace.geometry.Polygon
 import dittotrace.painting.FlatEye
 import dittotrace.project.ProjectBoard
 import dittotrace.routing.RouteMode
+import dittotrace.schematic.Symbol
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import dittotrace.geometry.Box as Extent
 
@@ -124,7 +127,12 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
     }
     val part = document.tools.edits.part.takeIf { route == null && gap.isEmpty() && document.tools.job == null }
     val pad = document.tools.choice.chosenPad.takeIf { part != null }
-    val one = listOfNotNull(pad).map { PanelSpec(PAD, it.name, onRename = null) { PadPanel(it, open, document.tools.choice) } }
+    val one = listOfNotNull(pad).map {
+        PanelSpec(PAD, it.name, onRename = null) {
+            val scope = rememberCoroutineScope()
+            PadPanel(it, open, document.tools.choice) { scope.launch { document.openFootprint(it.part) } }
+        }
+    }
     val alone = part.takeIf { pad == null }
     val place = listOfNotNull(alone).map { PanelSpec(PLACE, it.reference, onRename = null) { PlacePanel(it, document.tools) } }
     val words = listOfNotNull(document.chosenWords().takeIf { route == null })
@@ -132,6 +140,15 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
             PanelSpec(WORDS, if (it is Barcode) "Barcode" else "Text", onRename = null) { WordsPanel(it, document.tools.choice) }
         }
     return panels + problemPanels(document, open) + routing + gap + one + place + words + document.tools.job?.panels().orEmpty()
+}
+
+/** Opens the footprint of [part] in a tab of its own, with the symbol that the sheets have for it. */
+private suspend fun DesignDocument.openFootprint(part: Footprint) {
+    val symbol = part.origin.path.steps.lastOrNull()
+    val placed = project.loadSchematic()?.files?.values.orEmpty().firstNotNullOfOrNull { file ->
+        file.items.items.filterIsInstance<Symbol>().find { it.id == symbol }?.let { file.librarySymbol(it)?.asOn(it) }
+    }
+    PartDocument.openFootprint(this, part.source, placed)
 }
 
 /** Reads the board when the project has another state than the one in the view, as after an undo, and fills its areas where that is due. */
