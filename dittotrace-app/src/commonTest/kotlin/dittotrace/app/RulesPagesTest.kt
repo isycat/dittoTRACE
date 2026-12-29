@@ -12,6 +12,7 @@ import dittotrace.model.Uuid
 import dittotrace.model.copperStack
 import dittotrace.nets.NetClass
 import dittotrace.nets.NetPattern
+import dittotrace.project.Project
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -124,5 +125,17 @@ class RulesPagesTest {
         val board = assertNotNull(edits.board)
         val changed = board.withTeardrops(atVias = false, { it.number == "1" }) { it.copy(isOn = true) }
         assertTrue(changed !== board)
+    }
+
+    @Test
+    fun whatIsSetIsThereAfterSavingAndOpening() {
+        stack.copy()
+        val style = NewAreas.of(
+            edits.settings,
+        ).copy(clearance = 200_000, minWidth = 210_000, thermalGap = 220_000, padJoin = ZoneJoin.SOLID)
+        edits.change("Areas", NewAreas.put(style, edits.settings))
+        val opened = RulesEdits(DesignDocument(document.file, Project.read(document.project.toFile()), untitled = false))
+        assertEquals(style, NewAreas.of(opened.settings))
+        assertEquals(stack.name, StackChoice(document, opened, assertNotNull(opened.board)).name)
     }
 }
