@@ -41,7 +41,10 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
@@ -102,9 +105,27 @@ internal interface FlatHand {
     fun menu(at: Point): List<MenuEntry> = emptyList()
 }
 
+/** What of a view of this [size] nothing stands on: neither the panels at the left, nor the bars, nor what is [end] wide at the right. */
+private fun Density.freeOf(size: IntSize, end: Dp): IntRect {
+    val left = PANELS.roundToPx()
+    if (left >= size.width / LEAST_FREE) return IntRect(IntOffset.Zero, size)
+    val right = end.roundToPx().takeIf { size.width - left - it > size.width / LEAST_FREE } ?: 0
+    return IntRect(left, TOP_BAR.roundToPx(), size.width - right, size.height - BOTTOM_BAR.roundToPx())
+}
+
+/** What is seen [first] in this part of a view of that [size]. */
+private fun IntRect.look(size: IntSize, first: FirstLook): FlatEye =
+    first(width, height).dragged((left + right - size.width) / 2.0, (top + bottom - size.height) / 2.0)
+
+/** A part of the width that is this small is too little to look at something in. */
+private const val LEAST_FREE = 3
+private val TOP_BAR = 52.dp
+private val BOTTOM_BAR = 60.dp
+
 /**
  * [picture] seen straight on. The wheel comes closer, and the middle or right button drags. The main
- * button is for the [hand], and [over] draws on top of the triangles, where the dots of the [grid] are too.
+ * button is for the [hand], and [over] draws on top of the triangles, where the dots of the [grid] are too. In a large
+ * view, what is seen [first] keeps clear of the panels at the left, the bars, and what stands [end] wide at the right.
  */
 @Composable
 internal fun FlatView(
@@ -114,6 +135,7 @@ internal fun FlatView(
     hand: FlatHand,
     over: DrawScope.(FlatEye) -> Unit = {},
     grid: Grid? = null,
+    end: Dp = 0.dp,
     first: FirstLook,
 ) {
     val holder by rememberUpdatedState(hand)
@@ -137,9 +159,9 @@ internal fun FlatView(
         },
     ) {
         if (size.width == 0 || size.height == 0) return@Box
-        val aside = with(LocalDensity.current) { PANELS.roundToPx() }.takeIf { it < size.width / 3 } ?: 0
+        val free = with(LocalDensity.current) { freeOf(size, end) }
         LaunchedEffect(sight, size, sight.eye == null) {
-            if (sight.eye == null) sight.eye = first(size.width - aside, size.height).dragged(aside / 2.0, 0.0)
+            if (sight.eye == null) sight.eye = free.look(size, first)
         }
         val eye = sight.eye ?: return@Box
         val ground = VIEW.surface

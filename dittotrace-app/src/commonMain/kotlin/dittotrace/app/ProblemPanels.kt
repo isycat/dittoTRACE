@@ -53,7 +53,7 @@ internal fun problemList(open: OpenSchematic, problems: SheetProblems, again: ()
         "Problems",
         onRename = null,
         actions = {
-            CountBadge(found.size)
+            CountBadge(found.size, asks = problems.errors > 0)
             IconButton(DittoIcons.Refresh, "Check again", again)
         },
     ) {

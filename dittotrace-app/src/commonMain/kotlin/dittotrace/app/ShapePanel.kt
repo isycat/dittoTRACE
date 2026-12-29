@@ -26,14 +26,13 @@ import kotlin.math.roundToInt
 /** What of a rectangle is held when something else about it changes. */
 internal enum class ShapeTie(val words: String) { WIDTH("Width"), HEIGHT("Height"), MIDDLE("Middle") }
 
-/** The one rectangle or circle that is chosen on the board of [document]. */
+/** The one drawn shape that is chosen on the board of [document]. */
 internal class ShapeEdits(private val document: DesignDocument) {
     private val board: Board? get() = document.openBoard?.view?.board
     private val choice get() = document.tools.choice
 
     val shape: BoardShape?
-        get() = (choice.items.singleOrNull()?.let { board?.items?.find(it) } as? BoardShape)
-            ?.takeIf { it.figure is Figure.Rectangle || it.figure is Figure.Circle }
+        get() = choice.items.singleOrNull()?.let { board?.items?.find(it) } as? BoardShape
 
     val ties: Set<ShapeTie> get() = shape?.let { board?.tiesOf(it) }.orEmpty()
 
@@ -66,6 +65,10 @@ internal class ShapeEdits(private val document: DesignDocument) {
         val center = (shape.figure as? Figure.Circle)?.center ?: return@change shape
         shape.with(Figure.Circle(center, Point(center.x + diameter / 2, center.y)))
     }
+
+    fun move(layer: Layer) = change("Change layer") { it.copy(layer = layer) }
+
+    fun draw(width: Int) = change("Change line") { it.copy(graphic = it.graphic.copy(stroke = it.graphic.stroke.copy(width = width))) }
 
     fun tie(ties: Set<ShapeTie>) {
         val shape = shape ?: return
@@ -142,7 +145,7 @@ internal fun Board.withTies(shape: BoardShape, ties: Set<ShapeTie>): Board = edi
     }
 }
 
-/** How large the chosen shape is, and whether it is cut out of the board. */
+/** How large the chosen shape is, how it is drawn and where, and whether it is cut out of the board. */
 @Composable
 internal fun ShapePanel(shape: BoardShape, document: DesignDocument) = PropertyRows {
     val edits = document.tools.shapes
@@ -153,7 +156,12 @@ internal fun ShapePanel(shape: BoardShape, document: DesignDocument) = PropertyR
         }
         else -> Unit
     }
-    SwitchRow("Cut out of the board", edits.isCut, { edits.cut(it) })
+    PropertyRow("Line") { Length("Line", shape.graphic.stroke.width) { edits.draw(it) } }
+    OnLayer(shape.layer, document, listOf(Layer.EDGE_CUTS)) { edits.move(it) }
+    if (shape.figure is Figure.Rectangle || shape.figure is Figure.Circle) {
+        SwitchRow("Cut out of the board", edits.isCut, { edits.cut(it) })
+    }
+    SwitchRow("Locked", shape.isLocked, { document.tools.edits.lock(it) })
 }
 
 @Composable

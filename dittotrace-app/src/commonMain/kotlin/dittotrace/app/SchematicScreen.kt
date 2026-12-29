@@ -174,15 +174,17 @@ private fun chosenPanel(open: OpenSchematic, part: ChosenPart?, document: Design
     val several = remember(open, chosen) { tools.choice.partsOf(open) }
     return when {
         tools.pen?.kind == SheetKind.POWER -> PanelSpec(POWER, SheetKind.POWER.title, onRename = null) { PowerPanel(tools) }
-        part != null -> PanelSpec(PART, part.reference, { tools.rows.name(part.key, it) }, actions = { DatasheetButton(part) }) {
+        part != null -> PanelSpec(PART, part.reference, {
+            tools.rows.name(part.key, it)
+        }, icon = SheetIcons.Part, actions = { DatasheetButton(part) }) {
             // Fields of their own for each choice: parts with the same text would share what undo brings back.
             keyed(part.key) { PartPanel(part, document) }
         }
-        several.size > 1 -> PanelSpec(SEVERAL, many(several.size, "part"), onRename = null) {
+        several.size > 1 -> PanelSpec(SEVERAL, many(several.size, "part"), onRename = null, icon = SheetIcons.Part) {
             keyed(chosen) { SeveralOnSheet(several, document) }
         }
-        tools.names.words != null -> PanelSpec(SHEET_WORDS, tools.names.heading, onRename = null) {
-            SheetWords(tools.names, tools.edits.isLocked)
+        tools.names.words != null -> PanelSpec(SHEET_WORDS, tools.names.heading, onRename = null, icon = tools.names.icon) {
+            keyed(tools.names.chosen?.id) { SheetWords(tools) }
         }
         else -> null
     }
@@ -194,7 +196,7 @@ private fun chosenInWords(document: DesignDocument, sight: SheetSight): String? 
     return when {
         part != null -> if (document.board == null) "$part chosen" else "$part chosen, lit on the board too"
         sight.chosen.isEmpty() -> null
-        else -> if (sight.chosen.size == 1) "1 thing chosen" else "${sight.chosen.size} things chosen"
+        else -> if (sight.chosen.size == 1) "${document.sheetTools.names.said} chosen" else "${sight.chosen.size} things chosen"
     }
 }
 
@@ -224,6 +226,7 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
             tools.choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
         grid = Grid(PITCH, document.wishes.gridOpacity),
+        end = document.small.aside(document),
     ) { width, height ->
         val eye = FlatEye.around(sheet.area, width, height, units = FlatEye.SHEET_UNITS)
         // One begins on an empty sheet at its true size.

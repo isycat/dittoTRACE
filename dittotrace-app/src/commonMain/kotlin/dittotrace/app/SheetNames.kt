@@ -8,6 +8,7 @@ import dittotrace.schematic.FieldKind
 import dittotrace.schematic.Group
 import dittotrace.schematic.Label
 import dittotrace.schematic.Line
+import dittotrace.schematic.NoConnect
 import dittotrace.schematic.Note
 import dittotrace.schematic.SchematicItem
 import dittotrace.schematic.Sheet
@@ -38,6 +39,7 @@ import dittotrace.schematic.editing.alike
 import dittotrace.schematic.editing.traitsOf
 import dittotrace.schematic.editing.withNumbers
 import dittotrace.schematic.renamed
+import dittotrace.schematic.Line as SheetLine
 
 /** The names and texts on the sheets of a design. */
 internal class SheetNames(private val document: DesignDocument, private val choice: SheetChoice) {
@@ -71,6 +73,23 @@ internal class SheetNames(private val document: DesignDocument, private val choi
 
     /** What the one thing with words that is chosen says, or null. */
     val words: String? get() = chosen?.words
+
+    /** What the one thing that is chosen is. */
+    val said: String
+        get() = when (val it = chosen) {
+            is Label, is Sheet -> it.words.orEmpty()
+            is Symbol -> it.words ?: "Part"
+            is SheetLine -> if (it.kind == SheetLine.Kind.WIRE) {
+                "Wire"
+            } else if (it.kind == SheetLine.Kind.BUS) {
+                "Bus"
+            } else {
+                "Line"
+            }
+            is NoConnect -> "Not-connected mark"
+            is Note, is TextBox -> "Text"
+            else -> "1 thing"
+        }
 
     /** Writes [text] in the place of [words]. */
     fun write(text: String) {

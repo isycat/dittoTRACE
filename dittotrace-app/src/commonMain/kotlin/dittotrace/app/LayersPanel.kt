@@ -114,6 +114,15 @@ internal fun nameOf(layer: Layer): String = when (layer) {
     Layer.FRONT_PASTE -> "Front paste"
     Layer.BACK_PASTE -> "Back paste"
     Layer.EDGE_CUTS -> "Board outline"
+    Layer.DRAWINGS -> "Drawings"
+    Layer.COMMENTS -> "Comments"
+    Layer.MARGIN -> "Margin"
+    Layer.FRONT_COURTYARD -> "Front courtyard"
+    Layer.BACK_COURTYARD -> "Back courtyard"
+    Layer.FRONT_FABRICATION -> "Front assembly"
+    Layer.BACK_FABRICATION -> "Back assembly"
+    Layer.FRONT_ADHESIVE -> "Front glue"
+    Layer.BACK_ADHESIVE -> "Back glue"
     else -> if (layer.isCopper) "Inner ${layer.copperOrdinal}" else layer.fileName
 }
 
