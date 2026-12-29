@@ -22,6 +22,9 @@ internal class RulesDocument(private val design: DesignDocument) : EditorDocumen
     /** What the page of libraries shows. */
     val libraries = LibrariesSight()
 
+    /** What the page of checks shows. */
+    val checks = ChecksSight()
+
     override val file: FilePath get() = design.file
     override val untitled: Boolean get() = design.untitled
     override val title: String get() = "${design.title} rules"
