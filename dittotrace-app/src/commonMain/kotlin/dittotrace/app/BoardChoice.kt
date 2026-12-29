@@ -54,7 +54,7 @@ internal class BoardChoice(private val document: DesignDocument) {
     /** Chooses what is at [at] or, where that is chosen and [adds], no longer. Where it alone was chosen, what lies under it is [next]. */
     fun press(at: Point, reach: Int, adds: Boolean = false, next: Boolean = false) {
         nets = emptySet()
-        val found = picker.at(at, reach)
+        val found = picker.at(at, reach).ifEmpty { listOfNotNull(picker.areaAt(at)) }
         val item = if (next) {
             found.getOrNull(
                 (
@@ -70,11 +70,14 @@ internal class BoardChoice(private val document: DesignDocument) {
         // A second press on a part that is chosen goes on to the pad there, and a third back to the part.
         val isAgain = !adds && !next && pad == null && items.singleOrNull() == item
         pad = item?.takeIf { isAgain }?.let { picker.padAt(at, it) }
+        val whole = item?.let(picker::together).orEmpty()
         items = when {
             adds && item == null -> items
-            adds && item!! in items -> items - item
-            adds -> items + item!!
-            else -> setOfNotNull(item)
+            adds && item!! in items -> items - whole
+            adds -> items + whole
+            // A second press on a group goes on to the thing itself.
+            whole.size > 1 && item!! in items -> setOf(item)
+            else -> whole
         }
     }
 
@@ -86,7 +89,7 @@ internal class BoardChoice(private val document: DesignDocument) {
         if (found.isEmpty()) {
             frame = at to at
         } else {
-            if (found.none { it in items }) items = setOf(found.first())
+            if (found.none { it in items }) items = picker.together(found.first())
             takeInHand(at, button = true)
         }
     }
@@ -158,8 +161,8 @@ internal class BoardChoice(private val document: DesignDocument) {
 
     /** Chooses what a right press at [at] is on, unless that is chosen already. Whether there is something. */
     fun pointAt(at: Point, reach: Int): Boolean {
-        val found = picker.at(at, reach)
-        if (found.isNotEmpty() && found.none { it in items }) choose(setOf(found.first()))
+        val found = picker.at(at, reach).ifEmpty { listOfNotNull(picker.areaAt(at)) }
+        if (found.isNotEmpty() && found.none { it in items }) choose(picker.together(found.first()))
         return found.isNotEmpty()
     }
 

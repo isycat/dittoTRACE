@@ -90,7 +90,11 @@ class DesignDocument(
     internal val sheetJoins = SheetJoins(this)
     internal val boardJoins = BoardJoins(this)
     internal val boardPanels =
-        PanelPlaces(listOf(LAYERS, PROBLEMS, BOARD_NETS), listOf(LENGTHS, ROUTE, GAP, PROBLEM, PAD, PLACE, WORDS), emptySet())
+        PanelPlaces(
+            listOf(LAYERS, CLICKS, AREA_ORDER, PROBLEMS, BOARD_NETS),
+            listOf(LENGTHS, ROUTE, GAP, PROBLEM, PAD, PLACE, SEVERAL, AREA, WORDS),
+            emptySet(),
+        )
     internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE), emptySet())
     internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
 
@@ -186,6 +190,10 @@ internal const val GAP = "gap"
 internal const val PAD = "pad"
 internal const val PLACE = "place"
 internal const val WORDS = "words"
+internal const val CLICKS = "clicks"
+internal const val SEVERAL = "several"
+internal const val AREA = "area"
+internal const val AREA_ORDER = "area-order"
 internal const val PROBLEMS = "problems"
 internal const val PROBLEM = "problem"
 internal const val LENGTHS = "lengths"

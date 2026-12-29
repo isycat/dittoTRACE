@@ -220,6 +220,7 @@ internal class BoardMenus(private val document: DesignDocument) {
 
 /** What the eye of a flat board opens. */
 internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sight.run {
+    val tools = document.tools
     fun switch(name: String, isOn: Boolean, change: (Boolean) -> Unit) = MenuItem(name, checked = isOn) { change(!isOn) }
     listOf(
         MenuItem("Lines still to route", submenu = {
@@ -235,6 +236,10 @@ internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sigh
         switch("Part names", showing.hasPartNames) { change(showing.copy(hasPartNames = it)) },
         switch("Courtyards", showing.hasCourtyards) { change(showing.copy(hasCourtyards = it)) },
         switch("Dim what isn\u2019t chosen", showing.dims) { change(showing.copy(dims = it)) },
+        switch("What clicks choose", !tools.choice.picker.kinds.isEverything || tools.choice.picker.kinds.isAsked) {
+            tools.choice.picker.kinds.isAsked = it
+            if (!it) tools.choice.picker.kinds.chooseEverything()
+        },
         switch("Second view", document.small.isOpen) { document.small.isOpen = it },
         MenuLine,
         MenuItem("Grid ${shortMillimetres(snaps.pitch)}", submenu = {

@@ -133,6 +133,21 @@ class BoardJobTest {
     }
 
     @Test
+    fun shortTracksGoFarApart() {
+        val row = SmallDesign.MIDDLE + DIFFERENCE
+        val rows = listOf("/A", "/B").mapIndexed { i, net -> track(net, row + i * 2 * WIDTH, SHORT) }
+        tools.choice.keep("Tracks", board.edited { rows.forEach { add(it) } })
+        val items = HashSet<Int>()
+        board.items.forEach { handle, item -> if (item is Track) items += handle }
+        tools.choice.choose(items)
+        tools.jobs.spread()
+        val job = tools.job as SpreadJob
+        job.apart = DIFFERENCE
+        workOn(job) { job.shown != null || job.hasNoRoom }
+        assertNotNull(job.shown, "Tracks of 10 mm go 4 mm apart")
+    }
+
+    @Test
     fun aPartInTheHandGoesWhereThePressIs() {
         val from = Point((SmallDesign.LEFT + SmallDesign.RIGHT) / 2, SmallDesign.MIDDLE)
         tools.choice.press(from, WIDTH)
@@ -156,6 +171,7 @@ class BoardJobTest {
         const val ROUNDING = 20
         const val FIRST_ROW = 3_000_000
         const val SECOND_ROW = 16_000_000
+        const val SHORT = 10_000_000
         const val LONG = 20_000_000
         const val DIFFERENCE = 4_000_000
     }

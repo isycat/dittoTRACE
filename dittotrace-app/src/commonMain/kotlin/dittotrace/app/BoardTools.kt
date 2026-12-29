@@ -19,6 +19,8 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     /** What is chosen, by the tool that is there when no other is in the hand. */
     val choice = BoardChoice(document)
     val edits = ChoiceEdits(document, choice)
+    val several = SeveralEdits(document, choice)
+    val areas = AreaEdits(document)
     val trackEdits = TrackEdits(document, choice, edits)
     val menus = BoardMenus(document)
     val pointing = Pointing(document)

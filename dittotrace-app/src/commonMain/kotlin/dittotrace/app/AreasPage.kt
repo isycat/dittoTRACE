@@ -6,7 +6,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Choice
-import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.Setting
@@ -76,7 +75,7 @@ private fun newAreas(edits: RulesEdits): SettingsSection {
             lengthSetting("Thinnest copper", style.minWidth) { set(style.copy(minWidth = it)) },
             Setting("Pads") {
                 SegmentedChoice(
-                    listOf(Choice(ZoneJoin.SPOKES, "Spokes"), Choice(ZoneJoin.SOLID, "Solid"), Choice(ZoneJoin.NONE, "Apart")),
+                    PAD_JOINS,
                     style.padJoin,
                     { set(style.copy(padJoin = it)) },
                 )
@@ -87,11 +86,7 @@ private fun newAreas(edits: RulesEdits): SettingsSection {
             },
             Setting("Islands") {
                 SelectField(
-                    listOf(
-                        Option(ZoneStyle.Islands.REMOVE, "Remove all"),
-                        Option(ZoneStyle.Islands.REMOVE_SMALL, "Remove small ones"),
-                        Option(ZoneStyle.Islands.KEEP, "Keep"),
-                    ),
+                    ISLANDS,
                     style.islands,
                     { set(style.copy(islands = it)) },
                     "Islands",

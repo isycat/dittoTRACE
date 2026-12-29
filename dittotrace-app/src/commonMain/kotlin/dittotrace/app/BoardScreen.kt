@@ -139,7 +139,10 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
         .map {
             PanelSpec(WORDS, if (it is Barcode) "Barcode" else "Text", onRename = null) { WordsPanel(it, document.tools.choice) }
         }
-    return panels + problemPanels(document, open) + routing + gap + one + place + words + document.tools.job?.panels().orEmpty()
+    val isFree = route == null && gap.isEmpty() && document.tools.job == null
+    val clicks = listOfNotNull(document.tools.choice.picker.kinds.panel(document.tools.choice.items.size)).filter { isFree }
+    return panels + clicks + problemPanels(document, open) + routing + gap + one + place + words +
+        (if (isFree) choicePanels(document) else emptyList()) + document.tools.job?.panels().orEmpty()
 }
 
 /** Opens the footprint of [part] in a tab of its own, with the symbol that the sheets have for it. */
@@ -150,6 +153,35 @@ private suspend fun DesignDocument.openFootprint(part: Footprint) {
     }
     PartDocument.openFootprint(this, part.source, placed)
 }
+
+/** What is said of several things that are chosen, or of one copper area. */
+private fun choicePanels(document: DesignDocument): List<PanelSpec> {
+    val choice = document.tools.choice
+    val area = document.tools.areas.area?.second
+    val several = document.tools.several.parts
+    return when {
+        choice.items.size > 1 -> listOf(
+            PanelSpec(
+                SEVERAL,
+                inWords(document, choice.items),
+                onRename = null,
+                icon = PartIcons.Part.takeIf {
+                    several.isNotEmpty()
+                },
+            ) { SeveralPanel(document) },
+        )
+        area != null -> listOf(
+            PanelSpec(AREA_ORDER, "On top first", onRename = null) { AreaOrder(document) },
+            PanelSpec(AREA, "Copper area", onRename = null, icon = ToolIcons.Area) { AreaPanel(area, document) },
+        )
+        else -> emptyList()
+    }
+}
+
+/** What several things are together, such as "6 capacitors". */
+private fun inWords(document: DesignDocument, items: Set<Int>): String =
+    document.tools.several.parts.values.takeIf { it.isNotEmpty() }?.let { parts -> PartKind.inWords(parts.map { it.reference }) }
+        ?: "${items.size} things"
 
 /** Reads the board when the project has another state than the one in the view, as after an undo, and fills its areas where that is due. */
 @Composable
@@ -218,10 +250,11 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
         listOfNotNull("Moving ${nameOf(document, carrying.items)}", "on the grid".takeIf { carrying.isOnGrid })
     }
     val nets = document.tools.choice.nets
+    fun said(items: Set<Int>) = nameOf(document, items).let { if (document.tools.areas.area != null) it else "$it chosen" }
     val chosen = when {
         nets.isNotEmpty() -> "${netsInWords(document, nets)} chosen"
         document.tools.choice.pad != null -> document.tools.choice.chosenPad?.name
-        else -> document.tools.choice.items.takeIf { it.isNotEmpty() }?.let { "${nameOf(document, it)} chosen" }
+        else -> document.tools.choice.items.takeIf { it.isNotEmpty() }?.let(::said)
     }
     val pointed = document.tools.pointing.over?.let { nameOf(document, setOf(it)) }
     val open = document.openBoard
@@ -248,12 +281,13 @@ private fun netsInWords(document: DesignDocument, nets: Set<Int>): String {
 
 /** A part by its reference, and else what the one thing is or how many there are. */
 internal fun nameOf(document: DesignDocument, items: Set<Int>): String {
-    val item = items.singleOrNull() ?: return "${items.size} things"
+    val item = items.singleOrNull()
+        ?: return if (document.tools.several.parts.size == items.size) many(items.size, "part") else "${items.size} things"
     return when (val it = document.openBoard?.placed(setOf(item))?.singleOrNull()?.item) {
         is Footprint -> it.reference.ifEmpty { "Part" }
         is Track -> "Track"
         is Via -> "Via"
-        is Zone -> "Area"
+        is Zone -> if (it.rule == null) "Copper area, ${document.tools.areas.netOf(it)}" else "Area"
         else -> "1 thing"
     }
 }

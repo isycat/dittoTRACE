@@ -29,6 +29,7 @@ import dittotrace.routing.startSpreading
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Moves the chosen [tracks] of [open] apart. The one in the middle stays, and those beside it make way along it. */
@@ -62,12 +63,14 @@ internal class SpreadJob(private val document: DesignDocument, private val open:
 
     /**
      * The board with the tracks so far [apart], or null where one can't go there. Tracks that end beside each other, as at pads, need some
-     * way to come apart, so the first and last of it are left out where all of it can't be.
+     * way to come apart, so the first and last of it are left out where all of it can't be, and as little of it as will do.
      */
     private fun spread(apart: Int): OpenBoard? {
         val others = tracks.filter { it.net != stays.net }
         val step = others.map { it.net }.distinct().size * (apart + others.maxOf { it.widthOfTrack })
-        return (0..TRIES).firstNotNullOfOrNull { spread(apart, others, it * step) }
+        val part = tracks.filter { it.net == stays.net }.maxOf { max(it.box.width, it.box.height).toInt() } / PARTS
+        val ways = (0..TRIES).map { it * step } + (1..PARTS / 2).map { it * part }
+        return ways.distinct().sorted().firstNotNullOfOrNull { spread(apart, others, it) }
     }
 
     /** The one in the middle, which stays. */
@@ -145,6 +148,9 @@ internal class SpreadJob(private val document: DesignDocument, private val open:
         const val APART = 500_000
         const val STEP = 0.05
         const val TRIES = 3
+
+        /** Into how many parts the track that stays is cut to find how much of it is left out. */
+        const val PARTS = 40
         const val ROUNDING = 1_000
     }
 }
