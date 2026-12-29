@@ -108,7 +108,7 @@ internal class InStep(private val document: DesignDocument) {
         val rows = document.board?.let { steps[it.file] }?.rows.orEmpty()
         val titles = rows.mapTo(HashSet()) { it.title }
         val isNews = rows.isNotEmpty() && !dismissed.containsAll(titles)
-        if (!isNews || document.tools.job != null || document.boardJoins.asked != null || document.footprintQuestion.asked != null) return
+        if (!isNews || document.tools.job != null || document.isAsking) return
         NoticeBar(
             changesInWords(rows.size),
             modifier,

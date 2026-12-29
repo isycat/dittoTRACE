@@ -95,7 +95,9 @@ internal class WaitingParts(private val document: DesignDocument) {
         val added = update.added.mapNotNull(update.board.handles::get)
         when {
             added.isNotEmpty() -> hang(update.board, added, parts)
-            parts.any { it.footprint.isEmpty() } -> document.footprintQuestion.ask(parts.filter { it.footprint.isEmpty() }, isPlacing = true)
+            parts.any {
+                it.footprint.isEmpty()
+            } -> document.footprintQuestion.ask(parts.filter { it.footprint.isEmpty() }, isPlacing = true)
             else -> choice.refusal = refusalOf(parts)
         }
     }

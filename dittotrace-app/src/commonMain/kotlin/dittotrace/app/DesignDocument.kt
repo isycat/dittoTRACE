@@ -109,6 +109,12 @@ class DesignDocument(
     internal val tools = BoardTools(this)
     internal val problems = BoardProblems(this)
 
+    internal val filling = BoardWork("Filling copper", "The copper was not filled", "Fill again") { ToolIcons.Area }
+
+    /** Whether something else is asked or told over the board. */
+    internal val isAsking: Boolean
+        get() = listOf(boardJoins.asked, footprintQuestion.asked).any { it != null } || filling.isTelling || problems.work.isTelling
+
     /** What parts can be taken from. */
     internal val shelf = PartShelf(this)
     internal val sheetTools = SheetTools(this)
@@ -157,7 +163,7 @@ class DesignDocument(
         },
         MenuItem(EXPORT, exportKey(this).defaults.first().text(), ExportIcons.Export) { export() },
         MenuItem("All parts", icon = PartIcons.Table) { showParts() },
-        MenuItem(BoardAddJob.TITLE, icon = DittoIcons.Add) { tools.jobs.addBoard() },
+        MenuItem(BoardAddJob.TITLE, icon = DittoIcons.Add) { addBoard() },
         MenuItem("Rules", icon = TraceIcons.Rules) { showRules() },
     )
 

@@ -15,6 +15,8 @@ import dittotrace.project.ProjectBoard
 import dittotrace.project.withBoard
 import dittotrace.project.withSchematic
 import dittotrace.schematic.Schematic
+import dittotrace.work.Progress
+import dittotrace.work.StopSign
 
 /** A [board] of a [project], ready to be looked at and worked on under its [rules]. It doesn't change: work on it gives another. */
 internal class OpenBoard private constructor(
@@ -74,9 +76,9 @@ internal class OpenBoard private constructor(
     fun inProject(project: Project): OpenBoard = OpenBoard(project, board, rules, netsKnown)
 
     /** This with the copper of its areas and with what its tables say, or null where that is there. */
-    fun filled(): OpenBoard? {
+    fun filled(stop: StopSign = StopSign.NEVER, progress: Progress = Progress.NONE): OpenBoard? {
         if (project.hasCopper(board)) return null
-        val poured: Board = ZoneFiller(rules).fill().board
+        val poured: Board = ZoneFiller(rules, stop, progress).fill().board
         val content = if (board.isLocked) poured else rules.after(poured).facts.withTablesUpdated()
         return OpenBoard(project.withBoard(board, content), board, rules.after(content), netsKnown)
     }

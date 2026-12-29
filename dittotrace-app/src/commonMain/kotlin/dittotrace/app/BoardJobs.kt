@@ -67,12 +67,6 @@ internal class BoardJobs(private val document: DesignDocument, private val tools
         if (parts.isNotEmpty()) now = LibraryJob(document, open, parts, isUpdate)
     }
 
-    /** Opens the panel that adds a board of the same schematic. */
-    fun addBoard() {
-        tools.putAway()
-        now = BoardAddJob(document)
-    }
-
     /** Lets go of a job, as when the design becomes another than the one it works on. */
     fun drop() {
         val old = now

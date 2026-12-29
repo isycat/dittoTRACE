@@ -57,13 +57,17 @@ internal class FootprintQuestion(private val document: DesignDocument) {
     /** The footprints of the libraries that have a pad for every pin of [part] and none beside. */
     fun fitting(part: NetlistPart): List<LibraryId> {
         val pins = pinsOf(part)
-        return document.shelf.all.footprints.filterValues { it.padNumbers == pins }.keys.sortedWith { a, b -> compareNatural(a.name, b.name) }
+        return document.shelf.all.footprints.filterValues {
+            it.padNumbers == pins
+        }.keys.sortedWith { a, b -> compareNatural(a.name, b.name) }
     }
 
     private fun keyOf(part: NetlistPart): PartKey? = document.project.loadSchematic()?.keyOf(part.sheet + part.id)
 
     fun leaveOff(part: NetlistPart) {
-        keyOf(part)?.let { document.changePart(it, "Leave ${part.reference} off", attributes = mapOf(SymbolAttribute.NOT_ON_BOARD to true)) }
+        keyOf(part)?.let {
+            document.changePart(it, "Leave ${part.reference} off", attributes = mapOf(SymbolAttribute.NOT_ON_BOARD to true))
+        }
         waiting = waiting - part.reference
     }
 

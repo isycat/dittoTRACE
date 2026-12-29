@@ -88,7 +88,7 @@ internal class AreaEdits(private val document: DesignDocument) {
 }
 
 /** Whether copper is poured into it, and it is not the drop at a pad or via. */
-private val Zone.isPoured get() = rule == null && teardrop == null
+internal val Zone.isPoured get() = rule == null && teardrop == null
 
 /** The areas in the order in which they win. A row is dragged to another place in it. */
 @Composable

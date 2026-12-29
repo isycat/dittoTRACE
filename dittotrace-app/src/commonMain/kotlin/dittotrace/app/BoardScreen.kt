@@ -95,6 +95,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         }
         OverBoard(document, open?.view)
         TouchQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
+        WorkTold(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
         FootprintAsked(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
         document.inStep.Told(Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
         document.toPlace.KeptUp()
@@ -225,10 +226,10 @@ private fun inWords(document: DesignDocument, items: Set<Int>): String =
 @Composable
 internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
     val project = document.project
-    LaunchedEffect(project, board) {
+    LaunchedEffect(project, board, document.filling.asked) {
         val read = document.openBoard?.takeIf { it.project === project && it.board.file == board.file }
             ?: withContext(Dispatchers.Default) { OpenBoard.of(project, board) }.also { document.take(it, project) }
-        withContext(Dispatchers.Default) { read.filled() }?.let { document.take(it, project) }
+        document.filling.run { stop, progress -> read.filled(stop, progress) }?.let { document.take(it, project) }
     }
     val rules = document.openBoard?.rules ?: return
     LaunchedEffect(rules) { document.tools.route?.sync(rules) }
