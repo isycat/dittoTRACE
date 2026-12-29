@@ -64,6 +64,7 @@ internal fun PadList(document: PartDocument) {
             tools.chosen = setOf(id)
             tools.edit("Change number") { if (it is Pad) it.copy(number = text.trim().substringBefore(' ')) else it }
         },
+        letters = false,
     )
 }
 

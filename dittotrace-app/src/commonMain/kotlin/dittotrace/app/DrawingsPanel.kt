@@ -97,6 +97,7 @@ private fun DrawingList(document: DesignDocument) {
         onHide = { kinds, isHidden -> drawings.show(kinds, !isHidden) },
         ordered = false,
         menu = { kind -> listOf(MenuItem("Delete", DittoIcons.Delete, deletes = true) { drawings.remove(kind) }) },
+        letters = false,
     )
 }
 

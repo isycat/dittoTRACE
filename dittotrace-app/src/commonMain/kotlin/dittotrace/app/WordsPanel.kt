@@ -91,7 +91,18 @@ internal fun WordsPanel(item: BoardItem, document: DesignDocument) = PropertyRow
         }
     }
     if (item is Barcode) {
-        PropertyRow("Size") { RuleLength("Size", item.size.x, null) { change("Change size", item.copy(size = Point(it, it))) } }
+        PropertyRow("Kind") {
+            SelectField(BARCODES, item.kind, { change("Change kind", item.ofKind(it)) }, "Kind", Modifier.weight(1f))
+        }
+        PropertyRow("Size") {
+            if (item.kind.isOfBars) {
+                RuleLength("Size, wide", item.size.x, null) { change("Change size", item.copy(size = Point(it, item.size.y))) }
+                RuleLength("Size, high", item.size.y, null) { change("Change size", item.copy(size = Point(item.size.x, it))) }
+            } else {
+                RuleLength("Size", item.size.x, null) { change("Change size", item.copy(size = Point(it, it))) }
+            }
+        }
+        SwitchRow("Text below", item.showsText, { change("Text below", item.copy(showsText = it)) })
         PropertyRow("Turn") {
             NumberField(item.angle.degrees, { change("Turn", item.copy(angle = Angle(it))) }, "Turn", Modifier.weight(1f), Measure.Degrees)
         }
@@ -123,3 +134,24 @@ private fun layersFor(now: Layer, copper: Int, others: List<Layer>): List<Option
 
 private val BACK =
     setOf(Layer.BACK_COPPER, Layer.BACK_SILK, Layer.BACK_MASK, Layer.BACK_PASTE, Layer.BACK_FABRICATION, Layer.BACK_COURTYARD)
+
+private val BARCODES = listOf(
+    Option(Barcode.Kind.QR, "QR code"),
+    Option(Barcode.Kind.MICRO_QR, "Micro QR code"),
+    Option(Barcode.Kind.DATA_MATRIX, "Data Matrix"),
+    Option(Barcode.Kind.CODE_128, "Code 128"),
+    Option(Barcode.Kind.CODE_39, "Code 39"),
+)
+
+/** Whether it is made of bars side by side, and not a square. */
+private val Barcode.Kind.isOfBars: Boolean get() = this == Barcode.Kind.CODE_39 || this == Barcode.Kind.CODE_128
+
+/** This as another [kind], with sides that suit it. */
+private fun Barcode.ofKind(kind: Barcode.Kind): Barcode = when {
+    kind.isOfBars == this.kind.isOfBars -> copy(kind = kind)
+    kind.isOfBars -> copy(kind = kind, size = Point(size.x * BAR_WIDTH, size.y))
+    else -> copy(kind = kind, size = Point(size.y, size.y))
+}
+
+/** How much wider than high a code of bars is at first. */
+private const val BAR_WIDTH = 3

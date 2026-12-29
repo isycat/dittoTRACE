@@ -77,6 +77,7 @@ internal fun Layers(board: Board, sight: BoardSight) {
                 own.singleOrNull()?.let { sight.layer = it }
                 menuOf(own, rows.flatMap { it.layers }, sight) { tinted = it }
             },
+            letters = false,
         )
         // In one place with the rows, as beside them it would move them.
         tinted?.let { TintPicker(it, sight.tints) { tinted = null } }

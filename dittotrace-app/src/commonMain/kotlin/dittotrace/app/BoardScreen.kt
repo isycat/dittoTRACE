@@ -141,6 +141,16 @@ private fun routePanels(document: DesignDocument, open: OpenBoard): List<PanelSp
 /** The board as a job would leave it, or else the [open] one. */
 private fun DesignDocument.boardShown(open: OpenBoard): Board = (tools.job?.shown ?: open).view.board
 
+/** Where the chosen [part] is, and what the variant that is looked at has other for it. */
+private fun placePanel(part: Footprint, document: DesignDocument) =
+    PanelSpec(PLACE, part.reference, onRename = null, icon = PartIcons.Part) {
+        // Fields of their own for each part: those at the same place would share what undo brings back.
+        keyed(part.reference) {
+            PlacePanel(part, document.tools)
+            document.tools.choice.items.singleOrNull()?.let { PartInVariant(document, it) }
+        }
+    }
+
 /** The panels over a board, but for that of a job. */
 private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
     val panels = listOf(
@@ -160,12 +170,7 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
         }
     }
     val alone = part.takeIf { pad == null }
-    val place = listOfNotNull(alone).map {
-        PanelSpec(PLACE, it.reference, onRename = null, icon = PartIcons.Part) {
-            // Fields of their own for each part: those at the same place would share what undo brings back.
-            keyed(it.reference) { PlacePanel(it, document.tools) }
-        }
-    }
+    val place = listOfNotNull(alone).map { placePanel(it, document) }
     val words = listOfNotNull(document.chosenWords().takeIf { route == null })
         .map {
             val kind = if (it is Barcode) PutKind.BARCODE else PutKind.TEXT

@@ -302,6 +302,7 @@ private fun Nets(open: OpenSchematic, sights: SheetSights) {
         chosen = chosen,
         onChoose = { sights.chooseNets(open, it) },
         ordered = false,
+        letters = false,
     )
 }
 

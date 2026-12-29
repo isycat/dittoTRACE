@@ -78,5 +78,6 @@ internal fun PowerPanel(tools: SheetTools) {
         chosen = setOf(tools.power),
         onChoose = { chosen -> chosen.firstOrNull()?.let { tools.power = it } },
         ordered = false,
+        letters = false,
     )
 }

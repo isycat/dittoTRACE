@@ -70,6 +70,7 @@ internal fun PinList(document: PartDocument) {
         lazy = rememberLazyListState(),
         menu = { tools.menus.onChosen() },
         onRename = { index, text -> document.change("Change name", symbol.withPin(index, text)) },
+        letters = false,
     )
 }
 
