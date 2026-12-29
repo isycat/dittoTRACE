@@ -90,7 +90,8 @@ internal fun Footprint.boxOf(chosen: Set<Uuid>): Box {
         transform = Transform(),
         pads = pads.filter { it.id in chosen },
         drawings = drawings.filter { it.id in chosen },
-        fields = fields.map { it.copy(isVisible = it.isVisible && it.text.id in chosen) },
+        // Texts that are not seen would count too.
+        fields = fields.filter { it.isVisible && it.text.id in chosen },
         zones = emptyList(),
         points = emptyList(),
     )

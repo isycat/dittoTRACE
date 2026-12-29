@@ -35,6 +35,7 @@ import dittotrace.board.Footprint
 import dittotrace.board.Pad
 import dittotrace.footprints.PadGrid
 import dittotrace.footprints.padGrids
+import dittotrace.geometry.Box
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
 import kotlin.math.roundToInt
@@ -103,7 +104,7 @@ private fun FlatFootprint(tools: FootprintTools) {
             tools.measure.line?.let { (from, to) -> drawLine(ON_COPPER, at(from, eye), at(to, eye), 2.dp.toPx(), StrokeCap.Round) }
         },
     ) { width, height ->
-        val eye = FlatEye.around(drawing.box, width, height)
+        val eye = FlatEye.around(shown.drawnBox ?: drawing.box, width, height)
         eye.copy(scale = maxOf(eye.scale, CLOSEST))
     }
 }
@@ -115,23 +116,28 @@ private fun DrawScope.drawOrigin(eye: FlatEye) {
     drawLine(ON_COPPER, middle - Offset(0f, arm), middle + Offset(0f, arm), 1.dp.toPx())
 }
 
-/** The distance between the places [from] and [to], which is written beside the pads that reach as far as [edge]. */
+/** The distance between the places [from] and [to], which is written beside what reaches as far as [edge]. */
 private class Span(val from: Point, val to: Point, val edge: Int) {
     val isAcross: Boolean get() = from.y == to.y
 }
 
+/** The box around it without its texts, as those can be far longer than the part is. Null where there is nothing else. */
+private val Footprint.drawnBox: Box?
+    get() = things.filter { it !is BoardText }.mapTo(HashSet()) { it.id }.takeIf { it.isNotEmpty() }?.let(::boxOf)
+
 /** The distances from one column and one row of pads to the next, of the largest group of pads. */
 private fun Footprint.spans(): List<Span> {
     val grid = padGrids().filter { it.isFull }.maxByOrNull { it.pads.size } ?: return emptyList()
-    val box = placed.padBox
+    val box = drawnBox ?: return emptyList()
     val corner = grid.at(PadGrid.Place(0, 0))
-    val across = Span(corner, grid.at(PadGrid.Place(1, 0)), box.origin.y).takeIf { grid.columns > 1 }
+    val across = Span(corner, grid.at(PadGrid.Place(1, 0)), box.end.y).takeIf { grid.columns > 1 }
     val down = Span(corner, grid.at(PadGrid.Place(0, 1)), box.origin.x).takeIf { grid.rows > 1 }
     return listOfNotNull(across, down)
 }
 
 private fun DrawScope.drawSpan(span: Span, eye: FlatEye, writer: TextMeasurer, style: TextStyle) {
-    val off = 28.dp.toPx()
+    // Across they stand below the part, as the reference is above them, and down they stand at the left.
+    val off = 28.dp.toPx() * if (span.isAcross) -1 else 1
     val way = if (span.isAcross) Offset(0f, 1f) else Offset(1f, 0f)
     val edge = if (span.isAcross) at(Point(0, span.edge), eye).y else at(Point(span.edge, 0), eye).x
     val ends = listOf(span.from, span.to).map { place ->
@@ -139,7 +145,7 @@ private fun DrawScope.drawSpan(span: Span, eye: FlatEye, writer: TextMeasurer, s
         if (span.isAcross) Offset(at.x, edge - off) else Offset(edge - off, at.y)
     }
     val thin = 1.dp.toPx()
-    val reach = 6.dp.toPx()
+    val reach = 6.dp.toPx() * if (span.isAcross) -1 else 1
     for (end in ends) drawLine(QUIET, end - way * reach, end + way * (off - reach), thin)
     drawLine(ON_COPPER, ends[0], ends[1], thin)
     val length = if (span.isAcross) span.to.x - span.from.x else span.to.y - span.from.y
@@ -147,7 +153,7 @@ private fun DrawScope.drawSpan(span: Span, eye: FlatEye, writer: TextMeasurer, s
     val middle = (ends[0] + ends[1]) / 2f
     val gap = 6.dp.toPx()
     val corner = if (span.isAcross) {
-        Offset(middle.x - text.size.width / 2f, middle.y - text.size.height - gap)
+        Offset(middle.x - text.size.width / 2f, middle.y + gap)
     } else {
         Offset(middle.x - text.size.width - gap * 2, middle.y - text.size.height / 2f)
     }

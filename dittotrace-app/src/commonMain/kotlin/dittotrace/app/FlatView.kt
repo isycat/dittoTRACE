@@ -136,7 +136,7 @@ internal fun FlatView(
     ) {
         if (size.width == 0 || size.height == 0) return@Box
         val aside = with(LocalDensity.current) { PANELS.roundToPx() }.takeIf { it < size.width / 3 } ?: 0
-        LaunchedEffect(sight, size) {
+        LaunchedEffect(sight, size, sight.eye == null) {
             if (sight.eye == null) sight.eye = first(size.width - aside, size.height).dragged(aside / 2.0, 0.0)
         }
         val eye = sight.eye ?: return@Box
