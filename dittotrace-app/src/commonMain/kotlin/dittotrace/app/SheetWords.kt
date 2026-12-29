@@ -1,8 +1,11 @@
 package dittotrace.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Field
+import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.Tree
@@ -25,6 +28,14 @@ internal val SheetNames.heading: String
 internal fun SheetWords(names: SheetNames, isLocked: Boolean) = PropertyRows {
     val name = if (names.chosen is Symbol) "Net" else names.heading.takeIf { it == "Text" } ?: "Name"
     PropertyRow(name) { Field(names.words.orEmpty(), names::write, name, Modifier.weight(1f), enabled = !isLocked) }
+    for (pin in names.sheetPins) {
+        key(pin.id) {
+            PropertyRow("Pin") {
+                Field(pin.name, { names.namePin(pin, it) }, "Name of the pin", Modifier.weight(1f), enabled = !isLocked)
+                IconButton(DittoIcons.Delete, "Delete this pin", { names.removePin(pin) }, enabled = !isLocked)
+            }
+        }
+    }
 }
 
 /** Which net the next symbol for power is for: one of those that the design has or that are usual, or any other. */

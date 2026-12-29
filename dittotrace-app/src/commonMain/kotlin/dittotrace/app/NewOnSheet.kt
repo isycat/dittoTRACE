@@ -18,6 +18,7 @@ import dittotrace.schematic.Schematic
 import dittotrace.schematic.SchematicItem
 import dittotrace.schematic.Sheet
 import dittotrace.schematic.SheetFile
+import dittotrace.schematic.SheetInstance
 import dittotrace.schematic.SheetPin
 import dittotrace.schematic.SheetSide
 import dittotrace.schematic.Spin
@@ -100,11 +101,20 @@ internal class NewOnSheet(private val schematic: Schematic, private val path: St
         ).map { (kind, text) ->
             Field(kind, kind.fixedName.orEmpty(), StyledText(text, Spin.RIGHT.applyTo(PLAIN)), at, isVisible = kind == FieldKind.SHEET_NAME)
         }
-        val sheet = Sheet(Uuid.random(), at, Point(box.width.toInt(), box.height.toInt()), fields, areFieldsAutoplaced = true)
+        val size = Point(box.width.toInt(), box.height.toInt())
+        val sheet = Sheet(Uuid.random(), at, size, fields, areFieldsAutoplaced = true, instances = newPages())
         val files = schematic.withFiles(schematic.files + (pathOf(number) to SheetFile(Uuid.random(), file.paper)))
         val added = (AddItems(path, listOf(sheet), Uuid.random()).applyTo(files) as? Outcome.Done)?.design ?: return Added(null)
         val handle = added.files.getValue(path).handleOf(sheet.id) ?: return Added(added)
         return Added((PlaceFields(path, setOf(handle), Uuid.random()).applyTo(added) as? Outcome.Done)?.design ?: added)
+    }
+
+    /** The next free pages, one for each place that shows the sheet around it. */
+    private fun newPages(): List<SheetInstance> {
+        val first = schematic.hierarchy.nextPage().toLong()
+        val used = schematic.hierarchy.places.mapTo(HashSet()) { it.page }
+        val free = generateSequence(first) { it + 1 }.map { "$it" }.filter { it !in used }.iterator()
+        return schematic.hierarchy.showing(path).map { SheetInstance(it.path, free.next(), schematic.settings.project) }
     }
 
     private fun pathOf(number: Int): String {

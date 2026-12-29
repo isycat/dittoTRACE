@@ -8,6 +8,9 @@ import dittotrace.schematic.SchematicItem
 import dittotrace.schematic.Sheet
 import dittotrace.schematic.Symbol
 import dittotrace.schematic.editing.TextKind
+import dittotrace.schematic.view.Drawn
+import dittotrace.schematic.view.Layer
+import dittotrace.schematic.view.drawn
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -71,6 +74,13 @@ class SheetToolsTest {
         look()
         draw(SheetKind.SHEET_PIN, listOf(at(20, 5)))
         assertEquals("NET1", saved().filterIsInstance<Sheet>().single().pins.single().name)
+        assertEquals(listOf("1", "2"), document.project.loadSchematic()!!.hierarchy.places.map { it.page })
+        tools.putAway()
+        tools.choice.choose(setOf(handle<Sheet>()))
+        tools.names.namePin(tools.names.sheetPins.single(), "CLK")
+        assertEquals(listOf("CLK"), saved().filterIsInstance<Sheet>().single().pins.map { it.name })
+        tools.names.removePin(tools.names.sheetPins.single())
+        assertTrue(saved().filterIsInstance<Sheet>().single().pins.isEmpty())
     }
 
     @Test
@@ -117,6 +127,42 @@ class SheetToolsTest {
         tools.putAway()
         assertEquals(1, items().size)
         assertEquals(at(5, 5), saved().filterIsInstance<Symbol>().single().at)
+    }
+
+    @Test
+    fun newNumbersShowOnTheSheetAtOnceAndAfterItIsReadAgain() {
+        val lamp = PowerSymbols.of("Lamp").run {
+            copy(power = null, fields = fields.map { if (it.kind == FieldKind.REFERENCE) it.withText("H").copy(isVisible = true) else it })
+        }
+        tools.take(SheetKind.PART)
+        tools.adder.libraries = PartLibraries(mapOf(lamp.id to lamp), emptyMap())
+        tools.adder.choose(lamp.id)
+        tools.adder.start()
+        for (place in listOf(at(40, 4), at(20, 4), at(4, 4))) {
+            tools.hover(place)
+            tools.press(place, press)
+        }
+        tools.putAway()
+        assertEquals(mapOf(40 to "H1", 20 to "H2", 4 to "H3"), drawnNames())
+        document.sheets.shown!!.painting.triangles()
+        tools.names.number(again = true)
+        val new = mapOf(4 to "H1", 20 to "H2", 40 to "H3")
+        assertEquals(new, drawnNames())
+        val atOnce = document.sheets.shown!!.painting.triangles()
+        look()
+        assertEquals(new, drawnNames())
+        assertEquals(document.sheets.shown!!.painting.triangles().size, atOnce.size)
+    }
+
+    /** What the sheet in the view draws as the name of the part at each place, by how far right it is. */
+    private fun drawnNames(): Map<Int, String> {
+        val view = document.sheets.shown!!.view
+        val names = HashMap<Int, String>()
+        view.file.items.forEach { handle, item ->
+            val name = view.drawn(handle).filterIsInstance<Drawn.Text>().find { it.layer == Layer.REFERENCE }
+            if (item is Symbol && name != null) names[item.at.x / PITCH] = name.text
+        }
+        return names
     }
 
     private fun draw(kind: SheetKind, points: List<Point>) {
