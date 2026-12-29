@@ -18,22 +18,26 @@ internal class Picture(val frame: Frame, val overlays: Overlays = Overlays(), va
 /** A [mesh] in a picture, by an [id] that no other one there has. One that is [chosen] gets a line around it. */
 internal class Solid(val id: Long, val mesh: SolidMesh, val chosen: Boolean = false)
 
-/** Sends the meshes of pictures to a [renderer], each once for as long as it stays the same. */
+/**
+ * Sends the meshes of pictures to a [renderer], each once for as long as it stays the same. One without triangles, as a board has until
+ * its outline is closed, is neither sent nor drawn: an empty array has no address to read from.
+ */
 internal class SolidShelf(private val renderer: Renderer) {
     private val sent = HashMap<Long, SolidMesh>()
 
     fun draws(solids: List<Solid>): List<MeshDraw> {
-        val wanted = solids.mapTo(HashSet()) { it.id }
+        val seen = solids.filter { !it.mesh.isEmpty }
+        val wanted = seen.mapTo(HashSet()) { it.id }
         for (id in sent.keys.filter { it !in wanted }) {
             renderer.removeMesh(id)
             sent -= id
         }
-        for (solid in solids) {
+        for (solid in seen) {
             if (sent[solid.id] === solid.mesh) continue
             renderer.send(solid.id, solid.mesh)
             sent[solid.id] = solid.mesh
         }
-        return solids.map { MeshDraw(it.id, selected = it.chosen) }
+        return seen.map { MeshDraw(it.id, selected = it.chosen) }
     }
 }
 

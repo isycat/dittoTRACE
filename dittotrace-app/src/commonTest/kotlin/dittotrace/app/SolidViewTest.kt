@@ -1,6 +1,7 @@
 package dittotrace.app
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntSize
 import com.isycat.compose.ditto.Vec3
 import dittotrace.painting.SolidMesh
 import kotlin.math.abs
@@ -22,6 +23,24 @@ class SolidViewTest {
         val heights = (1 until solid.board.corners.size step SolidMesh.NUMBERS).map { Float.fromBits(solid.board.corners[it]) }
         assertTrue(heights.min() in -0.05f..0f && heights.max() in 1.6f..1.65f)
         assertTrue(solid.board.indices.all { it in 0 until solid.board.corners.size / SolidMesh.NUMBERS })
+    }
+
+    @Test
+    fun aBoardIsSeenAsAWholeOnceItHasAShape() {
+        fun solid(content: String) = SmallDesign.document(
+            SmallDesign.board(
+                """(kicad_pcb (version 20241229) (layers (0 "F.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user)) $content)""",
+            ),
+        ).let { OpenBoard.of(it.project, checkNotNull(it.board)).solid }
+
+        val closed = solid("""(gr_rect (start 0 0) (end 40 20) (stroke (width 0.1) (type default)) (layer "Edge.Cuts"))""")
+        val sight = SolidSight()
+        sight.fit(solid(""), IntSize(800, 600))
+        sight.fit(closed, IntSize(800, 600))
+        assertEquals(eye.distance, assertNotNull(sight.eye).distance, 0.1)
+        sight.eye = eye.copy(distance = 7.0)
+        sight.fit(closed, IntSize(400, 300))
+        assertEquals(eye.copy(distance = 7.0, width = 400, height = 300), sight.eye)
     }
 
     @Test
