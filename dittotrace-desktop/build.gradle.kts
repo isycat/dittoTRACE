@@ -54,7 +54,11 @@ fun registerPage(name: String, variant: String, binaries: String) = tasks.regist
     description = "Puts together the page of dittoTRACE, from the $variant build."
     dependsOn("wasmJs${variant.replaceFirstChar(Char::uppercase)}ExecutableCompileSync")
     val output = "compileSync/wasmJs/main/${variant}Executable"
-    from(layout.buildDirectory.dir("$output/kotlin")) { include("*.mjs", "custom-formatters.js") }
+    from(layout.buildDirectory.dir("$output/kotlin")) {
+        include("*.mjs", "custom-formatters.js")
+        // A worker has no import map, so the code names the file itself.
+        filesMatching("*.mjs") { filter { it.replace("'@js-joda/core'", "'./js-joda/js-joda.esm.js'") } }
+    }
     from(layout.buildDirectory.dir("$output/$binaries")) { include("*.wasm") }
     val archives = serviceOf<ArchiveOperations>()
     from(pageLibraries.elements.map { files -> files.map { archives.zipTree(it.asFile) } }) {

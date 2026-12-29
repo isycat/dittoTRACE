@@ -1,5 +1,8 @@
 package dittotrace.desktop
 
 import com.isycat.editormodule.frame.runBrowserEditor
+import dittotrace.app.isTraceWorker
+import dittotrace.app.runTraceWorker
 
-fun main() = runBrowserEditor(trace, traceModules())
+/** The page, or the worker that traces nets beside it. */
+fun main() = if (isTraceWorker()) runTraceWorker() else runBrowserEditor(trace, traceModules())

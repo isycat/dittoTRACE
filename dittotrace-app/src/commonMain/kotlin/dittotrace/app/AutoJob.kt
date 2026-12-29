@@ -7,20 +7,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import dittotrace.autorouting.AutoRouteOptions
 import dittotrace.autorouting.AutoRouteResult
-import dittotrace.autorouting.AutoRouteStatus
-import dittotrace.autorouting.AutoRouter
 import dittotrace.autorouting.OpenJoint
-import dittotrace.board.Track
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
-import dittotrace.work.StopSign
-import dittotrace.work.Stopped
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
-import kotlin.math.hypot
 
 /** What came of a run: how good it is, which decides what is said and offered. */
 internal enum class AutoOutcome { DONE, FAULTS, STOPPED, STUCK, IMPOSSIBLE }
@@ -38,7 +30,7 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
     var options: AutoRouteOptions by mutableStateOf(AutoRouteOptions())
 
     /** How far the run is, or null while there is none. */
-    var progress: AutoRouteStatus? by mutableStateOf(null)
+    var progress: AutoNews? by mutableStateOf(null)
         private set
     var result: AutoRouteResult? by mutableStateOf(null)
         private set
@@ -50,6 +42,10 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
     private val brake = Brake()
 
     val isRunning: Boolean get() = run > 0 && result == null
+
+    /** Whether it was stopped, and only what is left open is still looked through. */
+    var isStopping: Boolean by mutableStateOf(false)
+        private set
     override val shown: OpenBoard? get() = after.takeIf { !showsBefore }
 
     private val nets: Set<Int> get() = open.nets.nets.filter {
@@ -62,16 +58,13 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
     val connected: Int get() = netCount - (result?.open?.distinctBy { it.net }?.size ?: 0)
 
     /** How long all tracks are that the run made. */
-    val traced: Double
-        get() {
-            val old = open.view.board.items
-            var sum = 0.0
-            after?.view?.board?.items?.forEach { handle, item ->
-                val isNew = item is Track && old.find(handle) !== item
-                if (isNew) sum += (item as Track).run { hypot((start.x - end.x).toDouble(), (start.y - end.y).toDouble()) }
-            }
-            return sum
-        }
+    val traced: Double get() = after?.view?.board?.tracedSince(open.view.board) ?: 0.0
+
+    /** The board that what came of the run is about. */
+    val known: OpenBoard get() = after ?: open
+
+    /** What is laid so far, while it runs. */
+    val copper: NewCopper get() = progress?.copper.takeIf { isRunning } ?: NewCopper.NONE
 
     val outcome: AutoOutcome?
         get() = result?.run {
@@ -93,17 +86,19 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
         progress = null
         showsBefore = false
         brake.isPulled = false
+        isStopping = false
         run++
     }
 
     /** Ends the run with what is there so far. */
     fun stop() {
         brake.isPulled = true
+        isStopping = true
     }
 
     override suspend fun work() = snapshotFlow { run }.collectLatest { run ->
         if (run == 0) return@collectLatest
-        // The panel says that it runs before the work takes the only thread there is in a page.
+        // The panel says that it runs before a design is packed for the worker of a page.
         delay(FIRST_FRAME)
         val wanted = options.copy(
             nets = nets.takeIf {
@@ -111,23 +106,16 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
             },
             area = area?.takeIf { isInArea }?.let { Box.ofCorners(it.first, it.second) },
         )
-        val made = withContext(Dispatchers.Default) {
-            try {
-                AutoRouter(open.rules, wanted, StopSign { brake.isPulled }, listener = { progress = it }).run()
-            } catch (_: Stopped) {
-                null
-            }
-        }
-        if (made == null) {
-            this.run = 0
-        } else {
-            after = open.with(open.rules.after(made.board))
-            result = made
-        }
+        val end = traceBeside(open, wanted, { brake.isPulled }) { if (!brake.isPulled) progress = it }
+        after = end.after
+        result = end.result
     }
 
     fun keep() {
-        result?.let { document.tools.choice.keep("Auto trace", it.board) }
+        after?.takeIf { it.view.board !== open.view.board }?.let {
+            document.change("Auto trace", it)
+            document.tools.choice.choose(emptySet())
+        }
         document.tools.jobs.leave(this)
     }
 
@@ -170,6 +158,7 @@ private fun inWords(job: AutoJob): String {
     return when (job.outcome) {
         null -> when {
             !job.isRunning -> "$nets, ${many(job.lineCount, "line")} left to route"
+            job.isStopping -> "Stopping"
             progress == null -> "Auto tracing"
             else -> "Auto tracing · ${progress.wanted - progress.open} of ${progress.wanted} lines"
         }
@@ -181,6 +170,6 @@ private fun inWords(job: AutoJob): String {
     }
 }
 
-internal fun AutoJob.nameOfNet(net: Int): String = open.view.board.nets.name(net).removePrefix("/")
+internal fun AutoJob.nameOfNet(net: Int): String = known.view.board.nets.name(net).removePrefix("/")
 
 internal fun many(count: Int, name: String): String = "$count $name${if (count == 1) "" else "s"}"

@@ -1,5 +1,6 @@
 package dittotrace.app
 
+import dittotrace.autorouting.AutoRouteOptions
 import dittotrace.board.Footprint
 import dittotrace.board.Track
 import dittotrace.board.TrackSegment
@@ -57,6 +58,21 @@ class BoardJobTest {
         job.keep()
         assertNull(tools.job)
         assertTrue(board.all<Track>().any())
+    }
+
+    @Test
+    fun whatAWorkerIsToldAndTellsArrivesWhole() {
+        val open = checkNotNull(document.openBoard)
+        val wanted = AutoRouteOptions(nets = setOf(checkNotNull(board.nets.find("/A"))), mostVias = 3)
+        val (told, options) = AutoWire.readOrder(AutoWire.order(open, wanted), open.project.toFile())
+        assertEquals(3, options.mostVias)
+        assertEquals(listOf("/A"), options.nets.orEmpty().map(told.view.board.nets::name))
+        val news = ArrayList<AutoNews>()
+        val end = traceHere(told, options, { false }) { news += AutoWire.readNews(AutoWire.news(it.newsSince(told.view.board))) }
+        assertTrue(news.any { it.copper.pieces.isNotEmpty() }, "The tracks are seen before the end")
+        val back = AutoWire.readEnd(AutoWire.end(end), end.after.project.toFile())
+        assertTrue(back.result.isComplete)
+        assertTrue(back.after.view.board.tracedSince(board) > 0)
     }
 
     @Test

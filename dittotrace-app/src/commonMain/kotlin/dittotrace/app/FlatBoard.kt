@@ -45,7 +45,8 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val choice = document.tools.choice
     val sketch = document.tools.route?.sketch
     val whole = choice.carrying?.whole.orEmpty()
-    val away = sketch?.away ?: choice.tracks.second
+    val auto = (document.tools.job as? AutoJob)?.copper ?: NewCopper.NONE
+    val away = sketch?.away ?: (choice.tracks.second + auto.away)
     val gone = remember(open, whole, away) { whole + open.tracksOf(away) }
     val triangles = remember(painting, sight.showing, lit, choice.items, gone) {
         val standsOut = open.footprintsOf(lit?.onBoard.orEmpty()) + choice.items
@@ -72,7 +73,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
         hand = remember(document, eyes) { hand(eyes) },
         over = { eye ->
             val way = choice.carried ?: Point.ZERO
-            draw(sketch?.pieces ?: choice.tracks.first, sight.layer, eye, sight.showing)
+            draw(sketch?.pieces ?: (choice.tracks.first + auto.pieces), sight.layer, eye, sight.showing)
             if (sight.hasNetNames) drawNetNames(open.view, sight.showing, eye, gone, writer)
             drawWhole(carried, painting, way, eye)
             drawPoints(links.map { at(it, eye) }, PointMode.Lines, LINK, 1.dp.toPx())

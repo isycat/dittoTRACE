@@ -50,6 +50,9 @@ internal class OpenBoard private constructor(
     /** This with [rules] for a later state of the board, saved in the project. Areas keep the copper of before until it is [filled]. */
     fun with(rules: RuleBook): OpenBoard = OpenBoard(project.withBoard(board, rules.facts.board, filled = false), board, rules, netsKnown)
 
+    /** This with [rules] for a later state of the board, whose areas have the copper that is right for it. */
+    fun withFilled(rules: RuleBook): OpenBoard = OpenBoard(project.withBoard(board, rules.facts.board), board, rules, netsKnown)
+
     /** This with the copper of its areas, or null where that is there. */
     fun filled(): OpenBoard? {
         if (project.hasCopper(board)) return null

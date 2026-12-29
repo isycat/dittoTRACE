@@ -238,7 +238,7 @@ private fun Nets(names: List<String>) {
 private val EDGE = 16.dp
 
 /** Keeps the status text clear of the panels. */
-private val BELOW_PANELS = 44.dp
+internal val BELOW_PANELS = 44.dp
 
 /** Keeps a question clear of the menus. */
 private val BELOW_BAR = 72.dp

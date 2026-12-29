@@ -3,6 +3,7 @@ package dittotrace.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -84,7 +85,12 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         OverBoard(document, open?.view)
         if (open != null) {
             val job = document.tools.job
-            PanelArea(document.boardPanels, panelsOf(document, open), oneOff = job?.let { { it.Panel() } })
+            PanelArea(
+                document.boardPanels,
+                panelsOf(document, open),
+                margins = PaddingValues(16.dp, 16.dp, 16.dp, BELOW_PANELS),
+                oneOff = job?.let { { it.Panel() } },
+            )
             ActionBar(document.tools.bar(), document.tools.place, Modifier.fillMaxSize())
         }
     }

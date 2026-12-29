@@ -120,7 +120,7 @@ private fun MoveSwitch(job: AutoJob) =
     SwitchRow("May move tracks already there", job.options.movesOld, { job.options = job.options.copy(movesOld = it) })
 
 @Composable
-private fun Running(progress: AutoRouteStatus?) {
+private fun Running(progress: AutoNews?) {
     PropertyRows {
         val stages = AutoRouteStatus.Stage.entries
         val stage = progress?.stage ?: stages.first()
@@ -203,7 +203,7 @@ private fun NotDone(job: AutoJob, outcome: AutoOutcome) {
     NoticeBar(title, tone = if (outcome == AutoOutcome.IMPOSSIBLE) Tone.Failed else Tone.Warning, about = about, inPanel = true)
     if (outcome == AutoOutcome.FAULTS) {
         Heading("Problems")
-        val board = (job.shown ?: job.open).view.board
+        val board = job.known.view.board
         ItemList(
             faults.mapIndexed { i, fault ->
                 ListItem(i, fault.check.words, about = fault.where(board), picture = { Mark(fault.severity == Severity.ERROR) })
@@ -247,7 +247,7 @@ private fun Mark(isError: Boolean) = Icon(
 
 /** Between what it is missing, and why, as "U6 to J9, no room beside the others". */
 private fun OpenJoint.inWords(job: AutoJob): String {
-    fun name(end: OpenJoint.End) = job.open.view.board.nameOf(end.item, " on ").substringBefore(',').substringBefore(" on ")
+    fun name(end: OpenJoint.End) = job.known.view.board.nameOf(end.item, " on ").substringBefore(',').substringBefore(" on ")
     val why = when (reason) {
         OpenJoint.Reason.IMPOSSIBLE -> "impossible"
         OpenJoint.Reason.NO_WAY -> "no way found"
