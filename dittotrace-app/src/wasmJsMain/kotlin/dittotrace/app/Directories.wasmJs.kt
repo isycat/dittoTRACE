@@ -27,3 +27,18 @@ internal actual fun HostDocuments.askKicad() {
         }.onFailure { problem = it.message }
     }
 }
+
+/** The browser gives a copy of the file, which goes again once it is read. */
+@OptIn(DelicateCoroutinesApi::class)
+internal actual fun HostDocuments.askDrawing(take: (DrawingFile) -> Unit) {
+    GlobalScope.launch(Dispatchers.Main) {
+        attempt {
+            val computer = BrowserComputerFiles(systemHost)
+            val picked = computer.pick(DrawingFile.PATTERNS).firstOrNull() ?: return@attempt
+            val kept = computer.keep(picked)
+            val contents = systemHost.files.read(kept)
+            computer.discard(kept)
+            take(DrawingFile(picked.name) { contents })
+        }.onFailure { problem = it.message }
+    }
+}

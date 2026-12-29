@@ -17,3 +17,8 @@ internal actual fun fileToSaveAsked(): AskForFile? {
 }
 
 internal actual fun HostDocuments.askKicad() = askOpen(BRING_IN_TITLE, listOf("*.$KICAD_ENDING"), "KiCad projects", ::open)
+
+internal actual fun HostDocuments.askDrawing(take: (DrawingFile) -> Unit) =
+    askOpen(DrawingFile.TITLE, DrawingFile.PATTERNS, DrawingFile.KINDS) { path ->
+        take(DrawingFile(path.name) { moduleContext.files.read(path) })
+    }

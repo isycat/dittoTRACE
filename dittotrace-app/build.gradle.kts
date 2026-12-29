@@ -75,6 +75,7 @@ kotlin {
             implementation("dittoTRACE-kernel:dittotrace-board-sync")
             implementation("dittoTRACE-kernel:dittotrace-board-tables")
             implementation("dittoTRACE-kernel:dittotrace-board-zones")
+            implementation("dittoTRACE-kernel:dittotrace-drawing-files")
             implementation("dittoTRACE-kernel:dittotrace-export")
             implementation("dittoTRACE-kernel:dittotrace-footprint-checks")
             implementation("dittoTRACE-kernel:dittotrace-footprint-libraries")
