@@ -9,6 +9,7 @@ import dittotrace.project.withNewBoard
 import dittotrace.project.withSchematic
 import dittotrace.schematic.LibrarySymbol
 import kotlinx.coroutines.test.runTest
+import toolkit.files.FilePath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -53,6 +54,33 @@ class PartShelfTest {
         val newer = NewerPart.of(project, libraries)
         assertEquals(setOf("Symbol changed, pin 2 renamed", "Footprint changed, 2 pads moved"), newer.map { it.about }.toSet())
         assertEquals(emptyList(), NewerPart.of(NewerPart.update(project, newer), libraries).map { it.about })
+    }
+
+    @Test
+    fun aPartOnTheBoardIsComparedWithItsLibraryAndUpdated() = runTest {
+        val library = DittoParts.libraries.footprints.getValue(LibraryId(DittoParts.NAME, "0603"))
+        val old = library.copy(pads = library.pads.map { it.copy(at = it.at + Point(100_000, 0)) })
+        val project = design(DittoParts.libraries.symbols.getValue(resistor), old)
+        val document = DesignDocument(FilePath.of("/small.dittotrace"), project, untitled = false)
+        document.take(OpenBoard.of(project, checkNotNull(document.board)), project)
+        fun part() = checkNotNull(document.openBoard).view.board.items.run {
+            var found = -1
+            forEach { handle, item -> if ((item as? Footprint)?.source == old.source) found = handle }
+            found
+        }
+        document.tools.choice.choose(setOf(part()))
+        document.tools.jobs.library(isUpdate = false)
+        val job = document.tools.job as LibraryJob
+        job.work()
+        assertEquals(listOf("2 pads moved"), job.found?.single()?.changes)
+        job.cancel()
+        document.tools.jobs.library(isUpdate = true)
+        document.tools.job?.work()
+        assertEquals(null, document.tools.job)
+        document.tools.jobs.library(isUpdate = false)
+        val after = document.tools.job as LibraryJob
+        after.work()
+        assertTrue(after.nothing.orEmpty().endsWith("as in the library"))
     }
 
     @Test

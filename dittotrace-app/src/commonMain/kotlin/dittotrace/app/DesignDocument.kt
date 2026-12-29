@@ -79,6 +79,7 @@ class DesignDocument(
     internal val solidSight = SolidSight()
     internal val hiddenParts = HiddenParts()
     internal val small = SmallView()
+    internal val wishes = if (context == null) Wishes() else Wishes.OF_COMPUTER
     internal val tools = BoardTools(this)
     internal val problems = BoardProblems(this)
 
@@ -87,8 +88,9 @@ class DesignDocument(
     internal val sheetTools = SheetTools(this)
     internal val sheetProblems = SheetProblems(this)
     internal val sheetJoins = SheetJoins(this)
+    internal val boardJoins = BoardJoins(this)
     internal val boardPanels =
-        PanelPlaces(listOf(LAYERS, PROBLEMS, BOARD_NETS), listOf(LENGTHS, ROUTE, GAP, PROBLEM, PLACE, WORDS), emptySet())
+        PanelPlaces(listOf(LAYERS, PROBLEMS, BOARD_NETS), listOf(LENGTHS, ROUTE, GAP, PROBLEM, PAD, PLACE, WORDS), emptySet())
     internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE), emptySet())
     internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
 
@@ -143,6 +145,7 @@ class DesignDocument(
 
         private fun show(state: Project) {
             tools.jobs.drop()
+            boardJoins.leave()
             project = state
             board = board?.let { state.head.board(it.file) } ?: state.head.boards.firstOrNull()
         }
@@ -175,6 +178,7 @@ internal const val BOARD_NETS = "board-nets"
 internal const val PARTS = "parts"
 internal const val ROUTE = "route"
 internal const val GAP = "gap"
+internal const val PAD = "pad"
 internal const val PLACE = "place"
 internal const val WORDS = "words"
 internal const val PROBLEMS = "problems"

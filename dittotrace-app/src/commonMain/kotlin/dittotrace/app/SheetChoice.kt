@@ -48,7 +48,7 @@ internal class SheetChoice(private val document: DesignDocument) {
     var refusal: String? by mutableStateOf(null)
 
     /** Whether wires stay on what is carried, or let go of it. */
-    var wiresFollow: Boolean by mutableStateOf(true)
+    var wiresFollow: Boolean by mutableStateOf(document.wishes[Wishes.Wish.WIRES_STAY])
 
     private var from = Point.ZERO
     private var grip = Point.ZERO

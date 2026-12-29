@@ -45,6 +45,7 @@ import dittotrace.geometry.Point
 import dittotrace.geometry.Polygon
 import dittotrace.painting.FlatEye
 import dittotrace.project.ProjectBoard
+import dittotrace.routing.RouteMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dittotrace.geometry.Box as Extent
@@ -83,6 +84,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
             DragNumber(millimetres(it), Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
         }
         OverBoard(document, open?.view)
+        TouchQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
         if (open != null) {
             val job = document.tools.job
             PanelArea(
@@ -111,7 +113,7 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
     } else {
         listOf(
             PanelSpec(ROUTE, headingOf(sketch, open.view.board), onRename = null) {
-                RoutePanel(route, sketch, document.tools::change)
+                RoutePanel(route, sketch, document.tools)
             },
         )
     }
@@ -121,12 +123,15 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
         emptyList()
     }
     val part = document.tools.edits.part.takeIf { route == null && gap.isEmpty() && document.tools.job == null }
-    val place = listOfNotNull(part).map { PanelSpec(PLACE, it.reference, onRename = null) { PlacePanel(it, document.tools) } }
+    val pad = document.tools.choice.chosenPad.takeIf { part != null }
+    val one = listOfNotNull(pad).map { PanelSpec(PAD, it.name, onRename = null) { PadPanel(it, open, document.tools.choice) } }
+    val alone = part.takeIf { pad == null }
+    val place = listOfNotNull(alone).map { PanelSpec(PLACE, it.reference, onRename = null) { PlacePanel(it, document.tools) } }
     val words = listOfNotNull(document.chosenWords().takeIf { route == null })
         .map {
             PanelSpec(WORDS, if (it is Barcode) "Barcode" else "Text", onRename = null) { WordsPanel(it, document.tools.choice) }
         }
-    return panels + problemPanels(document, open) + routing + gap + place + words + document.tools.job?.panels().orEmpty()
+    return panels + problemPanels(document, open) + routing + gap + one + place + words + document.tools.job?.panels().orEmpty()
 }
 
 /** Reads the board when the project has another state than the one in the view, as after an undo, and fills its areas where that is due. */
@@ -180,8 +185,13 @@ private fun headingOf(sketch: RouteSketch, board: Board) =
 private fun routing(document: DesignDocument): String? {
     val sketch = document.tools.route?.sketch ?: return null
     if (sketch.count > 2) return "Routing ${sketch.count} nets together"
-    val net = sketch.net
-    return document.openBoard?.view?.board?.nets?.name(net)?.let { "Routing ${it.removePrefix("/")}" }
+    val net = document.openBoard?.view?.board?.nets?.name(sketch.net)?.removePrefix("/") ?: return null
+    val isElsewhere = sketch.wanted != null && document.tools.routing.mode == RouteMode.WALK_AROUND
+    return listOfNotNull(
+        "Routing $net",
+        "${many(sketch.moved, "track")} ${if (sketch.moved == 1) "moves" else "move"} over".takeIf { sketch.moved > 0 },
+        "nearest free place".takeIf { isElsewhere },
+    ).joinToString(" · ")
 }
 
 /** What the status text of a flat board says: what is under way, or else what is looked at, and how large it is shown. */
@@ -193,15 +203,21 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
     val nets = document.tools.choice.nets
     val chosen = when {
         nets.isNotEmpty() -> "${netsInWords(document, nets)} chosen"
+        document.tools.choice.pad != null -> document.tools.choice.chosenPad?.name
         else -> document.tools.choice.items.takeIf { it.isNotEmpty() }?.let { "${nameOf(document, it)} chosen" }
     }
+    val pointed = document.tools.pointing.over?.let { nameOf(document, setOf(it)) }
     val open = document.openBoard
     val job = document.tools.job
     val what = when {
         job != null -> job.status
-        routing != null -> listOfNotNull(routing, open?.missingKnown?.let { "$it lines left to route" })
+        routing != null -> listOfNotNull(
+            routing,
+            open?.missingKnown?.let { "$it lines left to route" }.takeIf { " · " !in routing },
+        )
         carried != null -> carried
         document.problems.isChecking -> listOf("Checking the board")
+        chosen == null && pointed != null -> listOf("$pointed under the pointer")
         chosen == null && document.problems.all.isNotEmpty() -> listOfNotNull(document.problems.inWords())
         else -> listOfNotNull(chosen, document.board?.name, "$layers layers", "no problems".takeIf { document.problems.isClean })
     }
@@ -217,7 +233,7 @@ private fun netsInWords(document: DesignDocument, nets: Set<Int>): String {
 internal fun nameOf(document: DesignDocument, items: Set<Int>): String {
     val item = items.singleOrNull() ?: return "${items.size} things"
     return when (val it = document.openBoard?.placed(setOf(item))?.singleOrNull()?.item) {
-        is Footprint -> it.reference
+        is Footprint -> it.reference.ifEmpty { "Part" }
         is Track -> "Track"
         is Via -> "Via"
         is Zone -> "Area"

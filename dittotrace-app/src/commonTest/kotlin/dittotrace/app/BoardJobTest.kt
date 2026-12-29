@@ -106,6 +106,33 @@ class BoardJobTest {
     }
 
     @Test
+    fun tracksMakeWayForTheOneInTheMiddle() {
+        val row = SmallDesign.MIDDLE + DIFFERENCE
+        val tracks = listOf(track("/A", row, LONG), track("/B", row + 2 * WIDTH, LONG))
+        tools.choice.keep("Tracks", board.edited { tracks.forEach { add(it) } })
+        tools.jobs.spread()
+        assertEquals(BoardJobs.TWO_TRACKS, tools.choice.refusal)
+        val items = HashSet<Int>()
+        board.items.forEach { handle, item -> if (item is Track) items += handle }
+        tools.choice.choose(items)
+        tools.jobs.spread()
+        val job = tools.job as SpreadJob
+        job.apart = LITTLE
+        workOn(job) { job.isApart }
+        assertNull(job.shown, "Tracks that are so far apart already stay")
+        job.apart = FAR
+        workOn(job) { job.hasNoRoom }
+        assertNull(job.shown)
+        job.apart = WANTED
+        workOn(job) { job.shown != null }
+        assertTrue(!job.isApart && !job.hasNoRoom)
+        job.apply()
+        assertNull(tools.job)
+        val rows = board.all<TrackSegment>().groupBy({ it.net }) { it.start.y }.values.map { ys -> ys.max() }
+        assertTrue(board.all<TrackSegment>().any { it.start.y == it.end.y && it.start.y >= rows.min() + job.apart + WIDTH - ROUNDING })
+    }
+
+    @Test
     fun aPartInTheHandGoesWhereThePressIs() {
         val from = Point((SmallDesign.LEFT + SmallDesign.RIGHT) / 2, SmallDesign.MIDDLE)
         tools.choice.press(from, WIDTH)
@@ -122,7 +149,11 @@ class BoardJobTest {
     private companion object {
         const val TRIES = 200
         const val PAUSE = 50L
+        const val LITTLE = 10_000
+        const val WANTED = 500_000
+        const val FAR = 100_000_000
         const val WIDTH = 200_000
+        const val ROUNDING = 20
         const val FIRST_ROW = 3_000_000
         const val SECOND_ROW = 16_000_000
         const val LONG = 20_000_000

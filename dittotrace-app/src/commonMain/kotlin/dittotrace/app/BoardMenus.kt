@@ -57,6 +57,7 @@ internal class BoardMenus(private val document: DesignDocument) {
                 why = "No track is being routed",
             ) { tools.finish() },
             MenuItem("Tidy tracks", TraceIcons.Tidy) { trackEdits.tidy() },
+            MenuItem("Spread tracks", TraceIcons.Spread, enabled = chosen.size > 1, why = BoardJobs.TWO_TRACKS) { tools.jobs.spread() },
             MenuItem(
                 "Width",
                 TraceIcons.Width,
@@ -169,6 +170,10 @@ internal class BoardMenus(private val document: DesignDocument) {
             MenuItem("Auto trace its nets", PartIcons.AutoTrace, tools.keysOf("auto")) { tools.jobs.auto() },
             MenuItem("Fan out its pins", TraceIcons.FanOut) { trackEdits.fanOut() },
             MenuItem("Choose all like this", TraceIcons.Alike, submenu = ::alike),
+            MenuItem(LibraryJob.UPDATE, RulesIcons.Update) { tools.jobs.library(isUpdate = true) },
+            MenuItem(LibraryJob.COMPARE, RulesIcons.Compare, enabled = choice.items.size == 1, why = "Choose one part") {
+                tools.jobs.library(isUpdate = false)
+            },
             MenuItem(if (locked) "Unlock" else "Lock", DittoIcons.Lock, tools.keysOf("lock")) { edits.lock(!locked) },
         )
     }

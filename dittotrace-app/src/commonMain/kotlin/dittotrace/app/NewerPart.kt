@@ -54,7 +54,7 @@ internal class NewerPart(
                 (UpdateSymbols(symbols, Uuid.random()).applyTo(schematic) as? Outcome.Done)?.let { project.withSchematic(it.design) }
                     ?: project
             }
-            val boards = merged(chosen.map { it.footprints }).mapValues { (board, new) -> project.readBoard(board).exchanged(new) }
+            val boards = merged(chosen.map { it.footprints }).mapValues { (board, new) -> exchanged(project.readBoard(board), new) }
             return if (boards.isEmpty()) drawn else drawn.withBoards(boards, filled = false)
         }
 
@@ -66,10 +66,11 @@ internal class NewerPart(
                 }
             }
 
-        private fun Board.exchanged(new: Map<Int, Footprint>): Board = edited {
+        /** [board] with the footprints at the handles of [new] as those of a library are. */
+        fun exchanged(board: Board, new: Map<Int, Footprint>): Board = board.edited {
             for ((handle, footprint) in new) {
                 val old = get(handle) as? Footprint ?: continue
-                set(handle, old.exchangedFor(footprint, KEEPS_TEXTS, layers.enabled.copper.size))
+                set(handle, old.exchangedFor(footprint, KEEPS_TEXTS, board.layers.enabled.copper.size))
             }
         }
 
@@ -120,19 +121,28 @@ internal class NewerPart(
 
         /** What is other in [library] than in [old], or null where nothing is. */
         private fun changeOf(old: Footprint, library: Footprint, board: Board): String? {
-            val differences = old.differences(library, board.layers.enabled, withOverrides = false)
-            val hasNewModel = old.models.isEmpty() && library.models.isNotEmpty()
-            if (differences.isEmpty()) return if (hasNewModel) "3D model added" else null
-            val more = library.pads.size - old.pads.size
-            val detail = when {
-                more > 0 -> "${counted(more, "pad")} added"
-                more < 0 -> "${counted(-more, "pad")} taken out"
-                else -> PADS.firstNotNullOfOrNull { (what, word) ->
-                    differences.padsWith(what).takeIf { it > 0 }?.let { "${counted(it, "pad")} $word" }
-                } ?: if (differences.all { it.what in DRAWINGS }) "drawn anew" else null
-            }
-            return "Footprint changed" + detail?.let { ", $it" }.orEmpty()
+            val changes = changesOf(old, library, board)
+            if (changes.isEmpty() || changes == listOf(NEW_MODEL)) return changes.firstOrNull()
+            return "Footprint changed" + changes.first().takeIf { it != OTHER }?.let { ", ${it.lowercase()}" }.orEmpty()
         }
+
+        /** All that is other in [library] than in [old], what matters most first. */
+        fun changesOf(old: Footprint, library: Footprint, board: Board): List<String> {
+            val differences = old.differences(library, board.layers.enabled, withOverrides = false)
+            val more = library.pads.size - old.pads.size
+            val said = buildList {
+                if (more > 0) add("${counted(more, "pad")} added")
+                if (more < 0) add("${counted(-more, "pad")} taken out")
+                for ((what, word) in PADS) differences.padsWith(what).takeIf { it > 0 }?.let { add("${counted(it, "pad")} $word") }
+                if (differences.any { it.what in DRAWINGS }) add("Drawn anew")
+                if (isEmpty() && differences.isNotEmpty()) add(OTHER)
+                if (old.models.isEmpty() && library.models.isNotEmpty()) add(NEW_MODEL)
+            }
+            return said
+        }
+
+        private const val NEW_MODEL = "3D model added"
+        private const val OTHER = "Other settings"
 
         private fun List<FootprintDifference>.padsWith(what: Set<What>) =
             filter { it.what in what }.distinctBy { (it.item as? Pad)?.id }.size

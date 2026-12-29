@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.isycat.compose.ditto.Tool
+import dittotrace.board.Footprint
 import dittotrace.geometry.Point
 
 /** The jobs that the [tools] of the board of [document] can open, of which one is open at a time. */
@@ -51,6 +52,22 @@ internal class BoardJobs(private val document: DesignDocument, private val tools
         now = SwapJob(document, open, part)
     }
 
+    /** Opens the panel that moves the chosen tracks apart. */
+    fun spread() {
+        val open = document.openBoard ?: return
+        val tracks = open.placed(tools.edits.tracks)
+        tools.putAway()
+        if (tracks.distinctBy { it.net }.size < 2) tools.choice.refusal = TWO_TRACKS else now = SpreadJob(document, open, tracks)
+    }
+
+    /** Brings the chosen parts to what their libraries have, or shows first how that differs. */
+    fun library(isUpdate: Boolean) {
+        val open = document.openBoard ?: return
+        val parts = open.placed(tools.choice.items).mapNotNull { item -> (item.item as? Footprint)?.let { item.key.handle to it } }.toMap()
+        tools.putAway()
+        if (parts.isNotEmpty()) now = LibraryJob(document, open, parts, isUpdate)
+    }
+
     /** Lets go of a job, as when the design becomes another than the one it works on. */
     fun drop() {
         val old = now
@@ -77,4 +94,8 @@ internal class BoardJobs(private val document: DesignDocument, private val tools
     }
 
     fun letGo(): Boolean = (from != null).also { from = null }
+
+    companion object {
+        const val TWO_TRACKS = "Choose tracks of two or more nets first"
+    }
 }

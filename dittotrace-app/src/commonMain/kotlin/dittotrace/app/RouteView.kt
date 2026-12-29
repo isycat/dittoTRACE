@@ -6,10 +6,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Choice
 import com.isycat.compose.ditto.Measure
 import com.isycat.compose.ditto.NumberField
@@ -18,14 +20,17 @@ import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Text
+import dittotrace.board.Track
 import dittotrace.geometry.CornerMode
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
 import dittotrace.painting.FlatEye
 import dittotrace.painting.LayerColours
 import dittotrace.painting.Showing
+import dittotrace.routing.RouteMode
 import dittotrace.routing.RoutingSettings
 import dittotrace.routing.SizeChoices
+import dittotrace.routing.ViaLine
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -56,7 +61,8 @@ private enum class Corners { MITERED, ROUND, FREE }
 
 /** What holds for the track under way: its layer and width, how it turns, and how far it has come. */
 @Composable
-internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, onChange: (RoutingSettings) -> Unit) = PropertyRows {
+internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, tools: BoardTools) = PropertyRows {
+    val onChange: (RoutingSettings) -> Unit = tools::change
     val settings = tool.settings
     PropertyRow("Layer") { Text(nameOf(sketch.layer)) }
     val choices = tool.choices
@@ -65,10 +71,33 @@ internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, onChange: (Routing
         SizeField(sizes.trackWidth, "Width") { tool.choose(choices.copy(trackWidth = it, followsTrack = false)) }
     }
     val via = SizeChoices.ViaSize(sizes.via.diameters.max(), sizes.via.drill)
-    PropertyRow("Via") {
-        SizeField(via.diameter, "Size of the via") { if (it > via.drill) tool.choose(choices.copy(via = via.copy(diameter = it))) }
-        SizeField(via.drill, "Size of its hole") { if (it < via.diameter) tool.choose(choices.copy(via = via.copy(drill = it))) }
+    if (tool.way == RouteWay.SEVERAL) {
+        ApartRow(tool) { tools.together = it }
+    } else {
+        PropertyRow("Via") {
+            SizeField(via.diameter, "Size of the via") { if (it > via.drill) tool.choose(choices.copy(via = via.copy(diameter = it))) }
+            SizeField(via.drill, "Size of its hole") { if (it < via.diameter) tool.choose(choices.copy(via = via.copy(drill = it))) }
+        }
     }
+    CornersRow(settings, onChange)
+    if (tool.way == RouteWay.SEVERAL) {
+        PropertyRow("Vias") {
+            SegmentedChoice(listOf(Choice(ViaLine.ROW, "In a row"), Choice(ViaLine.SLANTED, "Slanted")), tool.together.vias, {
+                tools.together = tool.together.copy(vias = it)
+            })
+        }
+    }
+    InTheWayRows(settings, tools)
+    if (tool.way != RouteWay.SEVERAL) {
+        SwitchRow("Tidy loops", settings.removesLoops, { onChange(settings.copy(removesLoops = it)) })
+    }
+    PropertyRow("So far") { Text(millimetres(sketch.length)) }
+    if (tool.way != RouteWay.SEVERAL) PropertyRow("Left") { Text(millimetres(sketch.left ?: 0.0)) }
+}
+
+/** How the track turns. */
+@Composable
+private fun CornersRow(settings: RoutingSettings, onChange: (RoutingSettings) -> Unit) {
     val corners = when {
         settings.isFreeAngle -> Corners.FREE
         settings.cornerMode == CornerMode.ROUNDED_45 -> Corners.ROUND
@@ -90,10 +119,42 @@ internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, onChange: (Routing
             )
         })
     }
-    SwitchRow("Push tracks aside", settings.pushes, { onChange(settings.withPush(it)) })
-    SwitchRow("Tidy loops", settings.removesLoops, { onChange(settings.copy(removesLoops = it)) })
-    PropertyRow("So far") { Text(millimetres(sketch.length)) }
-    PropertyRow("Left") { Text(millimetres(sketch.left ?: 0.0)) }
+}
+
+/** What becomes of what is in the way. */
+@Composable
+private fun InTheWayRows(settings: RoutingSettings, tools: BoardTools) {
+    SwitchRow("Push tracks aside", settings.pushes, { tools.togglePush() })
+    if (!settings.pushes) {
+        PropertyRow("In the way") {
+            val isAllowed = settings.mode == RouteMode.MARK_OBSTACLES
+            SegmentedChoice(listOf(Choice(false, "Go round"), Choice(true, "Allow")), isAllowed, {
+                tools.change(settings.copy(mode = if (it) RouteMode.MARK_OBSTACLES else RouteMode.WALK_AROUND, keepsViolations = it))
+            })
+        }
+    }
+}
+
+/** How far apart tracks are that are routed together. */
+@Composable
+private fun ApartRow(tool: RouteTool, onChange: (Together) -> Unit) {
+    val gap = tool.together.gap
+    PropertyRow("Apart") {
+        SegmentedChoice(listOf(Choice(false, "As close as allowed"), Choice(true, "Set")), gap != null, {
+            onChange(tool.together.copy(gap = if (it) maxOf(tool.sizes.clearance, LEAST_GAP) else null))
+        })
+    }
+    if (gap != null) PropertyRow("") { SizeField(gap, "Apart") { onChange(tool.together.copy(gap = it)) } }
+}
+
+/** What tracks are set apart by at first, where the rules ask for less. */
+private const val LEAST_GAP = 200_000
+
+/** Draws thinly where the tracks [were] that make way, and the place that was [wanted] for the end of the route. */
+internal fun DrawScope.drawMadeWay(were: List<Track>, wanted: Point?, eye: FlatEye) {
+    val dashes = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+    for (track in were) drawLine(ON_COPPER, at(track.start, eye), at(track.end, eye), 1.dp.toPx(), pathEffect = dashes)
+    if (wanted != null) drawCircle(ON_COPPER, 8.dp.toPx(), at(wanted, eye), style = Stroke(1.dp.toPx(), pathEffect = dashes))
 }
 
 /** A field for a [size] of the board, in millimetres. */

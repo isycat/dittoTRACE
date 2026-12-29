@@ -32,6 +32,7 @@ internal class SheetJoins(private val document: DesignDocument) {
 
     /** Asks about what [edit] joins, which puts the chosen things elsewhere. */
     fun watch(edit: () -> Unit) {
+        if (!document.wishes[Wishes.Wish.ASKS_TO_JOIN]) return edit()
         val items = document.sheetTools.choice.items
         val before = document.project.loadSchematic()
         val on = items.flatMapTo(HashSet(), document.sheets::netsOf)

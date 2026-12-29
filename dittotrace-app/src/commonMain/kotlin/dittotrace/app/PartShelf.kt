@@ -45,6 +45,10 @@ internal class PartShelf(private val document: DesignDocument) {
     var all: PartLibraries = NO_PARTS
         private set
 
+    /** What can be newer than the design: the libraries on the computer, before those whose files are in it. */
+    val newest: PartLibraries
+        get() = PartLibraries.all(libraries.orEmpty().sortedByDescending { it.kind }.map { it.kept })
+
     private val files: FileStore get() = document.context?.files ?: systemFiles
 
     /** What was read from the computer, by where it lies. */

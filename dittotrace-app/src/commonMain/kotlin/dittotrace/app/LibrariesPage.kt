@@ -76,7 +76,7 @@ internal fun librariesPage(design: DesignDocument): SettingsPage {
     if (isOpen) shelf.Kept()
     val libraries = shelf.libraries
     val newer by produceState(emptyList<NewerPart>(), libraries, isOpen) {
-        if (isOpen && libraries != null) value = withContext(Dispatchers.Default) { NewerPart.of(design.project, newerIn(libraries)) }
+        if (isOpen && libraries != null) value = withContext(Dispatchers.Default) { NewerPart.of(design.project, shelf.newest) }
     }
     val open = libraries?.find { it.key == sight.library }
     val finder = Finder(shelf, rememberCoroutineScope(), directoryAsked()) { design.context?.tell(Notice(it, tone = Tone.Warning)) }
@@ -95,10 +95,6 @@ internal fun librariesPage(design: DesignDocument): SettingsPage {
         },
     )
 }
-
-/** What can be newer than the design: the libraries on the computer, before those whose files are in it. */
-private fun newerIn(libraries: List<PartLibrary>): PartLibraries =
-    PartLibraries.all(libraries.sortedByDescending { it.kind }.map { it.kept })
 
 /** Asks for directories with parts. What goes wrong is told by [tell]. */
 private class Finder(val shelf: PartShelf, val scope: CoroutineScope, val choose: AskForDirectory, val tell: (String) -> Unit) {

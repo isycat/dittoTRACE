@@ -8,6 +8,7 @@ import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.Tool
 import dittotrace.board.rules.RuleBook
 import dittotrace.geometry.Point
+import dittotrace.routing.RouteMode
 import dittotrace.routing.RoutingSettings
 import toolkit.appshell.keys.KeyAction
 import toolkit.appshell.keys.KeyChord
@@ -20,10 +21,18 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     val edits = ChoiceEdits(document, choice)
     val trackEdits = TrackEdits(document, choice, edits)
     val menus = BoardMenus(document)
+    val pointing = Pointing(document)
 
     /** How tracks are routed, for the next one too. */
-    var routing: RoutingSettings by mutableStateOf(RoutingSettings().withPush(true))
+    var routing: RoutingSettings by mutableStateOf(document.wishes.routing())
         private set
+
+    /** How tracks go that are routed together, the next ones too. */
+    var together = Together()
+        set(value) {
+            field = value
+            route?.change(value)
+        }
 
     /** Routes a track, while that is the tool in the hand. */
     var route: RouteTool? by mutableStateOf(null)
@@ -58,7 +67,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     fun reachWith(eyes: FlatSight): Int = (REACH * (eyes.eye?.run { scale * units } ?: 0.0)).toInt()
 
     val keyActions: List<KeyAction> = listOf(
-        action("route", "Route a track", "Starts a track with the next press", KeyCodes.X) { takeRoute(RouteWay.SINGLE) },
+        action("route", "Route a track", "Starts a track with the next press", KeyCodes.X) { routeFromPointer() },
         action("pair", "Pair of tracks", "Routes the two nets of a pair side by side", KeyCodes.X, shift = true) {
             takeRoute(RouteWay.PAIR)
         },
@@ -66,14 +75,22 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             takeRoute(RouteWay.SEVERAL)
         },
         action("via", "Add a via", "Joins the sides of the board, at the end of the track that is routed or where you press", KeyCodes.V) {
-            route?.takeIf { it.sketch != null }?.putVia() ?: take(PutKind.VIA)
+            val on = pointing.placeOnTrack
+            when {
+                route?.sketch != null -> route?.putVia()
+                on != null -> putNew(PutTool(PutKind.VIA), listOf(on))
+                else -> take(PutKind.VIA)
+            }
         },
         action("area", "Copper area", "Fills what you draw around with copper", KeyCodes.Z) { take(PutKind.COPPER) },
         action("measure", "Measure", "Tells how far two places are apart", KeyCodes.M) { takeMeasure() },
         action("finish", "Finish this track", "Keeps the track up to its last corner", KeyCodes.F, {
             route != null || put != null
         }, KeyCodes.ENTER) { finish() },
-        action("auto", "Auto trace", "Traces the chosen nets by itself", KeyCodes.T) { jobs.auto() },
+        action("auto", "Auto trace", "Traces the chosen nets by itself", KeyCodes.T) {
+            pointing.aim()
+            jobs.auto()
+        },
         action("auto-all", "Auto trace all nets", "Traces all nets by itself", KeyCodes.T, shift = true) { jobs.auto(isOfChosen = false) },
         action("push", "Push tracks aside", "Moves tracks and vias that are in the way of the one being routed", KeyCodes.P) {
             togglePush()
@@ -83,8 +100,12 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
                 document.problems.chosen != null || asksGap
         }) { stop() },
         action("delete", "Delete", "Takes what is chosen off the board", KeyCodes.DELETE, {
-            isFree && choice.items.isNotEmpty()
-        }) { edits.delete() },
+            isFree && pointing.hasAim
+        }) {
+            pointing.aim()
+            edits.delete()
+            pointing.leave()
+        },
         edit("drag", "Drag", "Moves what is chosen with the pointer until the next press", KeyCodes.D) { choice.takeInHand() },
         edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { edits.turn() },
         edit("flip", "Turn to the back", "Brings what is chosen to the other side of the board", KeyCodes.B) { edits.flip() },
@@ -178,7 +199,18 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         val chosen = open.placed(choice.items)
         putAway()
         this.way = way
-        route = RouteTool(open.rules, way, chosen, choice.nets).also { it.change(routing) }
+        route = RouteTool(open.rules, way, chosen, choice.nets).also {
+            it.change(routing)
+            it.change(together)
+        }
+    }
+
+    /** Takes the tool that routes a track, which starts on what is under the pointer where it can. */
+    private fun routeFromPointer() {
+        val starts = pointing.hasStart
+        takeRoute(RouteWay.SINGLE)
+        if (starts) press(choice.pointer, Pressing(adds = false, next = false))
+        pointing.leave()
     }
 
     fun finish() {
@@ -186,9 +218,13 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         put?.let { tool -> tool.finish()?.let { putNew(tool, it) } }
     }
 
-    fun togglePush() = change(routing.withPush(!routing.pushes))
+    fun togglePush() = change(routing.withPush(!routing.pushes, otherwise = inTheWay))
+
+    /** What becomes of a track with something in the way that is not pushed aside. */
+    private var inTheWay = RouteMode.WALK_AROUND
 
     fun change(settings: RoutingSettings) {
+        if (!settings.pushes) inTheWay = settings.mode
         routing = settings
         route?.change(settings)
     }
@@ -231,9 +267,11 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         route?.move(at, reach)
         choice.pointer = at
         if (choice.isInHand) choice.carry(at)
+        pointing.move(at, reach)
     }
 
     override fun lift(at: Point): Boolean {
+        pointing.leave()
         if (isFree && !choice.isInHand) choice.lift(at, reach)
         return isFree || jobs.lift(at)
     }
@@ -260,7 +298,10 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     /** A key for what is chosen, while nothing else is under way. */
     private fun edit(id: String, title: String, explains: String, key: Int, run: () -> Unit) =
-        action(id, title, explains, key, { isFree && choice.items.isNotEmpty() }, run = run)
+        action(id, title, explains, key, { isFree && pointing.hasAim }) {
+            pointing.aim()
+            run()
+        }
 
     private fun action(
         id: String,

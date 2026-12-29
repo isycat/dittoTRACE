@@ -85,7 +85,7 @@ internal class ChoiceEdits(private val document: DesignDocument, private val cho
         val way = at - (part ?: return).at
         val carrying = Carrying(rules, choice.items, Point.ZERO, document.sight.snaps, choice.tracksFollow, document.tools.routing)
         val result = if (carrying.refusal == null) carrying.letGo(way) else Carried(null, carrying.refusal)
-        result.board?.let { choice.keep("Move", it) }
+        result.board?.let { board -> document.boardJoins.watch(choice.items) { choice.keep("Move", board) } }
         choice.refusal = result.say
     }
 

@@ -20,6 +20,7 @@ class TraceModule : EditorExtension {
 
     override fun install(host: EditorExtensionHost) {
         host.files(DesignType)
+        host.preferences(wishesPage(Wishes.OF_COMPUTER))
         // The keys are those of every design, so an empty one tells them.
         host.keys(DesignType.untitled().keyActions)
     }

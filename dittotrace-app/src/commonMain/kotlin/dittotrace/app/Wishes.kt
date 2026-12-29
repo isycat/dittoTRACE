@@ -1,0 +1,44 @@
+package dittotrace.app
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dittotrace.routing.RoutingSettings
+import toolkit.files.Preferences
+
+/** How the person who draws wants it, in all designs. It is kept in [store] on this computer, or nowhere where that is null. */
+internal class Wishes(private val store: Preferences? = null) {
+    /** One thing that is wanted or not, and what [explains] it. */
+    enum class Wish(val section: String, val title: String, val explains: String) {
+        PUSH("Routing", "Push tracks aside", "Tracks and vias in the way move over. Locked ones stay."),
+        TIDY("Routing", "Tidy loops", "A new way round takes out the old one"),
+        NARROW("Routing", "Narrow at small pads", "A wide track gets thinner just before the pad"),
+        FRONT_FIRST("Choosing", "Clicks choose from the front layer first", "Click again for what lies beneath"),
+        AT_POINTER("Choosing", "Keys act on what is under the pointer", "Off, they act only on what you have chosen"),
+        TRACKS_STAY("Moving parts", "Tracks stay on", "On the board, tracks follow the part"),
+        WIRES_STAY("Moving parts", "Wires stay on", "In the schematic, wires follow and stay square"),
+        ASKS_TO_JOIN("Moving parts", "Ask before joining two nets", "When a move makes them touch"),
+    }
+
+    /** Those that are off. All are on until someone switches them off. */
+    private var off: Set<Wish> by mutableStateOf(
+        store?.read(FILE).orEmpty().lines().mapNotNullTo(HashSet()) { line -> Wish.entries.find { it.name == line } },
+    )
+
+    operator fun get(wish: Wish): Boolean = wish !in off
+
+    operator fun set(wish: Wish, isOn: Boolean) {
+        off = if (isOn) off - wish else off + wish
+        store?.write(FILE, off.sorted().joinToString("\n") { it.name })
+    }
+
+    /** How tracks are routed at first. */
+    fun routing() = RoutingSettings(removesLoops = this[Wish.TIDY], narrowsAtPads = this[Wish.NARROW]).withPush(this[Wish.PUSH])
+
+    companion object {
+        private const val FILE = "dittotrace-drawing"
+
+        /** Those of who works on this computer. */
+        val OF_COMPUTER: Wishes by lazy { Wishes(Preferences.shared()) }
+    }
+}

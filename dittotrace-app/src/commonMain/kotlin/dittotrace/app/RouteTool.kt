@@ -14,6 +14,7 @@ import dittotrace.geometry.Polyline
 import dittotrace.geometry.squaredDistanceTo
 import dittotrace.model.Layer
 import dittotrace.model.Uuid
+import dittotrace.routing.LinkedItem
 import dittotrace.routing.RouteRefusal
 import dittotrace.routing.RouteSizes
 import dittotrace.routing.RoutedArc
@@ -24,6 +25,7 @@ import dittotrace.routing.Router
 import dittotrace.routing.RoutingSettings
 import dittotrace.routing.SizeChoices
 import dittotrace.routing.Solid
+import dittotrace.routing.ViaLine
 import dittotrace.routing.bundleStarts
 import dittotrace.routing.changes
 import dittotrace.routing.near
@@ -46,7 +48,14 @@ internal class RouteSketch(
     val away: Set<Uuid>,
     val left: Double?,
     val count: Int = 1,
+    /** How many tracks of other nets make way for it. */
+    val moved: Int = 0,
+    /** Where it was to end, or null where it does. */
+    val wanted: Point? = null,
 )
+
+/** How tracks go that are routed together: with [gap] between them, or as close as the rules allow where that is null. */
+internal data class Together(val gap: Int? = null, val vias: ViaLine = ViaLine.ROW)
 
 /** How many tracks are routed at once, as the tool calls it. [id] is that of its key. */
 internal enum class RouteWay(val id: String, val title: String, private val symbol: () -> ImageVector) {
@@ -93,6 +102,9 @@ internal class RouteTool(
     /** The width of the next piece and the size of the next via: those chosen, or else those that the rules give. */
     val sizes: RouteSizes get() = router.sizes(choices, start?.item, router.layer, start?.at ?: pointer)
 
+    var together: Together by mutableStateOf(Together())
+        private set
+
     /** What the net has that the track isn't joined to yet. */
     private var goals: List<Point> = emptyList()
     private var hasFixed = false
@@ -114,6 +126,15 @@ internal class RouteTool(
     fun change(settings: RoutingSettings) {
         router.settings = settings
         this.settings = settings
+        follow()
+    }
+
+    fun change(together: Together) {
+        this.together = together
+        router.bundle?.let {
+            it.gap = together.gap
+            it.viaLine = together.vias
+        }
         follow()
     }
 
@@ -215,9 +236,10 @@ internal class RouteTool(
     /** Starts a track at each pad, via and track that was chosen when the tool was taken, or on each chosen net. */
     private fun beginSeveral(at: Point, layer: Layer) {
         val starts = router.bundleStarts(if (chosenNets.isEmpty()) chosen else nearestOfNets(at, layer), layer, choices)
-        val refused = if (starts.size < 2) null else router.startSeveral(starts, layer)
+        val refused = if (starts.size < 2) null else router.startSeveral(starts, layer, together.gap)
         refusal = if (starts.size < 2) "Choose two or more nets first" else refused?.words()
         if (!router.isRouting) return
+        router.bundle?.viaLine = together.vias
         start = Start(at, null)
         hasFixed = false
         pointer = at
@@ -261,10 +283,15 @@ internal class RouteTool(
         }
         val end = changes.heads.lastOrNull()?.path?.corners()?.lastOrNull() ?: pointer
         val left = goals.minOfOrNull(end::squaredDistanceTo)?.let { sqrt(it.toDouble()) }
-        return RouteSketch(router.nets.firstOrNull() ?: 0, router.layer, pieces, changes.removed, left, router.nets.size)
+        val moved = changes.added.filter { it.net !in router.nets && it is LinkedItem }.distinctBy { it.net }.size
+        val wanted = pointer.takeIf { router.nets.size == 1 && it.squaredDistanceTo(end) > SAME_PLACE }
+        return RouteSketch(router.nets.firstOrNull() ?: 0, router.layer, pieces, changes.removed, left, router.nets.size, moved, wanted)
     }
 
     private companion object {
+        /** The square of how near, in nanometres, two places are one. */
+        const val SAME_PLACE = 1_000_000L
+
         fun RoutedItem.placeNear(at: Point): Point = when (this) {
             is RoutedSegment -> segment.nearestPoint(at)
             is RoutedVia -> this.at

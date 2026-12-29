@@ -27,6 +27,12 @@ import dittotrace.geometry.nearestPoints
 import dittotrace.model.Layer
 import kotlin.math.sqrt
 
+/** What of the thing with this [handle] can be copper: the pads of a part, and else all of it. */
+internal fun OpenBoard.copperOf(handle: Int): List<PlacedItem> {
+    val item = view[ItemKey(handle)] ?: return emptyList()
+    return if (item is FootprintItem) item.pads else listOf(item)
+}
+
 /** Two things on a layer, how far apart their copper is, and why it has to be so. */
 internal class Gap(val now: Int, val why: Explanation) {
     /** One that has a say in it: what it is called, and what it asks for. [counts] is whether that is what holds. */
@@ -63,11 +69,6 @@ internal class Gap(val now: Int, val why: Explanation) {
             val pair = a.shape(layer)?.let { one -> b.shape(layer)?.let(one::nearestPoints) } ?: return@mapNotNull null
             Near(sqrt(pair.squaredDistance.toDouble()).toInt(), a, b, layer)
         }.minByOrNull { it.now }
-
-        private fun OpenBoard.copperOf(handle: Int): List<PlacedItem> {
-            val item = view[ItemKey(handle)] ?: return emptyList()
-            return if (item is FootprintItem) item.pads else listOf(item)
-        }
 
         /** What the kernel calls the source of a limit, as the screens call it. */
         private fun spoken(name: String): String = when {

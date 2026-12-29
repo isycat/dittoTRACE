@@ -5,18 +5,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dittotrace.board.Board
 import dittotrace.board.ItemKey
-import dittotrace.board.view.PickFilter
 import dittotrace.board.view.PlacedItem
-import dittotrace.board.view.pick
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
 import dittotrace.model.Command
-import dittotrace.model.LayerSet
 import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 
 /** What is chosen on the board of [document], and the hand that chooses and carries it. */
 internal class BoardChoice(private val document: DesignDocument) {
+    val picker = BoardPicker(document)
+
     /** The handles of what is chosen. A press on a part of a footprint chooses all of that. */
     var items: Set<Int> by mutableStateOf(emptySet())
         private set
@@ -44,14 +43,18 @@ internal class BoardChoice(private val document: DesignDocument) {
     var nets: Set<Int> by mutableStateOf(emptySet())
 
     /** Whether tracks stay on what is carried, or let go of it. */
-    var tracksFollow: Boolean by mutableStateOf(true)
+    var tracksFollow: Boolean by mutableStateOf(document.wishes[Wishes.Wish.TRACKS_STAY])
+
+    /** Which pad of the one part that is chosen is meant, or null for all of the part. */
+    var pad: Int? by mutableStateOf(null)
+        private set
 
     private var from = Point.ZERO
 
     /** Chooses what is at [at] or, where that is chosen and [adds], no longer. Where it alone was chosen, what lies under it is [next]. */
     fun press(at: Point, reach: Int, adds: Boolean = false, next: Boolean = false) {
         nets = emptySet()
-        val found = found(at, reach)
+        val found = picker.at(at, reach)
         val item = if (next) {
             found.getOrNull(
                 (
@@ -64,6 +67,9 @@ internal class BoardChoice(private val document: DesignDocument) {
             found.firstOrNull()
         }
         refusal = null
+        // A second press on a part that is chosen goes on to the pad there, and a third back to the part.
+        val isAgain = !adds && !next && pad == null && items.singleOrNull() == item
+        pad = item?.takeIf { isAgain }?.let { picker.padAt(at, it) }
         items = when {
             adds && item == null -> items
             adds && item!! in items -> items - item
@@ -75,7 +81,8 @@ internal class BoardChoice(private val document: DesignDocument) {
     /** Lifts what is at [at], or begins a frame there where that is nothing. */
     fun lift(at: Point, reach: Int) {
         from = at
-        val found = found(at, reach)
+        pad = null
+        val found = picker.at(at, reach)
         if (found.isEmpty()) {
             frame = at to at
         } else {
@@ -122,10 +129,10 @@ internal class BoardChoice(private val document: DesignDocument) {
         putBack()
         if (start != null && end != null) {
             val isWhole = (end.x >= start.x) != document.sight.showing.isFromBack
-            val inside = view?.pick(Box.ofCorners(start, end), isWhole, filter).orEmpty().mapTo(HashSet()) { it.key.handle }
+            val inside = picker.inside(Box.ofCorners(start, end), isWhole)
             items = if (adds) items + inside else inside
         } else if (result != null) {
-            result.board?.let { keep("Move", it) }
+            result.board?.let { board -> document.boardJoins.watch(items) { keep("Move", board) } }
             refusal = result.say
         }
     }
@@ -143,6 +150,7 @@ internal class BoardChoice(private val document: DesignDocument) {
     }
 
     fun choose(items: Set<Int>) {
+        pad = null
         this.items = items
         nets = emptySet()
         refusal = null
@@ -150,7 +158,7 @@ internal class BoardChoice(private val document: DesignDocument) {
 
     /** Chooses what a right press at [at] is on, unless that is chosen already. Whether there is something. */
     fun pointAt(at: Point, reach: Int): Boolean {
-        val found = found(at, reach)
+        val found = picker.at(at, reach)
         if (found.isNotEmpty() && found.none { it in items }) choose(setOf(found.first()))
         return found.isNotEmpty()
     }
@@ -169,11 +177,6 @@ internal class BoardChoice(private val document: DesignDocument) {
     }
 
     val view get() = document.openBoard?.view
-
-    private val filter get() = PickFilter(layers = LayerSet.ALL - LayerSet.of(document.sight.showing.hidden))
-
-    private fun found(at: Point, reach: Int): List<Int> =
-        view?.pick(at, reach, document.sight.layer, filter, document.sight.showing.isFromBack).orEmpty().map { it.key.handle }.distinct()
 }
 
 /** Does [command] to the board as one step that can be undone. What is locked refuses it, which is then said. */
