@@ -60,16 +60,21 @@ class BlockJobTest {
         return document
     }
 
+    /** Its board with all of its parts. */
+    private fun DesignDocument.withAllPlaced(): OpenBoard {
+        runTest {
+            shelf.take(project)
+            toPlace.look(checkNotNull(openBoard))
+        }
+        toPlace.take(toPlace.waiting)
+        tools.press(Point.ZERO, Pressing(adds = false, next = false))
+        return checkNotNull(openBoard)
+    }
+
     /** The files of a block with so many [parts], each [apart] from the one before it, and a track between the first two. */
     private fun files(parts: Int = 2, apart: Int = TEN): Map<String, ByteArray> {
         val source = design(parts)
-        runTest {
-            source.shelf.take(source.project)
-            source.toPlace.look(checkNotNull(source.openBoard))
-        }
-        source.toPlace.take(source.toPlace.waiting)
-        source.tools.press(Point.ZERO, Pressing(adds = false, next = false))
-        val board = checkNotNull(source.openBoard).view.board
+        val board = source.withAllPlaced().view.board
         val laid = board.edited {
             var x = 0
             for (handle in board.items.handles.filter { board.items[it] is Footprint }) {
@@ -246,6 +251,45 @@ class BlockJobTest {
         assertEquals(setOf("R3", "R4"), after.parts().map { it.reference }.toSet())
         assertEquals(1, after.readBoard(after.head.boards.first()).all<TrackSegment>().count())
         assertEquals(emptyList(), newer(OpenBoard.of(after, after.head.boards.first()), wide).map { it.about })
+    }
+
+    @Test
+    fun aPartThatIsWiredToTheBlockIsLaidOutToo() {
+        val source = joined()
+        source.read()
+        val from = source.withAllPlaced()
+        val parts = from.view.board.run { items.handles.toList().filter { items[it] is Footprint } }
+
+        fun block(count: Int) = PartBlock(id, BlockSource.ofBoard(from, parts.take(count).toSet()).files(id.name, ""))
+        val open = checkNotNull(BlockPlacer(checkNotNull(document.openBoard), null, emptyMap()).with(block(2), middle, true, true)).open
+        val after = NewerPart.update(open.project, newer(open, block(3)))
+
+        fun List<Footprint>.size() = maxOf { it.at.x } - minOf { it.at.x } to maxOf { it.at.y } - minOf { it.at.y }
+        assertEquals(3, after.parts().size)
+        assertEquals(from.project.parts().size(), after.parts().size())
+    }
+
+    /** The block with so many [parts], whose board knows its footprints by another library than its sheet. */
+    private fun older(parts: Int): PartBlock {
+        val files = files(parts)
+        val path = files.keys.first { it.endsWith(".kicad_pcb") }
+        val board = checkNotNull(PartLibraries.read(files) { it.nameInPath }.blocks.getValue(id).board)
+        val renamed = board.edited {
+            for (handle in board.items.handles) {
+                (get(handle) as? Footprint)?.let { set(handle, it.copy(source = it.source.copy(library = "older"))) }
+            }
+        }
+        return PartLibraries.read(files + (path to writeBoard(renamed))) { it.nameInPath }.blocks.getValue(id)
+    }
+
+    @Test
+    fun aBlockGetsAPartWhoseFootprintItsBoardNamesOtherwise() {
+        val open = checkNotNull(BlockPlacer(checkNotNull(document.openBoard), null, emptyMap()).with(older(2), middle, true, true)).open
+        val more = older(3)
+        val after = NewerPart.update(open.project, newer(open, more))
+        assertEquals(3, after.parts().size)
+        assertEquals(2 * TEN, after.parts().run { maxOf { it.at.x } - minOf { it.at.x } })
+        assertEquals(emptyList(), newer(OpenBoard.of(after, after.head.boards.first()), more).map { it.about })
     }
 
     @Test

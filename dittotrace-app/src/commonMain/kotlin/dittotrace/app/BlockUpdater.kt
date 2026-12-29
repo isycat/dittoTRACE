@@ -86,16 +86,30 @@ internal fun Board.called(names: Map<LibraryId, LibraryId>, group: Int? = null):
     }
 }
 
-/** The board of this with the parts that are new on the [sheets], with the footprints of [layout] where it has them. */
-internal fun OpenBoard.updated(sheets: BlockSheets, layout: Board?, footprints: Map<LibraryId, Footprint>): BoardUpdate? {
+/**
+ * The board of this with the parts that are new on the [sheets], with the footprints of [layout] where it has them, and with
+ * the nets that the parts [known] have now.
+ */
+internal fun OpenBoard.updated(
+    sheets: BlockSheets,
+    layout: Board?,
+    footprints: Map<LibraryId, Footprint>,
+    known: Set<Uuid> = emptySet(),
+): BoardUpdate? {
     val own = layout?.all<Footprint>().orEmpty().associateBy { it.source }
     val libraries = FootprintLibraries { id ->
         (own[id]?.forLibrary()?.copy(source = id) ?: footprints[id])?.let { Lookup.Found(it) } ?: Lookup.NoItem
     }
     val names = sheets.ids.map { "$it" }
     val netlist = NetlistSource(sheets.schematic, Connectivity(ComputerClock).update(sheets.schematic), ComputerClock)
-    return project.updated(netlist, libraries, ONLY_NEW, listOf(board)) { _, change ->
-        change.kind == ChangeId.Kind.ADD_PART && names.any { it in change.of }
+    // A net that is only called otherwise is named itself, and else the part whose pad changes.
+    val board = view.board
+    val pads = known.mapNotNull { id -> board.handles[id]?.let(board.items::find) as? Footprint }.flatMap { it.pads }
+    val nets = pads.mapTo(HashSet()) { board.nets.name(it.net) }
+    val parts = known.map { "$it" }
+    return project.updated(netlist, libraries, ONLY_NEW, listOf(this.board)) { _, change ->
+        (change.kind == ChangeId.Kind.ADD_PART && names.any { it in change.of }) ||
+            (change.kind == ChangeId.Kind.NET && (change.of in nets || parts.any { it in change.of }))
     }.values.singleOrNull()
 }
 
@@ -141,7 +155,7 @@ internal class BlockUpdater(private val block: PartBlock, private val footprints
         val boards = drawn.freeBoards().mapNotNull { board ->
             val open = OpenBoard.of(drawn, board)
             val changed = open.view.board.copies().fold(open) { now, group ->
-                val whole = if (before != null && after != null) now.withPartsOf(group, before, after) else now
+                val whole = if (before != null && after != null && after !== before) now.withPartsOf(group, before, after) else now
                 laidOut(whole, group)?.let { whole.with(whole.rules.after(it)) } ?: whole
             }
             if (changed === open) null else board to changed.view.board
@@ -181,17 +195,25 @@ internal class BlockUpdater(private val block: PartBlock, private val footprints
         val parts = board.partsOf(group).associateBy { it.origin.path.steps.lastOrNull() }
         val copy = before.copies().find { copy -> copy.group.members.any { it in parts } } ?: return this
         val now = (after.files[copy.path]?.items?.find(copy.handle) as? SheetGroup)?.members.orEmpty()
-        val update = updated(BlockSheets(after, now - copy.group.members), block.board, footprints)
+        val sheets = BlockSheets(after, now - copy.group.members)
+        // The sheet can know the footprints by another library than the board of the block does.
+        val names = block.board?.let(sheets::namesOn).orEmpty()
+        val update = updated(sheets, block.board?.called(names), footprints, board.partsOf(group).map { it.id }.toSet())
         val gone = (copy.group.members - now).mapNotNull { parts[it]?.id }
         val new = update?.added.orEmpty()
-        if (new.isEmpty() && gone.isEmpty()) return this
-        val from = if (new.isEmpty()) board else checkNotNull(update).board
+        val own = names.entries.associate { (own, wanted) -> wanted to own }
+        val from = update?.board ?: board
         return with(
             rules.after(
                 from.edited {
                     val handle = checkNotNull(from.handles[group])
                     val old = get(handle) as Group
                     set(handle, old.copy(members = old.members - gone.toSet() + new))
+                    for (id in new) {
+                        val at = from.handles[id] ?: continue
+                        val part = get(at) as? Footprint ?: continue
+                        own[part.source]?.let { set(at, part.copy(source = it)) }
+                    }
                     gone.forEach { id -> from.handles[id]?.let(::remove) }
                 },
             ),
