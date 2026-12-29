@@ -9,8 +9,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.DittoIcons
@@ -31,6 +45,7 @@ import toolkit.appshell.keys.KeyCodes
 import toolkit.appshell.keys.KeyContext
 import toolkit.files.FilePath
 import toolkit.ui.MenuItem
+import toolkit.ui.TextFocus
 import toolkit.ui.model.Edit
 import toolkit.ui.model.UndoStack
 
@@ -133,8 +148,8 @@ class DesignDocument(
     internal val variants = Variants(this)
     internal val boardPanels =
         PanelPlaces(
-            listOf(VARIANTS, LAYERS, DRAWINGS, TO_PLACE, CLICKS, AREA_ORDER, PROBLEMS, BOARD_NETS),
-            listOf(LENGTHS, ROUTE, GAP, PROBLEM, PAD, PLACE, SEVERAL, AREA, SHAPE, WORDS, TABLE, VARIANT),
+            listOf(VARIANTS, LAYERS, DRAWINGS, TO_PLACE, CLICKS, AREA_ORDER, UNCONNECTED, PROBLEMS, BOARD_NETS),
+            listOf(LENGTHS, AUTO, ROUTE, GAP, PROBLEM, PAD, PLACE, SEVERAL, AREA, SHAPE, WORDS, TABLE, VARIANT),
         )
     internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE))
     internal val sheetPanels =
@@ -224,7 +239,7 @@ class DesignDocument(
     @Composable
     override fun Content(modifier: Modifier) {
         // A press on the tab gives the keyboard to the first thing here that takes it: the view, and no button on it that Enter would press.
-        BoxWithConstraints(modifier.focusable()) {
+        BoxWithConstraints(modifier.answers(this).focusable()) {
             val wide = maxWidth
             inStep.KeptUp()
             KeepPlaces()
@@ -316,6 +331,34 @@ private fun printKey(design: DesignDocument) = KeyAction(
     run = { design.print() },
 )
 
+/** Enter and Escape answer what a job of [design] asks, wherever the keyboard is, unless what has it takes them for itself. */
+@Composable
+private fun Modifier.answers(design: DesignDocument): Modifier {
+    val keys = remember { FocusRequester() }
+    var hasKeys by remember { mutableStateOf(false) }
+    // A press beside everything that takes the keyboard leaves it with nothing, and then no key would be heard here.
+    return onKeyEvent(design::answer).onFocusChanged { hasKeys = it.hasFocus }.focusRequester(keys).pointerInput(design) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Final)
+                if (event.type == PointerEventType.Release && design.tools.job?.asks != null && !hasKeys) keys.requestFocus()
+            }
+        }
+    }
+}
+
+/** The same for lists, which would take Enter for their row. */
+internal fun Modifier.answersFirst(design: DesignDocument) = onPreviewKeyEvent { !TextFocus.typing && design.answer(it) }
+
+private fun DesignDocument.answer(event: KeyEvent): Boolean {
+    val question = tools.job?.asks.takeIf { side == DesignDocument.Side.BOARD && event.type == KeyEventType.KeyDown }
+    return when (event.key) {
+        Key.Enter, Key.NumPadEnter -> question?.answer(isLikely = true)
+        Key.Escape -> question?.answer(isLikely = false)
+        else -> null
+    } != null
+}
+
 /** Right of the panels at the left, with 16 on both sides of them. */
 internal val PanelPlaces.besideLeft: Dp get() = width(Edge.Left) + 32.dp
 
@@ -345,6 +388,8 @@ internal const val TO_PLACE = "to-place"
 internal const val AREA_ORDER = "area-order"
 internal const val PROBLEMS = "problems"
 internal const val PROBLEM = "problem"
+internal const val UNCONNECTED = "not-connected"
+internal const val AUTO = "auto"
 internal const val LENGTHS = "lengths"
 internal const val SHEETS = "sheets"
 internal const val NETS = "nets"
