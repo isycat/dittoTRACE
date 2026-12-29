@@ -258,6 +258,7 @@ private fun OpenJoint.inWords(job: AutoJob): String {
         OpenJoint.Reason.NO_WAY -> "no way found"
         OpenJoint.Reason.NO_ROOM -> "no room beside the others"
         OpenJoint.Reason.OUT_OF_AREA -> "outside the area"
+        OpenJoint.Reason.OUT_OF_BOARD -> "outside the board"
         OpenJoint.Reason.TOO_MANY_VIAS -> "needs more vias"
         OpenJoint.Reason.STOPPED -> "stopped before"
     }
