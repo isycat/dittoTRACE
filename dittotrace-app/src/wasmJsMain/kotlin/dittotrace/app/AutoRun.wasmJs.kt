@@ -68,9 +68,10 @@ fun runTraceWorker() {
 /** Does what [order] says to a [design]. One that [isLast] has all the tracks it will get, and only what is open and wrong is told. */
 private fun traceFor(order: String, design: ByteArray, isLast: Boolean) = orFail {
     val (open, options) = AutoWire.readOrder(order, design)
+    val reporter = AutoReporter(open)
     val end = traceHere(open, options, { isLast }) { status ->
         val soFar = open.with(open.rules.after(status.board))
-        answer(NEWS, AutoWire.news(status.newsSince(open.view.board)), soFar.project.toFile().toInt8Array())
+        answer(NEWS, AutoWire.news(reporter.news(status), open), soFar.project.toFile().toInt8Array())
     }
     answer(END, AutoWire.end(end), end.after.project.toFile().toInt8Array())
 }
@@ -93,21 +94,21 @@ internal actual suspend fun traceBeside(
     val order = AutoWire.order(open, options)
     var last: AutoNews? = null
     var design = open.project.toFile()
-    val whole = ask(ORDER, order, design, isStopped) { news, soFar ->
+    val whole = ask(open, ORDER to order, design, isStopped) { news, soFar ->
         last = news
         design = soFar
         hear(news)
     }
     if (whole != null) return whole
-    val end = checkNotNull(ask(FINISH, order, design, { false }) { _, _ -> })
+    val end = checkNotNull(ask(open, FINISH to order, design, { false }) { _, _ -> })
     val news = last ?: return end
     return AutoEnd(end.after, end.result.run { AutoRouteResult(board, news.wanted, this.open, news.vias, faults) })
 }
 
-/** Has a new worker do what [order] says to a [design]. Null where it [isStopped] before it is done. */
+/** Has a new worker do what an order for [open] says, after its kind, to a [design]. Null where it [isStopped] before it is done. */
 private suspend fun ask(
-    kind: String,
-    order: String,
+    open: OpenBoard,
+    order: Pair<String, String>,
     design: ByteArray,
     isStopped: () -> Boolean,
     hear: (AutoNews, ByteArray) -> Unit,
@@ -118,8 +119,8 @@ private suspend fun ask(
         while (!isStopped()) {
             val mail = withTimeoutOrNull(PAUSE) { mails.receive() } ?: continue
             when (mail.kind) {
-                READY -> send(worker, kind, order, design.toInt8Array())
-                NEWS -> hear(AutoWire.readNews(mail.text), checkNotNull(mail.design).toByteArray())
+                READY -> send(worker, order.first, order.second, design.toInt8Array())
+                NEWS -> hear(AutoWire.readNews(mail.text, open), checkNotNull(mail.design).toByteArray())
                 END -> return AutoWire.readEnd(mail.text, checkNotNull(mail.design).toByteArray())
                 else -> error(mail.text)
             }

@@ -57,7 +57,8 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val choice = document.tools.choice
     val sketch = document.tools.route?.sketch
     val whole = choice.carrying?.whole.orEmpty()
-    val auto = (document.tools.job as? AutoJob)?.copper ?: NewCopper.NONE
+    val run = document.tools.job as? AutoJob
+    val auto = run?.copper ?: NewCopper.NONE
     val away = sketch?.away ?: (choice.tracks.second + auto.away)
     val hidden = document.drawings.away
     val pulled = document.tools.sketcher.puller.pulled
@@ -76,7 +77,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val areas = remember(open, choice.items, choice.pad) { open.edgesOf(choice) }
     val pads = remember(open, choice.nets) { open.padsOn(choice.nets) }
     val carried = remember(painting, sight.showing, whole) { painting.coloured(whole, sight.showing) }
-    val links = open.linksShown(sight, choice)
+    val links = open.linksShown(sight, choice, run?.left)
     val (accent, amber) = VIEW.primary to VIEW.warning
     val (writer, words) = rememberTextMeasurer() to Ditto.type.body
     val netNames = remember(open.view, writer) { NetNames(open.view, writer) }
@@ -107,11 +108,12 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     ) { width, height -> FlatEye.around(open.shownFirst(), width, height, sight.showing.isFromBack) }
 }
 
-/** The connections that are missing, as they are seen now, with their colours. */
+/** The connections that are missing, as they are seen now, with their colours. While a run is under way they are those [left] by it. */
 @Composable
-private fun OpenBoard.linksShown(sight: BoardSight, choice: BoardChoice): List<Pair<Color, List<Point>>> {
+private fun OpenBoard.linksShown(sight: BoardSight, choice: BoardChoice, left: StillToRoute?): List<Pair<Color, List<Point>>> {
     // The last lines stay until the next ones are there, so that nothing flickers.
-    val links by produceState(emptyList<MissingLink>(), this) { value = withContext(Dispatchers.Default) { this@linksShown.missing } }
+    val missing by produceState(emptyList<MissingLink>(), this) { value = withContext(Dispatchers.Default) { this@linksShown.missing } }
+    val links = left?.links ?: missing
     return remember(this, links, choice.items, choice.carrying, choice.carried, sight.links, sight.hasPowerLinks, sight.hasGroupColours) {
         links.shown(sight.links, choice.items)
             .filter { sight.hasPowerLinks || it.net !in powerNets }

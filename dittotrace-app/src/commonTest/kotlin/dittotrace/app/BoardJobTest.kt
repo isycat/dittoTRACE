@@ -83,8 +83,14 @@ class BoardJobTest {
         assertEquals(3, options.mostVias)
         assertEquals(listOf("/A"), options.nets.orEmpty().map(told.view.board.nets::name))
         val news = ArrayList<AutoNews>()
-        val end = traceHere(told, options, { false }) { news += AutoWire.readNews(AutoWire.news(it.newsSince(told.view.board))) }
+        val reporter = AutoReporter(told)
+        val end = traceHere(told, options, { false }) { news += AutoWire.readNews(AutoWire.news(reporter.news(it), told), open) }
         assertTrue(news.any { it.copper.pieces.isNotEmpty() }, "The tracks are seen before the end")
+        val net = checkNotNull(board.nets.find("/A"))
+        assertEquals(listOf(net), news.first().left.links.map { it.net })
+        assertTrue(news.first().left.links.single().let { it.isOn(setOf(it.a)) && it.a in board.items.handles })
+        assertTrue(news.last().left.links.isEmpty(), "The line goes once there are tracks")
+        assertTrue(news.last().left.netsOf(open).single { it.net == net }.run { isWhole && length.total > 0 })
         val back = AutoWire.readEnd(AutoWire.end(end), end.after.project.toFile())
         assertTrue(back.result.isComplete)
         assertTrue(back.after.view.board.tracedSince(board) > 0)

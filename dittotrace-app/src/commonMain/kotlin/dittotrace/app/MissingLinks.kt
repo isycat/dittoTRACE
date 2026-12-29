@@ -6,7 +6,7 @@ import dittotrace.geometry.Point
 import kotlin.math.sign
 
 /** A connection of the [net] that no copper makes yet, between the items with the handles [a] and [b]. */
-internal class MissingLink(val net: Int, val from: Point, val to: Point, private val a: Int, private val b: Int) {
+internal class MissingLink(val net: Int, val from: Point, val to: Point, val a: Int, val b: Int) {
     fun isOn(items: Set<Int>): Boolean = a in items || b in items
 
     /** The same connection with its ends at other places. */

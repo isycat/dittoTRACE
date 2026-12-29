@@ -152,7 +152,14 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
         PanelSpec(LAYERS, "Layers", onRename = null) { Layers(document.boardShown(open).view.board, document.sight) },
         PanelSpec(BOARD_NETS, "Nets", onRename = null, actions = {
             IconButton(PartIcons.AutoTrace, "Auto trace all of these", { document.tools.jobs.auto(isOfChosen = false) })
-        }) { BoardNets(document.boardShown(open), document.tools.choice, document.tools.menus::onNets) },
+        }) {
+            BoardNets(
+                document.boardShown(open),
+                (document.tools.job as? AutoJob)?.left,
+                document.tools.choice,
+                document.tools.menus::onNets,
+            )
+        },
     )
     val route = document.tools.route
     val gap = gapPanels(document, open)
