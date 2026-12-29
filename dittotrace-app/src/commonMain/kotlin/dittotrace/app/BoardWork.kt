@@ -178,9 +178,10 @@ private fun NoProblems(problems: BoardProblems, modifier: Modifier) {
 
 private const val TOLD_FOR = 4_000L
 
-/** The layers that have copper areas, as `4 areas on 2 layers`. */
+/** The layers that have copper areas, as `4 areas on 2 layers`, or nothing where there are none. */
 private fun OpenBoard.pouredInWords(): String {
     val areas = view.board.all<Zone>().filter { it.isPoured }
+    if (areas.isEmpty()) return ""
     val layers = areas.flatMapTo(HashSet()) { area -> painting.copper.filter { it in area.layers } }
     return "${many(areas.size, "area")} on ${many(layers.size, "layer")}"
 }

@@ -61,13 +61,13 @@ private fun panelsOf(document: PartDocument): List<PanelSpec> {
         IconButton(DittoIcons.Add, "Add a pad", { tools.take(FootprintPen.PAD) }, size = IconSize.Small, bare = true)
     }) { PadList(document) }
     val chosen = when (val one = tools.one) {
-        is Pad -> PanelSpec(PAD, one.words, onRename = null) { FootprintPadRows(one, tools) }
-        is BoardText -> PanelSpec(PAD, "Text", onRename = null) { FootprintTextRows(one, tools) }
-        is BoardShape -> PanelSpec(PAD, "Drawing", onRename = null) { FootprintShapeRows(one, tools) }
+        is Pad -> PanelSpec(PAD, one.words, onRename = null, icon = SymbolIcons.Pad) { FootprintPadRows(one, tools) }
+        is BoardText -> PanelSpec(PAD, "Text", onRename = null, icon = SymbolIcons.Words) { FootprintTextRows(one, tools) }
+        is BoardShape -> PanelSpec(PAD, "Drawing", onRename = null, icon = ToolIcons.Draw) { FootprintShapeRows(one, tools) }
         else -> tools.rows.chosen?.let { grid ->
-            PanelSpec(PAD, "${grid.pads.size} pads", onRename = null) { PadRowsRows(grid, tools.rows) }
+            PanelSpec(PAD, "${grid.pads.size} pads", onRename = null, icon = SymbolIcons.Pad) { PadRowsRows(grid, tools.rows) }
         } ?: tools.pads.takeIf { it.size > 1 }?.let { pads ->
-            PanelSpec(PAD, "${pads.size} pads", onRename = null) { SeveralPadsRows(pads, tools) }
+            PanelSpec(PAD, "${pads.size} pads", onRename = null, icon = SymbolIcons.Pad) { SeveralPadsRows(pads, tools) }
         }
     }
     return listOfNotNull(left, chosen, PanelSpec(FOOTPRINT, "Part", onRename = null) { FootprintRows(document) })

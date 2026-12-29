@@ -6,7 +6,6 @@ import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.MenuLine
 import dittotrace.board.Track
 import dittotrace.board.editing.Edge
-import dittotrace.board.editing.RenumberFootprints
 import dittotrace.board.editing.Trait
 import dittotrace.board.view.FootprintItem
 import dittotrace.board.view.PlacedItem
@@ -128,7 +127,7 @@ internal class BoardMenus(private val document: DesignDocument) {
                 why = "Choose the parts that are laid out first",
             ) { trackEdits.repeatLayout() },
             MenuItem("Swap pins and gates", DittoIcons.SwapHoriz) { tools.jobs.swap() },
-            MenuItem("Number the parts", TraceIcons.Number) { choice.edit(RenumberFootprints()) },
+            MenuItem("Number the parts", TraceIcons.Number) { document.numberParts() },
             turnToBack(),
         )
     }

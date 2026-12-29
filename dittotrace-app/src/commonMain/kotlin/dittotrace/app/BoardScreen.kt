@@ -1,8 +1,10 @@
 package dittotrace.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -24,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.ActionBar
 import com.isycat.compose.ditto.Ditto
+import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Edge
 import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.Fact
@@ -113,10 +116,13 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         val panels = open?.let { panelsOf(document, it) }.orEmpty()
         val isBeside = open != null && (document.tools.job != null || document.boardPanels.docked(Edge.Right, panels.map { it.key }))
         OverBoard(document, open?.view, if (isBeside) document.boardPanels.width(Edge.Right) + BESIDE_PANELS else 8.dp)
-        TouchQuestion(document, told)
-        WorkTold(document, told)
-        FootprintAsked(document, told)
-        document.inStep.Told(told)
+        // One below the other, as work can go on while something is asked.
+        Column(told, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+            TouchQuestion(document, Modifier)
+            FootprintAsked(document, Modifier)
+            WorkTold(document, Modifier)
+            document.inStep.Told(Modifier)
+        }
         document.toPlace.KeptUp()
         if (open != null) {
             val job = document.tools.job
@@ -133,8 +139,11 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
     }
 }
 
-private fun gapPanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> =
-    if (document.tools.asksGap) listOf(PanelSpec(GAP, "Why this gap?", onRename = null) { GapPanel(open, document) }) else emptyList()
+private fun gapPanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> = if (document.tools.asksGap) {
+    listOf(PanelSpec(GAP, "Why this gap?", onRename = null, icon = DittoIcons.Help) { GapPanel(open, document) })
+} else {
+    emptyList()
+}
 
 private fun routePanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
     val route = document.tools.route ?: return emptyList()
@@ -227,9 +236,7 @@ private fun choicePanels(document: DesignDocument): List<PanelSpec> {
                 SEVERAL,
                 inWords(document, choice.items),
                 onRename = null,
-                icon = PartIcons.Part.takeIf {
-                    several.isNotEmpty()
-                },
+                icon = if (several.isEmpty()) SheetIcons.Group else PartIcons.Part,
             ) { SeveralPanel(document) },
         )
         shape != null -> listOf(
@@ -272,8 +279,15 @@ private fun inWords(document: DesignDocument, items: Set<Int>): String =
 internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
     val project = document.project
     LaunchedEffect(project, board, document.filling.asked) {
-        val read = document.openBoard?.takeIf { it.project === project && it.board.file == board.file }
-            ?: withContext(Dispatchers.Default) { OpenBoard.of(project, board).withAreasReady() }.also { document.take(it, project) }
+        val shown = document.openBoard?.takeIf { it.project === project && it.board.file == board.file }
+        val read = shown
+            ?: document.boardsBefore.of(project, board)
+            ?: withContext(Dispatchers.Default) { OpenBoard.of(project, board).readyToSee() }
+        if (shown == null) {
+            // What was said was of another state.
+            document.tools.choice.refusal = null
+            document.take(read, project)
+        }
         document.filling.run { stop, progress -> fillBeside(read, stop, progress) }?.let { document.take(it, project) }
     }
     val rules = document.openBoard?.rules ?: return
@@ -318,13 +332,13 @@ private fun refused(document: DesignDocument): String? = document.tools.run { ro
 
 /** Over the panel of what is routed: the net, or how many tracks there are. */
 private fun headingOf(sketch: RouteSketch, board: Board) =
-    if (sketch.count > 2) "${sketch.count} tracks" else board.nets.name(sketch.net).removePrefix("/")
+    if (sketch.count > 2) "${sketch.count} tracks" else board.nets.name(sketch.net).removePrefix("/").ifEmpty { "Track of no net" }
 
 /** Which net is being routed, or null while none is. */
 private fun routing(document: DesignDocument): String? {
     val sketch = document.tools.route?.sketch ?: return null
     if (sketch.count > 2) return "Routing ${sketch.count} nets together"
-    val net = document.openBoard?.view?.board?.nets?.name(sketch.net)?.removePrefix("/") ?: return null
+    val net = document.openBoard?.view?.board?.nets?.name(sketch.net)?.removePrefix("/")?.ifEmpty { "a track of no net" } ?: return null
     val isElsewhere = sketch.wanted != null && document.tools.routing.mode == RouteMode.WALK_AROUND
     return listOfNotNull(
         "Routing $net",

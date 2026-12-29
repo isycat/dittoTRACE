@@ -1,10 +1,12 @@
 package dittotrace.app
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.SearchField
 import com.isycat.compose.ditto.Tree
@@ -31,26 +33,28 @@ internal fun Sheets(title: String, open: OpenSchematic, tools: SheetTools, shown
     val items = remember(open, title, wanted, turned, counts) {
         if (wanted.isEmpty()) open.rowsUnder(title, turned, counts) else open.rowsFor(wanted)
     }
-    Tree(
-        items = items,
-        chosen = open.partsIn(shown.path, sights[shown.path].chosen).ifEmpty { setOf(shown.path) },
-        onChoose = { chosen ->
-            val parts = chosen.filterIsInstance<PartKey>()
-            val nets = chosen.filterIsInstance<String>()
-            when (val key = chosen.firstOrNull()) {
-                null -> sights[shown.path].choose(emptySet(), emptyList())
-                is UuidPath if parts.isEmpty() -> sights.path = key
-                WholeDesign -> open.schematic.hierarchy.places.firstOrNull()?.let { sights.path = it.path }
-                is PartGroup if parts.isEmpty() -> turned = if (key in turned) turned - key else turned + key
-                else -> if (parts.isEmpty()) sights.chooseNets(open, nets.toSet()) else sights.chooseParts(open, parts)
-            }
-        },
-        onRename = tools.rows::name,
-        menu = { key -> if (key is PartKey && key.sheet == shown.path) tools.menus.onChosen(Point.ZERO) else emptyList() },
-        onOpen = { key, isOpen -> turned = if (isOpen == (key is UuidPath || key == WholeDesign)) turned - key else turned + key },
-        ordered = false,
-        letters = false,
-    )
+    Box(Modifier.escapeLeaves(sights[shown.path].chosen.isNotEmpty()) { sights[shown.path].choose(emptySet(), emptyList()) }) {
+        Tree(
+            items = items,
+            chosen = open.partsIn(shown.path, sights[shown.path].chosen).ifEmpty { setOf(shown.path) },
+            onChoose = { chosen ->
+                val parts = chosen.filterIsInstance<PartKey>()
+                val nets = chosen.filterIsInstance<String>()
+                when (val key = chosen.firstOrNull()) {
+                    null -> sights[shown.path].choose(emptySet(), emptyList())
+                    is UuidPath if parts.isEmpty() -> sights.path = key
+                    WholeDesign -> open.schematic.hierarchy.places.firstOrNull()?.let { sights.path = it.path }
+                    is PartGroup if parts.isEmpty() -> turned = if (key in turned) turned - key else turned + key
+                    else -> if (parts.isEmpty()) sights.chooseNets(open, nets.toSet()) else sights.chooseParts(open, parts)
+                }
+            },
+            onRename = tools.rows::name,
+            menu = { key -> if (key is PartKey && key.sheet == shown.path) tools.menus.onChosen(Point.ZERO) else emptyList() },
+            onOpen = { key, isOpen -> turned = if (isOpen == (key is UuidPath || key == WholeDesign)) turned - key else turned + key },
+            ordered = false,
+            letters = false,
+        )
+    }
 }
 
 /** The rows of those of the [items] on the sheet at [path] that are parts. */

@@ -45,7 +45,7 @@ class SheetPaintingTest {
     }
 }
 
-private object NoSurroundings : Surroundings {
+internal object NoSurroundings : Surroundings {
     override fun now(): Long = 0
 
     override fun clockOffset(time: Long): Int = 0

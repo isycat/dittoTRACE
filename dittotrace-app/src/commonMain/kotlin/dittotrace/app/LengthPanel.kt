@@ -45,6 +45,7 @@ internal fun LengthPanel(job: LengthJob) = OneOffPanel(
     "Match lengths",
     job::apply,
     job::cancel,
+    icon = PartIcons.Lengths,
     enabled = job.shown != null,
     why = "There is nothing to add waves to yet",
 ) {

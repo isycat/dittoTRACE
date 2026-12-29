@@ -33,9 +33,12 @@ internal class StepWords(private val before: Board, private val update: BoardUpd
     private val old = before.all<Footprint>().associateBy { "${it.id}" }
     private val new = update.board.all<Footprint>().associateBy { "${it.id}" }
 
-    /** What the board needs to be as the schematic says. */
+    /**
+     * What the board needs to be as the schematic says. What only simulations ask for changes nothing on a board, so nobody is asked
+     * about it: it comes along with the next change.
+     */
     val toBoard: List<StepRow> by lazy {
-        val changes = update.notes.changes().filter { it.id.kind != Kind.OTHER }
+        val changes = update.notes.changes().filter { it.id.kind != Kind.OTHER && !it.isForSimulation }
         val (added, others) = changes.partition { it.id.kind == Kind.ADD_PART }
         addedRows(added) + others.map { row(it, old[it.id.of], new[it.id.of], before, update.board) }.sortedBy { it.takesOff }
     }
@@ -110,6 +113,10 @@ internal class StepWords(private val before: Board, private val update: BoardUpd
     }
 }
 
+private val SingleChange.isForSimulation: Boolean get() = id.kind == Kind.ATTRIBUTE && id.detail.lowercase() == SIMULATION
+
+private const val SIMULATION = "exclude from simulation"
+
 /** What becomes of the part [name] by a [change] of what it takes part in. */
 private fun attributeInWords(name: String, change: SingleChange): String {
     val words = ATTRIBUTES[change.id.detail.lowercase()] ?: return change.inWords
@@ -121,7 +128,7 @@ private fun attributeInWords(name: String, change: SingleChange): String {
 private val ATTRIBUTES = mapOf(
     "exclude from bom" to ("is left out of the parts list" to "goes into the parts list"),
     "exclude from bill of materials" to ("is left out of the parts list" to "goes into the parts list"),
-    "exclude from simulation" to ("is left out of simulation" to "takes part in simulation"),
+    SIMULATION to ("is left out of simulation" to "takes part in simulation"),
     "exclude from position files" to ("is left out of placement files" to "goes into placement files"),
     "do not place" to ("is not fitted" to "is fitted"),
     "do not populate" to ("is not fitted" to "is fitted"),

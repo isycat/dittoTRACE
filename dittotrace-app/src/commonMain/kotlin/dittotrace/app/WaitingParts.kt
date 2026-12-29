@@ -32,7 +32,6 @@ import dittotrace.netlist.netlist
 import dittotrace.project.scopeOf
 import dittotrace.project.updated
 import dittotrace.schematic.Schematic
-import dittotrace.schematic.connectivity.Connectivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -42,7 +41,7 @@ import kotlin.math.sqrt
 internal class WaitingParts(private val document: DesignDocument) {
     /** What boards are made from as the schematic is now, worked out once for each state of it. */
     private class Sheets(val schematic: Schematic) {
-        val source = NetlistSource(schematic, Connectivity(ComputerClock).update(schematic), ComputerClock)
+        val source = sourceOf(schematic)
         val netlist: Netlist by lazy { source.netlist(NetlistUse.BOARD) }
     }
 

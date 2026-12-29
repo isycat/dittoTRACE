@@ -116,6 +116,7 @@ class OutlineTest {
         tools.press(target, press)
         assertEquals(target, board.all<Footprint>().single().at)
         document.undo.undo()
+        assertNotNull(document.boardsBefore.of(document.project, checkNotNull(document.board)), "What was read is kept")
         read()
         assertTrue(board.all<Footprint>().none(), "Placing is one step")
         document.undo.redo()

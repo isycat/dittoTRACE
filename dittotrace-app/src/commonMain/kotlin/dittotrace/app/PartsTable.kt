@@ -17,11 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -54,11 +49,7 @@ internal fun PartsTable(table: PartsDocument, modifier: Modifier) {
     table.design.shelf.Kept()
     val parts = table.parts
     val picked = parts.filter { it.key in table.picked }
-    val leave = Modifier.onKeyEvent { event ->
-        val isUsed = event.type == KeyEventType.KeyDown && event.key == Key.Escape && table.picked.isNotEmpty()
-        if (isUsed) table.picked = emptySet()
-        isUsed
-    }
+    val leave = Modifier.escapeLeaves(table.picked.isNotEmpty()) { table.picked = emptySet() }
     Row(modifier.fillMaxSize().background(Ditto.colors.surface).then(leave)) {
         Box(Modifier.weight(1f).fillMaxHeight().padding(start = 28.dp, top = 20.dp, end = 28.dp)) {
             // Under the table, as rows leave their presses to what they stand in.

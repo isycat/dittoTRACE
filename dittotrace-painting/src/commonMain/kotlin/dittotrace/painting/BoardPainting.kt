@@ -14,6 +14,8 @@ import dittotrace.geometry.PolygonSet
 import dittotrace.geometry.Segment
 import dittotrace.geometry.ThickSegment
 import dittotrace.model.Layer
+import dittotrace.work.mapInParallel
+import kotlin.concurrent.Volatile
 
 /** What of a board is shown, and how. */
 data class Showing(
@@ -47,23 +49,34 @@ data class Showing(
 
 /**
  * The triangles of a board, layer by layer. Each layer is worked out once, when it is first shown, and what is shown is put together
- * from them. Corners are in millimetres from ([fromX], [fromY]), the middle of the board, where small numbers keep them exact.
+ * from them. Corners are in millimetres from ([fromX], [fromY]), the middle of the board, where small numbers keep them exact. What
+ * is as it was in a painting [before], of an earlier state of the board, is taken from there.
  */
-class BoardPainting(private val view: BoardView) : FlatPainting {
+class BoardPainting(private val view: BoardView, before: BoardPainting? = null) : FlatPainting {
     private val middle = view.box.let { if (it.width < 0) null else it.center }
-    override val fromX: Double = (middle?.x ?: 0) / FlatEye.BOARD_UNITS
-    override val fromY: Double = (middle?.y ?: 0) / FlatEye.BOARD_UNITS
+    override val fromX: Double = before?.fromX ?: ((middle?.x ?: 0) / FlatEye.BOARD_UNITS)
+    override val fromY: Double = before?.fromY ?: ((middle?.y ?: 0) / FlatEye.BOARD_UNITS)
 
     /** The copper layers, the front one first. */
     val copper: List<Layer> = copperLayers(view.board.layers.copperCount)
-    private val flats = HashMap<Layer, Flat>()
-    private val names = HashMap<Layer, Flat>()
-    private val rings by lazy {
-        flat(allDrilled()) { item, into ->
-            item.hole?.let { ThickSegment(it.segment, it.width + RING).addTo(into, ERROR, ErrorSide.INSIDE) }
-        }
+
+    /** The sheets of [before], which are not kept with all the paintings before that one. */
+    private val old: Map<Sheet, Flat> = before?.let { it.old + it.made }.orEmpty()
+
+    /** The sheets that were worked out. Another thread can read it at any time, so the map itself never changes. */
+    @Volatile
+    private var made: Map<Sheet, Flat> = emptyMap()
+
+    /** This, with all that is seen at first worked out, or what was seen [before]: too much work to do it while a picture is drawn. */
+    fun ready(): BoardPainting {
+        val (below, above) = Showing().order()
+        val usual = (below + above).flatMap { listOf(Sheet.Of(it), Sheet.NamesOn(it)) } + Sheet.Rings + Sheet.Holes
+        (usual + old.keys).forEach(::flat)
+        return this
     }
-    private val holes by lazy { flat(allDrilled()) { item, into -> item.hole?.addTo(into, ERROR, ErrorSide.INSIDE) } }
+
+    /** Whether this is what [view] looks like. */
+    fun isOf(view: BoardView): Boolean = view === this.view
 
     /**
      * What [showing] asks for as triangles that lie one over the other: seven numbers a corner, for its place and its colour. The
@@ -80,18 +93,18 @@ class BoardPainting(private val view: BoardView) : FlatPainting {
         fun all(layers: List<Layer>) = layers.flatMap { layer ->
             val colour = shown(showing.colours[layer])
             listOfNotNull(
-                flat(layer).without(gone, hasAreas = showing.hasAreas) to colour,
-                (names(layer).without(gone) to colour).takeIf { showing.hasPartNames },
+                flat(Sheet.Of(layer)).without(gone, hasAreas = showing.hasAreas) to colour,
+                (flat(Sheet.NamesOn(layer)).without(gone) to colour).takeIf { showing.hasPartNames },
             )
         }
 
         fun chosen(layers: List<Layer>) = if (lit.isEmpty()) {
             emptyList()
         } else {
-            layers.map { flat(it).only(lit - gone) + names(it).only(lit - gone) to SheetColours.CHOSEN }
+            layers.map { flat(Sheet.Of(it)).only(lit - gone) + flat(Sheet.NamesOn(it)).only(lit - gone) to SheetColours.CHOSEN }
         }
-        val ring = rings.without(gone) to shown(LayerColours.RING)
-        val hole = holes.without(gone) to LayerColours.HOLE
+        val ring = flat(Sheet.Rings).without(gone) to shown(LayerColours.RING)
+        val hole = flat(Sheet.Holes).without(gone) to LayerColours.HOLE
         return coloured(all(below) + ring + chosen(below.filter { it.isCopper }) + hole + all(above) + chosen(above - Layer.EDGE_CUTS))
     }
 
@@ -115,19 +128,33 @@ class BoardPainting(private val view: BoardView) : FlatPainting {
         return (on(below) + (LayerColours.HOLE to holes) + on(above)).filter { it.second.isNotEmpty() }
     }
 
-    private fun flat(layer: Layer): Flat = flats.getOrPut(layer) {
+    private fun flat(sheet: Sheet): Flat = made[sheet] ?: when (sheet) {
+        is Sheet.Of -> {
+            // Areas lie under the tracks and pads that they flow around.
+            val items = on(sheet.layer) { !it.isPartName }.sortedBy { it !is ZoneItem }
+            flat(sheet, items) { cornersOn(sheet.layer, it) }
+        }
+        is Sheet.NamesOn -> flat(sheet, on(sheet.layer) { it.isPartName }) { cornersOn(sheet.layer, it) }
+        Sheet.Rings -> flat(sheet, allDrilled()) { item ->
+            corners { into -> item.hole?.let { ThickSegment(it.segment, it.width + RING).addTo(into, ERROR, ErrorSide.INSIDE) } }
+        }
+        Sheet.Holes -> flat(sheet, allDrilled()) { item -> corners { item.hole?.addTo(it, ERROR, ErrorSide.INSIDE) } }
+    }.also { made = made + (sheet to it) }
+
+    private inline fun on(layer: Layer, isWanted: (PlacedItem) -> Boolean): List<PlacedItem> {
         val items = ArrayList<PlacedItem>()
-        view.forEach(layer, view.box) { if (it.isSeen && !it.isPartName) items += it }
-        // Areas lie under the tracks and pads that they flow around.
-        flat(items.sortedBy { it !is ZoneItem }) { item, into -> item.addTo(into, layer) }
+        view.forEach(layer, view.box) { if (it.isSeen) items += it }
+        return items.filter(isWanted)
     }
 
-    /** The references of the parts, which can be shown or not whatever else is on [layer]. */
-    private fun names(layer: Layer): Flat = names.getOrPut(layer) {
-        val items = ArrayList<PlacedItem>()
-        view.forEach(layer, view.box) { if (it.isSeen && it.isPartName) items += it }
-        flat(items) { item, into -> item.addTo(into, layer) }
+    /** The corners of [item] on [layer]. The triangles of an area are kept with its copper, so they are not made a second time. */
+    private fun cornersOn(layer: Layer, item: PlacedItem): FloatArray {
+        val area = (item as? ZoneItem)?.shape(layer) as? PolygonSet
+        return if (area != null) Corners(this, FlatEye.BOARD_UNITS).also { it.add(area) }.toArray() else corners { item.addTo(it, layer) }
     }
+
+    private inline fun corners(add: (PolygonSet) -> Unit): FloatArray =
+        Corners(this, FlatEye.BOARD_UNITS).also { it.add(PolygonSet().also(add)) }.toArray()
 
     private val PlacedItem.isPartName: Boolean
         get() = key.part == ItemKey.Part.FIELD && footprint?.fields?.getOrNull(key.index)?.name == FootprintField.REFERENCE
@@ -140,16 +167,15 @@ class BoardPainting(private val view: BoardView) : FlatPainting {
 
     private fun PlacedItem.addTo(into: PolygonSet, layer: Layer) = drawTo(into, layer, ERROR)
 
-    /** The corners of all triangles of [items], two numbers each. */
-    private inline fun flat(items: List<PlacedItem>, add: (PlacedItem, PolygonSet) -> Unit): Flat {
-        val corners = Corners(this, FlatEye.BOARD_UNITS)
-        val ends = IntArray(items.size)
-        items.forEachIndexed { number, item ->
-            val shape = PolygonSet().also { add(item, it) }
-            corners.add(shape)
-            ends[number] = corners.size
-        }
-        return Flat(corners.toArray(), IntArray(items.size) { items[it].key.handle }, ends, areas = items.count { it is ZoneItem })
+    /** The [items] of a [sheet], each with its [corners]. Those that the sheet had before are not worked out again. */
+    private fun flat(sheet: Sheet, items: List<PlacedItem>, corners: (PlacedItem) -> FloatArray): Flat {
+        val known = old[sheet]?.pieces.orEmpty()
+        val pieces = items.map { item -> known[item.key]?.takeIf { it.item === item } }
+        val fresh = pieces.indices.filter { pieces[it] == null }
+        fun make(number: Int) = items[fresh[number]].let { Piece(it, corners(it)) }
+        val made = if (fresh.size < WORTH_SHARING) fresh.indices.map(::make) else mapInParallel(fresh.size, ::make)
+        val next = made.iterator()
+        return Flat(pieces.map { it ?: next.next() })
     }
 
     private companion object {
@@ -158,6 +184,9 @@ class BoardPainting(private val view: BoardView) : FlatPainting {
 
         /** How much wider than its hole a ring is: 50 micrometres on each side. */
         const val RING = 100_000
+
+        /** From so many things on they are worked out by several threads. */
+        const val WORTH_SHARING = 64
     }
 }
 
@@ -194,28 +223,44 @@ private fun TextBoxForm.drawTo(into: PolygonSet, error: Int) {
 /** A line that has no width is still drawn: a tenth of a millimetre wide. */
 private const val THINNEST = 100_000
 
-/** The [corners] of the triangles of items. Those of each end where [ends] says, and it has the handle in [owners]. The first are [areas]. */
-private class Flat(private val corners: FloatArray, private val owners: IntArray, private val ends: IntArray, private val areas: Int) {
-    fun only(handles: Set<Int>): FloatArray = pick(areas) { it in handles }
+/** What a painting is put together from, one over the other. */
+private sealed interface Sheet {
+    /** All on [layer] but the names of the parts. */
+    data class Of(val layer: Layer) : Sheet
 
+    /** The references of the parts, which can be shown or not whatever else is on [layer]. */
+    data class NamesOn(val layer: Layer) : Sheet
+
+    data object Rings : Sheet
+
+    data object Holes : Sheet
+}
+
+/** The [corners] of the triangles of an [item], two numbers each. */
+private class Piece(val item: PlacedItem, val corners: FloatArray)
+
+/** The things on a sheet in the order in which they lie over each other. Areas are the first. */
+private class Flat(private val all: List<Piece>) {
+    val pieces: Map<ItemKey, Piece> by lazy { all.associateBy { it.item.key } }
+    private val whole by lazy { joined(all) }
+
+    fun only(handles: Set<Int>): FloatArray = joined(all.filter { it.item !is ZoneItem && it.item.key.handle in handles })
+
+    /** All but what has one of [handles], where areas stay with [hasAreas] whatever they have. */
     fun without(handles: Set<Int>, hasAreas: Boolean = true): FloatArray = when {
-        !hasAreas -> pick(areas) { it !in handles }
-        handles.isEmpty() -> corners
-        else -> pick(0) { it !in handles }
+        hasAreas && handles.isEmpty() -> whole
+        else -> joined(all.filter { if (it.item is ZoneItem) hasAreas else it.item.key.handle !in handles })
     }
 
-    private inline fun pick(from: Int, isWanted: (Int) -> Boolean): FloatArray {
-        val wanted = (from until owners.size).filter { it < areas || isWanted(owners[it]) }
-        val picked = FloatArray(wanted.sumOf { ends[it] - startOf(it) })
+    private fun joined(pieces: List<Piece>): FloatArray {
+        val corners = FloatArray(pieces.sumOf { it.corners.size })
         var at = 0
-        for (number in wanted) {
-            corners.copyInto(picked, at, startOf(number), ends[number])
-            at += ends[number] - startOf(number)
+        for (piece in pieces) {
+            piece.corners.copyInto(corners, at)
+            at += piece.corners.size
         }
-        return picked
+        return corners
     }
-
-    private fun startOf(number: Int) = if (number == 0) 0 else ends[number - 1]
 }
 
 /** [colour] most of the way to the ground, for what isn't chosen while something else is. */

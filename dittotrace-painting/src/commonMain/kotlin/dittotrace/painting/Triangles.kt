@@ -10,7 +10,7 @@ interface FlatPainting {
 
 /** Collects the corners of the triangles of shapes, two numbers each, for [painting]. There are [units] of the shapes in a millimetre. */
 internal class Corners(private val painting: FlatPainting, private val units: Double) {
-    private var numbers = FloatArray(1024)
+    private var numbers = FloatArray(ROOM)
     private var count = 0
 
     /** How many numbers there are. */
@@ -36,6 +36,9 @@ internal class Corners(private val painting: FlatPainting, private val units: Do
     private companion object {
         /** The corners of a triangle. */
         const val IN_ONE = 3
+
+        /** How many numbers have room at first, enough for a pad. */
+        const val ROOM = 128
     }
 }
 

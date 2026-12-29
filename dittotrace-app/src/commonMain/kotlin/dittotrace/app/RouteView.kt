@@ -91,7 +91,7 @@ internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, tools: BoardTools)
         SwitchRow("Tidy loops", settings.removesLoops, { onChange(settings.copy(removesLoops = it)) })
     }
     PropertyRow("So far") { Text(millimetres(sketch.length)) }
-    if (tool.way != RouteWay.SEVERAL) PropertyRow("Left") { Text(millimetres(sketch.left ?: 0.0)) }
+    sketch.left?.takeIf { tool.way != RouteWay.SEVERAL }?.let { PropertyRow("Left") { Text(millimetres(it)) } }
 }
 
 /** How the track turns. */
