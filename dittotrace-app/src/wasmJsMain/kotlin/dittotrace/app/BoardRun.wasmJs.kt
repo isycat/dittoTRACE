@@ -2,6 +2,7 @@ package dittotrace.app
 
 import dittotrace.board.Zone
 import dittotrace.board.checks.BoardReport
+import dittotrace.board.checks.BoardSurroundings
 import dittotrace.board.zones.ZoneFiller
 import dittotrace.work.Progress
 import dittotrace.work.StopSign
@@ -35,13 +36,20 @@ internal actual suspend fun fillBeside(open: OpenBoard, stop: StopSign, progress
     )
 }
 
-internal actual suspend fun checkBeside(open: OpenBoard, before: BoardReport?, stop: StopSign, progress: Progress): BoardReport {
+internal actual suspend fun checkBeside(
+    open: OpenBoard,
+    around: BoardSurroundings,
+    before: BoardReport?,
+    stop: StopSign,
+    progress: Progress,
+): BoardReport {
     // After an edit there is little to look at.
-    if (open.board.isLocked || before?.isKnownFor(open.rules) == true) return checkHere(open, before, stop, progress)
+    if (open.board.isLocked || before?.isKnownFor(open.rules) == true) return checkHere(open, around, before, stop, progress)
     return CHECKING.run(
         open,
-        here = { checkHere(open, before, stop, progress) },
-        beside = { BoardReport.read(open.rules, Helper.ask(CHECK, open, stop, progress).text) },
+        here = { checkHere(open, around, before, stop, progress) },
+        // The worker has no libraries, so footprints are compared with theirs here.
+        beside = { BoardReport.read(open.rules, Helper.ask(CHECK, open, stop, progress).text).after(open.rules, surroundings = around) },
     )
 }
 
@@ -52,7 +60,7 @@ internal fun workOnBoard(mail: Mail) {
     if (mail.kind == FILL) {
         answer(DONE, "", BoardWire.copper(ZoneFiller(open.rules, progress = progress).fill().board).toInt8Array())
     } else {
-        answer(DONE, checkHere(open, null, StopSign.NEVER, progress).toText(), null)
+        answer(DONE, checkHere(open, BoardSurroundings(), null, StopSign.NEVER, progress).toText(), null)
     }
 }
 

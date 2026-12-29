@@ -5,6 +5,7 @@ import dittotrace.board.Footprint
 import dittotrace.board.Via
 import dittotrace.board.Zone
 import dittotrace.board.checks.BoardReport
+import dittotrace.board.checks.BoardSurroundings
 import dittotrace.board.edited
 import dittotrace.board.files.readBoard
 import dittotrace.board.files.writeBoard
@@ -20,12 +21,18 @@ import dittotrace.work.StopSign
  */
 internal expect suspend fun fillBeside(open: OpenBoard, stop: StopSign, progress: Progress): OpenBoard?
 
-/** Checks [open] without holding up the window, going on from the report [before] where there is one. */
-internal expect suspend fun checkBeside(open: OpenBoard, before: BoardReport?, stop: StopSign, progress: Progress): BoardReport
+/** Checks [open] against [around] without holding up the window, going on from the report [before] where there is one. */
+internal expect suspend fun checkBeside(
+    open: OpenBoard,
+    around: BoardSurroundings,
+    before: BoardReport?,
+    stop: StopSign,
+    progress: Progress,
+): BoardReport
 
-/** Checks [open] in the thread that asks. */
-internal fun checkHere(open: OpenBoard, before: BoardReport?, stop: StopSign, progress: Progress): BoardReport =
-    before?.after(open.rules, stop, progress) ?: BoardReport.of(open.rules, stop = stop, progress = progress)
+/** Checks [open] against [around] in the thread that asks. */
+internal fun checkHere(open: OpenBoard, around: BoardSurroundings, before: BoardReport?, stop: StopSign, progress: Progress): BoardReport =
+    before?.after(open.rules, stop, progress, around) ?: BoardReport.of(open.rules, around, stop, progress)
 
 /**
  * What goes to and fro between a page and the worker that fills and checks boards for it. The board goes as a file of KiCad beside the

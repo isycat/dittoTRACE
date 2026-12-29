@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dittotrace.board.checks.BoardReport
+import dittotrace.board.checks.BoardSurroundings
 import dittotrace.board.checks.Violation
 import dittotrace.board.fixes.BoardFixes
 import dittotrace.board.fixes.Fix
@@ -22,6 +23,10 @@ import kotlinx.coroutines.withContext
 /** What the checks find on the board of [document]. After the first check that is asked for they look again at each edit. */
 internal class BoardProblems(private val document: DesignDocument) {
     private var report: BoardReport? by mutableStateOf(null)
+
+    /** The libraries as they were when the check was last asked for, and how often it was asked for by then. */
+    private var libraries = KnownFootprints(emptyMap())
+    private var readFor = 0
 
     /** How often a check was asked for. None is done before that. */
     var asked: Int by mutableStateOf(0)
@@ -65,13 +70,20 @@ internal class BoardProblems(private val document: DesignDocument) {
     suspend fun checkOn(open: OpenBoard) {
         // Areas that still have the copper of before would be at fault.
         if (asked == 0 || !open.project.hasCopper(open.board)) return
+        if (readFor != asked) {
+            document.shelf.take(open.project)
+            libraries = KnownFootprints(document.shelf.newest.footprints)
+            readFor = asked
+        }
         val before = report
+        val around = BoardSurroundings(libraries = libraries)
         val found = work.run { stop, progress ->
-            checkBeside(open, before, stop, progress)
+            checkBeside(open, around, before, stop, progress)
         } ?: return
         report = found
         known = withContext(Dispatchers.Default) {
-            found.violations.filter { !it.isExcluded && it.severity in SHOWN }.sortedByDescending { it.severity == Severity.ERROR }
+            found.violations.filter { !it.isExcluded && it.severity in SHOWN && !libraries.lacksLibraryOf(it, open.view.board) }
+                .sortedByDescending { it.severity == Severity.ERROR }
         }
         isNewsThatClean = asked > toldOf && known.isEmpty()
         toldOf = asked
