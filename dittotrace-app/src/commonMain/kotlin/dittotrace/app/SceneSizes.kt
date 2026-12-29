@@ -1,0 +1,170 @@
+package dittotrace.app
+
+import dittotrace.app.sketch.SketchSize
+import dittotrace.board.Constraint
+import dittotrace.board.Constraint.Kind
+import dittotrace.drawing.Figure
+import dittotrace.geometry.Point
+import dittotrace.model.Uuid
+import dittotrace.painting.FlatEye
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.hypot
+
+/** Which size of a sketch it is: that of the constraint [tie], or what the shape [measured] measures without one. */
+internal data class SizeKey(val tie: Uuid?, val measured: Uuid?)
+
+/** A size of an open sketch, in millimetres or degrees, and [on] the view how it is drawn there. */
+internal class SceneSize(
+    val key: SizeKey?,
+    val value: Double,
+    val word: String,
+    val isAngle: Boolean = false,
+    val on: (OnView) -> SketchSize,
+)
+
+/** Every size that this shows: its dimensions, and what each line, circle and arc measures that has none. */
+internal fun SketchScene.sizes(): List<SceneSize> {
+    val held = ties.mapNotNull { tie -> sizeOf(tie)?.let { tie to it } }
+    val sized = held.flatMapTo(HashSet()) { (tie, _) -> sizedBy(tie) }
+    val lines = shapes.filter { it.figure is Figure.Segment }
+    val measured = shapes.filter { it.id !in sized }
+    val shown = lines.filter { it.id in sized }.toMutableList()
+    val lengths = measured.filter { it.figure is Figure.Segment }.filter { line ->
+        shown.none { repeats(line.id, it.id) }.also { shown += line }
+    }
+    return held.map { it.second } +
+        lengths.mapNotNull { line -> (line.figure as Figure.Segment).let { length(SizeKey(null, line.id), it.start, it.end) } } +
+        measured.mapNotNull { shape -> radius(SizeKey(null, shape.id), shape.figure) }
+}
+
+/** The curves that [tie] gives a size. */
+private fun SketchScene.sizedBy(tie: Constraint): List<Uuid> = when {
+    tie.kind == Kind.FIXED_RADIUS || (tie.kind == Kind.FIXED_LENGTH && tie.members.size == 1) -> tie.members.map { it.id }
+    tie.kind == Kind.FIXED_LENGTH -> endsOf(tie)?.let { (a, b) ->
+        shapes.filter { shape -> (shape.figure as? Figure.Segment)?.let { setOf(it.start, it.end) == setOf(a, b) } == true }.map { it.id }
+    }.orEmpty()
+    else -> emptyList()
+}
+
+/** Whether both lines are held level, or both upright, and are as long, as the sides of a rectangle across from each other. */
+private fun SketchScene.repeats(line: Uuid, other: Uuid): Boolean {
+    fun heldAs(id: Uuid) =
+        ties.find { tie -> (tie.kind == Kind.HORIZONTAL || tie.kind == Kind.VERTICAL) && tie.members.any { it.id == id } }?.kind
+    fun long(id: Uuid) = (shape(id)?.figure as Figure.Segment).let { it.start.distance(it.end) }
+    val held = heldAs(line) ?: return false
+    return held == heldAs(other) && abs(long(line) - long(other)) <= SAME
+}
+
+private fun SketchScene.endsOf(tie: Constraint): Pair<Point, Point>? {
+    val line = tie.members.singleOrNull()?.let { shape(it.id)?.figure as? Figure.Segment }
+    if (line != null) return line.start to line.end
+    val ends = tie.members.mapNotNull { member -> points.find { member in it.members }?.at }
+    return if (ends.size == 2) ends[0] to ends[1] else null
+}
+
+private fun SketchScene.sizeOf(tie: Constraint): SceneSize? {
+    val key = SizeKey(tie.id, null)
+    return when (tie.kind) {
+        Kind.FIXED_LENGTH -> endsOf(tie)?.let { (a, b) ->
+            // Between two points it is the distance across or down, which stands below or at the left.
+            length(
+                key,
+                a,
+                b,
+                if (tie.members.size == 1) {
+                    null
+                } else if (a.y == b.y) {
+                    BELOW
+                } else if (a.x == b.x) {
+                    LEFT
+                } else {
+                    null
+                },
+            )
+        }
+        Kind.FIXED_RADIUS -> tie.members.firstNotNullOfOrNull { shape(it.id) }?.let { radius(key, it.figure) }
+        Kind.ANGULAR_DIMENSION -> angle(key, tie)
+        else -> null
+    }
+}
+
+private fun SketchScene.length(key: SizeKey, a: Point, b: Point, beside: Pair<Double, Double>? = null): SceneSize? {
+    if (a == b) return null
+    val long = a.distance(b) / FlatEye.BOARD_UNITS
+    val (x, y) = (b.y - a.y).toDouble() to (a.x - b.x).toDouble()
+    val isOutward = x * (a.x - middle.x) + y * (a.y - middle.y) >= 0
+    val side = beside ?: if (isOutward) x to y else -x to -y
+    return SceneSize(key, long, "Length") { SketchSize.Span(it.at(a), it.at(b), it.way(side), lengthWords(long), key) }
+}
+
+private fun radius(key: SizeKey, figure: Figure): SceneSize? {
+    val centre = figure.middle ?: return null
+    val round = figure.roundness / FlatEye.BOARD_UNITS
+    val reach = figure.roundness * HALF_ROOT
+    val rim = Point((centre.x + reach).toInt(), (centre.y - reach).toInt())
+    return SceneSize(key, round, "Radius") { SketchSize.Radius(it.at(centre), it.at(rim), "R ${lengthWords(round)}", key) }
+}
+
+/** The radius of a circle or an arc, in the board's units. */
+internal val Figure.roundness: Double
+    get() = when (this) {
+        is Figure.Circle -> center.distance(edge)
+        is Figure.Arc -> center.distance(start)
+        else -> 0.0
+    }
+
+/** An angle between two lines, where they or their extensions meet. */
+private fun SketchScene.angle(key: SizeKey, tie: Constraint): SceneSize? {
+    val (a, b) = tie.members.mapNotNull { shape(it.id)?.figure as? Figure.Segment }.takeIf { it.size == 2 } ?: return null
+    val vertex = crossing(a, b) ?: return null
+    fun arm(line: Figure.Segment) = if (vertex.distance(line.start) > vertex.distance(line.end)) line.start else line.end
+    val (first, second) = arm(a) to arm(b)
+    val reach = minOf(vertex.distance(first), vertex.distance(second)) * ARC_REACH
+    val from = vertex.angleTo(first)
+    val turn = (vertex.angleTo(second) - from + PI).mod(FULL_TURN) - PI
+    val arc = (0..ARC_STEPS).map { vertex.along(from + turn * it / ARC_STEPS, reach) }
+    val degrees = abs(turn) * HALF_TURN / PI
+    val arms = listOf(vertex.along(from, reach), vertex.along(from + turn, reach))
+    return SceneSize(key, degrees, "Angle", isAngle = true) { view ->
+        SketchSize.Angle(view.at(vertex), arc.map(view::at), arms.map(view::at), angleWords(degrees), key)
+    }
+}
+
+private fun crossing(a: Figure.Segment, b: Figure.Segment): Point? {
+    val (ax, ay) = (a.end.x - a.start.x).toDouble() to (a.end.y - a.start.y).toDouble()
+    val (bx, by) = (b.end.x - b.start.x).toDouble() to (b.end.y - b.start.y).toDouble()
+    val across = ax * by - ay * bx
+    if (abs(across) <= SAME * hypot(ax, ay)) return null
+    val share = ((b.start.x - a.start.x) * by - (b.start.y - a.start.y) * bx) / across
+    return Point((a.start.x + ax * share).toInt(), (a.start.y + ay * share).toInt())
+}
+
+internal fun Point.along(angle: Double, length: Double): Point =
+    Point((x + kotlin.math.cos(angle) * length).toInt(), (y + kotlin.math.sin(angle) * length).toInt())
+
+/** A length on the drawing: in millimetres without saying so, with four places at most. */
+internal fun lengthWords(millimetres: Double): String = placesOf(millimetres)
+
+internal fun angleWords(degrees: Double): String = placesOf(degrees) + "\u00b0"
+
+private fun placesOf(value: Double): String {
+    val whole = kotlin.math.round(abs(value) * PLACES).toLong()
+    val rest = (whole % PLACES).toString().padStart(FOUR, '0').trimEnd('0')
+    val sign = if (value < 0 && whole != 0L) "-" else ""
+    return sign + (whole / PLACES) + if (rest.isEmpty()) "" else ".$rest"
+}
+
+private val BELOW = 0.0 to 1.0
+private val LEFT = -1.0 to 0.0
+private const val PLACES = 10_000L
+private const val FOUR = 4
+
+/** Lengths up to so many nanometres apart are the same. */
+private const val SAME = 2.0
+private const val HALF_ROOT = 0.7071067811865476
+private const val HALF_TURN = 180.0
+
+/** An angle's arc is this share of its shorter arm away, and drawn in so many steps. */
+private const val ARC_REACH = 0.4
+private const val ARC_STEPS = 32

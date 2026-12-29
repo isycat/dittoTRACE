@@ -147,9 +147,9 @@ class FootprintDocumentTest {
         for (top in listOf(1_000_000, -1_000_000)) part.pressed(FootprintPen.ARC_THROUGH, listOf(left, right, Point(0, top)))
         part.pressed(FootprintPen.ARC_THROUGH, listOf(left, right, Point.ZERO))
         val figures = part.footprint.drawings.map { assertIs<BoardShape>(it).graphic.figure }
-        assertEquals(4, figures.size)
-        assertEquals(1_000_000, assertIs<Figure.Circle>(figures[1]).radius)
-        assertEquals(listOf(1_000_000, -1_000_000), figures.drop(2).map { assertIs<Figure.Arc>(it).mid.y })
+        assertEquals(7, figures.size, "A rectangle is four lines")
+        assertEquals(1_000_000, assertIs<Figure.Circle>(figures[4]).radius)
+        assertEquals(listOf(1_000_000, -1_000_000), figures.drop(5).map { assertIs<Figure.Arc>(it).mid.y })
         part.pressed(FootprintPen.ARC_THROUGH, listOf(left, right))
         part.footprintTools.hover(Point(0, 1_000_000))
         val way = part.footprintTools.sketcher.figures.single().path()

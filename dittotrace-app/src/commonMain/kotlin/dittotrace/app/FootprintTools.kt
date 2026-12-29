@@ -127,7 +127,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
         action("draw", "Draw a line", "Starts a line with the next press", KeyCodes.D) { take(FootprintPen.LINE) },
         action("measure", "Measure", "Shows how far two places are apart", KeyCodes.M) { take(FootprintPen.MEASURE) },
         action("drop", "Stop", "Drops what is under way, then puts the tool away", KeyCodes.ESCAPE, {
-            pen != null || chosen.isNotEmpty() || frame.ends != null || sketcher.puller.pull != null
+            pen != null || chosen.isNotEmpty() || sketcher.open.ids != null || frame.ends != null || sketcher.puller.pull != null
         }) { stop() },
         edit("delete", "Delete", "Takes what is chosen out of the footprint", KeyCodes.DELETE) { delete() },
         edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { turn() },
@@ -165,6 +165,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
 
     fun take(kind: FootprintPen) {
         if (kind.sketch == null || sketcher.goesInto != kind.sketch) putAway()
+        if (kind.sketch == null) sketcher.open.close()
         chosen = emptySet()
         pen = kind
         sketcher.take(kind.sketch)
@@ -184,7 +185,9 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
             sketcher.drop() -> Unit
             measure.drop() -> Unit
             pen != null -> putAway()
-            else -> chosen = emptySet()
+            sketcher.open.forget() -> Unit
+            chosen.isNotEmpty() -> chosen = emptySet()
+            else -> sketcher.open.close()
         }
     }
 
@@ -208,11 +211,14 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
 
     private fun choose(at: Point, how: Pressing) {
         val hits = hits(at)
+        if (sketcher.open.under(at) == null && (how.isDouble || hits.isNotEmpty())) sketcher.open.close() else sketcher.open.forget()
         val now = chosen.singleOrNull()?.let(hits::indexOf) ?: -1
         val hit = if (how.next && hits.isNotEmpty()) hits[(now + 1) % hits.size] else hits.firstOrNull()
         val line = footprint.drawings.find { it.id == hit }?.takeIf { how.isDouble } as? BoardShape
         chosen = when {
-            line != null -> line.joined(footprint.drawings.filterIsInstance<BoardShape>())
+            line != null -> emptySet<Uuid>().also {
+                sketcher.open.open(line.joined(footprint.drawings.filterIsInstance<BoardShape>()))
+            }
             hit == null -> if (how.adds) chosen else emptySet()
             !how.adds -> setOf(hit)
             hit in chosen -> chosen - hit

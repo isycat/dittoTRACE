@@ -71,7 +71,8 @@ private class SketchTies(
             SketchKind.TANGENT_ARC -> tangent()
             SketchKind.CIRCLE -> round(typed[0])
             SketchKind.SLOT -> slot()
-            SketchKind.RECTANGLE, SketchKind.MIDDLE_RECTANGLE -> joinEnds(shapes)
+            SketchKind.RECTANGLE -> rectangle()
+            SketchKind.MIDDLE_RECTANGLE -> joinEnds(shapes)
             SketchKind.AREA, SketchKind.DIMENSION -> Unit
         }
         return found
@@ -115,6 +116,17 @@ private class SketchTies(
         places.first().on?.let { tie(Kind.TANGENT, Constraint.Member(it.id), Constraint.Member(shape.id)) }
     }
 
+    /** Four lines that hold together, two of them level and two upright. */
+    private fun rectangle() {
+        joinEnds(shapes)
+        fun end(side: Int, anchor: Anchor) = Constraint.Member(shapes[side].id, anchor)
+        for (side in shapes.indices) {
+            tie(Kind.COINCIDENT, end(side, Anchor.END), end((side + 1) % shapes.size, Anchor.START))
+            tie(if (side % 2 == 0) Kind.HORIZONTAL else Kind.VERTICAL, Constraint.Member(shapes[side].id))
+        }
+        for (side in 0..1) typed[side]?.let { tie(Kind.FIXED_LENGTH, end(side, Anchor.START), end(side, Anchor.END), value = it) }
+    }
+
     private fun slot() {
         val (left, right, near, far) = shapes.takeIf { it.size == PARTS_OF_SLOT } ?: return
         joinEnds(listOf(near, far))
@@ -137,6 +149,8 @@ private class SketchTies(
         for (shape in shapes) {
             for (own in shape.anchorPoints()) {
                 val place = places.find { it.at == own.at } ?: continue
+                // What is put on the origin is held there.
+                if (place.by == CaughtBy.ORIGIN) tie(Kind.FIXED_POSITION, own.of(shape))
                 place.tieFor(own.of(shape))?.let { (kind, on) -> tie(kind, own.of(shape), on) }
             }
         }
@@ -153,7 +167,7 @@ internal fun Caught.tieFor(own: Constraint.Member): Pair<Kind, Constraint.Member
         CaughtBy.END, CaughtBy.CENTRE -> Kind.COINCIDENT to on
         CaughtBy.MIDDLE -> Kind.MIDPOINT to on
         CaughtBy.EDGE -> Kind.POINT_ON_LINE to on
-        CaughtBy.NOTHING -> null
+        CaughtBy.ORIGIN, CaughtBy.NOTHING -> null
     }
 }
 

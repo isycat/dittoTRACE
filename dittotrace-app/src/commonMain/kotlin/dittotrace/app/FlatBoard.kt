@@ -62,16 +62,16 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val away = sketch?.away ?: (choice.tracks.second + run?.copper?.away.orEmpty())
     val hidden = document.drawings.away
     val pulled = document.tools.sketcher.puller.pulled
-    val gone = remember(open, whole, away, hidden, pulled.keys) { whole + open.tracksOf(away) + hidden + pulled.keys }
-    val were = remember(open, gone, sketch?.net) {
-        sketch?.let { open.tracksThatMakeWay(gone, it) }.orEmpty()
-    }
+    val sketched = document.tools.sketcher.open.ids.orEmpty().mapNotNullTo(HashSet()) { open.view.board.handles[it] }
+    val gone = remember(open, whole, away, hidden, sketched, pulled.keys) { whole + open.tracksOf(away) + hidden + sketched + pulled.keys }
+    val were = remember(open, gone, sketch?.net) { sketch?.let { open.tracksThatMakeWay(gone, it) }.orEmpty() }
     val moving = open.groundWhile(document.tools, gone, sight.showing)
     val table = document.drawings.table
     val signs = remember(open, hidden) { open.signs(hidden) }
     val triangles = remember(painting, sight.showing, lit, choice.items, choice.pad, choice.nets, gone, moving != null) {
         val standsOut =
-            open.footprintsOf(lit?.onBoard.orEmpty()) + if (table == null && choice.pad == null) choice.lit(open) else emptySet()
+            open.footprintsOf(lit?.onBoard.orEmpty()) +
+                if (table == null && choice.pad == null && sketched.isEmpty()) choice.lit(open) else emptySet()
         painting.triangles(sight.showing.copy(hasFace = moving == null), standsOut, gone)
     }
     val areas = remember(open, choice.items, choice.pad) { open.edgesOf(choice) }
@@ -98,11 +98,10 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             for ((colour, ends) in links) {
                 drawPoints(ends.map { at(it, eye) }, PointMode.Lines, colour, 1.dp.toPx(), pathEffect = dashes)
             }
-            if (pulled.isEmpty()) drawEdges(areas, way, eye, accent, isFilled = choice.pad != null)
-            drawHandles(document.tools, eye, accent)
+            if (sketched.isEmpty()) drawEdges(areas, way, eye, accent, isFilled = choice.pad != null)
             drawEdges(pads, Point.ZERO, eye, accent, isFilled = true)
             drawUnderWay(document.tools, eye, accent)
-            drawPointed(document.tools.pointing, eye, writer, words)
+            if (sketched.isEmpty()) drawPointed(document.tools.pointing, eye, writer, words)
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
         grid = gridOf(painting, sight.snaps.pitch, document.wishes.gridOpacity),
@@ -131,8 +130,11 @@ private fun OpenBoard.groundWhile(tools: BoardTools, gone: Set<Int>, showing: Sh
     val edges = remember(this) { view.board.edges() }
     if (Layer.EDGE_CUTS in showing.hidden || gone.none { it in edges }) return null
     val pulled = tools.sketcher.puller.pulled
-    return remember(this, pulled, gone) {
+    val isSketched = tools.sketcher.open.ids?.any { view.board.handles[it] in edges } == true
+    return remember(this, pulled, gone, isSketched) {
         when {
+            // A sketch that is open is only lines.
+            isSketched -> PolygonSet()
             pulled.isNotEmpty() -> tools.sketcher.puller.pull?.now?.ground()
             gone.containsAll(edges) -> painting.ground
             else -> PolygonSet()
@@ -144,12 +146,6 @@ private fun OpenBoard.groundWhile(tools: BoardTools, gone: Set<Int>, showing: Sh
 @Composable
 private fun faceWhile(painting: BoardPainting, ground: PolygonSet?, carried: Point?, showing: Showing): FlatMesh? =
     remember(painting, ground, carried, showing.colours) { ground?.let { painting.face(it, carried ?: Point.ZERO, showing.colours) } }
-
-/** Draws the points of the one shape that is chosen, while it is not under way. */
-private fun DrawScope.drawHandles(tools: BoardTools, eye: FlatEye, accent: Color) {
-    val shape = tools.shapes.shape ?: return
-    if (tools.choice.carried == null && tools.sketcher.puller.pull == null) drawHandles(shape, eye, accent)
-}
 
 /** The handles of the lines around the board and its cut-outs. */
 private fun Board.edges(): Set<Int> =
@@ -179,7 +175,6 @@ private const val ROOM = 100_000_000
 /** Draws what the tool in the hand and the job that is open have so far. */
 private fun DrawScope.drawUnderWay(tools: BoardTools, eye: FlatEye, accent: Color) {
     drawMeasured(tools, eye)
-    drawSketch(tools.sketcher, eye, accent)
     (tools.job as? AutoJob)?.let { drawAuto(it, eye, accent) }
     tools.job?.outlines.orEmpty().forEach { drawOutline(it, eye, accent) }
 }

@@ -19,6 +19,9 @@ internal class BoardGround(private val document: DesignDocument) : SketchGround 
     override val board: Board? get() = document.openBoard?.view?.board
     override val pixel: Double get() = document.sight.eye?.run { scale * units } ?: 0.0
 
+    override val chosen: Set<Uuid>
+        get() = document.tools.choice.items.mapNotNullTo(HashSet()) { board?.items?.find(it)?.id }
+
     override fun isSeen(item: BoardItem): Boolean = item !is LayerItem || item.layer !in document.sight.showing.hidden
 
     override fun free(at: Point): Point =
@@ -45,6 +48,8 @@ internal class BoardGround(private val document: DesignDocument) : SketchGround 
 internal class FootprintGround(private val tools: FootprintTools) : SketchGround {
     override val board: Board by derivedStateOf { tools.document.footprint.asBoard() }
     override val pixel: Double get() = (tools.sight.eye?.scale ?: 0.0) * FlatEye.BOARD_UNITS
+
+    override val chosen: Set<Uuid> get() = tools.chosen
 
     override fun isSeen(item: BoardItem): Boolean = item !is LayerItem || item.layer !in tools.showing.hidden
 
