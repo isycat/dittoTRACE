@@ -71,10 +71,11 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     internal val hiddenParts = HiddenParts()
     internal val small = SmallView()
     internal val tools = BoardTools(this)
+    internal val problems = BoardProblems(this)
     internal val sheetTools = SheetTools(this)
     internal val sheetProblems = SheetProblems(this)
     internal val sheetJoins = SheetJoins(this)
-    internal val boardPanels = PanelPlaces(listOf(LAYERS, BOARD_NETS), listOf(ROUTE, PLACE, WORDS), emptySet())
+    internal val boardPanels = PanelPlaces(listOf(LAYERS, PROBLEMS, BOARD_NETS), listOf(ROUTE, PROBLEM, PLACE, WORDS), emptySet())
     internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE), emptySet())
     internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
 
@@ -145,6 +146,8 @@ internal const val PARTS = "parts"
 internal const val ROUTE = "route"
 internal const val PLACE = "place"
 internal const val WORDS = "words"
+internal const val PROBLEMS = "problems"
+internal const val PROBLEM = "problem"
 internal const val SHEETS = "sheets"
 internal const val NETS = "nets"
 internal const val PART = "part"

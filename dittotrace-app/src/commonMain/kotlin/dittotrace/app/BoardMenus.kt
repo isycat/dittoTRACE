@@ -24,6 +24,11 @@ internal class BoardMenus(private val document: DesignDocument) {
         ViewMenu("Add", ToolIcons.Add, ::add),
         ViewMenu("Tracks", TraceIcons.Tracks, ::tracks),
         ViewMenu("Arrange", TraceIcons.Arrange, ::arrange),
+        ViewMenu("Check", PartIcons.Check, ::check),
+    )
+
+    private fun check(): List<MenuEntry> = listOf(
+        MenuItem(if (document.problems.asked == 0) "Check the board" else "Check again", DittoIcons.Refresh) { document.problems.check() },
     )
 
     private fun add(): List<MenuEntry> = listOf(

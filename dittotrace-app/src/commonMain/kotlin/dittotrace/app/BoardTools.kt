@@ -69,7 +69,8 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             togglePush()
         },
         action("drop", "Stop", "Drops the track under way, then puts the tool away", KeyCodes.ESCAPE, {
-            route != null || measure != null || put != null || choice.items.isNotEmpty() || choice.frame != null
+            route != null || measure != null || put != null || choice.items.isNotEmpty() || choice.frame != null ||
+                document.problems.chosen != null
         }) { stop() },
         action("delete", "Delete", "Takes what is chosen off the board", KeyCodes.DELETE, {
             isFree && choice.items.isNotEmpty()
@@ -151,7 +152,9 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             measuring != null -> if (!measuring.drop()) measure = null
             putting != null -> if (!putting.drop()) put = null
             tool != null -> if (!tool.drop()) route = null
-            !choice.putBack() -> choice.choose(emptySet())
+            choice.putBack() -> Unit
+            choice.items.isNotEmpty() || choice.nets.isNotEmpty() -> choice.choose(emptySet())
+            else -> document.problems.choose(null)
         }
     }
 

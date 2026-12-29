@@ -30,6 +30,7 @@ import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.Side
 import com.isycat.compose.ditto.StatusLine
+import com.isycat.compose.ditto.Tone
 import com.isycat.compose.ditto.ViewEye
 import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.board.Barcode
@@ -72,6 +73,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         } else {
             FlatBoard(open, document, Modifier.fillMaxSize(), document.sight) { document.tools }
         }
+        if (open != null) ProblemMark(document)
         Shade(Modifier.align(Alignment.TopCenter))
         document.tools.choice.carried?.let {
             DragNumber(wayInWords(it), Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
@@ -102,7 +104,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
                 .map {
                     PanelSpec(WORDS, if (it is Barcode) "Barcode" else "Text", onRename = null) { WordsPanel(it, document.tools.choice) }
                 }
-            PanelArea(document.boardPanels, panels + routing + place + words)
+            PanelArea(document.boardPanels, panels + problemPanels(document, open) + routing + place + words)
             ActionBar(document.tools.bar(), document.tools.place, Modifier.fillMaxSize())
         }
     }
@@ -119,6 +121,7 @@ internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
     }
     val rules = document.openBoard?.rules ?: return
     LaunchedEffect(rules) { document.tools.route?.sync(rules) }
+    LaunchedEffect(document.openBoard, document.problems.asked) { document.openBoard?.let { document.problems.checkOn(it) } }
 }
 
 /** The bare buttons and the status text over the board. */
@@ -140,7 +143,7 @@ private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?) {
     ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { viewMenu(document) }
     val layers = view?.board?.layers?.copperCount ?: return
     StatusLine(
-        listOf(Fact(boardFacts(document, layers).joinToString(" · "))),
+        listOf(Fact(boardFacts(document, layers).joinToString(" · "), state = Tone.Failed.takeIf { document.problems.errors > 0 })),
         emptyList(),
         Modifier.align(Alignment.BottomStart),
         onView = true,
@@ -177,7 +180,9 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
     val what = when {
         routing != null -> listOfNotNull(routing, open?.missingKnown?.let { "$it lines left to route" })
         carried != null -> carried
-        else -> listOfNotNull(chosen, document.board?.name, "$layers layers")
+        document.problems.isChecking -> listOf("Checking the board")
+        chosen == null && document.problems.all.isNotEmpty() -> listOfNotNull(document.problems.inWords())
+        else -> listOfNotNull(chosen, document.board?.name, "$layers layers", "no problems".takeIf { document.problems.isClean })
     }
     return listOfNotNull(refused(document)) + what + listOfNotNull(document.sight.eye?.let { "${it.percent}%" })
 }
