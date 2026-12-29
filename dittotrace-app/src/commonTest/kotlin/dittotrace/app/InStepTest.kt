@@ -1,0 +1,171 @@
+package dittotrace.app
+
+import androidx.compose.runtime.snapshots.Snapshot
+import dittotrace.board.Board
+import dittotrace.board.Footprint
+import dittotrace.board.FootprintField
+import dittotrace.geometry.Point
+import dittotrace.project.withSchematic
+import dittotrace.schematic.SymbolOrientation
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class InStepTest {
+    private val document = DesignType.untitled()
+    private val board: Board get() = document.project.readBoard(checkNotNull(document.board))
+    private val parts: List<Footprint> get() = board.all<Footprint>().toList()
+
+    init {
+        repeat(2, ::addPart)
+        document.startBoard()
+        document.tools.putAway()
+        read()
+    }
+
+    private fun read() = document.take(OpenBoard.of(document.project, checkNotNull(document.board)), document.project)
+
+    private fun addPart(count: Int) {
+        val libraries = DittoParts.libraries
+        val schematic = checkNotNull(document.project.loadSchematic())
+        val footprint = libraries.footprints.keys.first { it.name == "0402" }
+        val symbol = libraries.symbols.values.first { it.id.name == "Resistor" }
+        val made = NewOnSheet(schematic, schematic.files.keys.first())
+            .symbol(symbol, Point(0, count * APART), SymbolOrientation.TURN_0, "$footprint")
+        document.change("Add", document.project.withSchematic(checkNotNull(made.schematic)))
+    }
+
+    /** Has a panel for the matching do [what] once it is ready. */
+    private fun matching(what: suspend StepJob.() -> Unit) = runTest {
+        document.shelf.take(document.project)
+        document.inStep.open()
+        val job = document.tools.job as StepJob
+        val work = launch { job.work() }
+        job.settled { canApply || (isReady && rows.isEmpty()) }
+        job.what()
+        work.cancel()
+    }
+
+    private suspend fun StepJob.settled(isDone: StepJob.() -> Boolean) = withContext(Dispatchers.Default) {
+        repeat(TRIES) {
+            Snapshot.sendApplyNotifications()
+            if (isDone()) return@withContext
+            delay(SHORT)
+        }
+        error("It takes too long")
+    }
+
+    /** Changes the board by hand, as someone does who works on it alone. */
+    private fun change(edit: (Footprint) -> Footprint) {
+        read()
+        document.tools.choice.keep(
+            "By hand",
+            board.edited {
+                board.items.forEach { at, item -> if (item is Footprint) set(at, edit(item)) }
+            },
+        )
+    }
+
+    private fun Footprint.worth(value: String) = copy(
+        fields = fields.map {
+            if (it.name ==
+                FootprintField.VALUE
+            ) {
+                it.copy(text = it.text.copy(content = it.text.content.copy(text = value)))
+            } else {
+                it
+            }
+        },
+    )
+
+    @Test
+    fun newPartsComeBesideTheBoard() = matching {
+        assertEquals(listOf("Add R1 and R2"), rows.map { it.title })
+        assertEquals("New on the schematic", rows.single().about)
+        assertEquals("Make 1 change", main)
+        assertEquals(listOf("The schematic has 1 change for the board"), status)
+        assertEquals("R1 and R2, to place", labels().single().second)
+        apply()
+        assertEquals(listOf("R1", "R2"), parts.map { it.reference }.sorted())
+        assertEquals(2, parts.map { it.at }.distinct().size)
+        assertNull(document.tools.job)
+        document.undo.undo()
+        assertTrue(parts.isEmpty())
+    }
+
+    @Test
+    fun aChangeGoesTheWayThatIsAsked() {
+        matching { apply() }
+        val value = parts.first().value
+        change { it.worth("47k") }
+        matching {
+            assertEquals(listOf("R1 becomes $value", "R2 becomes $value"), rows.map { it.title }.sorted())
+            assertEquals("Was 47k", rows.first().about)
+            turn(isToBoards = false)
+            settled { !isToBoards && rows.isNotEmpty() && canApply }
+            assertEquals(listOf("R1 becomes 47k", "R2 becomes 47k"), rows.map { it.title }.sorted())
+            assertEquals("Change the schematic", main)
+            apply()
+        }
+        matching { assertTrue(rows.isEmpty()) }
+        assertEquals("47k", parts.first().value)
+    }
+
+    @Test
+    fun nothingIsTakenOffUnasked() {
+        matching { apply() }
+        document.undo.undo()
+        val without = document.project.loadSchematic()
+        document.undo.redo()
+        change { if (it.reference == "R2") it.copy(origin = it.origin.copy(path = dittotrace.model.UuidPath())) else it }
+        assertNotNull(without)
+        matching {
+            val gone = rows.single { it.takesOff }
+            assertEquals("Take off R2", gone.title)
+            assertTrue(!isOn(gone))
+            assertEquals("Make 1 change", main)
+        }
+    }
+
+    @Test
+    fun oneOfSeveralBoardsCanBeLeftAsItIs() {
+        matching { apply() }
+        document.tools.jobs.now = BoardAddJob(document).also {
+            assertEquals("A second board for the same schematic", it.status.single())
+            it.name = "Slim"
+            it.copyRules(false)
+            it.copyParts(true)
+            it.apply()
+        }
+        assertEquals("Slim", document.board?.name)
+        assertEquals(2, parts.size)
+        addPart(2)
+        matching {
+            assertEquals(listOf("Add R3"), rows.map { it.title })
+            assertEquals("Change 2 boards", main)
+            tick(boards.first(), on = false)
+            settled { canApply && main == "Change 1 board" }
+            apply()
+        }
+        assertEquals(listOf(2, 3), document.project.head.boards.map { document.project.readBoard(it).all<Footprint>().count() })
+    }
+
+    @Test
+    fun aBoardSaysHowLargeItIs() {
+        assertEquals("40 \u00d7 20 mm, 2 layers", SmallDesign.board().sizeInWords)
+        assertEquals("No outline yet, 2 layers", board.sizeInWords)
+    }
+
+    private companion object {
+        const val APART = 200_000
+        const val TRIES = 400
+        const val SHORT = 25L
+    }
+}

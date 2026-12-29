@@ -57,10 +57,14 @@ internal class OpenBoard private constructor(
     }
 
     /** This with [rules] for a later state of the board, saved in the project. Areas keep the copper of before until it is [filled]. */
-    fun with(rules: RuleBook): OpenBoard = OpenBoard(project.withBoard(board, rules.facts.board, filled = false), board, rules, netsKnown)
+    fun with(rules: RuleBook): OpenBoard = OpenBoard(saved(rules.facts.board, isFilled = false), board, rules, netsKnown)
 
     /** This with [rules] for a later state of the board, whose areas have the copper that is right for it. */
-    fun withFilled(rules: RuleBook): OpenBoard = OpenBoard(project.withBoard(board, rules.facts.board), board, rules, netsKnown)
+    fun withFilled(rules: RuleBook): OpenBoard = OpenBoard(saved(rules.facts.board, isFilled = true), board, rules, netsKnown)
+
+    /** A locked board stays in the project as it is. */
+    private fun saved(content: Board, isFilled: Boolean): Project =
+        if (board.isLocked) project else project.withBoard(board, content, isFilled)
 
     /** This in the design with another [schematic]. */
     fun beside(schematic: Schematic): OpenBoard = OpenBoard(project.withSchematic(schematic), board, rules, netsKnown)

@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Measure
 import com.isycat.compose.ditto.NumberField
 import com.isycat.compose.ditto.Setting
+import com.isycat.compose.ditto.Tone
 import dittotrace.board.Board
 import dittotrace.files.Json
 import dittotrace.files.netClasses
@@ -19,6 +20,7 @@ import dittotrace.project.boardSettings
 import dittotrace.project.withBoard
 import dittotrace.project.withBoardSettings
 import dittotrace.project.withSettings
+import toolkit.ui.Notice
 import kotlin.math.roundToInt
 
 /** What the pages of rules show of the design's board, and what they change of it, each as one step that can be undone. */
@@ -31,7 +33,7 @@ internal class RulesEdits(private val design: DesignDocument) {
     val classes: NetClasses by lazy { netClasses(settings[NET_SETTINGS] as? Json.Object ?: Json.Object(emptyMap())) }
 
     fun change(name: String, changed: Json.Object) {
-        if (changed == settings) return
+        if (changed == settings || isRefused()) return
         val project = design.project
         design.change(name, design.board?.let { project.withBoardSettings(it, changed) } ?: project.withSettings(changed))
     }
@@ -41,12 +43,20 @@ internal class RulesEdits(private val design: DesignDocument) {
     /** Puts [changed] in the place of the board. The copper of its areas follows once it is shown. */
     fun change(name: String, changed: Board) {
         val of = design.board ?: return
-        if (changed !== board) design.change(name, design.project.withBoard(of, changed, filled = false))
+        if (changed !== board && !isRefused()) design.change(name, design.project.withBoard(of, changed, filled = false))
+    }
+
+    /** Whether the board is locked, of which the person is told. */
+    private fun isRefused(): Boolean {
+        val isLocked = design.board?.isLocked == true
+        if (isLocked) design.context?.tell(Notice(IS_LOCKED, tone = Tone.Warning))
+        return isLocked
     }
 
     /** Puts [changed] in the place of the board and [settings] in that of its settings, as one step. */
     fun change(name: String, changed: Board, settings: Json.Object) {
         val of = design.board ?: return
+        if (isRefused()) return
         design.change(name, design.project.withBoard(of, changed, filled = false).withBoardSettings(of, settings))
     }
 

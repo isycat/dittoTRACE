@@ -58,7 +58,11 @@ internal class NewerPart(
                 }
                     ?: project
             }
-            val boards = merged(chosen.map { it.footprints }).mapValues { (board, new) -> exchanged(project.readBoard(board), new) }
+            val boards = merged(
+                chosen.map {
+                    it.footprints
+                },
+            ).filterKeys { !it.isLocked }.mapValues { (board, new) -> exchanged(project.readBoard(board), new) }
             return if (boards.isEmpty()) drawn else drawn.withBoards(boards, filled = false)
         }
 

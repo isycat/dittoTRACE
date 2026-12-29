@@ -15,6 +15,9 @@ internal interface BoardJob {
     /** What is outlined on the board while it is open. */
     val outlines: List<Box> get() = emptyList()
 
+    /** Whether it is about the whole design, so that its panel stands over the schematic too. */
+    val isOfDesign: Boolean get() = false
+
     /** What stands under its panel. */
     fun panels(): List<PanelSpec> = emptyList()
 

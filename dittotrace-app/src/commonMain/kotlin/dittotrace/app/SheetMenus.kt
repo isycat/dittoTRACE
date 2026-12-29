@@ -38,6 +38,7 @@ internal class SheetMenus(private val document: DesignDocument) {
                 problems.isOn = !problems.isOn
                 problems.choose(null)
             },
+            MenuItem("Match schematic and board", RulesIcons.Update, enabled = document.board != null) { document.inStep.open() },
             MenuItem(
                 "Tell of allowed ones again",
                 DittoIcons.RestartAlt,

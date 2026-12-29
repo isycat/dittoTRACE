@@ -219,5 +219,12 @@ internal fun BoardChoice.edit(command: Command<Board>) {
     }
 }
 
+/** Says that the board in the view can't be changed. */
+internal fun BoardChoice.refuseLocked() {
+    refusal = IS_LOCKED
+}
+
+internal const val IS_LOCKED = "This board is locked and stays as made"
+
 /** What [handles] name, each footprint as one. */
 internal fun OpenBoard.placed(handles: Set<Int>): List<PlacedItem> = handles.mapNotNull { view[ItemKey(it)] }

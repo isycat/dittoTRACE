@@ -239,7 +239,7 @@ internal class FootprintsInDesign(private val project: Project) {
     /** This with [footprint] for all parts on its boards that have one of that name, or the one that was [known] without a library. */
     private fun Project.mountedOn(footprint: Footprint, known: LibraryId): Project {
         val names = setOfNotNull(footprint.source, known.takeIf { it.library.isEmpty() || it.library == DittoParts.NAME })
-        val changed = head.boards.mapNotNull { board ->
+        val changed = head.boards.filter { !it.isLocked }.mapNotNull { board ->
             val content = readBoard(board)
             val new = HashMap<Int, Footprint>()
             content.items.forEach { handle, item -> if (item is Footprint && item.source in names) new[handle] = footprint }

@@ -103,6 +103,16 @@ internal fun BoxScope.ShownSheet(open: OpenSchematic, place: SheetPlace, documen
     LaunchedEffect(part) { sheets.lit = part }
 }
 
+/** What the status text says: what is under way, or else what is chosen and [where] that is, and how large it is shown. */
+private fun sheetFacts(document: DesignDocument, sight: SheetSight, where: String): List<String> {
+    val tools = document.sheetTools
+    val chosen = tools.adder.symbol?.name?.takeIf { tools.pen?.kind == SheetKind.PART } ?: chosenInWords(document, sight)
+    val replacing = tools.replace.status?.takeIf { tools.replace.isOpen }
+    val job = document.tools.job?.takeIf { it.isOfDesign }?.status
+    return (replacing?.let(::listOf) ?: job ?: (listOfNotNull(tools.choice.refusal, chosen) + where)) +
+        listOfNotNull(sight.eye?.let { "${it.percent}%" })
+}
+
 @Composable
 private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val places = open.schematic.hierarchy.places
@@ -111,13 +121,7 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val tools = document.sheetTools
     ShownSheet(open, place, document, sight, takesTools = true)
     ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { sheetViewMenu(document) }
-    val what = listOfNotNull(
-        tools.choice.refusal,
-        tools.adder.symbol?.name?.takeIf { tools.pen?.kind == SheetKind.PART } ?: chosenInWords(document, sight),
-    )
-    val where = "${place.name}, page ${place.number} of ${places.size}"
-    val replacing = tools.replace.status?.takeIf { tools.replace.isOpen }
-    val facts = (replacing?.let(::listOf) ?: (what + where)) + listOfNotNull(sight.eye?.let { "${it.percent}%" })
+    val facts = sheetFacts(document, sight, "${place.name}, page ${place.number} of ${places.size}")
     val problems = document.sheetProblems
     LookForProblems(open, problems, document.project.head.accepted)
     val problem = problems.chosen?.takeIf { problems.isOn && it.sheet == place.path }
@@ -148,13 +152,21 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         else -> null
     }
     val adds = tools.pen?.kind == SheetKind.PART
+    val job = document.tools.job?.takeIf { it.isOfDesign }
     PanelArea(
         document.sheetPanels,
-        panels + listOfNotNull(problem?.let { problemPanel(open, problems, it) }, right).filter { !adds && !tools.replace.isOpen },
+        panels +
+            listOfNotNull(
+                problem?.let {
+                    problemPanel(open, problems, it)
+                },
+                right,
+            ).filter { !adds && !tools.replace.isOpen && job == null },
         margins = PaddingValues(EDGE, EDGE, EDGE, BELOW_PANELS),
         oneOff = when {
             adds -> ({ AddPartPanel(document) })
             tools.replace.isOpen -> ({ ReplacePanel(document) })
+            job != null -> ({ job.Panel() })
             else -> null
         },
     )

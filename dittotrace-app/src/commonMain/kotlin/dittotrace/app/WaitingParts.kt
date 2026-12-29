@@ -71,6 +71,9 @@ internal class WaitingParts(private val document: DesignDocument) {
         }
     }
 
+    /** What boards are made from, or null for a design without a schematic. */
+    fun source(): NetlistSource? = sourceNow()?.source
+
     private fun sourceNow(): Sheets? {
         val schematic = document.project.loadSchematic() ?: return null
         return known?.takeIf { it.schematic === schematic } ?: Sheets(schematic).also { known = it }

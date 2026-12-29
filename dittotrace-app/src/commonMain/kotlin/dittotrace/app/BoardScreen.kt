@@ -96,6 +96,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         }
         OverBoard(document, open?.view)
         TouchQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
+        document.inStep.Told(Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
         document.toPlace.KeptUp()
         if (open != null) {
             val job = document.tools.job
@@ -294,10 +295,19 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
         chosen == null && pointed != null -> listOf("$pointed under the pointer")
         chosen == null && document.problems.all.isNotEmpty() -> listOfNotNull(document.problems.inWords())
         document.sight.layer == Layer.EDGE_CUTS && chosen == null -> listOfNotNull("Board outline", toPlace)
-        else -> listOfNotNull(chosen, document.board?.name, "$layers layers", toPlace, "no problems".takeIf { document.problems.isClean })
+        else -> stateOf(document, layers, chosen, toPlace)
     }
     return listOfNotNull(refused(document)) + what + listOfNotNull(document.sight.eye?.let { "${it.percent}%" })
 }
+
+/** What is said of a board on which nothing is under way. */
+private fun stateOf(document: DesignDocument, layers: Int, chosen: String?, toPlace: String?): List<String> = listOfNotNull(
+    chosen,
+    document.board?.name,
+    document.inStep.inWords.takeIf { chosen == null } ?: "$layers layers",
+    toPlace,
+    "no problems".takeIf { document.problems.isClean },
+)
 
 private fun netsInWords(document: DesignDocument, nets: Set<Int>): String {
     val names = document.openBoard?.view?.board?.nets

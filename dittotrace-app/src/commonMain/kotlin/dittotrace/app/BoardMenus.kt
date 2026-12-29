@@ -29,6 +29,7 @@ internal class BoardMenus(private val document: DesignDocument) {
 
     private fun check(): List<MenuEntry> = listOf(
         MenuItem(if (document.problems.asked == 0) "Check the board" else "Check again", DittoIcons.Refresh) { document.problems.check() },
+        MenuItem("Match schematic and board", RulesIcons.Update) { document.inStep.open() },
         MenuItem("Why this gap?", DittoIcons.Help, checked = tools.asksGap) {
             tools.putAway()
             tools.asksGap = !tools.asksGap

@@ -12,8 +12,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.isycat.compose.ditto.Mode
-import com.isycat.compose.ditto.ModeSelector
 import com.isycat.compose.ditto.PanelPlaces
 import com.isycat.editormodule.extension.DocumentContext
 import com.isycat.editormodule.extension.DocumentSnapshot
@@ -58,8 +56,19 @@ class DesignDocument(
     /** Puts [changed] in the place of the project, as one step that can be undone by that [name]. */
     internal fun change(name: String, changed: Project) = undo.perform(DesignEdit(name, project, changed))
 
-    /** Takes on a board as [name] left it, as one step that can be undone. */
+    /** Has [board] in the view from now on. */
+    internal fun show(board: ProjectBoard) {
+        if (board.file == this.board?.file) return
+        tools.putAway()
+        tools.jobs.drop()
+        tools.choice.choose(emptySet())
+        openBoard = null
+        this.board = project.head.board(board.file) ?: return
+    }
+
+    /** Takes on a board as [name] left it, as one step that can be undone. One that is locked stays as it is. */
     internal fun change(name: String, worked: OpenBoard) {
+        if (board?.isLocked == true) return tools.choice.refuseLocked()
         change(name, worked.project)
         openBoard = worked
     }
@@ -100,6 +109,7 @@ class DesignDocument(
     internal val sheetJoins = SheetJoins(this)
     internal val boardJoins = BoardJoins(this)
     internal val toPlace = WaitingParts(this)
+    internal val inStep = InStep(this)
     internal val boardPanels =
         PanelPlaces(
             listOf(LAYERS, TO_PLACE, CLICKS, AREA_ORDER, PROBLEMS, BOARD_NETS),
@@ -141,6 +151,7 @@ class DesignDocument(
     override fun Content(modifier: Modifier) {
         BoxWithConstraints(modifier) {
             val isNarrow = maxWidth < NARROW
+            inStep.KeptUp()
             tools.job?.let { job -> LaunchedEffect(job) { job.work() } }
             when (side) {
                 Side.SCHEMATIC -> SchematicScreen(this@DesignDocument, Modifier)
@@ -151,7 +162,7 @@ class DesignDocument(
             val isAddingPart = side == Side.SCHEMATIC && sheetTools.pen?.kind == SheetKind.PART
             if (!isNarrow && !isAddingPart) SmallView(this@DesignDocument)
             Row(Modifier.padding(start = BESIDE_PANELS, top = 16.dp), Arrangement.spacedBy(8.dp)) {
-                ModeSelector(MODES.map { Mode(it, it.words) }, if (side == Side.SOLID) Side.BOARD else side, { side = it })
+                SideTabs(this@DesignDocument)
                 if (side != Side.SCHEMATIC && openBoard != null) ViewMenus(tools.menus.overView().fitting(isNarrow))
                 if (side == Side.SCHEMATIC && sheets.shown != null) ViewMenus(sheetTools.menus.overView().fitting(isNarrow))
             }
@@ -175,7 +186,6 @@ class DesignDocument(
 
     private companion object {
         const val FIRST_BOARD = "Board"
-        val MODES = listOf(Side.SCHEMATIC, Side.BOARD)
     }
 
     /** A design as one file. */
