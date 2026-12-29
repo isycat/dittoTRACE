@@ -8,6 +8,7 @@ import com.isycat.editormodule.extension.EditorExtension
 import com.isycat.editormodule.extension.EditorExtensionHost
 import com.isycat.editormodule.extension.EditorModuleApi
 import com.isycat.editormodule.extension.FileDocumentType
+import com.isycat.editormodule.host.systemHost
 import dittotrace.project.Project
 import dittotrace.project.withSchematic
 import toolkit.files.FilePath
@@ -48,7 +49,7 @@ object DesignType : FileDocumentType {
     override fun new(context: DocumentContext): EditorDocument = untitled(context)
 
     internal fun untitled(context: DocumentContext? = null): DesignDocument = DesignDocument(
-        FilePath.of("/").resolve("$UNTITLED.$DESIGN_ENDING"),
+        placeOfNew(UNTITLED),
         Project.empty(UNTITLED).withSchematic(emptySchematic()),
         untitled = true,
         context,
@@ -59,3 +60,6 @@ object DesignType : FileDocumentType {
 
     private const val UNTITLED = "Untitled"
 }
+
+/** Where a design called [title] would go that was never saved: among the documents of the person. */
+internal fun placeOfNew(title: String): FilePath = systemHost.documentsDirectory().resolve("$title.$DESIGN_ENDING")

@@ -4,7 +4,6 @@ import com.isycat.compose.ditto.Diagram
 import com.isycat.editormodule.extension.DocumentContext
 import dittotrace.project.ProjectDirectory
 import dittotrace.project.openProject
-import toolkit.files.FilePath
 
 /** A finished design to look around in and to start from. */
 internal enum class Sample(
@@ -41,7 +40,7 @@ internal enum class Sample(
     /** The design, not saved anywhere. */
     fun open(context: DocumentContext?): DesignDocument {
         val directory = Files(files().mapValues { it.value.encodeToByteArray() })
-        return DesignDocument(FilePath.of("/").resolve("$title.$DESIGN_ENDING"), openProject(directory).project, untitled = true, context)
+        return DesignDocument(placeOfNew(title), openProject(directory).project, untitled = true, context)
     }
 
     private class Files(private val contents: Map<String, ByteArray>) : ProjectDirectory {

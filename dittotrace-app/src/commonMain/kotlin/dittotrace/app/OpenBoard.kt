@@ -55,6 +55,9 @@ internal class OpenBoard private constructor(
 
     /** How many those are, or null until they are worked out. */
     val missingKnown: Int? get() = missingLinks.takeIf { it.isInitialized() }?.value?.size
+
+    /** How many of those are of [nets]. */
+    fun missingKnownOf(nets: Set<Int>): Int? = missingLinks.takeIf { it.isInitialized() }?.value?.count { it.net in nets }
     private val missingLinks = lazy { rules.facts.connectivity.value.missingLinks() }
 
     /** The handles of the footprints for a part that the schematic has at one of [paths]. */
