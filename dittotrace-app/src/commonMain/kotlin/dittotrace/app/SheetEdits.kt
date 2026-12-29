@@ -47,6 +47,13 @@ internal class SheetEdits(private val document: DesignDocument, private val choi
 
     fun delete() = choice.edit("Delete") { DeleteItems(it, items, Uuid.random()) }
 
+    /** Opens the part that is chosen, as it is drawn in the design. */
+    fun editPart() {
+        val part = choice.chosen.firstNotNullOfOrNull { it as? Symbol } ?: return
+        val symbol = open?.view?.file?.librarySymbol(part)?.takeIf { !it.isPower } ?: return
+        PartDocument.open(document, symbol.copy(id = part.source))
+    }
+
     fun turn() = turn("Turn", SymbolOrientation.TURN_90)
 
     /** Swaps left and right, or top and bottom. */

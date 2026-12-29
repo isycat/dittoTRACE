@@ -102,6 +102,9 @@ class DesignDocument(
     /** The rules of this design, whose tab closes with this one. */
     internal val rules = RulesDocument(this)
 
+    /** The parts that are worked on in tabs of their own. */
+    internal var parts: List<PartDocument> by mutableStateOf(emptyList())
+
     override fun commands(): List<MenuItem> = listOf(MenuItem("Rules", icon = TraceIcons.Rules) { showRules() })
 
     /** Shows the rules in their tab, at [page] where one is given. */
@@ -112,6 +115,8 @@ class DesignDocument(
 
     override fun close() {
         context?.close(rules)
+        // One that is not saved stays, so that nothing is lost.
+        parts.filter { !it.dirty }.forEach { context?.close(it) }
     }
 
     /** Null for a design in a directory, which is written file by file and not as one. */
@@ -170,7 +175,7 @@ class DesignDocument(
 }
 
 /** Right of the panels at the left, which are 288 wide, with 16 on both sides of them. */
-private val BESIDE_PANELS = 320.dp
+internal val BESIDE_PANELS = 320.dp
 
 /** The panels, by the names their places are kept under. */
 internal const val LAYERS = "layers"
@@ -188,4 +193,6 @@ internal const val SHEETS = "sheets"
 internal const val NETS = "nets"
 internal const val PART = "part"
 internal const val POWER = "power"
+internal const val PINS = "pins"
+internal const val PIN = "pin"
 internal const val SHEET_WORDS = "sheet-words"

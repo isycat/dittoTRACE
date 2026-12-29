@@ -24,6 +24,8 @@ import com.isycat.compose.ditto.Checkbox
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.EmptyState
+import com.isycat.compose.ditto.IconButton
+import com.isycat.compose.ditto.IconSize
 import com.isycat.compose.ditto.ItemList
 import com.isycat.compose.ditto.ListItem
 import com.isycat.compose.ditto.LoadingMark
@@ -91,7 +93,9 @@ internal fun librariesPage(design: DesignDocument): SettingsPage {
             if (newer.isEmpty()) null else SettingsSection("Newer in the library") { NewerParts(design, newer) },
         ),
         aside = open?.let { library ->
-            SettingsAside(library.name, { sight.open(null) }) { Parts(sight, library) }
+            SettingsAside(library.name, { sight.open(null) }, actions = {
+                IconButton(DittoIcons.Add, "New part", { PartDocument.new(design, library) }, size = IconSize.Small, bare = true)
+            }) { Parts(design, library) }
         },
     )
 }
@@ -201,7 +205,8 @@ private fun ColumnScope.NewerParts(design: DesignDocument, newer: List<NewerPart
 
 /** The parts of [library], and what the chosen one looks like. */
 @Composable
-private fun Parts(sight: LibrariesSight, library: PartLibrary) {
+private fun ColumnScope.Parts(design: DesignDocument, library: PartLibrary) {
+    val sight = design.rules.libraries
     SearchField(sight.filter, { sight.filter = it }, "Filter parts")
     val found = remember(library, sight.filter) { library.parts.search(sight.filter, Int.MAX_VALUE) }
     if (found.isEmpty()) return EmptyState(if (library.parts.symbols.isEmpty()) "There are no parts in it" else "Nothing found")
@@ -210,6 +215,8 @@ private fun Parts(sight: LibrariesSight, library: PartLibrary) {
         setOfNotNull(sight.part),
         { chosen -> sight.part = chosen.firstOrNull() },
         Modifier.heightIn(max = LIST),
+        onEnter = { PartDocument.open(design, library, it) },
+        menu = { id -> listOf(MenuItem("Edit part", DittoIcons.Edit) { PartDocument.open(design, library, id) }) },
         ordered = false,
         lazy = rememberLazyListState(),
     )
@@ -218,6 +225,7 @@ private fun Parts(sight: LibrariesSight, library: PartLibrary) {
         SymbolPreview(part, Modifier.weight(1f))
         FootprintPreview(library.parts.footprintsFor(part.id).firstOrNull()?.let(library.parts.footprints::get), Modifier.weight(1f))
     }
+    Button("Edit part", { PartDocument.open(design, library, part.id) }, Modifier.align(Alignment.End), icon = DittoIcons.Edit)
 }
 
 private fun LibraryEntry.row() = TreeItem(id, id.name, icon = SheetIcons.Part, detail = kindWord)

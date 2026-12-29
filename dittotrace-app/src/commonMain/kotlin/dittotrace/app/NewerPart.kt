@@ -15,12 +15,14 @@ import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
 import dittotrace.project.withBoards
 import dittotrace.project.withSchematic
+import dittotrace.schematic.FieldUpdate
 import dittotrace.schematic.LibraryPin
 import dittotrace.schematic.LibrarySymbol
 import dittotrace.schematic.PlacedSymbols
 import dittotrace.schematic.Schematic
 import dittotrace.schematic.Symbol
 import dittotrace.schematic.SymbolParity
+import dittotrace.schematic.editing.SymbolUpdate
 import dittotrace.schematic.editing.UpdateSymbols
 
 /** Parts of a design that a library has in another state: which, what is other, and what they would be. */
@@ -51,7 +53,9 @@ internal class NewerPart(
             val drawn = if (schematic == null || symbols.isEmpty()) {
                 project
             } else {
-                (UpdateSymbols(symbols, Uuid.random()).applyTo(schematic) as? Outcome.Done)?.let { project.withSchematic(it.design) }
+                (UpdateSymbols(symbols, Uuid.random(), KEEPS_OWN).applyTo(schematic) as? Outcome.Done)?.let {
+                    project.withSchematic(it.design)
+                }
                     ?: project
             }
             val boards = merged(chosen.map { it.footprints }).mapValues { (board, new) -> exchanged(project.readBoard(board), new) }
@@ -204,3 +208,6 @@ internal class NewerPart(
         private const val SHOWN = 4
     }
 }
+
+/** A part that is drawn anew keeps its own value, its other texts and where they are, and what it is left out of. */
+internal val KEEPS_OWN = SymbolUpdate(FieldUpdate(text = false, visibility = false, look = false, places = false), attributes = false)

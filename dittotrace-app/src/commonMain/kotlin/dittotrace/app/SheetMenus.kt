@@ -111,7 +111,13 @@ internal class SheetMenus(private val document: DesignDocument) {
     fun onChosen(at: Point): List<MenuEntry> {
         val locked = edits.isLocked
         val first = when (val item = choice.chosen.firstOrNull() ?: return emptyList()) {
-            is Symbol -> listOf(turn(), flip(), texts(), alike())
+            is Symbol -> listOf(
+                MenuItem("Edit part", DittoIcons.Edit, tools.keysOf("part.edit")) { edits.editPart() },
+                turn(),
+                flip(),
+                texts(),
+                alike(),
+            )
             is Sheet -> listOf(
                 MenuItem("Open this sheet", SheetIcons.OpenSheet) { edits.enter() },
                 MenuItem("Add its pins", SheetIcons.SheetPin) { edits.addPins() },
