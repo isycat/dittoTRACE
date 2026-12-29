@@ -54,6 +54,7 @@ internal fun BoardNets(open: OpenBoard, choice: BoardChoice, menu: () -> List<Me
                 if (!choice.nets.containsAll(pressed)) choice.nets = pressed.toSet()
                 menu()
             },
+            letters = false,
         )
     }
 }

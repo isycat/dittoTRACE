@@ -166,6 +166,16 @@ private fun Joins(style: ZoneStyle, edits: AreaEdits) {
             RuleLength("Spokes, gap", style.thermalGap, null) { gap -> edits.style("Change spokes") { it.copy(thermalGap = gap) } }
         }
     }
+    if (style.mode == ZoneStyle.Mode.HATCH) {
+        PropertyRow("Lines") {
+            RuleLength("Lines, wide", style.hatch.width, null) { width ->
+                edits.style("Change lines") { it.copy(hatch = it.hatch.copy(width = width)) }
+            }
+            RuleLength("Lines, gap", style.hatch.gap, null) { gap ->
+                edits.style("Change lines") { it.copy(hatch = it.hatch.copy(gap = gap)) }
+            }
+        }
+    }
     PropertyRow("Islands") {
         SelectField(
             ISLANDS,

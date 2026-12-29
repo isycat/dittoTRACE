@@ -80,11 +80,11 @@ internal class RoutePiece(val layer: Layer?, val points: List<Point>, val width:
 internal class RouteTool(
     rules: RuleBook,
     val way: RouteWay = RouteWay.SINGLE,
-    private val chosen: List<PlacedItem> = emptyList(),
+    val chosen: List<PlacedItem> = emptyList(),
     /** The nets of which several tracks start where they are nearest to the first press. */
-    private val chosenNets: Set<Int> = emptySet(),
+    var chosenNets: Set<Int> = emptySet(),
 ) {
-    private val router = Router(rules)
+    internal val router = Router(rules)
 
     /** The track under way, or null where none is. */
     var sketch: RouteSketch? by mutableStateOf(null)
@@ -92,7 +92,6 @@ internal class RouteTool(
 
     /** Why the last press didn't start a track, in words, or null where it did. */
     var refusal: String? by mutableStateOf(null)
-        private set
 
     var settings: RoutingSettings by mutableStateOf(router.settings)
         private set
@@ -219,26 +218,11 @@ internal class RouteTool(
         follow()
     }
 
-    /** What of each chosen net is nearest to [at] and can start a track on [layer]. */
-    private fun nearestOfNets(at: Point, layer: Layer): List<PlacedItem> {
-        val nearest = HashMap<Int, PlacedItem>()
-        rules.facts.view.forEach { item ->
-            val parts = if (item is FootprintItem) item.pads else listOfNotNull(item as? ViaItem)
-            for (part in parts) {
-                if (part.net !in chosenNets || layer !in part.layers) continue
-                val last = nearest[part.net]
-                val away = part.box.center.squaredDistanceTo(at)
-                if (last == null || away < last.box.center.squaredDistanceTo(at)) nearest[part.net] = part
-            }
-        }
-        return nearest.values.toList()
-    }
-
     /** Starts a track at each pad, via and track that was chosen when the tool was taken, or on each chosen net. */
     private fun beginSeveral(at: Point, layer: Layer) {
-        val starts = router.bundleStarts(if (chosenNets.isEmpty()) chosen else nearestOfNets(at, layer), layer, choices)
+        val starts = router.bundleStarts(if (chosenNets.isEmpty()) chosen else rules.nearestOf(chosenNets, at, layer), layer, choices)
         val refused = if (starts.size < 2) null else router.startSeveral(starts, layer, together.gap)
-        refusal = if (starts.size < 2) "Choose two or more nets first" else refused?.words()
+        refusal = if (starts.size < 2) "Press the pads of two or more nets first" else refused?.words()
         if (!router.isRouting) return
         router.bundle?.viaLine = together.vias
         start = Start(at, null)
@@ -293,13 +277,6 @@ internal class RouteTool(
         /** The square of how near, in nanometres, two places are one. */
         const val SAME_PLACE = 1_000_000L
 
-        fun RoutedItem.placeNear(at: Point): Point = when (this) {
-            is RoutedSegment -> segment.nearestPoint(at)
-            is RoutedVia -> this.at
-            is Solid -> this.at
-            else -> (0 until anchorCount).map(::anchor).minByOrNull { it.squaredDistanceTo(at) } ?: at
-        }
-
         fun RouteRefusal.words(): String = when (this) {
             RouteRefusal.NOTHING_THERE -> "There is nothing to start on"
             RouteRefusal.UNPLATED_HOLE -> "The hole has no copper to join"
@@ -323,3 +300,38 @@ internal fun RoutedItem.piece(router: Router): RoutePiece? = when (this) {
 }
 
 private fun Polyline.corners(): List<Point> = indices.map(::get)
+
+/** What of each of the [nets] is nearest to [at] and can start a track on [layer]. */
+private fun RuleBook.nearestOf(nets: Set<Int>, at: Point, layer: Layer): List<PlacedItem> {
+    val nearest = HashMap<Int, PlacedItem>()
+    facts.view.forEach { item ->
+        val parts = if (item is FootprintItem) item.pads else listOfNotNull(item as? ViaItem)
+        for (part in parts) {
+            if (part.net !in nets || layer !in part.layers) continue
+            val last = nearest[part.net]
+            val away = part.box.center.squaredDistanceTo(at)
+            if (last == null || away < last.box.center.squaredDistanceTo(at)) nearest[part.net] = part
+        }
+    }
+    return nearest.values.toList()
+}
+
+private fun RoutedItem.placeNear(at: Point): Point = when (this) {
+    is RoutedSegment -> segment.nearestPoint(at)
+    is RoutedVia -> this.at
+    is Solid -> this.at
+    else -> (0 until anchorCount).map(::anchor).minByOrNull { it.squaredDistanceTo(at) } ?: at
+}
+
+/**
+ * The net that a press at [at] adds to those that several tracks are routed for: that of a pad or via on [layer] which is not among
+ * them yet. Null where the press begins the tracks, or goes on with them.
+ */
+internal fun RouteTool.netToAdd(at: Point, reach: Int, layer: Layer): Int? {
+    if (way != RouteWay.SEVERAL || router.isRouting || chosen.isNotEmpty()) return null
+    val number = router.numbers.number(layer)
+    val pads = router.near(at, reach).filter { it.isRoutable && it !is RoutedSegment && number in it.layers && it.parent != null }
+    val net = pads.minByOrNull { it.placeNear(at).squaredDistanceTo(at) }?.net?.takeIf { it > 0 && it !in chosenNets }
+    if (net != null) refusal = null
+    return net
+}

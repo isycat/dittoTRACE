@@ -236,5 +236,6 @@ internal fun StillToPlace(parts: WaitingParts) {
                 ) { parts.take(all) },
             )
         },
+        letters = false,
     )
 }

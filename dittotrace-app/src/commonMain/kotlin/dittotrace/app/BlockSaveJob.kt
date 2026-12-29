@@ -24,6 +24,8 @@ import com.isycat.compose.ditto.SelectField
 import dittotrace.board.Footprint
 import dittotrace.board.Group
 import dittotrace.model.LibraryId
+import dittotrace.schematic.Sheet
+import dittotrace.schematic.Symbol
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -123,9 +125,16 @@ internal class BlockSaveJob(private val document: DesignDocument, name: String, 
 internal fun saveBlock(document: DesignDocument) = MenuItem(
     BlockSaveJob.TITLE,
     ToolIcons.Block,
-    enabled = if (document.side == DesignDocument.Side.SCHEMATIC) document.sheetTools.choice.items.isNotEmpty() else document.hasPartChosen,
+    enabled = if (document.side == DesignDocument.Side.SCHEMATIC) document.sheetTools.hasPartChosen else document.hasPartChosen,
     why = "Choose its parts first",
 ) { document.startSavingBlock() }
+
+/** Whether a part is chosen, or a sheet with parts, and not only wires and symbols for power. */
+private val SheetTools.hasPartChosen: Boolean
+    get() {
+        val symbols = choice.sheet?.view?.file?.symbols.orEmpty()
+        return choice.chosen.any { it is Sheet || (it is Symbol && symbols[it.libraryName]?.isPower != true) }
+    }
 
 private val DesignDocument.hasPartChosen: Boolean
     get() = openBoard?.view?.board?.items?.let { all -> tools.choice.items.any { all.find(it) is Footprint } } == true

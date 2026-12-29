@@ -49,6 +49,7 @@ internal fun Sheets(title: String, open: OpenSchematic, tools: SheetTools, shown
         menu = { key -> if (key is PartKey && key.sheet == shown.path) tools.menus.onChosen(Point.ZERO) else emptyList() },
         onOpen = { key, isOpen -> turned = if (isOpen == (key is UuidPath || key == WholeDesign)) turned - key else turned + key },
         ordered = false,
+        letters = false,
     )
 }
 

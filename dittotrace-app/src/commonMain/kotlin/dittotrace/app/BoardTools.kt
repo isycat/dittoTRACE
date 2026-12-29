@@ -244,8 +244,18 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     }
 
     fun finish() {
-        route?.finish()?.let(::keep)
+        route?.let { tool ->
+            tool.finish()?.let(::keep)
+            letGoOfNets(tool)
+        }
         put?.let { tool -> tool.finish()?.let { putNew(tool, it) } }
+    }
+
+    /** The next tracks that are routed together are for other nets. */
+    private fun letGoOfNets(tool: RouteTool) {
+        if (tool.way != RouteWay.SEVERAL) return
+        tool.chosenNets = emptySet()
+        choice.nets = emptySet()
     }
 
     fun togglePush() = change(routing.withPush(!routing.pushes, otherwise = inTheWay))
@@ -293,9 +303,22 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         // A third thing begins a new pair.
         val adds = how.adds || (asksGap && choice.items.size == 1)
         val tool = route ?: return choice.press(at, reach, adds, how.next)
+        route(tool, at)
+    }
+
+    /** Takes the net under a press at [at] for several tracks, or else goes on with the track. */
+    private fun route(tool: RouteTool, at: Point) {
+        if (choice.nets.isNotEmpty()) tool.chosenNets = choice.nets
+        val net = tool.netToAdd(at, reach, document.sight.layer)
+        if (net != null) {
+            choice.nets += net
+            return
+        }
         val made = tool.press(at, reach, document.sight.layer)
         tool.sketch?.let { document.sight.layer = it.layer }
-        made?.let(::keep)
+        if (made == null) return
+        keep(made)
+        letGoOfNets(tool)
     }
 
     override fun hover(at: Point) {

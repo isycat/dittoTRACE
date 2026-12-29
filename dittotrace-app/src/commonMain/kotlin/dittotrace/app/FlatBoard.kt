@@ -28,6 +28,7 @@ import dittotrace.board.Track
 import dittotrace.board.TrackArc
 import dittotrace.board.Via
 import dittotrace.board.Zone
+import dittotrace.board.view.FootprintItem
 import dittotrace.board.view.PlacedItem
 import dittotrace.geometry.ErrorSide
 import dittotrace.geometry.Point
@@ -37,6 +38,7 @@ import dittotrace.model.Layer
 import dittotrace.model.Uuid
 import dittotrace.painting.BoardPainting
 import dittotrace.painting.FlatEye
+import dittotrace.painting.Showing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dittotrace.geometry.Box as Extent
@@ -68,9 +70,8 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
         OverlayVertices(painting.triangles(sight.showing, standsOut, gone), version = nextVersion())
     }
     val areas = remember(open, choice.items, choice.pad) { open.edgesOf(choice) }
-    val carried = remember(painting, sight.showing, whole) {
-        painting.shapes(whole, sight.showing).map { (colour, shape) -> Color(colour or OPAQUE) to painting.pathOf(shape) }
-    }
+    val pads = remember(open, choice.nets) { open.padsOn(choice.nets) }
+    val carried = remember(painting, sight.showing, whole) { painting.coloured(whole, sight.showing) }
     // The last lines stay until the next ones are there, so that nothing flickers.
     val missing by produceState(emptyList<MissingLink>(), open) { value = withContext(Dispatchers.Default) { open.missing } }
     val links =
@@ -98,6 +99,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             drawWhole(carried, painting, way, eye)
             for ((colour, ends) in links) drawPoints(ends.map { at(it, eye) }, PointMode.Lines, colour, 1.dp.toPx())
             drawEdges(areas, way, eye, accent, isFilled = choice.pad != null)
+            drawEdges(pads, Point.ZERO, eye, accent, isFilled = true)
             drawUnderWay(document.tools, eye, accent, amber)
             drawPointed(document.tools.pointing, eye, writer, words)
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
@@ -106,6 +108,10 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
         corner = document.small.corner(document),
     ) { width, height -> FlatEye.around(open.shownFirst(), width, height, sight.showing.isFromBack) }
 }
+
+/** The shapes of the [things] in the hand with their colours. */
+private fun BoardPainting.coloured(things: Set<Int>, showing: Showing) =
+    shapes(things, showing).map { (colour, shape) -> Color(colour or OPAQUE) to pathOf(shape) }
 
 /** The grid around the board. */
 @Composable
@@ -140,6 +146,16 @@ private fun OpenBoard.edgesOf(choice: BoardChoice): List<Polygon> {
     val layer = pad.layers.firstOrNull { it.isCopper } ?: return emptyList()
     return pad.edges(layer)
 }
+
+/** The edges of the pads of [nets], as those are chosen by themselves. None of very many nets, where they would only be in the way. */
+private fun OpenBoard.padsOn(nets: Set<Int>): List<Polygon> {
+    if (nets.isEmpty() || nets.size > MOST_NETS) return emptyList()
+    return view.board.items.handles.flatMap { handle -> (view[ItemKey(handle)] as? FootprintItem)?.pads.orEmpty() }
+        .filter { it.net in nets }.flatMap { pad -> pad.layers.firstOrNull { it.isCopper }?.let(pad::edges).orEmpty() }
+}
+
+/** The most nets whose pads are lit. */
+private const val MOST_NETS = 64
 
 private fun PlacedItem.edges(layer: Layer): List<Polygon> =
     PolygonSet().also { addTo(it, layer, 0, EDGE_ACCURACY, ErrorSide.OUTSIDE) }.polygons
