@@ -10,6 +10,7 @@ import dittotrace.board.view.TableForm
 import dittotrace.board.view.TextBoxForm
 import dittotrace.board.view.ZoneItem
 import dittotrace.geometry.ErrorSide
+import dittotrace.geometry.Point
 import dittotrace.geometry.PolygonSet
 import dittotrace.geometry.Segment
 import dittotrace.geometry.ThickSegment
@@ -128,7 +129,7 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         val (far, near) = if (showing.isFromBack) PartSide.FRONT to PartSide.BACK else PartSide.BACK to PartSide.FRONT
         val face =
             listOfNotNull(
-                (faceCorners to faint(showing.colours[Layer.EDGE_CUTS], FACE_PERCENT, LayerColours.HOLE)).takeIf {
+                (faceCorners to faceColour(showing.colours)).takeIf {
                     showing.hasFace &&
                         Layer.EDGE_CUTS !in showing.hidden
                 },
@@ -148,6 +149,12 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
                 all(above - openings) + chosen(above - Layer.EDGE_CUTS),
         )
     }
+
+    /** The board itself where it covers [area] moved by [way], while its edge is pulled or carried. */
+    fun face(area: PolygonSet, way: Point, colours: LayerColours): FlatMesh =
+        FlatMesh(listOf(Corners(this, FlatEye.BOARD_UNITS).also { it.add(area.moved(way), Corners.KEPT) }.toCut() to faceColour(colours)))
+
+    private fun faceColour(colours: LayerColours) = faint(colours[Layer.EDGE_CUTS], FACE_PERCENT, LayerColours.HOLE)
 
     /** The shape of the parts on [side], and their names where they aren't printed on a layer that is shown. */
     private fun Showing.partsOn(side: PartSide): List<Pair<Sheet, Rgb>> {

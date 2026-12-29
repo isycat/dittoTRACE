@@ -37,6 +37,16 @@ internal class Wishes(private val store: Preferences? = null) {
             store?.write(GRID, "$opacity")
         }
 
+    private var isLit: Boolean by mutableStateOf(store?.read(BACKGROUND)?.trim() != OFF)
+
+    /** Whether a soft light is behind a schematic and a board, flat or in space, so that a dark board stands out. */
+    var hasBackground: Boolean
+        get() = isLit
+        set(value) {
+            isLit = value
+            store?.write(BACKGROUND, if (value) ON else OFF)
+        }
+
     operator fun get(wish: Wish): Boolean = wish !in off
 
     operator fun set(wish: Wish, isOn: Boolean) {
@@ -50,6 +60,9 @@ internal class Wishes(private val store: Preferences? = null) {
     companion object {
         private const val FILE = "dittotrace-drawing"
         private const val GRID = "dittotrace-grid-opacity"
+        private const val BACKGROUND = "dittotrace-background"
+        private const val ON = "on"
+        private const val OFF = "off"
 
         /** Those of who works on this computer. */
         val OF_COMPUTER: Wishes by lazy { Wishes(Preferences.shared()) }

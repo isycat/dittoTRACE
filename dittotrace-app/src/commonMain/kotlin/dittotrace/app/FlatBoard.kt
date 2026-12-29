@@ -37,8 +37,8 @@ import dittotrace.geometry.PolygonSet
 import dittotrace.model.Layer
 import dittotrace.model.Uuid
 import dittotrace.painting.BoardPainting
-import dittotrace.painting.FACE_ALPHA
 import dittotrace.painting.FlatEye
+import dittotrace.painting.FlatMesh
 import dittotrace.painting.Showing
 import dittotrace.painting.ground
 import kotlinx.coroutines.Dispatchers
@@ -81,13 +81,12 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val (writer, words) = rememberTextMeasurer() to Ditto.type.body
     val netNames = remember(open.view, writer) { NetNames(open.view, writer) }
     FlatView(
-        FlatPicture(painting, triangles),
+        FlatPicture(painting, triangles, faceWhile(painting, moving, choice.carried, sight.showing)),
         eyes,
         modifier,
         hand = remember(document, eyes) { hand(eyes) },
         over = { eye ->
             val way = choice.carried ?: Point.ZERO
-            drawGround(moving, sight.showing, way, eye)
             draw(sketch?.pieces ?: (choice.tracks.first + auto.pieces), sight.layer, eye, sight.showing)
             sketch?.let { drawMadeWay(were, it.wanted, eye) }
             drawTable(document, signs, eye, accent)
@@ -104,6 +103,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
         },
         grid = gridOf(painting, sight.snaps.pitch, document.wishes.gridOpacity),
         corner = document.small.corner(document),
+        hasBackground = document.wishes.hasBackground,
     ) { width, height -> FlatEye.around(open.shownFirst(), width, height, sight.showing.isFromBack) }
 }
 
@@ -135,10 +135,10 @@ private fun OpenBoard.groundWhile(tools: BoardTools, gone: Set<Int>, showing: Sh
     }
 }
 
-/** Draws the [ground] of the board that is pulled or carried, moved by [way]. */
-private fun DrawScope.drawGround(ground: PolygonSet?, showing: Showing, way: Point, eye: FlatEye) {
-    if (ground != null) drawPath(pathOf(ground, eye, way), Color(showing.colours[Layer.EDGE_CUTS] or OPAQUE), FACE_ALPHA)
-}
+/** The board itself where it covers this [ground] while that is pulled, or [carried] so far, or null while the painting has it. */
+@Composable
+private fun faceWhile(painting: BoardPainting, ground: PolygonSet?, carried: Point?, showing: Showing): FlatMesh? =
+    remember(painting, ground, carried, showing.colours) { ground?.let { painting.face(it, carried ?: Point.ZERO, showing.colours) } }
 
 /** Draws the points of the one shape that is chosen, while it is not under way. */
 private fun DrawScope.drawHandles(tools: BoardTools, eye: FlatEye, accent: Color) {

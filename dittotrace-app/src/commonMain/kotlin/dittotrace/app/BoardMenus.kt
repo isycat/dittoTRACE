@@ -275,6 +275,7 @@ internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sigh
         MenuItem("Grid", detail = shortMillimetres(snaps.pitch), submenu = {
             Snaps.GRIDS.map { MenuItem(shortMillimetres(it), checked = it == snaps.pitch) { snaps = snaps.copy(pitch = it) } }
         }),
+        backgroundItem(document.wishes),
         MenuItem("Snap to", submenu = {
             listOf(
                 switch("Grid", snaps.grid) { snaps = snaps.copy(grid = it) },

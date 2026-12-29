@@ -96,8 +96,8 @@ internal open class FlatSight {
 /** The first look at something, which shows all of it in a view of so many pixels. */
 internal typealias FirstLook = (width: Int, height: Int) -> FlatEye
 
-/** What a view draws: a [painting] as those of its [triangles] that are shown. */
-internal class FlatPicture(val painting: FlatPainting, val triangles: FlatMesh)
+/** What a view draws: a [painting] as those of its [triangles] that are shown, and what changes all the time [under] them. */
+internal class FlatPicture(val painting: FlatPainting, val triangles: FlatMesh, val under: FlatMesh? = null)
 
 /** A press of the main button: whether it [adds] to what is chosen, or goes on to the [next] thing under the pointer, or is the second of two quick ones. */
 internal class Pressing(val adds: Boolean, val next: Boolean, val isDouble: Boolean = false)
@@ -159,7 +159,8 @@ private val BOTTOM_BAR = 60.dp
 /**
  * [picture] seen straight on, moved and zoomed as [FlatLooks] says. The main
  * button is for the [hand], and [over] draws on top of the triangles, where the dots of the [grid] are too. In a large
- * view, what is seen [first] keeps clear of the panels at the left, the bars, and what stands in the [corner].
+ * view, what is seen [first] keeps clear of the panels at the left, the bars, and what stands in the [corner]. A soft light is
+ * behind it all where it [hasBackground].
  */
 @Composable
 internal fun FlatView(
@@ -170,6 +171,7 @@ internal fun FlatView(
     over: DrawScope.(FlatEye) -> Unit = {},
     grid: Grid? = null,
     corner: DpSize = DpSize.Zero,
+    hasBackground: Boolean = false,
     first: FirstLook,
 ) {
     val holder by rememberUpdatedState(hand)
@@ -196,11 +198,13 @@ internal fun FlatView(
         val eye = sight.eye ?: return@Box
         // The view moves under a pointer that rests, too.
         LaunchedEffect(eye, size) { pointer.hover(size) }
-        val ground = VIEW.surface
         val least = picture.triangles.leastWidth(eye.scale * size.thinnestLine)
-        val vertices = remember(picture.triangles, least) { OverlayVertices(picture.triangles.corners(least), version = nextVersion()) }
-        val drawn = remember(eye, size, vertices, ground) {
-            Picture(frameOf(eye, size, picture.painting, ground), Overlays(vertices))
+        val corners = remember(picture.triangles, least) { picture.triangles.corners(least) }
+        val vertices = remember(corners, picture.under) {
+            OverlayVertices(picture.under?.let { it.corners() + corners } ?: corners, version = nextVersion())
+        }
+        val drawn = remember(eye, size, vertices, hasBackground) {
+            Picture(frameOf(eye, size, picture.painting, groundOf(hasBackground)), Overlays(vertices))
         }
         RenderedPicture(drawn, Modifier.fillMaxSize())
         Canvas(Modifier.fillMaxSize()) {
@@ -364,9 +368,8 @@ private val IntSize.finer: Int
 private val IntSize.thinnestLine: Double get() = minOf(1.0, 1.5 / finer)
 
 /** The renderer draws hard edges. Drawn twice as large and shown at half the size, they are smooth. */
-private fun frameOf(eye: FlatEye, size: IntSize, painting: FlatPainting, ground: Color): Frame {
+private fun frameOf(eye: FlatEye, size: IntSize, painting: FlatPainting, ground: Background): Frame {
     val finer = size.finer
-    val plain = floatArrayOf(ground.red, ground.green, ground.blue, 1f)
     val camera = Camera(
         viewProjection = eye.projection(size.width, size.height, painting.fromX, painting.fromY),
         position = floatArrayOf(0f, 0f, 1f),
@@ -376,7 +379,7 @@ private fun frameOf(eye: FlatEye, size: IntSize, painting: FlatPainting, ground:
         distance = 1f,
         orthographic = true,
     )
-    return Frame(size.width * finer, size.height * finer, camera, Background(plain, plain))
+    return Frame(size.width * finer, size.height * finer, camera, ground)
 }
 
 /** The view gets darker towards its top, so that what stands there can be read on any copper. It never takes a press. */

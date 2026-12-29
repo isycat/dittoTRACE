@@ -4,6 +4,9 @@ import dittotrace.board.Track
 import dittotrace.board.files.readBoard
 import dittotrace.board.view.BoardTexts
 import dittotrace.board.view.BoardView
+import dittotrace.geometry.Box
+import dittotrace.geometry.Point
+import dittotrace.geometry.PolygonSet
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -43,6 +46,14 @@ class BoardPaintingTest {
         }
         assertEquals(0.25f, width(0f), 0.01f)
         assertEquals(1f, width(1f), 0.03f)
+    }
+
+    @Test
+    fun theBoardThatIsCarriedLooksAsItDoesAtRest() {
+        val square = PolygonSet(Box(0, 0, 10_000_000, 10_000_000))
+        val corners = painting.face(square, Point(5_000_000, 0), LayerColours()).corners().toList().chunked(7)
+        assertEquals(15f, corners.maxOf { it[0] } + painting.fromX.toFloat(), 0.001f)
+        assertEquals(setOf(0x17, 0x17, 0x1E).map { it / 255f }.toSet(), corners.flatMap { it.subList(3, 6) }.toSet())
     }
 
     @Test

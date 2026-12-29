@@ -186,6 +186,7 @@ internal fun sheetViewMenu(document: DesignDocument): List<MenuEntry> {
         switch("Net names", showing.hasNetNames) { sheets.showing = showing.copy(hasNetNames = it) },
         switch("Values", showing.hasValues) { sheets.showing = showing.copy(hasValues = it) },
         switch("Footprint names", showing.hasFootprintNames) { sheets.showing = showing.copy(hasFootprintNames = it) },
+        backgroundItem(document.wishes),
         switch("Second view", document.small.isOpen) { document.small.isOpen = it },
     )
 }

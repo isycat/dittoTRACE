@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
-import com.isycat.ditto3d.renderer.Background
 import com.isycat.ditto3d.renderer.Frame
 import dittotrace.painting.SolidPainting
 import kotlinx.coroutines.Dispatchers
@@ -82,16 +81,14 @@ internal fun SolidView(open: OpenBoard, document: DesignDocument, sight: SolidSi
         }
         // In the new size at once: a frame without the picture would close its renderer and open another.
         val eye = sight.eye?.copy(width = size.width, height = size.height) ?: return@Box
-        val ground = VIEW.surface
         val accent = VIEW.primary
-        val plain = floatArrayOf(ground.red, ground.green, ground.blue, 1f)
         val line = floatArrayOf(accent.red, accent.green, accent.blue, 1f)
         val solids = remember(painting, shown, choice.items, hand.lit) {
             listOf(Solid(0, painting.board)) +
                 shown.map { Solid(it.handle + 1L, it.mesh, it.handle in choice.items || it.handle == hand.lit) }
         }
         RenderedPicture(
-            Picture(Frame(size.width, size.height, eye.camera(), Background(plain, plain), outline = line), solids = solids),
+            Picture(Frame(size.width, size.height, eye.camera(), groundOf(document.wishes.hasBackground), outline = line), solids = solids),
             Modifier.fillMaxSize(),
         )
         MenuAt(sight, size) { at ->

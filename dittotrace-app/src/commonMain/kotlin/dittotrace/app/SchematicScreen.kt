@@ -223,6 +223,7 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
         },
         grid = Grid(PITCH, document.wishes.gridOpacity),
         corner = document.small.corner(document),
+        hasBackground = document.wishes.hasBackground,
     ) { width, height ->
         val eye = FlatEye.around(sheet.area, width, height, units = FlatEye.SHEET_UNITS)
         // One begins on an empty sheet at its true size.
