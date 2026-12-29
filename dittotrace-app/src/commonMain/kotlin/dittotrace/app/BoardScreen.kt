@@ -228,7 +228,7 @@ internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
     val project = document.project
     LaunchedEffect(project, board, document.filling.asked) {
         val read = document.openBoard?.takeIf { it.project === project && it.board.file == board.file }
-            ?: withContext(Dispatchers.Default) { OpenBoard.of(project, board) }.also { document.take(it, project) }
+            ?: withContext(Dispatchers.Default) { OpenBoard.of(project, board).withAreasReady() }.also { document.take(it, project) }
         document.filling.run { stop, progress -> fillBeside(read, stop, progress) }?.let { document.take(it, project) }
     }
     val rules = document.openBoard?.rules ?: return

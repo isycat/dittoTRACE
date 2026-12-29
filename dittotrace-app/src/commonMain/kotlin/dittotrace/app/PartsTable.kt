@@ -1,7 +1,9 @@
 package dittotrace.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,6 +22,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -57,7 +60,9 @@ internal fun PartsTable(table: PartsDocument, modifier: Modifier) {
         isUsed
     }
     Row(modifier.fillMaxSize().background(Ditto.colors.surface).then(leave)) {
-        Column(Modifier.weight(1f).fillMaxHeight().padding(start = 28.dp, top = 20.dp, end = 28.dp)) {
+        Box(Modifier.weight(1f).fillMaxHeight().padding(start = 28.dp, top = 20.dp, end = 28.dp)) {
+            // Under the table, as rows leave their presses to what they stand in.
+            Box(Modifier.matchParentSize().pointerInput(table) { detectTapGestures { table.picked = emptySet() } })
             Column(Modifier.widthIn(max = USUAL_WIDE + COLUMN_WIDE * table.columns.size)) {
                 Heading(table, hasParts = parts.isNotEmpty())
                 if (parts.isEmpty()) {
