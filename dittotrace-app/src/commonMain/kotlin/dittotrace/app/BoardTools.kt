@@ -25,6 +25,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     val shapes = ShapeEdits(document)
     val trackEdits = TrackEdits(document, choice, edits)
     val menus = BoardMenus(document)
+    val copying = BoardCopying(document, this)
     val pointing = Pointing(document)
 
     /** How tracks are routed, for the next one too. */
@@ -120,7 +121,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         edit("flip", "Turn to the back", "Brings what is chosen to the other side of the board", KeyCodes.B) { edits.flip() },
         edit("lock", "Lock", "Keeps what is chosen where it is, or lets it go again", KeyCodes.L) { edits.lock(!edits.isLocked) },
         edit("net", "Choose the whole net", "Chooses all tracks of the net that is chosen", KeyCodes.U) { trackEdits.chooseNets() },
-    )
+    ) + copying.keys { id, (title, explains), key, enabled, run -> action(id, title, explains, key, enabled, ctrl = true, run = run) }
 
     /** A part begins on the schematic, and then waits there to be placed. */
     private fun addPart() {
@@ -258,7 +259,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         choice.isInHand -> toolMenu(::keysOf, true, choice::letGo, choice::putBack)
         !isFree -> toolMenu(::keysOf, canFinish, ::finish, ::putAway)
         choice.pointAt(at, reach) -> menus.onChosen()
-        else -> emptyList()
+        else -> copying.onNothing(::keysOf)
     }
 
     private val canFinish: Boolean get() = route?.hasFixed == true || put?.canFinish == true
@@ -347,13 +348,14 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         other: Int? = null,
         shift: Boolean = false,
         alt: Boolean = false,
+        ctrl: Boolean = false,
         run: () -> Unit,
     ) = KeyAction(
         id = "$TOOLS.$id",
         title = title,
         explains = explains,
         context = BoardSight.BOARD_KEYS,
-        defaults = listOfNotNull(key, other).map { KeyChord(it, shift = shift, alt = alt) },
+        defaults = listOfNotNull(key, other).map { KeyChord(it, control = ctrl, shift = shift, alt = alt) },
         enabled = { document.side.showsBoard && enabled() },
         run = run,
     )

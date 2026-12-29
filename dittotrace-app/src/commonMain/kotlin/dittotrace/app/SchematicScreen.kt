@@ -258,10 +258,11 @@ internal fun DrawScope.drawOutline(box: Extent, eye: FlatEye, accent: Color) {
 /** Draws the corners that were pressed for something new, on to the pointer. */
 private fun DrawScope.drawWay(pen: SheetPen, eye: FlatEye, accent: Color) {
     val places = pen.way.map { at(it, eye) }
-    if (pen.kind.shape == PenShape.BOX && places.size > 1) {
-        drawFrame(places.first(), places.last(), accent)
-    } else {
-        drawPoints(places, PointMode.Polygon, accent, 2.dp.toPx(), StrokeCap.Round)
+    when {
+        pen.kind.shape != PenShape.BOX || places.size < 2 -> drawPoints(places, PointMode.Polygon, accent, 2.dp.toPx(), StrokeCap.Round)
+        pen.kind == SheetKind.CIRCLE ->
+            drawCircle(accent, (places.last() - places.first()).getDistance(), places.first(), style = Stroke(2.dp.toPx()))
+        else -> drawFrame(places.first(), places.last(), accent)
     }
     places.lastOrNull()?.let { drawCircle(accent, 4.dp.toPx(), it) }
 }

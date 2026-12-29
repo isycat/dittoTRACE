@@ -148,8 +148,7 @@ internal class BoardMenus(private val document: DesignDocument) {
             item.item.isTrackOrVia -> onTrack(item)
             else -> listOf(turnToBack())
         }
-        return first + listOf(
-            MenuLine,
+        return first + MenuLine + tools.copying.onChosen(tools::keysOf) + listOf(
             MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { edits.delete() },
         )
     }

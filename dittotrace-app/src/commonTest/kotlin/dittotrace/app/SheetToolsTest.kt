@@ -1,7 +1,9 @@
 package dittotrace.app
 
 import com.isycat.compose.ditto.MenuItem
+import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
+import dittotrace.schematic.Drawing
 import dittotrace.schematic.FieldKind
 import dittotrace.schematic.Label
 import dittotrace.schematic.Line
@@ -66,6 +68,15 @@ class SheetToolsTest {
         menu.first().onClick()
         assertEquals(1, saved().filterIsInstance<Line>().size)
         assertNotNull(tools.pen)
+    }
+
+    @Test
+    fun rectanglesAndCirclesAreDrawnFromTwoPlaces() {
+        draw(SheetKind.RECTANGLE, listOf(at(0, 0), at(4, 2)))
+        draw(SheetKind.CIRCLE, listOf(at(9, 0), at(12, 0)))
+        val figures = saved().filterIsInstance<Drawing>().map { it.graphic.figure }
+        assertEquals(setOf(Figure.Rectangle(at(0, 0), at(4, 2)), Figure.Circle(at(9, 0), at(12, 0))), figures.toSet())
+        assertEquals("Circle", tools.bar().flatten().single { it.name == "Draw" }.family.last { it.on }.name)
     }
 
     @Test

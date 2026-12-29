@@ -1,5 +1,7 @@
 package dittotrace.app
 
+import dittotrace.drawing.Figure
+import dittotrace.drawing.Graphic
 import dittotrace.drawing.StyledText
 import dittotrace.drawing.TextFormat
 import dittotrace.geometry.Box
@@ -7,6 +9,7 @@ import dittotrace.geometry.Point
 import dittotrace.model.Command
 import dittotrace.model.Outcome
 import dittotrace.model.Uuid
+import dittotrace.schematic.Drawing
 import dittotrace.schematic.Field
 import dittotrace.schematic.FieldKind
 import dittotrace.schematic.Label
@@ -56,6 +59,8 @@ internal class NewOnSheet(private val schematic: Schematic, private val path: St
         SheetKind.SHEET_PIN -> sheetPin(points[0])
         SheetKind.NOT_CONNECTED -> add(NoConnect(Uuid.random(), points[0]))
         SheetKind.DRAWING -> add(points.zipWithNext { from, to -> Line(Uuid.random(), Line.Kind.NOTE, from, to) })
+        SheetKind.RECTANGLE -> add(drawn(Figure.Rectangle(points[0], points[1])))
+        SheetKind.CIRCLE -> add(drawn(Figure.Circle(points[0], points[1])))
         SheetKind.TEXT -> add(Note(Uuid.random(), StyledText("Text", Spin.RIGHT.applyTo(PLAIN)), points[0]))
         SheetKind.TEXT_BOX -> add(TextBox(Uuid.random(), boxed("Text", points[0], points[1])))
         SheetKind.TABLE -> add(newTable(points[0], PLAIN))
@@ -86,6 +91,8 @@ internal class NewOnSheet(private val schematic: Schematic, private val path: St
         val handle = numbered.files.getValue(path).handleOf(symbol.id) ?: return Added(numbered)
         return Added((PlaceFields(path, setOf(handle), Uuid.random()).applyTo(numbered) as? Outcome.Done)?.design ?: numbered)
     }
+
+    private fun drawn(figure: Figure) = Drawing(Uuid.random(), Graphic(figure))
 
     private fun label(kind: Label.Kind, name: String, at: Point): Label =
         Label(Uuid.random(), kind, StyledText(name, Spin.RIGHT.applyTo(PLAIN)), at)

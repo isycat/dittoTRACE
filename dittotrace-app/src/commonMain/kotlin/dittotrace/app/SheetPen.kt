@@ -35,6 +35,8 @@ internal enum class SheetKind(val title: String, private val symbol: () -> Image
     SHEET_PIN("Pin on a sheet", { SheetIcons.SheetPin }),
     NOT_CONNECTED("Mark as not connected", { SheetIcons.NotConnected }),
     DRAWING("Draw", { ToolIcons.Draw }, PenShape.LINE),
+    RECTANGLE("Rectangle", { ToolIcons.Rectangle }, PenShape.BOX),
+    CIRCLE("Circle", { ToolIcons.Circle }, PenShape.BOX),
     TEXT("Text", { ToolIcons.Text }),
     TEXT_BOX("Text box", { ToolIcons.Text }, PenShape.BOX),
     TABLE("Table", { ToolIcons.Table }),
