@@ -280,8 +280,7 @@ private suspend fun PointerInputScope.handles(sight: FlatSight, hand: () -> Flat
             }
             val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
             last = change.uptimeMillis
-            // Two fingers move the view.
-            if (event.changes.size > 1) drag.leave() else drag.follow(down.position, change.position, lifts)
+            drag.follow(down.position, change.position, lifts, isAlone = event.changes.size == 1)
             if (isHeld && drag.isUnderWay) {
                 isHeld = false
                 holds(down.position, emptyList())
@@ -299,17 +298,17 @@ private class Drag(private val sight: FlatSight, private val view: IntSize, priv
     private var at: Point? = null
     val isUnderWay: Boolean get() = kind != Kind.NONE
 
-    fun follow(from: Offset, to: Offset, lifts: Float) {
+    /** The pointer went [from] there [to] here. Where it is not [isAlone], two fingers move the view, and whatever comes now is no press. */
+    fun follow(from: Offset, to: Offset, lifts: Float, isAlone: Boolean) {
+        if (!isAlone) {
+            if (kind == Kind.NONE) kind = Kind.OTHER
+            return
+        }
         at = sight.pointAt(to, view)
         if (kind == Kind.NONE && (to - from).getDistance() > lifts) {
             kind = if (sight.pointAt(from, view)?.let(hand::lift) == true) Kind.CARRIES else Kind.OTHER
         }
         if (kind == Kind.CARRIES) at?.let(hand::carry)
-    }
-
-    /** Whatever comes now is no press. */
-    fun leave() {
-        if (kind == Kind.NONE) kind = Kind.OTHER
     }
 
     fun end(how: Pressing) {
