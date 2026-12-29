@@ -1,5 +1,6 @@
 package dittotrace.app
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -147,10 +148,6 @@ class DesignDocument(
     override val keyActions: List<KeyAction> =
         listOf(sight.turnOver, exportKey(this), printKey(this)) + tools.keyActions + sheetTools.keyActions
 
-    init {
-        context?.let { OpenDesigns.of(it).add(this) }
-    }
-
     /** The rules of this design, whose tab closes with this one. */
     internal val rules = RulesDocument(this)
 
@@ -202,7 +199,6 @@ class DesignDocument(
     }
 
     override fun close() {
-        context?.let { OpenDesigns.of(it).remove(this) }
         context?.close(rules)
         context?.close(partsTable)
         // One that is not saved stays, so that nothing is lost.
@@ -223,7 +219,8 @@ class DesignDocument(
 
     @Composable
     override fun Content(modifier: Modifier) {
-        BoxWithConstraints(modifier) {
+        // A press on the tab gives the keyboard to the first thing here that takes it: the view, and no button on it that Enter would press.
+        BoxWithConstraints(modifier.focusable()) {
             val isNarrow = maxWidth < NARROW
             inStep.KeptUp()
             KeepPlaces()

@@ -42,7 +42,7 @@ object DesignType : FileDocumentType {
 
     /**
      * A KiCad project is brought in as a new design, and its own files stay as they are. A project directory can be opened by the
-     * file that it starts from too, and what is open already by the one name is not read again by the other.
+     * file that it starts from too: the host brings forward the one that is open, by the directory that [EditorDocument.file] says.
      */
     override suspend fun open(context: DocumentContext, file: FilePath): EditorDocument? = if (file.extension == KICAD_ENDING) {
         val read = readKicad(context.files, file)
@@ -54,7 +54,7 @@ object DesignType : FileDocumentType {
         if (place == file && context.files.kind(file) == FileKind.DIRECTORY && !holdsDesign(context.files, file)) {
             null
         } else {
-            OpenDesigns.of(context).find(place) ?: DesignDocument(place, readDesign(context.files, place), untitled = false, context)
+            DesignDocument(place, readDesign(context.files, place), untitled = false, context)
         }
     }
 
