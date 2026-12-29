@@ -25,7 +25,10 @@ class BoardMenusTest {
     fun aRightPressOffersWhatAPartCanDo() {
         assertTrue(tools.choice.pointAt(left, REACH))
         val names = tools.menus.onChosen().filterIsInstance<MenuItem>().map { it.text }
-        assertEquals(listOf("Turn", "Turn to the back", "Fan out its pins", "Choose all like this", "Lock", "Delete"), names)
+        assertEquals(
+            listOf("Move", "Turn", "Turn to the back", "Auto trace its nets", "Fan out its pins", "Choose all like this", "Lock", "Delete"),
+            names,
+        )
         assertFalse(tools.choice.pointAt(Point(5_000_000, 3_000_000), REACH))
     }
 

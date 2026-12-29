@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -75,7 +76,7 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     internal val sheetTools = SheetTools(this)
     internal val sheetProblems = SheetProblems(this)
     internal val sheetJoins = SheetJoins(this)
-    internal val boardPanels = PanelPlaces(listOf(LAYERS, PROBLEMS, BOARD_NETS), listOf(ROUTE, PROBLEM, PLACE, WORDS), emptySet())
+    internal val boardPanels = PanelPlaces(listOf(LAYERS, PROBLEMS, BOARD_NETS), listOf(LENGTHS, ROUTE, PROBLEM, PLACE, WORDS), emptySet())
     internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE), emptySet())
     internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
 
@@ -91,6 +92,7 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     override fun Content(modifier: Modifier) {
         BoxWithConstraints(modifier) {
             val isNarrow = maxWidth < NARROW
+            tools.job?.let { job -> LaunchedEffect(job) { job.work() } }
             when (side) {
                 Side.SCHEMATIC -> SchematicScreen(this@DesignDocument, Modifier)
                 Side.BOARD -> BoardScreen(this@DesignDocument, Modifier)
@@ -113,6 +115,7 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
         override fun revert() = show(before)
 
         private fun show(state: Project) {
+            tools.jobs.drop()
             project = state
             board = board?.let { state.head.board(it.file) } ?: state.head.boards.firstOrNull()
         }
@@ -148,10 +151,9 @@ internal const val PLACE = "place"
 internal const val WORDS = "words"
 internal const val PROBLEMS = "problems"
 internal const val PROBLEM = "problem"
+internal const val LENGTHS = "lengths"
 internal const val SHEETS = "sheets"
 internal const val NETS = "nets"
 internal const val PART = "part"
-internal const val PROBLEMS = "problems"
-internal const val PROBLEM = "problem"
 internal const val POWER = "power"
 internal const val SHEET_WORDS = "sheet-words"

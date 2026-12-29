@@ -10,7 +10,6 @@ import dittotrace.board.fixes.Fix
 import dittotrace.board.project.exclusions
 import dittotrace.board.project.withExclusions
 import dittotrace.model.Severity
-import dittotrace.painting.FlatEye
 import dittotrace.project.boardSettings
 import dittotrace.project.withBoardSettings
 import dittotrace.work.StopSign
@@ -82,10 +81,7 @@ internal class BoardProblems(private val document: DesignDocument) {
     fun choose(violation: Violation?) {
         chosen = violation
         fix = null
-        val sight = document.sight
-        val eye = sight.eye ?: return
-        val at = violation?.at ?: return
-        sight.eye = eye.copy(x = at.x / eye.units, y = at.y / eye.units, scale = minOf(eye.scale, NEAR))
+        violation?.let { document.sight.lookAt(it.at) }
     }
 
     /** Does what was found to be rid of the chosen problem. */
@@ -120,8 +116,5 @@ internal class BoardProblems(private val document: DesignDocument) {
 
     private companion object {
         val SHOWN = setOf(Severity.ERROR, Severity.WARNING)
-
-        /** The scale at which a problem is looked at, six times as large as the board is. */
-        const val NEAR = FlatEye.TRUE_SIZE / 600
     }
 }

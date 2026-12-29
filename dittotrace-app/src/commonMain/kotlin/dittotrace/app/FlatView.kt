@@ -62,6 +62,16 @@ import kotlin.math.pow
 internal open class FlatSight {
     /** Null until the view has a size to show everything in. */
     var eye: FlatEye? by mutableStateOf(null)
+
+    /** Brings [at] into the middle, large enough to see what is there. */
+    fun lookAt(at: Point) {
+        eye = eye?.run { copy(x = at.x / units, y = at.y / units, scale = minOf(scale, NEAR)) }
+    }
+
+    private companion object {
+        /** The scale at which one place is looked at, where a board is six times as large as it is. */
+        const val NEAR = FlatEye.TRUE_SIZE / 600
+    }
 }
 
 /** The first look at something, which shows all of it in a view of so many pixels. */

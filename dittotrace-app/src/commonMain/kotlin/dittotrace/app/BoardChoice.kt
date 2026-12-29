@@ -80,13 +80,27 @@ internal class BoardChoice(private val document: DesignDocument) {
             frame = at to at
         } else {
             if (found.none { it in items }) items = setOf(found.first())
-            val rules = document.openBoard?.rules ?: return
-            val new = Carrying(rules, items, at, document.sight.snaps, tracksFollow, document.tools.routing)
-            refusal = new.refusal
-            if (new.refusal == null) {
-                carrying = new
-                carried = Point.ZERO
-            }
+            takeInHand(at, button = true)
+        }
+    }
+
+    /** Whether what is chosen follows the pointer with no button held, until the next press. */
+    var isInHand: Boolean by mutableStateOf(false)
+        private set
+
+    /** Where the pointer is while no button is held. */
+    var pointer: Point = Point.ZERO
+
+    /** Lifts what is chosen at [at]. With no [button] held it follows the pointer until the next press. */
+    fun takeInHand(at: Point = pointer, button: Boolean = false) {
+        from = at
+        val rules = document.openBoard?.rules ?: return
+        val new = Carrying(rules, items, at, document.sight.snaps, tracksFollow, document.tools.routing)
+        refusal = new.refusal
+        if (new.refusal == null) {
+            carrying = new
+            carried = Point.ZERO
+            isInHand = !button
         }
     }
 
@@ -108,7 +122,7 @@ internal class BoardChoice(private val document: DesignDocument) {
         putBack()
         if (start != null && end != null) {
             val isWhole = (end.x >= start.x) != document.sight.showing.isFromBack
-            val inside = view?.pick(Box.ofCorners(start, end), isWhole, filter()).orEmpty().mapTo(HashSet()) { it.key.handle }
+            val inside = view?.pick(Box.ofCorners(start, end), isWhole, filter).orEmpty().mapTo(HashSet()) { it.key.handle }
             items = if (adds) items + inside else inside
         } else if (result != null) {
             result.board?.let { keep("Move", it) }
@@ -118,6 +132,7 @@ internal class BoardChoice(private val document: DesignDocument) {
 
     /** Ends a frame, or puts what is carried back. Whether there was either. */
     fun putBack(): Boolean {
+        isInHand = false
         val wasDragging = frame != null || carried != null
         carrying?.putBack()
         frame = null
@@ -125,19 +140,6 @@ internal class BoardChoice(private val document: DesignDocument) {
         carrying = null
         tracks = Carrying.NONE
         return wasDragging
-    }
-
-    /** Does [command] to the board as one step that can be undone. What is locked refuses it, which is then said. */
-    fun edit(command: Command<Board>) {
-        val open = document.openBoard ?: return
-        val before = open.view.board
-        when (val outcome = command.applyTo(before)) {
-            is Outcome.Refused -> refusal = outcome.reason
-            is Outcome.Done -> {
-                refusal = null
-                if (outcome.design !== before) keep(command.name, outcome.design)
-            }
-        }
     }
 
     fun choose(items: Set<Int>) {
@@ -166,15 +168,24 @@ internal class BoardChoice(private val document: DesignDocument) {
         if (items.any { it !in board.items }) items = items.filterTo(HashSet()) { it in board.items }
     }
 
-    private val view get() = document.openBoard?.view
+    val view get() = document.openBoard?.view
 
-    private fun filter(): PickFilter {
-        val hidden = LayerSet.of(document.sight.showing.hidden)
-        return PickFilter(layers = LayerSet.ALL - hidden)
-    }
+    private val filter get() = PickFilter(layers = LayerSet.ALL - LayerSet.of(document.sight.showing.hidden))
 
     private fun found(at: Point, reach: Int): List<Int> =
-        view?.pick(at, reach, document.sight.layer, filter(), document.sight.showing.isFromBack).orEmpty().map { it.key.handle }.distinct()
+        view?.pick(at, reach, document.sight.layer, filter, document.sight.showing.isFromBack).orEmpty().map { it.key.handle }.distinct()
+}
+
+/** Does [command] to the board as one step that can be undone. What is locked refuses it, which is then said. */
+internal fun BoardChoice.edit(command: Command<Board>) {
+    val before = view?.board ?: return
+    when (val outcome = command.applyTo(before)) {
+        is Outcome.Refused -> refusal = outcome.reason
+        is Outcome.Done -> {
+            refusal = null
+            if (outcome.design !== before) keep(command.name, outcome.design)
+        }
+    }
 }
 
 /** What [handles] name, each footprint as one. */

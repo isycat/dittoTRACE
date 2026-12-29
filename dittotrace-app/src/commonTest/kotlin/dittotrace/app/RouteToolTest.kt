@@ -52,6 +52,20 @@ class RouteToolTest {
     }
 
     @Test
+    fun aPairIsRoutedSideBySide() {
+        val document = SmallDesign.document(SmallDesign.pair())
+        val pair = OpenBoard.of(document.project, checkNotNull(document.board))
+        val both = RouteTool(pair.rules, RouteWay.PAIR)
+        both.press(left, REACH, Layer.FRONT_COPPER)
+        assertNull(both.refusal)
+        assertNotNull(both.sketch)
+        both.move(right, REACH)
+        val made = assertNotNull(both.press(right, REACH, Layer.FRONT_COPPER) ?: both.finish())
+        val nets = made.facts.board.all<Track>().groupBy { it.net }
+        assertTrue(nets.size == 2 && nets.values.all { tracks -> tracks.any { it.end.x - it.start.x != 0 } })
+    }
+
+    @Test
     fun chosenNetsAreRoutedTogether() {
         val nets = open.view.board.nets.run { setOfNotNull(find("/A"), find("/B")) }
         val several = RouteTool(open.rules, RouteWay.SEVERAL, chosenNets = nets)

@@ -63,6 +63,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
         missing.shown(sight.links, choice.items).endsWhile(choice.items, choice.carried) { open.rules.facts.connectivity.value }
     }
     val accent = Ditto.colors.primary
+    val amber = Ditto.colors.warning
     val writer = rememberTextMeasurer()
     FlatView(
         FlatPicture(painting, triangles),
@@ -81,6 +82,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
                 for (end in listOf(from, to)) drawCircle(ON_COPPER, 4.dp.toPx(), at(end, eye))
             }
             document.tools.put?.let { drawPlaces(it, eye, accent) }
+            (document.tools.job as? AutoJob)?.let { drawAuto(it, eye, accent, amber) }
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
     ) { width, height -> FlatEye.around(open.view.box, width, height, sight.showing.isFromBack) }
@@ -149,6 +151,16 @@ private fun DrawScope.drawPlaces(tool: PutTool, eye: FlatEye, accent: Color) {
     drawPoints(places, PointMode.Polygon, accent, 2.dp.toPx())
     if (tool.kind.shape == PutShape.AREA && places.size > 2) drawLine(accent.copy(alpha = 0.5f), places.last(), places.first(), 1.dp.toPx())
     for (place in places) drawCircle(accent, 4.dp.toPx(), place)
+}
+
+/** Draws the area that is traced, and the connections that could not be made. */
+private fun DrawScope.drawAuto(job: AutoJob, eye: FlatEye, accent: Color, amber: Color) {
+    if (job.isInArea) job.area?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
+    for (joint in job.missing) {
+        val (from, to) = at(joint.from.at, eye) to at(joint.to.at, eye)
+        drawLine(amber, from, to, 2.dp.toPx(), StrokeCap.Round)
+        for (end in listOf(from, to)) drawCircle(amber, 4.dp.toPx(), end)
+    }
 }
 
 /** Draws the frame around what is to be chosen. */

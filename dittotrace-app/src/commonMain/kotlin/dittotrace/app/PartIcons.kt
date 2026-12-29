@@ -10,6 +10,7 @@ internal object PartIcons {
     val NetGroup: ImageVector by lazy { DittoIcons.symbol(NETGROUP_PATH) }
     val AutoTrace: ImageVector by lazy { DittoIcons.symbol(AUTOTRACE_PATH) }
     val Lengths: ImageVector by lazy { DittoIcons.symbol(LENGTHS_PATH) }
+    val Repeat: ImageVector by lazy { DittoIcons.symbol(REPEAT_PATH) }
     val Check: ImageVector by lazy { DittoIcons.symbol(CHECK_PATH) }
 
     private const val PART_PATH =
@@ -59,6 +60,15 @@ internal object PartIcons {
             "t16-90q0-43-16-81.5T758-757q-31-31-69.5-47T607-820q-49 0-89 16.5T446-752q63-7 122 13.5T673-673q46 45 67 102.5T" +
             "754-450ZM609-608Z"
 
+    private const val REPEAT_PATH =
+        "M180-510q-24.75 0-42.37-17.63Q120-545.25 120-570v-210q0-24.75 17.63-42.38Q155.25-840 180-840h210q24.75 0 42.38 17.62Q450" +
+            "-804.75 450-780v210q0 24.75-17.62 42.37Q414.75-510 390-510H180Zm0 390q-24.75 0-42.37-17.63Q120-155.25 120-180v-210q0-24." +
+            "75 17.63-42.38Q155.25-450 180-450h210q24.75 0 42.38 17.62Q450-414.75 450-390v210q0 24.75-17.62 42.37Q414.75-120 390-120H" +
+            "180Zm390-390q-24.75 0-42.37-17.63Q510-545.25 510-570v-210q0-24.75 17.63-42.38Q545.25-840 570-840h210q24.75 0 42.38 17.62" +
+            "Q840-804.75 840-780v210q0 24.75-17.62 42.37Q804.75-510 780-510H570Zm0 390q-24.75 0-42.37-17.63Q510-155.25 510-180v-210q0" +
+            "-24.75 17.63-42.38Q545.25-450 570-450h210q24.75 0 42.38 17.62Q840-414.75 840-390v210q0 24.75-17.62 42.37Q804.75-120 780-" +
+            "120H570ZM180-570h210v-210H180v210Zm390 0h210v-210H570v210Zm0 390h210v-210H570v210Zm-390 0h210v-210H180v210Zm390-390Zm0 1" +
+            "80Zm-180 0Zm0-180Z"
     private const val CHECK_PATH =
         "m687-271-90 90q-9 9-21 9t-21-9q-9-9-9-21t9-21l90-90-90-90q-9-9-9-21t9-21q9-9 21-9t21 9l90 90 90-90q9-9 21-9t21" +
             " 9q9 9 9 21t-9 21l-90 90 90 90q9 9 9 21t-9 21q-9 9-21 9t-21-9l-90-90Zm-28-348 158-158q9-9 21-8.5t21 9.5q9 9 9 " +

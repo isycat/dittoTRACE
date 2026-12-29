@@ -4,6 +4,7 @@ import dittotrace.board.Board
 import dittotrace.board.ItemKey
 import dittotrace.board.NetItem
 import dittotrace.board.Track
+import dittotrace.board.channels.Channels
 import dittotrace.board.editing.DeleteItems
 import dittotrace.board.editing.ItemProperty
 import dittotrace.board.editing.PropertyBearer
@@ -13,6 +14,7 @@ import dittotrace.board.editing.cleaned
 import dittotrace.model.Layer
 import dittotrace.routing.Router
 import dittotrace.routing.fanOut
+import kotlin.random.Random
 
 /** What the menus of a board do with its tracks, those of what is chosen or all. */
 internal class TrackEdits(private val document: DesignDocument, private val choice: BoardChoice, private val edits: ChoiceEdits) {
@@ -44,6 +46,19 @@ internal class TrackEdits(private val document: DesignDocument, private val choi
             if (item.isTrackOrVia && !item.isLocked && isWanted) items += handle
         }
         choice.edit(DeleteItems(items))
+    }
+
+    /** Lays out like what is chosen the parts elsewhere that are wired like it. */
+    fun repeatLayout() {
+        val open = open ?: return
+        val channels = Channels(open.rules.facts, Random.Default)
+        val selection = channels.selection(choice.items)
+        val plan = selection.candidates().takeIf { it.isNotEmpty() }?.let(selection::plan)
+        if (plan == null || plan.targets.isEmpty()) {
+            choice.refusal = "No other parts are wired like these"
+        } else {
+            choice.keep("Repeat a layout", channels.withRepeated(plan))
+        }
     }
 
     fun fanOut() {

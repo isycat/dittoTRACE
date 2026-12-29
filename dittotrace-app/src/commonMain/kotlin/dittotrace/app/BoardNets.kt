@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import com.isycat.compose.ditto.Choice
 import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.LoadingMark
+import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.SearchField
 import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.Tree
@@ -25,7 +26,7 @@ private enum class NetsShown { TO_ROUTE, ALL }
 
 /** The nets of a board: those with connections missing, or all of them with the lengths of their tracks. */
 @Composable
-internal fun BoardNets(open: OpenBoard, choice: BoardChoice) {
+internal fun BoardNets(open: OpenBoard, choice: BoardChoice, menu: () -> List<MenuEntry>) {
     var shown by remember { mutableStateOf(NetsShown.TO_ROUTE) }
     var search by remember { mutableStateOf("") }
     var unfolded by remember { mutableStateOf(emptySet<String>()) }
@@ -40,13 +41,20 @@ internal fun BoardNets(open: OpenBoard, choice: BoardChoice) {
     } else {
         Tree(
             items = rows,
-            chosen = rows.map { it.key }.filterTo(HashSet()) { row -> nets.of(row).let { it.isNotEmpty() && choice.nets.containsAll(it) } },
+            chosen = rows.map {
+                it.key
+            }.filterTo(HashSet()) { row -> nets.of(row).let { it.isNotEmpty() && choice.nets.containsAll(it) } },
             onChoose = { chosen ->
                 choice.choose(emptySet())
                 choice.nets = chosen.flatMapTo(HashSet()) { nets.of(it) }
             },
             onOpen = { row, isOpen -> if (row is NetRow.Group) unfolded = if (isOpen) unfolded + row.name else unfolded - row.name },
             ordered = false,
+            menu = { row ->
+                val pressed = nets.of(row)
+                if (!choice.nets.containsAll(pressed)) choice.nets = pressed.toSet()
+                menu()
+            },
         )
     }
 }
@@ -99,7 +107,7 @@ internal fun netRows(nets: List<NetState>, toRoute: Boolean, search: String, unf
 private fun lines(count: Int) = if (count == 1) "1 line" else "$count lines"
 
 /** A length of the board in tenths of a millimetre, as `12.4 mm`. */
-private fun tenths(length: Double): String = (length / UNITS_IN_TENTH).roundToLong().let { "${it / TEN}.${it % TEN} mm" }
+internal fun tenths(length: Double): String = (length / UNITS_IN_TENTH).roundToLong().let { "${it / TEN}.${it % TEN} mm" }
 
 private const val UNITS_IN_TENTH = 100_000.0
 private const val TEN = 10

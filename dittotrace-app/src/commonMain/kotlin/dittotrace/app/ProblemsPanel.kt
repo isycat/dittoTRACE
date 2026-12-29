@@ -33,7 +33,9 @@ import com.isycat.compose.ditto.Text
 import com.isycat.compose.ditto.ViewLabel
 import com.isycat.compose.ditto.ViewLabelKind
 import dittotrace.board.checks.Violation
+import dittotrace.geometry.Point
 import dittotrace.model.Severity
+import dittotrace.painting.FlatEye
 
 /** The list of problems and what is known of the chosen one. There is neither while there are none. */
 internal fun problemPanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
@@ -115,27 +117,41 @@ private fun ProblemPanel(problem: Violation, document: DesignDocument, open: Ope
     }
 }
 
+/** What stands on the board as words: the chosen problem, or what a job there adds. */
+@Composable
+internal fun BoxScope.OnTheBoard(document: DesignDocument) {
+    val job = document.tools.job
+    if (job == null) return ProblemMark(document)
+    val eye = document.sight.eye ?: return
+    if (job is LengthJob) for ((at, text) in job.labels()) LabelAt(at, eye, text, ViewLabelKind.Target)
+}
+
 /** The ring around the chosen problem on the board, with what is wrong above it. */
 @Composable
-internal fun BoxScope.ProblemMark(document: DesignDocument) {
+private fun BoxScope.ProblemMark(document: DesignDocument) {
     val problem = document.problems.chosen ?: return
     val eye = document.sight.eye ?: return
-    val (x, y) = eye.placeOf(problem.at)
     val colour = Ditto.colors.error
     Canvas(Modifier.fillMaxSize()) { drawCircle(colour, RING.toPx(), at(problem.at, eye), style = Stroke(2.dp.toPx())) }
+    LabelAt(problem.at, eye, problem.label, ViewLabelKind.Fault)
+}
+
+/** A label over [at] as [eye] sees it. */
+@Composable
+private fun BoxScope.LabelAt(at: Point, eye: FlatEye, text: String, kind: ViewLabelKind) {
+    val (x, y) = eye.placeOf(at)
     val density = LocalDensity.current
     ViewLabel(
-        problem.label,
+        text,
         Modifier.align(Alignment.Center).offset(with(density) { x.toFloat().toDp() }, with(density) { y.toFloat().toDp() } - OVER_THE_RING),
-        ViewLabelKind.Fault,
+        kind,
     )
 }
 
 /** How many there are, as "2 errors, 2 warnings", or null where there are none. */
-internal fun BoardProblems.inWords(): String? {
-    fun many(count: Int, name: String) = if (count == 0) null else "$count $name${if (count == 1) "" else "s"}"
-    return listOfNotNull(many(errors, "error"), many(all.size - errors, "warning")).joinToString(", ").ifEmpty { null }
-}
+internal fun BoardProblems.inWords(): String? = listOf(errors to "error", all.size - errors to "warning").filter {
+    it.first > 0
+}.joinToString(", ") { many(it.first, it.second) }.ifEmpty { null }
 
 private val RING = 46.dp
 private val OVER_THE_RING = 63.dp

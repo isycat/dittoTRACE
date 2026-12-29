@@ -71,9 +71,9 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         ) {
             LoadingMark(Modifier.align(Alignment.Center))
         } else {
-            FlatBoard(open, document, Modifier.fillMaxSize(), document.sight) { document.tools }
+            FlatBoard(document.tools.job?.shown ?: open, document, Modifier.fillMaxSize(), document.sight) { document.tools }
         }
-        if (open != null) ProblemMark(document)
+        if (open != null) OnTheBoard(document)
         Shade(Modifier.align(Alignment.TopCenter))
         document.tools.choice.carried?.let {
             DragNumber(wayInWords(it), Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
@@ -83,31 +83,39 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         }
         OverBoard(document, open?.view)
         if (open != null) {
-            val panels = listOf(
-                PanelSpec(LAYERS, "Layers", onRename = null) { Layers(open.view.board, document.sight) },
-                PanelSpec(BOARD_NETS, "Nets", onRename = null) { BoardNets(open, document.tools.choice) },
-            )
-            val route = document.tools.route
-            val sketch = route?.sketch
-            val routing = if (sketch == null) {
-                emptyList()
-            } else {
-                listOf(
-                    PanelSpec(ROUTE, headingOf(sketch, open.view.board), onRename = null) {
-                        RoutePanel(route, sketch, document.tools::change)
-                    },
-                )
-            }
-            val part = document.tools.edits.part.takeIf { route == null }
-            val place = listOfNotNull(part).map { PanelSpec(PLACE, it.reference, onRename = null) { PlacePanel(it, document.tools) } }
-            val words = listOfNotNull(document.chosenWords().takeIf { route == null })
-                .map {
-                    PanelSpec(WORDS, if (it is Barcode) "Barcode" else "Text", onRename = null) { WordsPanel(it, document.tools.choice) }
-                }
-            PanelArea(document.boardPanels, panels + problemPanels(document, open) + routing + place + words)
+            val job = document.tools.job
+            PanelArea(document.boardPanels, panelsOf(document, open), oneOff = job?.let { { it.Panel() } })
             ActionBar(document.tools.bar(), document.tools.place, Modifier.fillMaxSize())
         }
     }
+}
+
+/** The panels over a board, but for that of a job. */
+private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
+    val panels = listOf(
+        PanelSpec(LAYERS, "Layers", onRename = null) { Layers(open.view.board, document.sight) },
+        PanelSpec(BOARD_NETS, "Nets", onRename = null, actions = {
+            IconButton(PartIcons.AutoTrace, "Auto trace all of these", { document.tools.jobs.auto(isOfChosen = false) })
+        }) { BoardNets(open, document.tools.choice, document.tools.menus::onNets) },
+    )
+    val route = document.tools.route
+    val sketch = route?.sketch
+    val routing = if (sketch == null) {
+        emptyList()
+    } else {
+        listOf(
+            PanelSpec(ROUTE, headingOf(sketch, open.view.board), onRename = null) {
+                RoutePanel(route, sketch, document.tools::change)
+            },
+        )
+    }
+    val part = document.tools.edits.part.takeIf { route == null }
+    val place = listOfNotNull(part).map { PanelSpec(PLACE, it.reference, onRename = null) { PlacePanel(it, document.tools) } }
+    val words = listOfNotNull(document.chosenWords().takeIf { route == null })
+        .map {
+            PanelSpec(WORDS, if (it is Barcode) "Barcode" else "Text", onRename = null) { WordsPanel(it, document.tools.choice) }
+        }
+    return panels + problemPanels(document, open) + routing + place + words + document.tools.job?.panels().orEmpty()
 }
 
 /** Reads the board when the project has another state than the one in the view, as after an undo, and fills its areas where that is due. */
@@ -177,7 +185,9 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
         else -> document.tools.choice.items.takeIf { it.isNotEmpty() }?.let { "${nameOf(document, it)} chosen" }
     }
     val open = document.openBoard
+    val job = document.tools.job
     val what = when {
+        job != null -> job.status
         routing != null -> listOfNotNull(routing, open?.missingKnown?.let { "$it lines left to route" })
         carried != null -> carried
         document.problems.isChecking -> listOf("Checking the board")

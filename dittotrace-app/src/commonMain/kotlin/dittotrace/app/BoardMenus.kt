@@ -63,6 +63,9 @@ internal class BoardMenus(private val document: DesignDocument) {
             MenuItem("Push tracks aside", TraceIcons.SwapSides, tools.keysOf("push"), checked = tools.routing.pushes) {
                 tools.togglePush()
             },
+            MenuItem("Match lengths", PartIcons.Lengths, enabled = edits.nets.size > 1, why = "Choose two or more nets first") {
+                tools.jobs.matchLengths()
+            },
             MenuLine,
             MenuItem("Take out tracks", DittoIcons.Delete, deletes = true, submenu = ::takeOut),
         )
@@ -104,6 +107,12 @@ internal class BoardMenus(private val document: DesignDocument) {
                     )
                 },
             ),
+            MenuItem(
+                "Repeat a layout",
+                PartIcons.Repeat,
+                enabled = document.openBoard?.placed(choice.items).orEmpty().any { it is FootprintItem },
+                why = "Choose the parts that are laid out first",
+            ) { trackEdits.repeatLayout() },
             MenuItem("Number the parts", TraceIcons.Number) { choice.edit(RenumberFootprints()) },
             turnToBack(),
         )
@@ -131,11 +140,28 @@ internal class BoardMenus(private val document: DesignDocument) {
         )
     }
 
+    /** What a right press on the list of nets offers for those that are chosen in it. */
+    fun onNets(): List<MenuEntry> {
+        val count = choice.nets.size
+        if (count == 0) return emptyList()
+        return listOf(
+            MenuItem("Auto trace ${many(count, "net")}", PartIcons.AutoTrace, tools.keysOf("auto")) { tools.jobs.auto() },
+            MenuItem("Route by hand", TraceIcons.Tracks, tools.keysOf("route")) {
+                tools.takeRoute(if (count == 1) RouteWay.SINGLE else RouteWay.SEVERAL)
+            },
+            MenuItem("Match lengths", PartIcons.Lengths, enabled = count > 1, why = "Choose two or more nets first") {
+                tools.jobs.matchLengths()
+            },
+        )
+    }
+
     private fun onPart(): List<MenuEntry> {
         val locked = edits.isLocked
         return listOf(
+            MenuItem("Move", TraceIcons.Move) { choice.takeInHand() },
             MenuItem("Turn", TraceIcons.Turn, tools.keysOf("turn")) { edits.turn() },
             turnToBack(),
+            MenuItem("Auto trace its nets", PartIcons.AutoTrace, tools.keysOf("auto")) { tools.jobs.auto() },
             MenuItem("Fan out its pins", TraceIcons.FanOut) { trackEdits.fanOut() },
             MenuItem("Choose all like this", TraceIcons.Alike, submenu = ::alike),
             MenuItem(if (locked) "Unlock" else "Lock", DittoIcons.Lock, tools.keysOf("lock")) { edits.lock(!locked) },
@@ -149,6 +175,7 @@ internal class BoardMenus(private val document: DesignDocument) {
         val name = if (other == Layer.BACK_COPPER) "back" else "front"
         val move = MenuItem("Move to $name copper", TraceIcons.SwapSides) { trackEdits.moveTo(other) }
         return listOfNotNull(
+            MenuItem("Drag", TraceIcons.Move, tools.keysOf("drag")) { choice.takeInHand() },
             move.takeIf { on != null && copper.size > 1 },
             MenuItem("Choose the whole net", TraceIcons.Net, tools.keysOf("net")) { trackEdits.chooseNets() },
             MenuItem("Choose all like this", TraceIcons.Alike, submenu = ::alike),

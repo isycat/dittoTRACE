@@ -29,6 +29,11 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     var route: RouteTool? by mutableStateOf(null)
         private set
 
+    val jobs = BoardJobs(document, this)
+
+    /** What is done to the board in a panel of its own, or null while nothing is. */
+    val job: BoardJob? get() = jobs.now
+
     /** Measures, while that is the tool in the hand. */
     var measure: MeasureTool? by mutableStateOf(null)
         private set
@@ -65,6 +70,8 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         action("finish", "Finish this track", "Keeps the track up to its last corner", KeyCodes.F, {
             route != null || put != null
         }, KeyCodes.ENTER) { finish() },
+        action("auto", "Auto trace", "Traces the chosen nets by itself", KeyCodes.T) { jobs.auto() },
+        action("auto-all", "Auto trace all nets", "Traces all nets by itself", KeyCodes.T, shift = true) { jobs.auto(isOfChosen = false) },
         action("push", "Push tracks aside", "Moves tracks and vias that are in the way of the one being routed", KeyCodes.P) {
             togglePush()
         },
@@ -75,6 +82,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         action("delete", "Delete", "Takes what is chosen off the board", KeyCodes.DELETE, {
             isFree && choice.items.isNotEmpty()
         }) { edits.delete() },
+        edit("drag", "Drag", "Moves what is chosen with the pointer until the next press", KeyCodes.D) { choice.takeInHand() },
         edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { edits.turn() },
         edit("flip", "Turn to the back", "Brings what is chosen to the other side of the board", KeyCodes.B) { edits.flip() },
         edit("lock", "Lock", "Keeps what is chosen where it is, or lets it go again", KeyCodes.L) { edits.lock(!edits.isLocked) },
@@ -93,8 +101,10 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
                     Tool(one.title, one.icon, keys = listOf(keysOf(one.id)), on = route != null && way == one) { takeRoute(one) }
                 },
             ) { takeRoute(way) },
+            jobs.autoTool,
             held("Add a via", listOf(PutKind.VIA, PutKind.LASER_VIA, PutKind.VIA_STACK, PutKind.STITCHES)),
             held("Fill an area with copper", listOf(PutKind.COPPER, PutKind.KEEP_OUT), teardrops),
+            jobs.lengthTool,
             held("Measure", listOf(PutKind.DIMENSION), distance),
             tool(PutKind.DRAWING),
             tool(PutKind.TEXT),
@@ -127,7 +137,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     }
 
     /** Whether no tool but Select is in the hand. */
-    val isFree: Boolean get() = route == null && measure == null && put == null
+    val isFree: Boolean get() = route == null && measure == null && put == null && job == null
 
     /** Takes the tool that puts something new of [kind] on the board. */
     fun take(kind: PutKind) {
@@ -188,6 +198,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     }
 
     fun putAway() {
+        jobs.drop()
         measure = null
         put = null
         route?.drop()
@@ -195,6 +206,8 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     }
 
     override fun press(at: Point, how: Pressing) {
+        if (job != null) return
+        if (choice.isInHand) return choice.letGo()
         measure?.let { return it.press(near(at)) }
         put?.let { tool ->
             tool.press(near(at), reach)?.let { putNew(tool, it) }
@@ -210,11 +223,13 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         measure?.move(near(at))
         put?.move(near(at))
         route?.move(at, reach)
+        choice.pointer = at
+        if (choice.isInHand) choice.carry(at)
     }
 
     override fun lift(at: Point): Boolean {
-        if (isFree) choice.lift(at, reach)
-        return isFree
+        if (isFree && !choice.isInHand) choice.lift(at, reach)
+        return isFree || jobs.lift(at)
     }
 
     private fun near(at: Point): Point {
@@ -222,9 +237,13 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         return document.openBoard?.view?.placeNear(at, pixel, document.sight.snaps) ?: at
     }
 
-    override fun carry(to: Point) = choice.carry(to)
+    override fun carry(to: Point) {
+        if (!jobs.carry(to)) choice.carry(to)
+    }
 
-    override fun letGo(how: Pressing) = choice.letGo(how.adds)
+    override fun letGo(how: Pressing) {
+        if (!jobs.letGo()) choice.letGo(how.adds)
+    }
 
     private fun keep(rules: RuleBook) {
         document.openBoard?.let { document.change(way.title, it.with(rules)) }
