@@ -6,21 +6,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -28,9 +26,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.isycat.compose.ditto.ColourField
 import com.isycat.compose.ditto.Ditto
-import com.isycat.compose.ditto.DittoIcons
-import com.isycat.compose.ditto.IconButton
+import com.isycat.compose.ditto.Paint
+import com.isycat.compose.ditto.PropertyRow
+import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.Setting
 import com.isycat.compose.ditto.SettingsSection
 import com.isycat.compose.ditto.Text
@@ -64,13 +64,11 @@ internal fun layerColoursPage(tints: LayerTints): PreferencesPage = PreferencesP
 /** All layers in two columns, and under them a track in each colour. */
 @Composable
 private fun ColourRows(tints: LayerTints) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp)) {
-    var open by remember { mutableStateOf<Layer?>(null) }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val swatches = remember { EVERY_COPPER.map { colourOf(LayerColours.standard(it)) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         for (column in EVERY_COPPER.chunked(EVERY_COPPER.size / 2)) {
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)), Arrangement.spacedBy(2.dp)) {
-                for (layer in column) {
-                    ColourRow(layer, tints, open == layer) { open = if (it) layer else null }
-                }
+            PropertyRows(Modifier.weight(1f)) {
+                for (layer in column) ColourRow(layer, tints, swatches)
             }
         }
     }
@@ -78,32 +76,26 @@ private fun ColourRows(tints: LayerTints) = Column(Modifier.fillMaxWidth(), Arra
 }
 
 @Composable
-private fun ColourRow(layer: Layer, tints: LayerTints, isOpen: Boolean, onOpen: (Boolean) -> Unit) = Box(
-    Modifier.fillMaxWidth().height(40.dp).background(Ditto.colors.surfaceContainer),
-    Alignment.CenterStart,
+private fun ColourRow(layer: Layer, tints: LayerTints, swatches: List<Color>) = PropertyRow(
+    nameOf(layer),
+    changed = "#${LayerTints.inHex(LayerColours.standard(layer))}".takeIf { layer in tints.colours.chosen },
+    onBack = {
+        tints.show(layer, null)
+        tints.keep()
+    },
+    onPage = true,
 ) {
-    val isChanged = layer in tints.colours.chosen
-    val line = RoundedCornerShape(topEnd = 1.dp, bottomEnd = 1.dp)
-    if (isChanged) Box(Modifier.size(2.dp, 16.dp).background(Ditto.colors.changed, line))
-    Row(Modifier.padding(start = 9.dp, end = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Box {
-            TintButton(layer, colourOf(tints.colours[layer]), isOpen) { onOpen(true) }
-            if (isOpen) TintPicker(layer, tints) { onOpen(false) }
-        }
-        ColourName(layer, tints, isChanged)
-    }
-}
-
-@Composable
-private fun RowScope.ColourName(layer: Layer, tints: LayerTints, isChanged: Boolean) {
-    Text(nameOf(layer), Modifier.weight(1f))
-    Text("#${LayerTints.inHex(tints.colours[layer])}", style = Ditto.type.small, color = Ditto.colors.onSurfaceVariant)
-    if (isChanged) {
-        IconButton(DittoIcons.Undo, "Back to its first colour", {
-            tints.show(layer, null)
+    ColourField(
+        Paint.Solid(colourOf(tints.colours[layer])),
+        {
+            tints.show(layer, rgbOf(it))
             tints.keep()
-        })
-    }
+        },
+        "Colour of ${nameOf(layer)}",
+        Modifier.weight(1f),
+        onLive = { tints.show(layer, rgbOf(it)) },
+        swatches = swatches,
+    )
 }
 
 /** A track in each colour beside the others, with its letter, on the ground of a board. */

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.isycat.compose.ditto.DittoIcons
 import dittotrace.geometry.Point
 import kotlin.math.hypot
 
@@ -35,7 +36,7 @@ internal enum class PutKind(val title: String, private val symbol: () -> ImageVe
     VIA_STACK("Stack of vias", { ToolIcons.Stack }),
     STITCHES("Stitch an area", { ToolIcons.Stitch }, PutShape.AREA),
     COPPER("Copper area", { ToolIcons.Area }, PutShape.AREA),
-    KEEP_OUT("Keep-out area", { ToolIcons.KeepOut }, PutShape.AREA),
+    KEEP_OUT("Keep-out area", { DittoIcons.Block }, PutShape.AREA),
     DIMENSION("Dimension", { ToolIcons.Dimension }, PutShape.SPAN),
     DRAWING("Lines", { ToolIcons.Draw }, PutShape.LINE),
     RECTANGLE("Rectangle", { ToolIcons.Rectangle }, PutShape.BOX),

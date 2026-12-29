@@ -165,20 +165,20 @@ private fun Joins(style: ZoneStyle, edits: AreaEdits) {
         PanelChoice(PAD_JOINS, style.padJoin, { join -> edits.style("Change pads") { it.copy(padJoin = join) } })
     }
     if (style.padJoin != ZoneJoin.SOLID && style.padJoin != ZoneJoin.NONE) {
-        PropertyRow("Spokes") {
-            RuleLength("Spokes, wide", style.spokeWidth, null) { width -> edits.style("Change spokes") { it.copy(spokeWidth = width) } }
-            RuleLength("Spokes, gap", style.thermalGap, null) { gap -> edits.style("Change spokes") { it.copy(thermalGap = gap) } }
-        }
+        LengthsRow(
+            "Spokes",
+            WIDE_AND_GAP,
+            length(style.spokeWidth) { width -> edits.style("Change spokes") { it.copy(spokeWidth = width) } },
+            length(style.thermalGap) { gap -> edits.style("Change spokes") { it.copy(thermalGap = gap) } },
+        )
     }
     if (style.mode == ZoneStyle.Mode.HATCH) {
-        PropertyRow("Lines") {
-            RuleLength("Lines, wide", style.hatch.width, null) { width ->
-                edits.style("Change lines") { it.copy(hatch = it.hatch.copy(width = width)) }
-            }
-            RuleLength("Lines, gap", style.hatch.gap, null) { gap ->
-                edits.style("Change lines") { it.copy(hatch = it.hatch.copy(gap = gap)) }
-            }
-        }
+        LengthsRow(
+            "Lines",
+            WIDE_AND_GAP,
+            length(style.hatch.width) { width -> edits.style("Change lines") { it.copy(hatch = it.hatch.copy(width = width)) } },
+            length(style.hatch.gap) { gap -> edits.style("Change lines") { it.copy(hatch = it.hatch.copy(gap = gap)) } },
+        )
     }
     PropertyRow("Islands") {
         SelectField(

@@ -3,6 +3,7 @@ package dittotrace.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.Tool
 import dittotrace.board.rules.RuleBook
@@ -158,7 +159,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     )
 
     private val distance
-        get() = Tool("Distance", TraceIcons.Measure, keys = listOf(keysOf("measure")), on = measure != null) { takeMeasure() }
+        get() = Tool("Distance", DittoIcons.Straighten, keys = listOf(keysOf("measure")), on = measure != null) { takeMeasure() }
 
     /** The outline of a board is a rectangle more often than not. */
     private val drawings

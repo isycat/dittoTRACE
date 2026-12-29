@@ -1,28 +1,19 @@
 package dittotrace.app
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
-import com.isycat.compose.ditto.Ditto
-import com.isycat.compose.ditto.DittoIcons
-import com.isycat.compose.ditto.Icon
 import com.isycat.compose.ditto.NoticeAction
 import com.isycat.compose.ditto.NoticeBar
 import com.isycat.compose.ditto.Progress
-import com.isycat.compose.ditto.Text
+import com.isycat.compose.ditto.Status
+import com.isycat.compose.ditto.StatusBubble
 import dittotrace.board.Zone
 import dittotrace.board.checks.BoardReport
 import dittotrace.board.checks.CheckStage
@@ -156,27 +147,20 @@ internal fun WorkTold(document: DesignDocument, modifier: Modifier) {
         },
         onAgain = document.problems::check,
     )
-    if (document.problems.isNewsThatClean) NoProblems(document.problems, modifier)
 }
 
-/** Tells for a while that a check found nothing. */
+/** Says over the tools at the bottom that a check found nothing. */
 @Composable
-private fun NoProblems(problems: BoardProblems, modifier: Modifier) {
-    LaunchedEffect(problems.asked) {
-        delay(TOLD_FOR)
-        problems.isNewsThatClean = false
+internal fun NoProblems(problems: BoardProblems, modifier: Modifier) {
+    val status = remember { Status() }
+    if (problems.isNewsThatClean) {
+        LaunchedEffect(problems.asked) {
+            status.say("No problems")
+            problems.isNewsThatClean = false
+        }
     }
-    Row(
-        modifier.height(32.dp).background(Ditto.colors.surfaceHighest, CircleShape).padding(horizontal = 14.dp),
-        Arrangement.spacedBy(6.dp),
-        Alignment.CenterVertically,
-    ) {
-        Icon(DittoIcons.Check, null, size = 14.dp, tint = Ditto.colors.success)
-        Text("No problems", style = Ditto.type.label)
-    }
+    StatusBubble(status, modifier) {}
 }
-
-private const val TOLD_FOR = 4_000L
 
 /** The layers that have copper areas, as `4 areas on 2 layers`, or nothing where there are none. */
 private fun OpenBoard.pouredInWords(): String {

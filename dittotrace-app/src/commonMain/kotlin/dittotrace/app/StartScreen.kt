@@ -86,7 +86,7 @@ internal fun traceMenu(state: HostDocuments, rows: HostMenu): List<MenuItem> {
     val refusal = state.drawingRefusal()
     val drawing = MenuItem(
         "Drawing, DXF or SVG",
-        icon = PaperIcons.Picture,
+        icon = DittoIcons.Image,
         enabled = refusal == null,
         tip = refusal,
         searchAs = DrawingFile.TITLE,

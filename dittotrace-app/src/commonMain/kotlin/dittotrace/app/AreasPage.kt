@@ -5,8 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.ButtonGroup
 import com.isycat.compose.ditto.Choice
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.Setting
 import com.isycat.compose.ditto.SettingsPage
@@ -91,19 +91,19 @@ private fun newAreas(edits: RulesEdits): SettingsSection {
                 default = PAD_JOINS.find { it.value == usual.padJoin }?.name.takeIf { style.padJoin != usual.padJoin },
                 onDefault = { set(style.copy(padJoin = usual.padJoin)) },
             ) {
-                SegmentedChoice(
+                ButtonGroup(
                     PAD_JOINS,
                     style.padJoin,
                     { set(style.copy(padJoin = it)) },
                 )
             },
             Setting(
-                "Spokes, wide and gap",
+                "Spokes",
                 default = inWords(usual.spokeWidth, usual.thermalGap).takeIf { isOtherSpoke },
                 onDefault = { set(style.copy(spokeWidth = usual.spokeWidth, thermalGap = usual.thermalGap)) },
             ) {
-                RuleLength("Spokes, wide", style.spokeWidth) { set(style.copy(spokeWidth = it)) }
-                RuleLength("Spokes, gap", style.thermalGap) { set(style.copy(thermalGap = it)) }
+                RuleLength("Spokes, wide", style.spokeWidth, word = WIDE_AND_GAP.first) { set(style.copy(spokeWidth = it)) }
+                RuleLength("Spokes, gap", style.thermalGap, word = WIDE_AND_GAP.second) { set(style.copy(thermalGap = it)) }
             },
             Setting(
                 "Islands",
@@ -170,7 +170,7 @@ private fun vias(edits: RulesEdits, board: Board): SettingsSection {
                 default = "Both sides".takeIf { !finish.hasFrontMask || !finish.hasBackMask },
                 onDefault = { set(finish.copy(hasFrontMask = true, hasBackMask = true)) },
             ) {
-                SegmentedChoice(
+                ButtonGroup(
                     listOf(
                         Choice(true to true, "Both sides"),
                         Choice(true to false, "Front"),

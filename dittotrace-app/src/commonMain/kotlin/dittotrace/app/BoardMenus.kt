@@ -22,7 +22,7 @@ internal class BoardMenus(private val document: DesignDocument) {
     fun overView(): List<ViewMenu> = listOf(
         ViewMenu("Add", ToolIcons.Add, ::add),
         ViewMenu("Tracks", TraceIcons.Tracks, ::tracks),
-        ViewMenu("Arrange", TraceIcons.Arrange, ::arrange),
+        ViewMenu("Arrange", DittoIcons.GridView, ::arrange),
         ViewMenu("Check", PartIcons.Check, ::check),
     )
 
@@ -63,7 +63,7 @@ internal class BoardMenus(private val document: DesignDocument) {
                 why = "No track is being routed",
             ) { tools.finish() },
             MenuItem("Tidy tracks", TraceIcons.Tidy) { trackEdits.tidy() },
-            MenuItem("Spread tracks", TraceIcons.Spread, enabled = chosen.size > 1, why = BoardJobs.TWO_TRACKS) { tools.jobs.spread() },
+            MenuItem("Spread tracks", DittoIcons.Spacer, enabled = chosen.size > 1, why = BoardJobs.TWO_TRACKS) { tools.jobs.spread() },
             MenuItem(
                 "Width",
                 TraceIcons.Width,
@@ -71,7 +71,7 @@ internal class BoardMenus(private val document: DesignDocument) {
                 why = "Choose a track first",
                 submenu = { widths(chosen) },
             ),
-            MenuItem("Push tracks aside", TraceIcons.SwapSides, tools.keysOf("push"), checked = tools.routing.pushes) {
+            MenuItem("Push tracks aside", DittoIcons.SwapVert, tools.keysOf("push"), checked = tools.routing.pushes) {
                 tools.togglePush()
             },
             MenuItem("Match lengths", PartIcons.Lengths, enabled = edits.nets.size > 1, why = "Choose two or more nets first") {
@@ -105,7 +105,7 @@ internal class BoardMenus(private val document: DesignDocument) {
     private fun arrange(): List<MenuEntry> {
         val several = choice.items.size > 1
         return listOf(
-            MenuItem("Line up", TraceIcons.LineUp, enabled = several, why = "Choose two or more things first", submenu = {
+            MenuItem("Line up", DittoIcons.AlignHorizontalLeft, enabled = several, why = "Choose two or more things first", submenu = {
                 EDGES.map { (edge, name) -> MenuItem(name) { edits.lineUp(edge) } }
             }),
             MenuItem(
@@ -122,7 +122,7 @@ internal class BoardMenus(private val document: DesignDocument) {
             ),
             MenuItem(
                 "Repeat a layout",
-                PartIcons.Repeat,
+                DittoIcons.GridView,
                 enabled = several && document.openBoard?.placed(choice.items).orEmpty().any { it is FootprintItem },
                 why = "Choose parts with their tracks, or several parts, first",
             ) { trackEdits.repeatLayout() },
@@ -210,7 +210,7 @@ internal class BoardMenus(private val document: DesignDocument) {
         val on = (item.item as? Track)?.layer
         val other = if (on == Layer.BACK_COPPER) Layer.FRONT_COPPER else Layer.BACK_COPPER
         val name = if (other == Layer.BACK_COPPER) "back" else "front"
-        val move = MenuItem("Move to $name copper", TraceIcons.SwapSides) { trackEdits.moveTo(other) }
+        val move = MenuItem("Move to $name copper", DittoIcons.SwapVert) { trackEdits.moveTo(other) }
         return listOfNotNull(
             MenuItem("Drag", TraceIcons.Move, tools.keysOf("drag")) { choice.takeInHand() },
             move.takeIf { on != null && copper.size > 1 },

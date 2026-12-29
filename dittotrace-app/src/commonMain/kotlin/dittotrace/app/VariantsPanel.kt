@@ -69,7 +69,6 @@ private fun VariantList(variants: Variants) {
             ListItem(name, words, icon = StepIcons.Board, about = variants.about(name))
         },
         picked = variants.chosen.takeIf { !variants.isNaming },
-        modifier = Modifier.renameKey(variants.chosen.isNotEmpty()) { renaming = variants.chosen },
         onPick = { name -> if (name != null && name != NEW) variants.chosen = name },
         menu = { name -> if (name.isEmpty() || name == NEW) emptyList() else menuOf(variants, name) { renaming = name } },
         naming = NEW.takeIf { variants.isNaming } ?: renaming,

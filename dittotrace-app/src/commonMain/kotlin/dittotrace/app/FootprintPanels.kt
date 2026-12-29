@@ -1,6 +1,5 @@
 package dittotrace.app
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -33,8 +32,6 @@ import dittotrace.geometry.Point
 import dittotrace.model.Layer
 import dittotrace.model.LayerSet
 import dittotrace.model.compareNatural
-import dittotrace.painting.FlatEye
-import kotlin.math.roundToInt
 
 /** The pads of the part, by their numbers, with the names of the pins that they are for. */
 @Composable
@@ -77,17 +74,18 @@ internal fun FootprintPadRows(pad: Pad, tools: FootprintTools) = PropertyRows(co
     if (!isHole) {
         PropertyRow("Number") { Field(pad.number, { set("Change number") { copy(number = it.trim()) } }, "Number", Modifier.weight(1f)) }
         PropertyRow("Shape") { PadShapeChoice(shape) { kind -> set("Change shape") { withKind(kind) } } }
-        PropertyRow("Size") {
-            LengthField(shape.size.x, "Size across") { set("Change size") { sized(it, shape.size.y) } }
-            if (shape.kind != PadShape.Kind.CIRCLE) {
-                LengthField(shape.size.y, "Size down") { set("Change size") { sized(shape.size.x, it) } }
-            }
+        if (shape.kind == PadShape.Kind.CIRCLE) {
+            PropertyRow("Size") { LengthField(shape.size.x, "Size") { set("Change size") { sized(it, it) } } }
+        } else {
+            LengthsRow(
+                "Size",
+                WIDE_AND_HIGH,
+                length(shape.size.x) { set("Change size") { sized(it, shape.size.y) } },
+                length(shape.size.y) { set("Change size") { sized(shape.size.x, it) } },
+            )
         }
     }
-    PropertyRow("Position") {
-        PlaceField(pad.at.x, "Position across") { set("Move") { copy(at = Point(it, at.y)) } }
-        PlaceField(pad.at.y, "Position down") { set("Move") { copy(at = Point(at.x, it)) } }
-    }
+    PlaceRow("Position", pad.at) { set("Move") { copy(at = it) } }
     if (shape.kind == PadShape.Kind.ROUNDED_RECTANGLE) {
         PropertyRow("Corner") {
             NumberField(shape.cornerRatio * PERCENT, {
@@ -112,14 +110,14 @@ internal fun FootprintPadRows(pad: Pad, tools: FootprintTools) = PropertyRows(co
 internal fun SeveralPadsRows(pads: List<Pad>, tools: FootprintTools) = PropertyRows {
     fun set(name: String, change: Pad.() -> Pad) = tools.edit(name) { if (it is Pad) it.change() else it }
     val sizes = pads.map { it.stack.main.size }
-    PropertyRow("Size") {
-        LengthField(sizes.map { it.x }.distinct().singleOrNull(), "Size across") {
-            set("Change size") { sized(it, stack.main.size.y) }
-        }
-        LengthField(sizes.map { it.y }.distinct().singleOrNull(), "Size down") {
+    LengthsRow(
+        "Size",
+        WIDE_AND_HIGH,
+        length(sizes.map { it.x }.distinct().singleOrNull()) { set("Change size") { sized(it, stack.main.size.y) } },
+        length(sizes.map { it.y }.distinct().singleOrNull()) {
             set("Change size") { sized(if (stack.main.kind == PadShape.Kind.CIRCLE) it else stack.main.size.x, it) }
-        }
-    }
+        },
+    )
     val holes = pads.map { it.stack.drill?.size?.x }.distinct()
     if (null !in holes) PropertyRow("Hole") { LengthField(holes.singleOrNull(), "Hole") { set("Change hole") { drilled(it) } } }
 }

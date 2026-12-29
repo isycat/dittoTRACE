@@ -108,13 +108,15 @@ internal fun PadPanel(chosen: ChosenPad, open: OpenBoard, choice: BoardChoice, o
         PropertyRow("Shape") {
             PadShapeChoice(shape) { kind -> change { withKind(kind) } }
         }
-        PropertyRow("Size") {
-            LengthField(shape.size.x, "Size across") {
-                change { shaped { copy(size = Point(it, if (kind == PadShape.Kind.CIRCLE) it else size.y)) } }
-            }
-            if (shape.kind != PadShape.Kind.CIRCLE) {
-                LengthField(shape.size.y, "Size down") { change { shaped { copy(size = Point(size.x, it)) } } }
-            }
+        if (shape.kind == PadShape.Kind.CIRCLE) {
+            PropertyRow("Size") { LengthField(shape.size.x, "Size") { change { shaped { copy(size = Point(it, it)) } } } }
+        } else {
+            LengthsRow(
+                "Size",
+                WIDE_AND_HIGH,
+                length(shape.size.x) { change { shaped { copy(size = Point(it, size.y)) } } },
+                length(shape.size.y) { change { shaped { copy(size = Point(size.x, it)) } } },
+            )
         }
         HoleRow(pad) { change { drilled(it) } }
         PropertyRow("Sides") {
@@ -159,17 +161,6 @@ internal fun PadShapeChoice(shape: PadShape, onSet: (PadShape.Kind) -> Unit) = P
     SHAPES.map { (kind, name) -> Choice(kind, name) },
     shape.kind.takeIf { it in SHAPES },
     { if (it != null) onSet(it) },
-)
-
-/** A field for a place, which can be on either side of the middle. */
-@Composable
-internal fun RowScope.PlaceField(place: Int, name: String, onSet: (Int) -> Unit) = NumberField(
-    place / FlatEye.BOARD_UNITS,
-    { onSet((it * FlatEye.BOARD_UNITS).roundToInt()) },
-    name,
-    Modifier.weight(1f),
-    unit = Measure.Millimetres,
-    step = STEP,
 )
 
 @Composable

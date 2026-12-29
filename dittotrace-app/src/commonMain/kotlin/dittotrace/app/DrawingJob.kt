@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Choice
+import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Limits
 import com.isycat.compose.ditto.LoadingMark
 import com.isycat.compose.ditto.Measure
@@ -162,7 +163,7 @@ internal class DrawingJob(private val document: DesignDocument, private val file
         ::apply,
         ::cancel,
         main = "Add drawing",
-        icon = PaperIcons.Picture,
+        icon = DittoIcons.Image,
         enabled = canApply,
         why = notices.firstOrNull() ?: "The drawing is still being read",
     ) {
