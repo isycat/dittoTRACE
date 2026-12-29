@@ -172,8 +172,8 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     private val teardrops get() = Tool("Teardrops", ToolIcons.Teardrops) { edits.switchTeardrops() }
 
     private fun tool(kind: PutKind) = Tool(kind.title, kind.icon, keys = keysOf(kind), on = put?.kind == kind) {
-        // Its own button puts a tool away again.
-        if (put?.kind == kind) putAway() else take(kind)
+        // Its own button puts a tool that draws away again.
+        if (put?.kind == kind && kind in PutKind.DRAWN) putAway() else take(kind)
     }
 
     private fun keysOf(kind: PutKind) = when (kind) {

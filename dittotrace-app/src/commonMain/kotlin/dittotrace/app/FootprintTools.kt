@@ -139,8 +139,8 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     )
 
     private fun tool(kind: FootprintPen) = Tool(kind.title, kind.icon, keys = keysOf(kind), on = pen == kind) {
-        // Its own button puts a tool away again.
-        if (pen == kind) putAway() else take(kind)
+        // Its own button puts a tool that draws away again.
+        if (pen == kind && kind in FootprintPen.DRAWN) putAway() else take(kind)
     }
 
     private fun draw() = Tool(
