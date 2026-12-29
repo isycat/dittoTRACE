@@ -60,6 +60,9 @@ internal class PutTool(val kind: PutKind) {
     var pointer: Point? by mutableStateOf(null)
         private set
 
+    /** Whether the places so far are enough. */
+    val canFinish: Boolean get() = points.size >= kind.shape.least
+
     fun move(to: Point) {
         pointer = to
     }
@@ -73,9 +76,6 @@ internal class PutTool(val kind: PutKind) {
         points = points + at
         return if (points.size == kind.shape.most) finish() else null
     }
-
-    /** Whether the places that were pressed are enough. */
-    val canFinish: Boolean get() = points.isNotEmpty() && points.size >= kind.shape.least
 
     /** The places so far, where they are enough. The tool then starts anew. */
     fun finish(): List<Point>? = points.takeIf { canFinish }?.also { points = emptyList() }

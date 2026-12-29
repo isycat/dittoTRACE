@@ -131,7 +131,7 @@ internal class SeveralEdits(private val document: DesignDocument, private val ch
 private val Footprint.padNumbers: Set<String> get() = pads.mapNotNullTo(HashSet()) { pad -> pad.number.takeIf { it.isNotEmpty() } }
 
 /** Names the symbol that a part on the board has at [path], which leaves out the first step. */
-private fun Schematic.keyOf(path: UuidPath): PartKey? {
+internal fun Schematic.keyOf(path: UuidPath): PartKey? {
     val id = path.steps.lastOrNull() ?: return null
     val place = hierarchy.places.find { it.path.steps.drop(1) == path.steps.dropLast(1) } ?: return null
     var found: Int? = null

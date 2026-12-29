@@ -107,7 +107,8 @@ internal class RouteTool(
 
     /** What the net has that the track isn't joined to yet. */
     private var goals: List<Point> = emptyList()
-    private var hasFixed = false
+    var hasFixed = false
+        private set
     private var pointer = Point.ZERO
     private var start: Start? = null
 

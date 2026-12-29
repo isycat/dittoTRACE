@@ -46,7 +46,7 @@ import dittotrace.geometry.Box as Extent
 
 /** The part in [document], of which either the symbol or the footprint is over the whole window. */
 @Composable
-internal fun PartScreen(document: PartDocument, modifier: Modifier) = Box(modifier.fillMaxSize().background(Ditto.colors.surface)) {
+internal fun PartScreen(document: PartDocument, modifier: Modifier) = Box(modifier.fillMaxSize().background(VIEW.surface)) {
     document.design.shelf.Kept()
     val isSymbol = document.side == PartDocument.Side.SYMBOL
     if (isSymbol) SymbolScreen(document) else FootprintScreen(document)
@@ -72,9 +72,9 @@ private val SIDES = PartDocument.Side.entries.map { Mode(it, it.words) }
 private fun BoxScope.SymbolScreen(document: PartDocument) {
     val tools = document.tools
     FlatSymbol(tools)
-    ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { tools.menus.view() }
+    EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { tools.menus.view() }
     val facts = listOfNotNull(chosenInWords(document), "grid ${millimetres(tools.step)}", tools.sight.eye?.let { "${it.percent}%" })
-    StatusLine(listOf(Fact(facts.joinToString(" \u00b7 "))), emptyList(), Modifier.align(Alignment.BottomStart), onView = true)
+    ViewStatus(Fact(facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
     Panels(document)
     ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
 }
@@ -115,7 +115,7 @@ private fun FlatSymbol(tools: SymbolTools) {
     val shown = tools.shown
     val drawing = remember(shown, tools.unit) { SymbolDrawing.of(shown, tools.unit) } ?: return
     val triangles = remember(drawing, tools.chosen) { OverlayVertices(drawing.triangles(tools.chosen), version = nextVersion()) }
-    val accent = Ditto.colors.primary
+    val accent = VIEW.primary
     val quiet = Ditto.quietInk
     FlatView(
         FlatPicture(drawing.painting, triangles),

@@ -254,18 +254,14 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     }
 
     /** What a right press at [at] opens. */
-    override fun menu(at: Point): List<MenuEntry> {
-        val route = route
-        val put = put
-        return when {
-            choice.isInHand -> toolMenu(::keysOf, true, choice::letGo, choice::putBack)
-            route != null -> toolMenu(::keysOf, route.sketch != null, ::finish, ::putAway)
-            put != null -> toolMenu(::keysOf, put.canFinish, ::finish, ::putAway)
-            !isFree -> toolMenu(::keysOf, false, ::finish, ::putAway)
-            choice.pointAt(at, reach) -> menus.onChosen()
-            else -> emptyList()
-        }
+    override fun menu(at: Point): List<MenuEntry> = when {
+        choice.isInHand -> toolMenu(::keysOf, true, choice::letGo, choice::putBack)
+        !isFree -> toolMenu(::keysOf, canFinish, ::finish, ::putAway)
+        choice.pointAt(at, reach) -> menus.onChosen()
+        else -> emptyList()
     }
+
+    private val canFinish: Boolean get() = route?.hasFixed == true || put?.canFinish == true
 
     fun takeMeasure() {
         putAway()
@@ -304,6 +300,8 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         if (choice.isInHand) choice.carry(at)
         pointing.move(at, reach)
     }
+
+    override fun leave() = pointing.leave()
 
     override fun lift(at: Point): Boolean {
         pointing.leave()

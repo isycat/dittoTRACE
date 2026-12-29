@@ -29,13 +29,7 @@ import dittotrace.schematic.editing.UpdateSymbols
 
 /** The choice of one of the footprints on the [shelf], of which [footprint] is chosen, or of none. */
 @Composable
-internal fun FootprintField(
-    footprint: String,
-    change: (String) -> Unit,
-    shelf: PartShelf,
-    modifier: Modifier,
-    enabled: Boolean = true,
-) {
+internal fun FootprintField(footprint: String, change: (String) -> Unit, shelf: PartShelf, modifier: Modifier, enabled: Boolean = true) {
     val libraries = shelf.libraries
     val known = remember(libraries, footprint) { choices(shelf.all.footprints.keys, footprint) + Option("", "None", line = true) }
     SelectField(known, footprint, change, "Footprint", modifier, enabled = enabled)
@@ -57,7 +51,14 @@ internal fun SymbolField(part: ChosenPart, document: DesignDocument, modifier: M
 /** An option for each of the [ids], and for the one that is [chosen] also where no library has it. */
 private fun choices(ids: Collection<LibraryId>, chosen: String): List<Option<String>> {
     val known = ids.map { Option("$it", it.name, detail = it.library) }
-    return if (chosen.isEmpty() || known.any { it.value == chosen }) known else listOf(Option(chosen, chosen.substringAfter(':'), detail = chosen.substringBefore(':', ""))) + known
+    return if (chosen.isEmpty() ||
+        known.any { it.value == chosen }
+    ) {
+        known
+    } else {
+        listOf(Option(chosen, chosen.substringAfter(':'), detail = chosen.substringBefore(':', ""))) +
+            known
+    }
 }
 
 /** Where the symbol of [part] comes from, or that it is another there by now. */
@@ -80,7 +81,7 @@ internal fun DesignDocument.newerSymbol(part: ChosenPart): LibrarySymbol? {
 /** Draws all units of [part] as [symbol], in one step by that [name]. Its texts stay. */
 internal fun DesignDocument.drawPart(part: ChosenPart, symbol: LibrarySymbol, name: String) {
     val schematic = project.loadSchematic() ?: return
-    val symbols = part.units.mapValues { (_, handles) -> handles.associateWith { symbol } }
+    val symbols = schematic.unitsOf(part.key).mapValues { (_, handles) -> handles.associateWith { symbol } }
     when (val outcome = UpdateSymbols(symbols, Uuid.random(), KEEPS_OWN).applyTo(schematic)) {
         is Outcome.Done -> change(name, project.withSchematic(outcome.design))
         is Outcome.Refused -> sheetTools.choice.refusal = outcome.reason
@@ -88,7 +89,8 @@ internal fun DesignDocument.drawPart(part: ChosenPart, symbol: LibrarySymbol, na
 }
 
 /** Shows the symbol of [part] beside that of its [library], and takes that one on. */
-internal class SymbolJob(private val document: DesignDocument, private val part: ChosenPart, private val library: LibrarySymbol) : BoardJob {
+internal class SymbolJob(private val document: DesignDocument, private val part: ChosenPart, private val library: LibrarySymbol) :
+    BoardJob {
     private val changes = part.drawn?.let { NewerPart.changeOf(it, library) }
     override val shown: OpenBoard? get() = null
     override val isOfDesign: Boolean get() = true

@@ -39,6 +39,7 @@ class LayerColours(private val chosen: Map<Layer, Rgb> = emptyMap()) {
             layer == Layer.EDGE_CUTS -> EDGE
             layer == Layer.FRONT_SILK -> FRONT_PRINT
             layer == Layer.BACK_SILK -> BACK_PRINT
+            layer == Layer.DRAWINGS -> FRONT_PRINT
             else -> OTHER
         }
     }

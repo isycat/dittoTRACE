@@ -199,7 +199,21 @@ private fun ColumnScope.NewerParts(design: DesignDocument, newer: List<NewerPart
     val count = chosen.flatMap { it.parts }.distinct().size
     val name = if (count == 1) "Update 1 part" else "Update $count parts"
     Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.End) {
-        Button(name, { design.change(name, NewerPart.update(design.project, chosen)) }, kind = ButtonKind.Main, enabled = count > 0, tip = if (count > 0) "" else "No part is newer there")
+        Button(
+            name,
+            {
+                design.change(name, NewerPart.update(design.project, chosen))
+            },
+            kind = ButtonKind.Main,
+            enabled = count > 0,
+            tip = if (count >
+                0
+            ) {
+                ""
+            } else {
+                "No part is newer there"
+            },
+        )
     }
 }
 

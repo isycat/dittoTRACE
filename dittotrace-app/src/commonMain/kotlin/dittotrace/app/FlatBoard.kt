@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Ditto
@@ -53,12 +54,15 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val whole = choice.carrying?.whole.orEmpty()
     val auto = (document.tools.job as? AutoJob)?.copper ?: NewCopper.NONE
     val away = sketch?.away ?: (choice.tracks.second + auto.away)
-    val gone = remember(open, whole, away) { whole + open.tracksOf(away) }
+    val hidden = document.drawings.away
+    val gone = remember(open, whole, away, hidden) { whole + open.tracksOf(away) + hidden }
     val were = remember(open, gone, sketch?.net) {
         sketch?.let { open.tracksThatMakeWay(gone, it) }.orEmpty()
     }
+    val table = document.drawings.table
+    val signs = remember(open, hidden) { open.signs(hidden) }
     val triangles = remember(painting, sight.showing, lit, choice.items, choice.nets, gone) {
-        val standsOut = open.footprintsOf(lit?.onBoard.orEmpty()) + choice.items + open.tracksOn(choice.nets)
+        val standsOut = open.footprintsOf(lit?.onBoard.orEmpty()) + if (table == null) choice.lit(open) else emptySet()
         OverlayVertices(painting.triangles(sight.showing, standsOut, gone), version = nextVersion())
     }
     val areas = remember(open, choice.items, choice.pad) { open.edgesOf(choice) }
@@ -74,8 +78,9 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
                 .endsWhile(choice.items, choice.carried) { open.rules.facts.connectivity.value }
                 .map { (net, points) -> open.linkColour(net, sight.hasGroupColours) to points }
         }
-    val accent = Ditto.colors.primary
-    val amber = Ditto.colors.warning
+    val panels = with(LocalDensity.current) { document.boardPanels.besideLeft.roundToPx() }
+    val accent = VIEW.primary
+    val amber = VIEW.warning
     val writer = rememberTextMeasurer()
     val words = Ditto.type.body
     FlatView(
@@ -87,19 +92,30 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             val way = choice.carried ?: Point.ZERO
             draw(sketch?.pieces ?: (choice.tracks.first + auto.pieces), sight.layer, eye, sight.showing)
             sketch?.let { drawMadeWay(were, it.wanted, eye) }
+            if (Layer.DRAWINGS !in sight.showing.hidden) drawSigns(signs, eye)
+            drawTableFrame(document, eye, accent)
+            drawVariant(document, eye, amber, accent)
             if (sight.hasNetNames) drawNetNames(open.view, sight.showing, eye, gone, writer)
             drawWhole(carried, painting, way, eye)
             for ((colour, ends) in links) drawPoints(ends.map { at(it, eye) }, PointMode.Lines, colour, 1.dp.toPx())
             drawEdges(areas, way, eye, accent)
-            drawMeasured(document.tools, eye)
-            document.tools.put?.let { drawPlaces(it, eye, accent) }
-            (document.tools.job as? AutoJob)?.let { drawAuto(it, eye, accent, amber) }
-            document.tools.job?.outlines.orEmpty().forEach { drawOutline(it, eye, accent) }
+            drawUnderWay(document.tools, eye, accent, amber)
             drawPointed(document.tools.pointing, eye, writer, words)
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
-    ) { width, height -> FlatEye.around(open.view.box, width, height, sight.showing.isFromBack) }
+    ) { width, height -> FlatEye.around(open.view.box, betweenPanels(width, panels), height, sight.showing.isFromBack) }
 }
+
+/** Draws what the tool in the hand and the job that is open have so far. */
+private fun DrawScope.drawUnderWay(tools: BoardTools, eye: FlatEye, accent: Color, amber: Color) {
+    drawMeasured(tools, eye)
+    tools.put?.let { drawPlaces(it, eye, accent) }
+    (tools.job as? AutoJob)?.let { drawAuto(it, eye, accent, amber) }
+    tools.job?.outlines.orEmpty().forEach { drawOutline(it, eye, accent) }
+}
+
+/** How much of a view of this [width] is free with [panels] at both sides, where that is most of it. */
+private fun betweenPanels(width: Int, panels: Int): Int = (width - 2 * panels).takeIf { it > width / 2 } ?: width
 
 /** The edges of the areas that are chosen, or of the one pad. */
 private fun OpenBoard.edgesOf(choice: BoardChoice): List<Polygon> {
@@ -143,6 +159,9 @@ private fun OpenBoard.tracksOf(ids: Set<Uuid>): Set<Int> = if (ids.isEmpty()) {
         view.board.items.forEach { handle, item -> if (item.isTrackOrVia && item.id in ids) add(handle) }
     }
 }
+
+/** The handles of what stands out on [open], as it is chosen itself or its net is. */
+private fun BoardChoice.lit(open: OpenBoard): Set<Int> = items + open.tracksOn(nets)
 
 /** The handles of the tracks and vias of [nets]. */
 internal fun OpenBoard.tracksOn(nets: Set<Int>): Set<Int> = if (nets.isEmpty()) {

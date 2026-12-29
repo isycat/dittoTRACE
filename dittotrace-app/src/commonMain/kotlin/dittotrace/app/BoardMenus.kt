@@ -253,6 +253,8 @@ internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sigh
             tools.choice.picker.kinds.isAsked = it
             if (!it) tools.choice.picker.kinds.chooseEverything()
         },
+        switch("Drawings", document.drawings.isShown) { document.drawings.isAsked = it },
+        switch("Variants", document.variants.isShown) { document.variants.isAsked = it },
         switch("Second view", document.small.isOpen) { document.small.isOpen = it },
         MenuLine,
         MenuItem("Grid ${shortMillimetres(snaps.pitch)}", submenu = {

@@ -158,6 +158,33 @@ class InStepTest {
     }
 
     @Test
+    fun aVariantIsTheSameOnBothSides() {
+        matching { apply() }
+        val variants = document.variants
+        assertTrue(!variants.isShown)
+        read()
+        variants.add("Low power")
+        assertEquals("Low power", variants.chosen)
+        variants.fit(variants.parts().first(), isFitted = false)
+        variants.setValue(variants.parts().last(), "4.7 k")
+        assertEquals(listOf("not fitted", "4.7 k"), variants.parts().map { it.inWords })
+        assertEquals(listOf("", ""), variants.parts("").map { it.inWords }, "The full board stays as it is")
+        matching { assertTrue(rows.isEmpty(), "Both know of it: ${rows.map { it.title to it.about }}") }
+        document.tools.jobs.drop()
+        variants.rename("Low power", "Quiet")
+        assertEquals("Quiet", variants.chosen)
+        variants.copy("Quiet")
+        assertEquals(listOf("not fitted", "4.7 k"), variants.parts("Quiet 2").map { it.inWords })
+        assertEquals(setOf("Quiet", "Quiet 2"), document.project.loadSchematic()?.settings?.variants?.keys)
+        variants.remove("Quiet 2")
+        variants.chosen = "Quiet"
+        variants.fit(variants.parts().first(), isFitted = true)
+        variants.setValue(variants.parts().last(), variants.parts("").last().value)
+        assertTrue(variants.parts().none { it.differs })
+        matching { assertTrue(rows.isEmpty()) }
+    }
+
+    @Test
     fun aBoardSaysHowLargeItIs() {
         assertEquals("40 \u00d7 20 mm, 2 layers", SmallDesign.board().sizeInWords)
         assertEquals("No outline yet, 2 layers", board.sizeInWords)

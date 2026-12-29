@@ -46,11 +46,11 @@ internal fun BoxScope.FootprintScreen(document: PartDocument) {
     val tools = document.footprintTools
     // Until the libraries are read it is not known what there is to see.
     if (document.design.shelf.libraries != null) FlatFootprint(tools)
-    ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { tools.menus.view() }
+    EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { tools.menus.view() }
     val measured = tools.measure.length?.let { millimetres(it.roundToInt(), FlatEye.BOARD_UNITS) }
     val grid = "grid ${millimetres(tools.step, FlatEye.BOARD_UNITS)}"
     val facts = listOfNotNull(measured ?: tools.chosenInWords(), grid, tools.sight.eye?.let { "${it.percent}%" })
-    StatusLine(listOf(Fact(facts.joinToString(" \u00b7 "))), emptyList(), Modifier.align(Alignment.BottomStart), onView = true)
+    ViewStatus(Fact(facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
     PanelArea(document.footprintPanels, panelsOf(document), margins = PaddingValues(VIEW_EDGE, VIEW_EDGE, VIEW_EDGE, BELOW_SAVE))
     ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
 }
@@ -93,7 +93,7 @@ private fun FlatFootprint(tools: FootprintTools) {
     }
     val shown = tools.shown
     val spans = remember(shown, tools.hasDistances) { if (tools.hasDistances) shown.spans() else emptyList() }
-    val accent = Ditto.colors.primary
+    val accent = VIEW.primary
     val writer = rememberTextMeasurer()
     val words = Ditto.type.body
     FlatView(

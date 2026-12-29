@@ -32,8 +32,6 @@ internal class ChosenPart(
     val onBoard: Set<UuidPath>,
     /** Its symbol as the sheet has it. */
     val drawn: LibrarySymbol?,
-    /** Where all of its units are, by the paths of their files. */
-    val units: Map<String, Set<Int>>,
 ) {
     private val makers = placed.fields.find { field -> MAKERS.any { it.equals(field.name, ignoreCase = true) } }
     val value: String = placed.field(FieldKind.VALUE)?.text.orEmpty()
@@ -66,15 +64,17 @@ internal fun Schematic.part(key: PartKey, nets: Nets): ChosenPart? {
         // A board leaves out the first step, which is the same for all sheets.
         units.mapTo(HashSet()) { UuidPath(it.place.path.steps.drop(1)) + it.symbol.id },
         fileAt(placed.place)?.librarySymbol(placed.symbol),
-        unitsIn(units),
     )
 }
 
-private fun Schematic.unitsIn(units: List<PlacedSymbol>): Map<String, Set<Int>> = units.groupBy { it.place.file }.entries.mapNotNull { (path, all) ->
-    val items = files[path]?.items ?: return@mapNotNull null
-    val ids = all.mapTo(HashSet()) { it.symbol.id }
-    checkNotNull(path) to items.handles.asList().filterTo(HashSet()) { items[it].id in ids }
-}.toMap()
+/** Where all units of the part that [key] names are, by the paths of their files. */
+internal fun Schematic.unitsOf(key: PartKey): Map<String, Set<Int>> {
+    val placed = placed(key) ?: return emptyMap()
+    val units = (listOf(placed) + PlacedSymbols(this).otherUnits(placed)).groupBy({ it.place.file }, { it.symbol.id })
+    return files.mapNotNull { (path, file) ->
+        units[path]?.let { ids -> path to file.items.handles.asList().filterTo(HashSet()) { file.items[it].id in ids } }
+    }.toMap()
+}
 
 private fun Schematic.placed(key: PartKey): PlacedSymbol? {
     val place = hierarchy.places.find { it.path == key.sheet } ?: return null

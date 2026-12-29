@@ -96,7 +96,7 @@ internal fun BoxScope.SmallView(document: DesignDocument) {
 
 @Composable
 private fun BoxScope.SmallSheet(document: DesignDocument) {
-    val open = openSchematic(document)?.value ?: return LoadingMark(Modifier.align(Alignment.Center))
+    val open = openSchematic(document)?.value ?: return ViewLoading(Modifier.align(Alignment.Center))
     val place = open.placeShown(document.sheets) ?: return
     ShownSheet(open, place, document, document.small.sheet(place.path), takesTools = false)
 }
@@ -105,7 +105,7 @@ private fun BoxScope.SmallSheet(document: DesignDocument) {
 private fun BoxScope.SmallBoard(document: DesignDocument) {
     val board = document.board ?: return
     ReadBoard(document, board)
-    val open = document.openBoard?.takeIf { it.board.file == board.file } ?: return LoadingMark(Modifier.align(Alignment.Center))
+    val open = document.openBoard?.takeIf { it.board.file == board.file } ?: return ViewLoading(Modifier.align(Alignment.Center))
     val eyes = document.small.board
     val isFromBack = document.sight.showing.isFromBack
     LaunchedEffect(isFromBack) { eyes.eye = eyes.eye?.copy(isFromBack = isFromBack) }
@@ -115,13 +115,13 @@ private fun BoxScope.SmallBoard(document: DesignDocument) {
                 document.tools.choice.press(at, document.tools.reachWith(eye), how.adds, how.next)
         }
     }
-    ViewEye(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 4.dp)) { viewMenu(document) }
+    EyeOnView(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 4.dp)) { viewMenu(document) }
 }
 
 @Composable
 private fun BoxScope.SmallSolid(document: DesignDocument) {
     val board = document.board ?: return
     ReadBoard(document, board)
-    val open = document.openBoard?.takeIf { it.board.file == board.file } ?: return LoadingMark(Modifier.align(Alignment.Center))
+    val open = document.openBoard?.takeIf { it.board.file == board.file } ?: return ViewLoading(Modifier.align(Alignment.Center))
     SolidView(open, document, document.small.solid, Modifier.fillMaxSize())
 }

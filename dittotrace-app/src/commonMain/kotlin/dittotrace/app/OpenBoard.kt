@@ -3,6 +3,7 @@ package dittotrace.app
 import dittotrace.board.Board
 import dittotrace.board.lengths.NetList
 import dittotrace.board.rules.RuleBook
+import dittotrace.board.tables.withTablesUpdated
 import dittotrace.board.view.BoardView
 import dittotrace.board.view.FootprintItem
 import dittotrace.board.zones.ZoneFiller
@@ -69,10 +70,14 @@ internal class OpenBoard private constructor(
     /** This in the design with another [schematic]. */
     fun beside(schematic: Schematic): OpenBoard = OpenBoard(project.withSchematic(schematic), board, rules, netsKnown)
 
-    /** This with the copper of its areas, or null where that is there. */
+    /** This in another state of its [project], in which the board is the same. */
+    fun inProject(project: Project): OpenBoard = OpenBoard(project, board, rules, netsKnown)
+
+    /** This with the copper of its areas and with what its tables say, or null where that is there. */
     fun filled(): OpenBoard? {
         if (project.hasCopper(board)) return null
-        val content: Board = ZoneFiller(rules).fill().board
+        val poured: Board = ZoneFiller(rules).fill().board
+        val content = if (board.isLocked) poured else rules.after(poured).facts.withTablesUpdated()
         return OpenBoard(project.withBoard(board, content), board, rules.after(content), netsKnown)
     }
 
