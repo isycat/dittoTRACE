@@ -7,7 +7,6 @@ import com.isycat.compose.ditto.Measure
 import com.isycat.compose.ditto.NumberField
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SwitchRow
 import dittotrace.board.Footprint
 import dittotrace.geometry.Angle
@@ -33,10 +32,10 @@ internal fun PlacePanel(part: Footprint, tools: BoardTools) = PropertyRows {
         NumberField(part.transform.rotation.degrees, { edits.turnTo(Angle(it)) }, "Turn", Modifier.weight(1f), Measure.Degrees)
     }
     PropertyRow("Side") {
-        SegmentedChoice(listOf(Choice(false, "Front"), Choice(true, "Back")), part.isOnBack, { if (it != part.isOnBack) edits.flip() })
+        PanelChoice(listOf(Choice(false, "Front"), Choice(true, "Back")), part.isOnBack, { if (it != part.isOnBack) edits.flip() })
     }
     PropertyRow("Tracks") {
-        SegmentedChoice(listOf(Choice(true, "Stay on"), Choice(false, "Let go")), choice.tracksFollow, { choice.tracksFollow = it })
+        PanelChoice(listOf(Choice(true, "Stay on"), Choice(false, "Let go")), choice.tracksFollow, { choice.tracksFollow = it })
     }
     SwitchRow("Push tracks aside", tools.routing.pushes, { tools.togglePush() })
     SwitchRow("Locked", part.isLocked, { edits.lock(it) })

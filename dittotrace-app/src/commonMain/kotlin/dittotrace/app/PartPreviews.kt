@@ -77,5 +77,5 @@ private fun LibrarySymbol.drawn(): Drawing? {
 /** This footprint alone on a board. */
 private fun Footprint.drawn(): Drawing {
     val view = BoardView(BoardTexts(Board(Table.of(listOf(copy(transform = Transform())))), ComputerClock))
-    return BoardPainting(view).let { Drawing(it, it.triangles(Showing()), view.box) }
+    return BoardPainting(view).let { Drawing(it, it.triangles(Showing(colours = LayerTints.OF_COMPUTER.colours)), view.box) }
 }

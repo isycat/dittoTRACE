@@ -21,7 +21,6 @@ import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.ScrollColumn
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 
 /** What is looked for and what comes in its place, and what was found. */
@@ -60,7 +59,7 @@ internal fun ReplacePanel(document: DesignDocument) {
         PropertyRows {
             PropertyRow("Look in") { SelectField(KINDS, job.kind, { job.kind = it }, "Look in", Modifier.weight(1f)) }
             PropertyRow("Where") {
-                SegmentedChoice(listOf(Choice(false, "This sheet"), Choice(true, "All sheets")), job.isOnAll, { job.isOnAll = it })
+                PanelChoice(listOf(Choice(false, "This sheet"), Choice(true, "All sheets")), job.isOnAll, { job.isOnAll = it })
             }
         }
         if (job.rows.isNotEmpty()) Found(job)

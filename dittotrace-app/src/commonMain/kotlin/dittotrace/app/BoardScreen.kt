@@ -50,6 +50,7 @@ import dittotrace.geometry.Point
 import dittotrace.geometry.Polygon
 import dittotrace.model.Layer
 import dittotrace.painting.FlatEye
+import dittotrace.painting.copperLayers
 import dittotrace.project.ProjectBoard
 import dittotrace.routing.RouteMode
 import dittotrace.schematic.Symbol
@@ -243,7 +244,7 @@ private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?) {
     val isFromBack = sight.showing.isFromBack
     IconButton(
         TraceIcons.TurnOver,
-        sight.turnOver.title,
+        if (isFromBack) "See from the front" else sight.turnOver.title,
         sight::seeOtherSide,
         Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 8.dp),
         size = IconSize.Tool,
@@ -333,10 +334,18 @@ private fun variantFacts(variants: Variants): List<String> {
 private fun stateOf(document: DesignDocument, layers: Int, chosen: String?, toPlace: String?): List<String> = listOfNotNull(
     chosen,
     document.board?.name,
-    document.inStep.inWords.takeIf { chosen == null } ?: "$layers layers",
+    layersInWords(document.sight, layers).takeIf { chosen == null && layers > MANY_LAYERS }
+        ?: document.inStep.inWords.takeIf { chosen == null }
+        ?: "$layers layers",
     toPlace,
     "no problems".takeIf { document.problems.isClean },
 )
+
+/** Which layer is worked on, and how many of the copper ones show. */
+private fun layersInWords(sight: BoardSight, count: Int): String {
+    val shown = copperLayers(count).count { it !in sight.showing.hidden }
+    return "${nameOf(sight.layer)} in front \u00b7 $shown of $count layers shown"
+}
 
 private fun netsInWords(document: DesignDocument, nets: Set<Int>): String {
     val names = document.openBoard?.view?.board?.nets

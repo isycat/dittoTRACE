@@ -39,6 +39,10 @@ internal class BoardProblems(private val document: DesignDocument) {
     /** Whether the board was checked and nothing was found. */
     val isClean: Boolean get() = report != null && known.isEmpty()
 
+    /** Whether a check that the person asked for has just found nothing, until that was told. */
+    var isNewsThatClean: Boolean by mutableStateOf(false)
+    private var toldOf = 0
+
     val errors: Int get() = known.count { it.severity == Severity.ERROR }
 
     /** The one that is looked at. */
@@ -69,6 +73,8 @@ internal class BoardProblems(private val document: DesignDocument) {
         known = withContext(Dispatchers.Default) {
             found.violations.filter { !it.isExcluded && it.severity in SHOWN }.sortedByDescending { it.severity == Severity.ERROR }
         }
+        isNewsThatClean = asked > toldOf && known.isEmpty()
+        toldOf = asked
         chosen = chosen?.let { old -> known.find { it.isLike(old) } }
     }
 

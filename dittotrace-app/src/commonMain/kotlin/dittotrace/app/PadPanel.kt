@@ -14,7 +14,6 @@ import com.isycat.compose.ditto.NumberField
 import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import dittotrace.board.Drill
@@ -114,7 +113,7 @@ internal fun PadPanel(chosen: ChosenPad, open: OpenBoard, choice: BoardChoice, o
             }
         }
         PropertyRow("Sides") {
-            SegmentedChoice(PadSides.entries.map { Choice(it, it.words) }, PadSides.of(pad), { sides -> change { on(sides) } })
+            PanelChoice(PadSides.entries.map { Choice(it, it.words) }, PadSides.of(pad), { sides -> change { on(sides) } })
         }
         PropertyRow("Mask gap") {
             val margin = pad.maskMargin ?: chosen.part.overrides.maskMargin ?: open.view.board.setup.maskExpansion
@@ -128,7 +127,7 @@ internal fun PadPanel(chosen: ChosenPad, open: OpenBoard, choice: BoardChoice, o
                 ZoneJoin.NONE -> ZoneJoin.NONE
                 else -> ZoneJoin.SPOKES
             }
-            SegmentedChoice(
+            PanelChoice(
                 listOf(Choice(ZoneJoin.SPOKES, "Spokes"), Choice(ZoneJoin.SOLID, "Solid"), Choice(ZoneJoin.NONE, "Apart")),
                 join,
                 { change { shaped { copy(zoneJoin = it) } } },
@@ -151,7 +150,7 @@ internal fun RowScope.NetField(open: OpenBoard, net: Int, onSet: (Int) -> Unit) 
 
 /** The four usual shapes, of which none is chosen where [shape] is another. */
 @Composable
-internal fun PadShapeChoice(shape: PadShape, onSet: (PadShape.Kind) -> Unit) = SegmentedChoice(
+internal fun PadShapeChoice(shape: PadShape, onSet: (PadShape.Kind) -> Unit) = PanelChoice(
     SHAPES.map { (kind, name) -> Choice(kind, name) },
     shape.kind.takeIf { it in SHAPES },
     { if (it != null) onSet(it) },

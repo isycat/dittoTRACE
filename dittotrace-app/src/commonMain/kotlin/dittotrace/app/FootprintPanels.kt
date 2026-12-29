@@ -20,7 +20,6 @@ import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.SearchField
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Tree
@@ -97,7 +96,7 @@ internal fun FootprintPadRows(pad: Pad, tools: FootprintTools) = PropertyRows(co
     }
     if (!isHole) {
         PropertyRow("Sides") {
-            SegmentedChoice(PadSides.entries.map { Choice(it, it.words) }, PadSides.of(pad), { set("Change sides") { on(it) } })
+            PanelChoice(PadSides.entries.map { Choice(it, it.words) }, PadSides.of(pad), { set("Change sides") { on(it) } })
         }
     }
     pad.stack.drill?.let { drill ->

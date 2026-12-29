@@ -4,6 +4,8 @@ import com.isycat.editormodule.host.systemHost
 import dittotrace.pdf.askingToPrint
 import toolkit.files.FilePath
 
+internal actual val openOutside: ((file: FilePath, onFailure: (String) -> Unit) -> Unit)? get() = ::openForPerson
+
 internal actual val HANDED_ON: String get() = "Opened for printing"
 
 /** Where the pages lie that were printed last. */

@@ -9,7 +9,6 @@ import com.isycat.compose.ditto.ListItem
 import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import dittotrace.board.Board
@@ -144,7 +143,7 @@ internal fun AreaPanel(area: Zone, document: DesignDocument) {
             RuleLength("Thinnest", style.minWidth, null) { length -> edits.style("Change thinnest copper") { it.copy(minWidth = length) } }
         }
         PropertyRow("Fill") {
-            SegmentedChoice(
+            PanelChoice(
                 listOf(Choice(ZoneStyle.Mode.SOLID, "Solid"), Choice(ZoneStyle.Mode.HATCH, "Hatched")),
                 style.mode,
                 { mode -> edits.style("Change fill") { it.copy(mode = mode) } },
@@ -159,7 +158,7 @@ internal fun AreaPanel(area: Zone, document: DesignDocument) {
 @Composable
 private fun Joins(style: ZoneStyle, edits: AreaEdits) {
     PropertyRow("Pads") {
-        SegmentedChoice(PAD_JOINS, style.padJoin, { join -> edits.style("Change pads") { it.copy(padJoin = join) } })
+        PanelChoice(PAD_JOINS, style.padJoin, { join -> edits.style("Change pads") { it.copy(padJoin = join) } })
     }
     if (style.padJoin != ZoneJoin.SOLID && style.padJoin != ZoneJoin.NONE) {
         PropertyRow("Spokes") {

@@ -21,7 +21,6 @@ import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.ScrollColumn
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import dittotrace.board.BoardShape
@@ -196,7 +195,7 @@ private fun DrawingRows(job: DrawingJob, layers: List<Layer>) {
         }
         if (job.isOnSheet || wish.layer != Layer.EDGE_CUTS) {
             PropertyRow("Take") {
-                SegmentedChoice(listOf(Choice(true, "Lines"), Choice(false, "Filled")), wish.isOutline, {
+                PanelChoice(listOf(Choice(true, "Lines"), Choice(false, "Filled")), wish.isOutline, {
                     job.wish = wish.copy(isOutline = it)
                 })
             }
@@ -214,7 +213,7 @@ private fun DrawingRows(job: DrawingJob, layers: List<Layer>) {
             }, "Scale", Modifier.weight(1f), unit = Measure.Percent, limits = Limits(LEAST, MOST))
         }
         PropertyRow("Place") {
-            SegmentedChoice(listOf(Choice(true, "By hand"), Choice(false, "As in the file")), wish.byHand, {
+            PanelChoice(listOf(Choice(true, "By hand"), Choice(false, "As in the file")), wish.byHand, {
                 job.wish = wish.copy(byHand = it)
             })
         }

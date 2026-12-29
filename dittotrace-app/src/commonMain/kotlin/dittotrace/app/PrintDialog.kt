@@ -12,6 +12,7 @@ import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.ScrollColumn
 import com.isycat.compose.ditto.Text
 import dittotrace.board.fabrication.ExportedFile
+import toolkit.files.FilePath
 import toolkit.ui.OverWindow
 
 /** What is asked before [design] is printed: the sheets where these are in the view, and else the layers of its board. */
@@ -58,6 +59,9 @@ private object ToPaper : ExportGoal {
 
 /** What a person reads once the pages are handed on. */
 internal expect val HANDED_ON: String
+
+/** Opens a file in the program that the person has for its type, and tells why where it can't. Null where files are only downloaded. */
+internal expect val openOutside: ((file: FilePath, onFailure: (String) -> Unit) -> Unit)?
 
 /** Has the computer ask how the PDF file called [name] is printed. [onFailure] hears why it could not. */
 internal expect suspend fun printPdf(name: String, content: ByteArray, onFailure: (String) -> Unit)

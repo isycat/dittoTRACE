@@ -46,8 +46,8 @@ object TraceProgram {
     /** The menu, in the order of every ditto app. */
     fun menu(state: HostDocuments, rows: HostMenu): List<MenuItem> = traceMenu(state, rows)
 
-    /** What the search finds beside commands: the parts of the design in front. */
-    fun searchables(state: HostDocuments): List<SearchResult> = partsFound(state)
+    /** What the search finds beside commands in the design in front. */
+    fun searchables(state: HostDocuments): List<SearchResult> = designFinds(state)
 
     /** The page without a design. When it is first seen, it asks how new designs are saved, after how many buttons there should be. */
     @Composable

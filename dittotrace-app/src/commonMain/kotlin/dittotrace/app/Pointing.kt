@@ -19,6 +19,7 @@ import dittotrace.board.ItemKey
 import dittotrace.board.NetItem
 import dittotrace.board.Track
 import dittotrace.board.TrackArc
+import dittotrace.board.Zone
 import dittotrace.board.view.FootprintItem
 import dittotrace.board.view.PadItem
 import dittotrace.board.view.PlacedItem
@@ -81,6 +82,8 @@ internal class Pointing(private val document: DesignDocument) {
             val item = item ?: return null
             val about = when (val it = item.item) {
                 is Footprint -> it.value
+                // It is called by its net already.
+                is Zone -> null
                 is NetItem -> document.openBoard?.view?.board?.nets?.name(it.net)?.removePrefix("/")
                 else -> null
             }

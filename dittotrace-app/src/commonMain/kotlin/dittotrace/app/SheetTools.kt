@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.isycat.compose.ditto.BarPlace
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.Tool
+import dittotrace.geometry.Box
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
 import dittotrace.schematic.Label
@@ -192,7 +193,8 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     /** The place nearest to [at] where something can be joined, or else that on the grid. */
     private fun near(at: Point): Point {
         val view = (if (pen?.kind == SheetKind.PART) adder.settled() else choice.sheet)?.view ?: return at
-        val places = view.hits(at, reach).flatMap { view.file.connectionPoints(view.file.items[it]) }
+        // Not what is hit there: a pin stands out of the body that a part is picked by.
+        val places = view.near(boxOf(at).inflated(reach)).flatMap { view.file.connectionPoints(view.file.items[it]) }
         val nearest = places.minByOrNull { (it - at).run { dot(this) } }
         return nearest?.takeIf { (it - at).run { dot(this) } <= reach.toLong() * reach } ?: SHEET_GRID.nearest(at)
     }
@@ -200,11 +202,13 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     /** Whether a wire that comes to [at] meets a pin there, or another wire. */
     private fun joinsAt(at: Point): Boolean {
         val view = choice.sheet?.view ?: return false
-        return view.hits(at, 1).any { handle ->
+        return view.near(boxOf(at).inflated(1)).any { handle ->
             val item = view.file.items[handle]
-            item !is Label && (view.file.isConnectedAt(item, at) || (item is Line && item.isWired))
+            item !is Label && (view.file.isConnectedAt(item, at) || (item is Line && item.isWired && handle in view.hits(at, 1)))
         }
     }
+
+    private fun boxOf(at: Point) = Box(at.x, at.y, at.x, at.y)
 
     /** The first key of the action [id], as a menu writes it. */
     fun keysOf(id: String): String = keyActions.first { it.id == "$TOOLS.$id" }.defaults.first().text()

@@ -1,0 +1,55 @@
+package dittotrace.app
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.unit.dp
+import dittotrace.geometry.Box
+import dittotrace.geometry.Point
+import dittotrace.painting.FlatEye
+import kotlin.math.ceil
+
+/** The points that things come to, [pitch] apart, and what of them has none as something [covered] lies there, such as a board. */
+internal class Grid(val pitch: Int, val covered: Box = Box.EMPTY)
+
+/** Draws the dots of [grid] as [eye] sees them, fewer of them where they would be too close together. */
+internal fun DrawScope.drawGrid(grid: Grid, eye: FlatEye) {
+    val cell = grid.pitch.toLong() * coarser(grid.pitch / eye.units / eye.scale, APART.toPx().toDouble())
+    val from = eye.pointAt(-size.width / 2.0, -size.height / 2.0)
+    val to = eye.pointAt(size.width / 2.0, size.height / 2.0)
+    val columns = dotsBetween(minOf(from.x, to.x), maxOf(from.x, to.x), cell)
+    val rows = dotsBetween(minOf(from.y, to.y), maxOf(from.y, to.y), cell)
+    val dots = columns.flatMap { x -> rows.map { y -> at(Point(x, y), eye) } }
+
+    fun draw() = drawPoints(dots, PointMode.Points, VIEW.onSurfaceVariant, DOT.toPx(), StrokeCap.Round, alpha = OPACITY)
+    if (grid.covered.isEmpty) return draw()
+    val one = at(grid.covered.origin, eye)
+    val other = at(grid.covered.end, eye)
+    val (left, right) = listOf(one.x, other.x).sorted()
+    clipRect(left, minOf(one.y, other.y), right, maxOf(one.y, other.y), ClipOp.Difference) { draw() }
+}
+
+/** Every how many points a dot stands, where points are [apart] pixels from each other and dots are to be at least [least]: 1, 2, 5, 10 ... */
+internal fun coarser(apart: Double, least: Double): Long {
+    var tens = 1L
+    while (true) {
+        for (step in STEPS) if (apart * tens * step >= least) return tens * step
+        tens *= TEN
+    }
+}
+
+private fun dotsBetween(from: Int, to: Int, cell: Long): List<Int> =
+    generateSequence(ceil(from.toDouble() / cell).toLong() * cell) { it + cell }.takeWhile { it <= to }.map(Long::toInt).toList()
+
+private val STEPS = listOf(1, 2, 5)
+private const val TEN = 10
+
+/** How far dots are apart at least, and how large one is. */
+private val APART = 16.dp
+private val DOT = 2.dp
+
+/** How strong a grid is. The shared parts bring a setting for it, `gridOpacitySetting`, which then takes this one's place. */
+private const val OPACITY = 0.2f

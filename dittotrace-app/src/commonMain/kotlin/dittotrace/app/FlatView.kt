@@ -104,7 +104,7 @@ internal interface FlatHand {
 
 /**
  * [picture] seen straight on. The wheel comes closer, and the middle or right button drags. The main
- * button is for the [hand], and [over] draws on top of the triangles.
+ * button is for the [hand], and [over] draws on top of the triangles, where the dots of the [grid] are too.
  */
 @Composable
 internal fun FlatView(
@@ -113,6 +113,7 @@ internal fun FlatView(
     modifier: Modifier,
     hand: FlatHand,
     over: DrawScope.(FlatEye) -> Unit = {},
+    grid: Grid? = null,
     first: FirstLook,
 ) {
     val holder by rememberUpdatedState(hand)
@@ -146,7 +147,10 @@ internal fun FlatView(
             Picture(frameOf(eye, size, picture.painting, ground), Overlays(picture.triangles))
         }
         RenderedPicture(drawn, Modifier.fillMaxSize())
-        Canvas(Modifier.fillMaxSize()) { over(eye) }
+        Canvas(Modifier.fillMaxSize()) {
+            grid?.let { drawGrid(it, eye) }
+            over(eye)
+        }
         MenuAt(sight, size) { at -> sight.pointAt(at, size)?.let(holder::menu).orEmpty() }
     }
 }
@@ -240,7 +244,7 @@ private const val SMALL = 300_000
 /** The renderer draws hard edges, so that thin lines break up. Drawn twice as large and shown at half the size, they are smooth. */
 private fun frameOf(eye: FlatEye, size: IntSize, painting: FlatPainting, ground: Color): Frame {
     val finer = when (size.width * size.height) {
-        in 0..SMALL -> 3
+        in 0..SMALL -> 4
         in SMALL..MOST_SMOOTHED -> 2
         else -> 1
     }

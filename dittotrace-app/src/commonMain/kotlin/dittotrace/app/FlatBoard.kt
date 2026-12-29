@@ -39,6 +39,7 @@ import dittotrace.painting.BoardPainting
 import dittotrace.painting.FlatEye
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import dittotrace.geometry.Box as Extent
 
 /**
  * A board seen by [eyes] straight from the front or the back, with what is being routed or carried, and what is still to be routed. The
@@ -79,8 +80,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
                 .map { (net, points) -> open.linkColour(net, sight.hasGroupColours) to points }
         }
     val panels = with(LocalDensity.current) { document.boardPanels.besideLeft.roundToPx() }
-    val accent = VIEW.primary
-    val amber = VIEW.warning
+    val (accent, amber) = VIEW.primary to VIEW.warning
     val writer = rememberTextMeasurer()
     val words = Ditto.type.body
     FlatView(
@@ -103,8 +103,20 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             drawPointed(document.tools.pointing, eye, writer, words)
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
-    ) { width, height -> FlatEye.around(open.view.box, betweenPanels(width, panels), height, sight.showing.isFromBack) }
+        grid = gridOf(open, sight.snaps.pitch),
+    ) { width, height -> FlatEye.around(open.shownFirst(), betweenPanels(width, panels), height, sight.showing.isFromBack) }
 }
+
+/** The grid around the board. */
+@Composable
+private fun gridOf(open: OpenBoard, pitch: Int): Grid = remember(open, pitch) { Grid(pitch, open.view.board.outlineBox ?: Extent.EMPTY) }
+
+/** What is seen of a board at first: all of it, or room for one of a usual size where it is empty. */
+private fun OpenBoard.shownFirst(): Extent =
+    view.box.takeIf { it.width > 0 && it.height > 0 } ?: Extent(-ROOM / 2, -ROOM / 2, ROOM / 2, ROOM / 2)
+
+/** How much of an empty board is seen at first, 100 mm. */
+private const val ROOM = 100_000_000
 
 /** Draws what the tool in the hand and the job that is open have so far. */
 private fun DrawScope.drawUnderWay(tools: BoardTools, eye: FlatEye, accent: Color, amber: Color) {
@@ -227,7 +239,16 @@ private fun DrawScope.drawMeasured(tools: BoardTools, eye: FlatEye) {
 /** Draws the places that were pressed for something new, on to the pointer, and closed where it goes around an area. */
 private fun DrawScope.drawPlaces(tool: PutTool, eye: FlatEye, accent: Color) {
     val places = (tool.points + listOfNotNull(tool.pointer)).map { at(it, eye) }
-    drawPoints(places, PointMode.Polygon, accent, 2.dp.toPx())
+    when (tool.kind) {
+        PutKind.RECTANGLE -> if (places.size > 1) drawFrame(places.first(), places.last(), accent)
+        PutKind.CIRCLE ->
+            if (places.size >
+                1
+            ) {
+                drawCircle(accent, (places.last() - places.first()).getDistance(), places.first(), style = Stroke(2.dp.toPx()))
+            }
+        else -> drawPoints(places, PointMode.Polygon, accent, 2.dp.toPx())
+    }
     if (tool.kind.shape == PutShape.AREA && places.size > 2) drawLine(accent.copy(alpha = 0.5f), places.last(), places.first(), 1.dp.toPx())
     for (place in places) drawCircle(accent, 4.dp.toPx(), place)
 }

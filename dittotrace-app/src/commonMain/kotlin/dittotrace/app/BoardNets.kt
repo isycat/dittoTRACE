@@ -11,7 +11,6 @@ import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.LoadingMark
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.SearchField
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
 import dittotrace.board.editing.Alike
@@ -32,12 +31,12 @@ internal fun BoardNets(open: OpenBoard, choice: BoardChoice, menu: () -> List<Me
     var unfolded by remember { mutableStateOf(emptySet<String>()) }
     // The last list stays until the next one is there, so that nothing flickers while a track is kept.
     val list by produceState<NetList?>(null, open) { value = withContext(Dispatchers.Default) { open.nets } }
-    SegmentedChoice(listOf(Choice(NetsShown.TO_ROUTE, "To route"), Choice(NetsShown.ALL, "All, with lengths")), shown, { shown = it })
+    PanelChoice(listOf(Choice(NetsShown.TO_ROUTE, "To route"), Choice(NetsShown.ALL, "All, with lengths")), shown, { shown = it })
     SearchField(search, { search = it }, "Filter nets")
     val nets = list?.nets ?: return LoadingMark()
     val rows = remember(nets, shown, search, unfolded) { netRows(nets, shown == NetsShown.TO_ROUTE, search.trim(), unfolded) }
     if (rows.isEmpty()) {
-        EmptyState(if (search.isBlank() && shown == NetsShown.TO_ROUTE) "Everything is routed" else "No net found")
+        EmptyState(if (search.isBlank() && shown == NetsShown.TO_ROUTE) "Every net is routed" else "No net found")
     } else {
         Tree(
             items = rows,

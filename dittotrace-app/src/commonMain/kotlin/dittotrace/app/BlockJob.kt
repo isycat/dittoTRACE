@@ -82,7 +82,14 @@ internal class BlockJob(private val document: DesignDocument, private val open: 
     override fun Panel() {
         document.shelf.Kept()
         OneOffPanel(TITLE, ::apply, ::cancel, main = "Add block", icon = ToolIcons.Block, enabled = placed != null) {
-            SearchField(search, { search = it }, "Search blocks")
+            SearchField(
+                search,
+                { search = it },
+                "Search blocks",
+                onEnter = { if (block == null) step(0) else apply() },
+                onKey = { it.stepIn(::step) },
+                focused = true,
+            )
             if (document.shelf.libraries == null) {
                 LoadingMark(Modifier.align(Alignment.CenterHorizontally))
                 return@OneOffPanel
@@ -100,6 +107,13 @@ internal class BlockJob(private val document: DesignDocument, private val open: 
             val lack = if (isEmpty) "None of its parts has a footprint in a library" else placed?.lack
             lack?.let { NoticeBar(it, inPanel = true) }
         }
+    }
+
+    /** Goes [by] blocks on from the chosen one among those found, or to the first. */
+    private fun step(by: Int) {
+        val found = PartBlock.search(document.shelf.all.blocks.values, search)
+        val at = found.indexOfFirst { it.id == block?.id }
+        block = found.getOrNull(if (at < 0) 0 else (at + by).coerceIn(found.indices)) ?: return
     }
 
     @Composable

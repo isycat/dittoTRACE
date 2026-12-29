@@ -20,7 +20,6 @@ import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.ScrollColumn
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Tone
@@ -46,7 +45,7 @@ internal fun SwapPanel(job: SwapJob) = OneOffPanel(
             )
         }
         PropertyRow("Swap") {
-            SegmentedChoice(
+            PanelChoice(
                 listOf(Choice(true, "Gates", enabled = job.hasGates, tip = "This part has no two gates alike"), Choice(false, "Pins")),
                 job.isOfGates,
                 job::swapGates,

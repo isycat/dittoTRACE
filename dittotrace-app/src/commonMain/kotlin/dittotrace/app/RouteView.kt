@@ -17,7 +17,6 @@ import com.isycat.compose.ditto.Measure
 import com.isycat.compose.ditto.NumberField
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Text
 import dittotrace.board.Track
@@ -82,7 +81,7 @@ internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, tools: BoardTools)
     CornersRow(settings, onChange)
     if (tool.way == RouteWay.SEVERAL) {
         PropertyRow("Vias") {
-            SegmentedChoice(listOf(Choice(ViaLine.ROW, "In a row"), Choice(ViaLine.SLANTED, "Slanted")), tool.together.vias, {
+            PanelChoice(listOf(Choice(ViaLine.ROW, "In a row"), Choice(ViaLine.SLANTED, "Slanted")), tool.together.vias, {
                 tools.together = tool.together.copy(vias = it)
             })
         }
@@ -104,7 +103,7 @@ private fun CornersRow(settings: RoutingSettings, onChange: (RoutingSettings) ->
         else -> Corners.MITERED
     }
     PropertyRow("Corners") {
-        SegmentedChoice(listOf(Choice(Corners.MITERED, "45°"), Choice(Corners.ROUND, "Round"), Choice(Corners.FREE, "Free")), corners, {
+        PanelChoice(listOf(Choice(Corners.MITERED, "45°"), Choice(Corners.ROUND, "Round"), Choice(Corners.FREE, "Free")), corners, {
             onChange(
                 settings.copy(
                     isFreeAngle = it == Corners.FREE,
@@ -128,7 +127,7 @@ private fun InTheWayRows(settings: RoutingSettings, tools: BoardTools) {
     if (!settings.pushes) {
         PropertyRow("In the way") {
             val isAllowed = settings.mode == RouteMode.MARK_OBSTACLES
-            SegmentedChoice(listOf(Choice(false, "Go round"), Choice(true, "Allow")), isAllowed, {
+            PanelChoice(listOf(Choice(false, "Go round"), Choice(true, "Allow")), isAllowed, {
                 tools.change(settings.copy(mode = if (it) RouteMode.MARK_OBSTACLES else RouteMode.WALK_AROUND, keepsViolations = it))
             })
         }
@@ -140,7 +139,7 @@ private fun InTheWayRows(settings: RoutingSettings, tools: BoardTools) {
 private fun ApartRow(tool: RouteTool, onChange: (Together) -> Unit) {
     val gap = tool.together.gap
     PropertyRow("Apart") {
-        SegmentedChoice(listOf(Choice(false, "As close as allowed"), Choice(true, "Set")), gap != null, {
+        PanelChoice(listOf(Choice(false, "As close as allowed"), Choice(true, "Set")), gap != null, {
             onChange(tool.together.copy(gap = if (it) maxOf(tool.sizes.clearance, LEAST_GAP) else null))
         })
     }

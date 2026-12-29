@@ -5,7 +5,10 @@ package dittotrace.app
 import kotlinx.coroutines.CompletableDeferred
 import org.khronos.webgl.Int8Array
 import org.khronos.webgl.toInt8Array
+import toolkit.files.FilePath
 import kotlin.js.js
+
+internal actual val openOutside: ((file: FilePath, onFailure: (String) -> Unit) -> Unit)? get() = null
 
 internal actual val HANDED_ON: String get() = "Handed to the browser to print"
 

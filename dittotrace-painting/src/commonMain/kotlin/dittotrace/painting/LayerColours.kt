@@ -6,10 +6,15 @@ import dittotrace.model.Layer
 typealias Rgb = Int
 
 /** The colour of every layer. The person can choose others, which are kept on their computer and in no project. */
-class LayerColours(private val chosen: Map<Layer, Rgb> = emptyMap()) {
+data class LayerColours(
+    /** Those that are another than at first. */
+    val chosen: Map<Layer, Rgb> = emptyMap(),
+) {
     operator fun get(layer: Layer): Rgb = chosen[layer] ?: standard(layer)
 
-    fun with(layer: Layer, colour: Rgb): LayerColours = LayerColours(chosen + (layer to colour))
+    /** This with [colour] for [layer], or with its first one where that is null. */
+    fun with(layer: Layer, colour: Rgb?): LayerColours =
+        LayerColours(if (colour == null || colour == standard(layer)) chosen - layer else chosen + (layer to colour))
 
     companion object {
         /** The ring around a hole that goes through the board. */

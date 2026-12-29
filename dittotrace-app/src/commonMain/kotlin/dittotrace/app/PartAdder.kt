@@ -1,10 +1,12 @@
 package dittotrace.app
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
+import dittotrace.library.search.LibraryEntry
 import dittotrace.model.LibraryId
 import dittotrace.schematic.PlacedSymbol
 import dittotrace.schematic.PlacedSymbols
@@ -50,6 +52,21 @@ internal class PartAdder(private val document: DesignDocument) {
     /** The name that the part gets. */
     val shownName: String get() = name ?: nextName.orEmpty()
     private var nextName: String? by mutableStateOf(null)
+
+    /** What the search finds, the best first. */
+    val found: List<LibraryEntry> by derivedStateOf { libraries?.search(search).orEmpty() }
+
+    /** Goes [by] results on from the chosen one, or to the first. */
+    fun step(by: Int) {
+        val at = found.indexOfFirst { it.id == symbol }
+        found.getOrNull(if (at < 0) 0 else (at + by).coerceIn(found.indices))?.let { choose(it.id) }
+    }
+
+    /** Hangs the chosen result on the pointer, or else the first. */
+    fun startFound() {
+        if (found.none { it.id == symbol }) found.firstOrNull()?.let { choose(it.id) }
+        if (found.isNotEmpty()) start()
+    }
 
     fun choose(id: LibraryId) {
         symbol = id
