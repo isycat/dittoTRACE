@@ -5,6 +5,7 @@ import dittotrace.board.Footprint
 import dittotrace.board.ItemKey
 import dittotrace.board.Nets
 import dittotrace.board.Track
+import dittotrace.board.TrackArc
 import dittotrace.board.Via
 import dittotrace.board.editing.piece
 import dittotrace.board.files.writeBoard
@@ -13,6 +14,8 @@ import dittotrace.files.DesignBlockInfo
 import dittotrace.files.writeDesignBlockInfo
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
+import dittotrace.geometry.Segment
+import dittotrace.geometry.squaredDistanceTo
 import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 import dittotrace.model.UuidPath
@@ -100,25 +103,32 @@ internal class BlockSource(private val sheet: Fragment?, private val board: Boar
             val pads = chosen.flatMap { copperOf(it) }.filter { it is PadItem && it.net != Nets.NONE }
                 .groupBy({ it.net }, { it.box }).filterValues { it.size > 1 }
             val box = chosen.mapNotNull { view[ItemKey(it)]?.box }.fold(Box.EMPTY, Box::merged)
-            val ends = HashMap<Int, List<Point>>()
             val kept = HashMap<Int, Track>()
             view.board.items.forEach { handle, item ->
-                if (item is Track && item.net in pads && view[ItemKey(handle)]?.box?.let { box.merged(it) } == box) {
-                    kept[handle] = item
-                    ends[handle] = listOf(item.start, item.end)
-                }
+                if (item is Track && item.net in pads && view[ItemKey(handle)]?.box?.let { box.merged(it) } == box) kept[handle] = item
             }
             do {
-                val met = kept.keys.flatMap { ends.getValue(it).toSet() }.groupingBy { it }.eachCount()
-                val loose = kept.filter { (handle, track) ->
-                    ends.getValue(handle).any { end -> met.getValue(end) < 2 && pads.getValue(track.net).none { it.contains(end) } }
+                val byNet = kept.values.groupBy { it.net }
+                val loose = kept.filterValues { track ->
+                    listOf(track.start, track.end).any { end ->
+                        pads.getValue(track.net).none { it.contains(end) } && byNet.getValue(track.net).none { it !== track && it.meets(end) }
+                    }
                 }.keys
-                kept -= loose
+                kept -= loose.toSet()
             } while (loose.isNotEmpty())
-            val joints = kept.keys.flatMap { ends.getValue(it) }.toSet()
+            val joints = kept.values.flatMap { listOf(it.start, it.end) }.toSet()
             val vias = HashSet<Int>()
             view.board.items.forEach { handle, item -> if (item is Via && item.net in pads && item.at in joints) vias += handle }
             return kept.keys + vias
+        }
+
+        /** Whether a track that ends at [end] is joined to this one, also where it only runs into its side. */
+        private fun Track.meets(end: Point): Boolean {
+            val away = when (this) {
+                is TrackArc -> minOf(start.squaredDistanceTo(end), this.end.squaredDistanceTo(end))
+                else -> Segment(start, this.end).squaredDistanceTo(end)
+            }
+            return away <= (width / 2).toLong() * (width / 2)
         }
     }
 }
