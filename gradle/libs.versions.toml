@@ -25,6 +25,8 @@ js-joda = { module = "org.webjars.npm:js-joda__core", version.ref = "jsJoda" }
 renderer = { module = "com.isycat:ditto3d-renderer", version.ref = "renderer" }
 skiko-page = { module = "org.jetbrains.skiko:skiko-wasm-js", version.ref = "skiko" }
 skiko-windows = { module = "org.jetbrains.skiko:skiko-awt-runtime-windows-x64", version.ref = "skiko" }
+# The version is the one that the host's Compose for Windows brings.
+skiko-windows-native = { module = "com.isycat.compose:skiko-mingwx64" }
 skiko-linux = { module = "org.jetbrains.skiko:skiko-awt-runtime-linux-x64", version.ref = "skiko" }
 skiko-macos = { module = "org.jetbrains.skiko:skiko-awt-runtime-macos-arm64", version.ref = "skiko" }
 
