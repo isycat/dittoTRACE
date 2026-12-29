@@ -19,6 +19,7 @@ import dittotrace.board.editing.Alike
 import dittotrace.board.lengths.NetList
 import dittotrace.board.lengths.NetState
 import dittotrace.model.compareNatural
+import dittotrace.model.isGeneratedNetName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToLong
@@ -78,12 +79,13 @@ internal sealed interface NetRow {
 
 /**
  * The rows for [nets], or for those among them that are still [toRoute], with [search] in their names. Nets whose names differ only at
- * their end are in a group, which shows them where it is one of the [unfolded] or something is searched for.
+ * their end are in a group, which shows them where it is one of the [unfolded] or something is searched for. Those with a name of
+ * their own come first. Pins that go nowhere are only there while their own pads are still to be joined.
  */
 internal fun netRows(nets: List<NetState>, toRoute: Boolean, search: String, unfolded: Set<String> = emptySet()): List<TreeItem<NetRow>> {
     val shown = nets
-        .filter { it.connections > 0 && (!toRoute || !it.isWhole) && it.name.contains(search, ignoreCase = true) }
-        .sortedWith { a, b -> compareNatural(a.name, b.name) }
+        .filter { it.connections > 0 && (if (toRoute) !it.isWhole else !it.isOfOnePin) && it.name.contains(search, ignoreCase = true) }
+        .sortedWith(compareBy<NetState> { isGeneratedNetName(it.shortName) }.thenComparator { a, b -> compareNatural(a.name, b.name) })
 
     fun row(net: NetState, level: Int) = TreeItem<NetRow>(
         NetRow.One(net.net),
@@ -107,6 +109,11 @@ internal fun netRows(nets: List<NetState>, toRoute: Boolean, search: String, unf
         listOf(group) + if (isOpen) members.map { row(it, 1) } else emptyList()
     }
 }
+
+/** Whether it is the net of a pin that the schematic joins to nothing. Such a pin can still have several pads. */
+private val NetState.isOfOnePin: Boolean get() = shortName.startsWith("unconnected-(")
+
+private val NetState.shortName: String get() = name.substringAfterLast('/')
 
 private fun lines(count: Int) = if (count == 1) "1 line" else "$count lines"
 
