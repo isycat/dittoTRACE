@@ -158,7 +158,7 @@ internal fun FlatView(
                     sight.follow(event, view)
                     val at = event.changes.firstOrNull()?.position ?: continue
                     when (event.type) {
-                        PointerEventType.Move -> sight.pointAt(at, view)?.let(holder::hover)
+                        PointerEventType.Move, PointerEventType.Enter -> sight.pointAt(at, view)?.let(holder::hover)
                         PointerEventType.Exit -> holder.leave()
                     }
                 }

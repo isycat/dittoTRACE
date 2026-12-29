@@ -105,6 +105,7 @@ private fun FlatFootprint(tools: FootprintTools) {
             drawOrigin(eye)
             for (span in spans) drawSpan(span, eye, writer, words)
             drawPoints(tools.drawnWay.map { at(it, eye) }, PointMode.Polygon, accent, 2.dp.toPx(), StrokeCap.Round)
+            tools.frame.ends?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
             tools.measure.line?.let { (from, to) -> drawLine(ON_COPPER, at(from, eye), at(to, eye), 2.dp.toPx(), StrokeCap.Round) }
         },
         grid = Grid(tools.step, tools.document.design.wishes.gridOpacity),

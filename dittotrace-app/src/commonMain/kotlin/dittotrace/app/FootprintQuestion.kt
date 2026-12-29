@@ -150,16 +150,25 @@ internal class FootprintJob(private val document: DesignDocument, private val pa
                 val add = NoticeAction("Libraries") { document.showRules(RulesPage.LIBRARIES) }
                 return@OneOffPanel NoticeBar("No library has one with these pins", actions = listOf(add), inPanel = true)
             }
-            FootprintPreview(chosen?.let(document.shelf.all.footprints::get), Modifier.fillMaxWidth())
-            if (fitting.size > SEARCHED) SearchField(search, { search = it }, "Filter footprints", Modifier.fillMaxWidth())
+            FootprintPreview(chosen?.let(document.shelf.all.footprints::get), Modifier.fillMaxWidth(), part.reference)
+            SearchField(
+                search,
+                { search = it },
+                "Filter footprints",
+                Modifier.fillMaxWidth(),
+                onEnter = { if (chosen == null) chosen = found.firstOrNull() else apply() },
+                onKey = { key -> key.stepIn { chosen = found.stepped(chosen, it) } },
+                focused = true,
+            )
             ScrollColumn(Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
                 ItemList(found.map { ListItem(it, it.name, about = it.library) }, chosen, { chosen = it })
             }
         }
     }
 
-    private companion object {
-        /** With more than this, one looks for them by name. */
-        const val SEARCHED = 8
+    /** What stands [by] places on from [now], or the first. */
+    private fun List<LibraryId>.stepped(now: LibraryId?, by: Int): LibraryId? {
+        val at = indexOf(now)
+        return if (at < 0) firstOrNull() else this[(at + by).coerceIn(indices)]
     }
 }

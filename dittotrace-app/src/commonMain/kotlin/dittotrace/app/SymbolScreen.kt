@@ -83,13 +83,20 @@ private fun BoxScope.SymbolScreen(document: PartDocument) {
 private fun BoxScope.Panels(document: PartDocument) {
     val tools = document.tools
     val one = tools.chosen.singleOrNull()?.let(document.symbol.items::getOrNull)
+    val pins = tools.chosen.map { document.symbol.items.getOrNull(it) }
     val left = PanelSpec(PINS, "Pins", onRename = null, actions = {
         IconButton(DittoIcons.Add, "Add a pin", { tools.take(SymbolPen.PIN) }, size = IconSize.Small, bare = true)
     }) { PinList(document) }
     val chosen = when (one) {
-        is LibraryPin -> PanelSpec(PIN, "Pin ${one.number}", onRename = null, icon = SymbolIcons.Pin) { PinRows(one, tools) }
+        is LibraryPin -> PanelSpec(PIN, "Pin ${one.number}", onRename = null, icon = SymbolIcons.Pin) { PinRows(listOf(one), tools) }
         is LibraryText -> PanelSpec(PIN, "Text", onRename = null, icon = SymbolIcons.Words) { TextRows(one, tools) }
-        else -> null
+        else -> if (pins.size > 1 && pins.all { it is LibraryPin }) {
+            PanelSpec(PIN, "${pins.size} pins", onRename = null, icon = SymbolIcons.Pin) {
+                PinRows(pins.filterIsInstance<LibraryPin>(), tools)
+            }
+        } else {
+            null
+        }
     }
     val part = PanelSpec(PART, "Part", onRename = null) { PartRows(document) }
     PanelArea(
@@ -127,6 +134,7 @@ private fun FlatSymbol(tools: SymbolTools) {
                 if ((shown.items[index] as? LibraryPin)?.isVisible == false) drawHidden(shown.boxOf(index), eye, quiet)
             }
             drawNew(tools, eye, accent)
+            tools.frame.ends?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
         grid = Grid(tools.step, tools.document.design.wishes.gridOpacity),
     ) { width, height ->

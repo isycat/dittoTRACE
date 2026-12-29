@@ -45,6 +45,10 @@ internal fun LibrarySymbol.withPin(index: Int, row: String): LibrarySymbol {
     return copy(items = items.toMutableList().also { it[index] = pin.copy(number = number, name = name) })
 }
 
+/** What a row says of [pin]: its type, and its unit where there are several. */
+private fun LibrarySymbol.detailOf(pin: LibraryPin): String =
+    if (unitCount > 1 && pin.unit > 0) "${nameOf(pin.unit)}, ${pin.type.words}" else pin.type.words
+
 /** The pins of the part, by their numbers. */
 @Composable
 internal fun PinList(document: PartDocument) {
@@ -59,7 +63,7 @@ internal fun PinList(document: PartDocument) {
     }
     SearchField(search, { search = it }, "Filter pins")
     Tree(
-        pins.map { (index, pin) -> TreeItem(index, "${pin.number}  ${pin.name}", detail = pin.type.words) },
+        pins.map { (index, pin) -> TreeItem(index, "${pin.number}  ${pin.name}", detail = symbol.detailOf(pin)) },
         tools.chosen,
         { chosen ->
             chosen.firstOrNull()?.let { symbol.items[it].unit }?.takeIf { it > 0 }?.let { tools.unit = it }
@@ -74,37 +78,27 @@ internal fun PinList(document: PartDocument) {
     )
 }
 
-/** All about the [pin] that is chosen. */
+/** All about the [pins] that are chosen. What is changed here changes for all of them, and a field says so where they differ. */
 @Composable
-internal fun PinRows(pin: LibraryPin, tools: SymbolTools) = PropertyRows {
+internal fun PinRows(pins: List<LibraryPin>, tools: SymbolTools) = PropertyRows {
     fun set(name: String, change: LibraryPin.() -> LibraryPin) = tools.edit(name) { if (it is LibraryPin) it.change() else it }
-    PropertyRow("Name") { Field(pin.name, { set("Change name") { copy(name = it.trim()) } }, "Name", Modifier.weight(1f)) }
-    PropertyRow("Number") { Field(pin.number, { set("Change number") { copy(number = it.trim()) } }, "Number", Modifier.weight(1f)) }
+
+    fun <T> same(of: (LibraryPin) -> T): T? = pins.map(of).distinct().singleOrNull()
+    pins.singleOrNull()?.let { pin ->
+        PropertyRow("Name") { Field(pin.name, { set("Change name") { copy(name = it.trim()) } }, "Name", Modifier.weight(1f)) }
+        PropertyRow("Number") { Field(pin.number, { set("Change number") { copy(number = it.trim()) } }, "Number", Modifier.weight(1f)) }
+    }
     PropertyRow("Type") {
-        SelectField(
-            PinType.entries.map {
-                Option(it, it.words)
-            },
-            pin.type,
-            { set("Change type") { copy(type = it) } },
-            "Type",
-            Modifier.weight(1f),
-        )
+        val types = PinType.entries.map { Option(it, it.words) }
+        SelectField(types, same { it.type }, { set("Change type") { copy(type = it) } }, "Type", Modifier.weight(1f), MIXED)
     }
     PropertyRow("Shape") {
-        SelectField(
-            PinShape.entries.map {
-                Option(it, it.words)
-            },
-            pin.shape,
-            { set("Change shape") { copy(shape = it) } },
-            "Shape",
-            Modifier.weight(1f),
-        )
+        val shapes = PinShape.entries.map { Option(it, it.words) }
+        SelectField(shapes, same { it.shape }, { set("Change shape") { copy(shape = it) } }, "Shape", Modifier.weight(1f), MIXED)
     }
     PropertyRow("Length") {
         NumberField(
-            pin.length / FlatEye.SHEET_UNITS,
+            same { it.length }?.let { it / FlatEye.SHEET_UNITS },
             { set("Change length") { copy(length = (it * FlatEye.SHEET_UNITS).roundToInt()) } },
             "Length",
             Modifier.weight(1f),
@@ -115,8 +109,10 @@ internal fun PinRows(pin: LibraryPin, tools: SymbolTools) = PropertyRows {
     }
     // The four words need the whole width.
     PropertyRow("Points") {}
-    SegmentedChoice(WAYS, pin.direction, { set("Turn") { copy(direction = it) } }, Modifier.fillMaxWidth(), fill = true)
-    SwitchRow("Hidden", !pin.isVisible, { set("Hidden") { copy(isVisible = !it) } })
+    SegmentedChoice(WAYS, same { it.direction }, { way ->
+        if (way != null) set("Turn") { copy(direction = way) }
+    }, Modifier.fillMaxWidth(), fill = true)
+    SwitchRow("Hidden", same { !it.isVisible }, { set("Hidden") { copy(isVisible = !it) } })
 }
 
 /** What the [text] that is chosen says. */
@@ -162,6 +158,21 @@ internal fun PartRows(document: PartDocument) = PropertyRows {
             document.change("Change footprint", symbol.with(FieldKind.FOOTPRINT, it))
         }, document.design.shelf, Modifier.weight(1f))
     }
+    PropertyRow("Description") {
+        val words = symbol.field(FieldKind.DESCRIPTION)?.text.orEmpty()
+        Field(words, {
+            document.change("Change description", symbol.with(FieldKind.DESCRIPTION, it.trim()))
+        }, "Description", Modifier.weight(1f))
+    }
+    PropertyRow("Keywords") {
+        Field(symbol.keywords, {
+            document.change("Change keywords", symbol.copy(keywords = it.trim()))
+        }, "Keywords", Modifier.weight(1f))
+    }
+    PropertyRow("Datasheet") {
+        val link = symbol.field(FieldKind.DATASHEET)?.text.orEmpty()
+        Field(link, { document.change("Change datasheet", symbol.with(FieldKind.DATASHEET, it.trim())) }, "Datasheet", Modifier.weight(1f))
+    }
 }
 
 /** Where the part is kept. */
@@ -203,7 +214,7 @@ private val PinShape.words: String get() = when (this) {
     PinShape.NON_LOGIC -> "Not logic"
 }
 
-private val WAYS = listOf(
+private val WAYS = listOf<Choice<PinDirection?>>(
     Choice(PinDirection.LEFT, "Left"),
     Choice(PinDirection.UP, "Up"),
     Choice(PinDirection.RIGHT, "Right"),

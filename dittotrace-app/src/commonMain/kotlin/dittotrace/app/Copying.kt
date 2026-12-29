@@ -7,6 +7,7 @@ import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.MenuItem
 import dittotrace.board.Board
+import dittotrace.board.BoardItem
 import dittotrace.board.ItemKey
 import dittotrace.board.editing.MoveItems
 import dittotrace.board.editing.PastedReferences
@@ -17,6 +18,7 @@ import dittotrace.geometry.Box
 import dittotrace.geometry.Point
 import dittotrace.model.Outcome
 import dittotrace.model.Uuid
+import dittotrace.schematic.LibraryItem
 import dittotrace.schematic.editing.Fragment
 import dittotrace.schematic.editing.PasteItems
 import dittotrace.schematic.editing.copied
@@ -41,11 +43,15 @@ internal interface Copying {
     fun chooseAll()
 }
 
-/** What was copied last of a sheet and of a board, for all designs that are open. */
+/** What was copied last of a sheet, a board and the two sides of a part, for all designs that are open. */
 internal object Copies {
     /** Of a sheet, with the middle of it. */
     var ofSheet: Pair<Fragment, Point>? by mutableStateOf(null)
     var ofBoard: Board? by mutableStateOf(null)
+
+    /** Of a symbol and of a footprint, with the middle of it. */
+    var ofSymbol: Pair<List<LibraryItem>, Point>? by mutableStateOf(null)
+    var ofFootprint: Pair<List<BoardItem>, Point>? by mutableStateOf(null)
 }
 
 /** The keys of this, made by [action] from an id, a title, what it does, a key held with Ctrl and when it can be used. */

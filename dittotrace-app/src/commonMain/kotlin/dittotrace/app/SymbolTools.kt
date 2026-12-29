@@ -36,6 +36,8 @@ internal class SymbolTools(val document: PartDocument) : FlatHand {
     val sight = FlatSight()
     val place = document.design.places.bar("symbol")
     val menus = SymbolMenus(document, this)
+    val copying = SymbolCopying(document, this)
+    val frame = ChoiceFrame()
 
     /** Which unit is worked on. */
     var unit: Int by mutableStateOf(1)
@@ -70,14 +72,14 @@ internal class SymbolTools(val document: PartDocument) : FlatHand {
             way.size > 1
         }, KeyCodes.ENTER) { finish() },
         action("drop", "Stop", "Drops what is under way, then puts the tool away", KeyCodes.ESCAPE, {
-            pen != null || chosen.isNotEmpty()
+            pen != null || chosen.isNotEmpty() || frame.ends != null
         }) {
             stop()
         },
         edit("delete", "Delete", "Takes what is chosen out of the symbol", KeyCodes.DELETE) { delete() },
         edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { turn(SymbolOrientation.TURN_90, "Turn") },
         edit("mirror", "Mirror", "Swaps left and right of what is chosen", KeyCodes.X) { turn(SymbolOrientation.MIRROR_Y, "Mirror") },
-    )
+    ) + copying.keys { id, (title, explains), key, enabled, run -> action(id, title, explains, key, enabled, ctrl = true, run = run) }
 
     fun bar(): List<List<Tool>> = listOf(
         listOf(Tool("Select", TraceIcons.Select, keys = listOf("Esc"), on = pen == null) { putAway() }),
@@ -99,12 +101,13 @@ internal class SymbolTools(val document: PartDocument) : FlatHand {
         pen = kind
     }
 
-    private fun putAway() {
+    fun putAway() {
         pen = null
         way = emptyList()
     }
 
     private fun stop() = when {
+        frame.drop() -> Unit
         carried != null -> carried = null
         way.isNotEmpty() -> way = emptyList()
         pen != null -> pen = null
@@ -156,12 +159,16 @@ internal class SymbolTools(val document: PartDocument) : FlatHand {
     }
 
     override fun hover(at: Point) {
+        copying.pointer = at
         if (pen != null) pointer = near(at)
     }
 
     override fun lift(at: Point): Boolean {
         val hits = if (pen == null) hits(at) else emptyList()
-        if (hits.isEmpty()) return false
+        if (hits.isEmpty()) {
+            if (pen == null) frame.begin(at)
+            return pen == null
+        }
         if (hits.none { it in chosen }) chosen = setOf(hits.first())
         grip = at
         carried = Point.ZERO
@@ -169,10 +176,12 @@ internal class SymbolTools(val document: PartDocument) : FlatHand {
     }
 
     override fun carry(to: Point) {
+        frame.drag(to)
         if (carried != null) carried = near(to - grip)
     }
 
     override fun letGo(how: Pressing) {
+        frame.take(symbol.itemsIn(unit) + symbol.textsSeen(), symbol::boxOf)?.let { chosen = if (how.adds) chosen + it else it }
         val way = carried ?: return
         val moved = shown
         carried = null
@@ -181,7 +190,7 @@ internal class SymbolTools(val document: PartDocument) : FlatHand {
 
     override fun menu(at: Point): List<MenuEntry> {
         if (pen != null) return toolMenu(::keysOf, way.size > 1, ::finish, ::putAway)
-        val hit = hits(at).firstOrNull() ?: return emptyList()
+        val hit = hits(at).firstOrNull() ?: return copying.onNothing(::keysOf)
         if (hit !in chosen) chosen = setOf(hit)
         return menus.onChosen()
     }
@@ -194,7 +203,7 @@ internal class SymbolTools(val document: PartDocument) : FlatHand {
         unit = unit.coerceAtMost(symbol.unitCount)
     }
 
-    fun near(at: Point): Point = EvenGrid(Point(step, step)).nearest(at)
+    private fun near(at: Point): Point = EvenGrid(Point(step, step)).nearest(at)
 
     fun turn(turn: SymbolOrientation, name: String) = document.change(name, symbol.placed(chosen, Point.ZERO, turn, ::near))
 
@@ -219,13 +228,14 @@ internal class SymbolTools(val document: PartDocument) : FlatHand {
         key: Int,
         enabled: () -> Boolean = { true },
         other: Int? = null,
+        ctrl: Boolean = false,
         run: () -> Unit,
     ) = KeyAction(
         id = "$TOOLS.$id",
         title = title,
         explains = explains,
         context = PART_KEYS,
-        defaults = listOfNotNull(key, other).map { KeyChord(it) },
+        defaults = listOfNotNull(key, other).map { KeyChord(it, control = ctrl) },
         enabled = enabled,
         run = run,
     )
