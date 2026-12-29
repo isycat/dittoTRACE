@@ -31,11 +31,8 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isAltPressed
-import androidx.compose.ui.input.pointer.isCtrlPressed
-import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -110,6 +107,9 @@ internal interface FlatHand {
 
     fun letGo(how: Pressing) = Unit
 
+    /** What lies over each other at [at], for the list of a press that is held still there. The first is what a press chooses. */
+    fun under(at: Point): List<Under> = emptyList()
+
     /** What a right press at [at] opens, or nothing. */
     fun menu(at: Point): List<MenuEntry> = emptyList()
 }
@@ -163,22 +163,10 @@ internal fun FlatView(
 ) {
     val holder by rememberUpdatedState(hand)
     var size by remember { mutableStateOf(IntSize.Zero) }
+    val pointer = remember(sight) { ViewPointer(sight) { holder } }
     Box(
-        modifier.onSizeChanged { size = it }.takesFocusBack().pointerInput(sight) {
-            awaitPointerEventScope {
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val view = IntSize(this.size.width, this.size.height)
-                    sight.follow(event, view)
-                    val at = event.changes.firstOrNull()?.position ?: continue
-                    when (event.type) {
-                        PointerEventType.Move, PointerEventType.Enter -> sight.pointAt(at, view)?.let(holder::hover)
-                        PointerEventType.Exit -> holder.leave()
-                    }
-                }
-            }
-        }.pointerInput(sight) {
-            handles(sight) { holder }
+        modifier.onSizeChanged { size = it }.takesFocusBack().pointerInput(sight) { pointer.follows(this) }.pointerInput(sight) {
+            handles(sight, { holder }, pointer::hold)
         },
     ) {
         if (size.width == 0 || size.height == 0) return@Box
@@ -187,6 +175,8 @@ internal fun FlatView(
             if (sight.eye == null) sight.eye = free.map { it.look(size, first) }.minBy { it.scale }
         }
         val eye = sight.eye ?: return@Box
+        // The view moves under a pointer that rests, too.
+        LaunchedEffect(eye, size) { pointer.hover(size) }
         val ground = VIEW.surface
         val least = picture.triangles.leastWidth(eye.scale * size.thinnestLine)
         val vertices = remember(picture.triangles, least) { OverlayVertices(picture.triangles.corners(least), version = nextVersion()) }
@@ -197,8 +187,53 @@ internal fun FlatView(
         Canvas(Modifier.fillMaxSize()) {
             grid?.let { drawGrid(it, eye) }
             over(eye)
+            pointer.held?.lit?.let { drawAround(it.around, eye) }
         }
         MenuAt(sight, size) { at -> sight.pointAt(at, size)?.let(holder::menu).orEmpty() }
+        pointer.held?.let { HeldList(it, pointer::close) }
+    }
+}
+
+/** Where the pointer is over a view, and the list that a press held still there has opened. */
+private class ViewPointer(private val sight: FlatSight, private val hand: () -> FlatHand) {
+    private var at: Offset? = null
+    var held: Held? by mutableStateOf(null)
+        private set
+
+    /** Tells the hand what the pointer is over in a view of that [size], but not while the list is open. */
+    fun hover(size: IntSize) {
+        if (held == null) at?.let { sight.pointAt(it, size) }?.let(hand()::hover)
+    }
+
+    /** Opens the list of [things] under [at], or closes it where there are none. */
+    fun hold(at: Offset, things: List<Under>) {
+        close()
+        if (things.isEmpty()) return
+        held = Held(at, things)
+        hand().leave()
+    }
+
+    fun close() {
+        held?.light(null)
+        held = null
+    }
+
+    suspend fun follows(scope: PointerInputScope) = scope.awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent()
+            sight.follow(event, size)
+            val place = event.changes.firstOrNull()?.position ?: continue
+            when (event.type) {
+                PointerEventType.Move, PointerEventType.Enter -> {
+                    at = place
+                    hover(size)
+                }
+                PointerEventType.Exit -> {
+                    at = null
+                    hand().leave()
+                }
+            }
+        }
     }
 }
 
@@ -213,24 +248,39 @@ internal fun Modifier.takesFocusBack(): Modifier {
     }
 }
 
-/** Tells the [hand] of what the main button or a finger does. */
-private suspend fun PointerInputScope.handles(sight: FlatSight, hand: () -> FlatHand) {
+/** Whether [down] is the second of two quick presses, less than [near] from the one [before]. */
+private fun PointerInputScope.isSecond(down: PointerInputChange, before: PointerInputChange, near: Float): Boolean =
+    down.uptimeMillis - before.uptimeMillis <= viewConfiguration.doubleTapTimeoutMillis &&
+        (down.position - before.position).getDistance() <= near
+
+/** Tells the [hand] of what the main button or a finger does, and [holds] of what lies under it where it is held still, or of nothing. */
+private suspend fun PointerInputScope.handles(sight: FlatSight, hand: () -> FlatHand, holds: (Offset, List<Under>) -> Unit) {
     val lifts = LIFTS_AFTER.toPx()
-    var last: PointerInputChange? = null
+    var before: PointerInputChange? = null
     awaitEachGesture {
         val down = awaitFirstDown()
         if (down.type == PointerType.Mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
-        val isDouble = last?.let {
-            down.uptimeMillis - it.uptimeMillis <= viewConfiguration.doubleTapTimeoutMillis &&
-                (down.position - it.position).getDistance() <= lifts
-        } == true
-        last = down.takeIf { !isDouble }
-        val how = currentEvent.keyboardModifiers.run { Pressing(isCtrlPressed || isMetaPressed || isShiftPressed, isAltPressed, isDouble) }
+        val isDouble = before?.let { isSecond(down, it, lifts) } == true
+        before = down.takeIf { !isDouble }
+        val how = currentEvent.keyboardModifiers.run { Pressing(addsToChoice, isAltPressed, isDouble) }
         val drag = Drag(sight, size, hand())
+        var last = down.uptimeMillis
+        var isHeld = false
         do {
-            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+            val event = if (isHeld || drag.isUnderWay) awaitPointerEvent() else nextOrHeld(down, last)
+            if (event == null) {
+                isHeld = true
+                holds(down.position, sight.pointAt(down.position, size)?.let(hand()::under).orEmpty())
+                continue
+            }
+            val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+            last = change.uptimeMillis
             drag.follow(down.position, change.position, lifts)
-        } while (change.pressed)
+            if (isHeld && drag.isUnderWay) {
+                isHeld = false
+                holds(down.position, emptyList())
+            }
+        } while (event == null || event.changes.any { it.id == down.id && it.pressed })
         drag.end(how)
     }
 }
@@ -241,6 +291,7 @@ private class Drag(private val sight: FlatSight, private val view: IntSize, priv
 
     private var kind = Kind.NONE
     private var at: Point? = null
+    val isUnderWay: Boolean get() = kind != Kind.NONE
 
     fun follow(from: Offset, to: Offset, lifts: Float) {
         at = sight.pointAt(to, view)

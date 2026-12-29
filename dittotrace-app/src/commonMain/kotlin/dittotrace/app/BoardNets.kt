@@ -19,26 +19,27 @@ import dittotrace.board.editing.Alike
 import dittotrace.board.lengths.NetList
 import dittotrace.board.lengths.NetState
 import dittotrace.model.compareNatural
+import dittotrace.model.isGeneratedNetName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToLong
 
-private enum class NetsShown { TO_ROUTE, ALL }
+private enum class NetsShown { UNROUTED, ALL }
 
 /** The nets of a board: those with connections missing, or all of them with the lengths of their tracks. */
 @Composable
 internal fun BoardNets(open: OpenBoard, choice: BoardChoice, menu: () -> List<MenuEntry>) {
-    var shown by remember { mutableStateOf(NetsShown.TO_ROUTE) }
+    var shown by remember { mutableStateOf(NetsShown.UNROUTED) }
     var search by remember { mutableStateOf("") }
     var unfolded by remember { mutableStateOf(emptySet<String>()) }
     // The last list stays until the next one is there, so that nothing flickers while a track is kept.
     val list by produceState<NetList?>(null, open) { value = withContext(Dispatchers.Default) { open.nets } }
-    PanelChoice(listOf(Choice(NetsShown.TO_ROUTE, "To route"), Choice(NetsShown.ALL, "All, with lengths")), shown, { shown = it })
+    PanelChoice(listOf(Choice(NetsShown.UNROUTED, "Unrouted"), Choice(NetsShown.ALL, "All")), shown, { shown = it })
     SearchField(search, { search = it }, "Filter nets")
     val nets = list?.nets ?: return LoadingMark()
-    val rows = remember(nets, shown, search, unfolded) { netRows(nets, shown == NetsShown.TO_ROUTE, search.trim(), unfolded) }
+    val rows = remember(nets, shown, search, unfolded) { netRows(nets, shown == NetsShown.UNROUTED, search.trim(), unfolded) }
     if (rows.isEmpty()) {
-        EmptyState(if (search.isBlank() && shown == NetsShown.TO_ROUTE) "Every net is routed" else "No net found")
+        EmptyState(if (search.isBlank() && shown == NetsShown.UNROUTED) "Every net is routed" else "No net found")
     } else {
         Box(Modifier.escapeLeaves(choice.nets.isNotEmpty()) { choice.nets = emptySet() }) {
             Tree(
@@ -78,12 +79,13 @@ internal sealed interface NetRow {
 
 /**
  * The rows for [nets], or for those among them that are still [toRoute], with [search] in their names. Nets whose names differ only at
- * their end are in a group, which shows them where it is one of the [unfolded] or something is searched for.
+ * their end are in a group, which shows them where it is one of the [unfolded] or something is searched for. Those with a name of
+ * their own come first. Pins that go nowhere are only there while their own pads are still to be joined.
  */
 internal fun netRows(nets: List<NetState>, toRoute: Boolean, search: String, unfolded: Set<String> = emptySet()): List<TreeItem<NetRow>> {
     val shown = nets
-        .filter { it.connections > 0 && (!toRoute || !it.isWhole) && it.name.contains(search, ignoreCase = true) }
-        .sortedWith { a, b -> compareNatural(a.name, b.name) }
+        .filter { it.connections > 0 && (if (toRoute) !it.isWhole else !it.isOfOnePin) && it.name.contains(search, ignoreCase = true) }
+        .sortedWith(compareBy<NetState> { isGeneratedNetName(it.shortName) }.thenComparator { a, b -> compareNatural(a.name, b.name) })
 
     fun row(net: NetState, level: Int) = TreeItem<NetRow>(
         NetRow.One(net.net),
@@ -107,6 +109,11 @@ internal fun netRows(nets: List<NetState>, toRoute: Boolean, search: String, unf
         listOf(group) + if (isOpen) members.map { row(it, 1) } else emptyList()
     }
 }
+
+/** Whether it is the net of a pin that the schematic joins to nothing. Such a pin can still have several pads. */
+private val NetState.isOfOnePin: Boolean get() = shortName.startsWith("unconnected-(")
+
+private val NetState.shortName: String get() = name.substringAfterLast('/')
 
 private fun lines(count: Int) = if (count == 1) "1 line" else "$count lines"
 
