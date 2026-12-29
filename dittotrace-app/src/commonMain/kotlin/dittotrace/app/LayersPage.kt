@@ -117,8 +117,11 @@ private fun StackFields(edits: RulesEdits, board: Board, index: Int) {
             StackLayer.Kind.SILKSCREEN -> Material(name, sheet.color, INKS) { set(sheet.copy(color = it)) }
             else -> Material(name, sheet.color, MASKS) { set(sheet.copy(color = it)) }
         }
-        RuleLength("How thick $name is", if (layer.hasThickness) sheet.thickness else PRINT) {
-            if (layer.hasThickness) set(sheet.copy(thickness = it))
+        if (layer.hasThickness) {
+            RuleLength("How thick $name is", sheet.thickness) { set(sheet.copy(thickness = it)) }
+        } else {
+            // Print is not counted in how thick a board is, and files have no thickness of it.
+            Spacer(Modifier.width(LENGTH))
         }
     }
 }
@@ -193,8 +196,6 @@ private val USUAL_SIZES = LeastSizes().run {
     mapOf(LEAST_TRACK to trackWidth, LEAST_GAP to clearance, LEAST_VIA to viaDiameter, LEAST_DRILL to hole, LEAST_EDGE to edgeClearance)
 }
 
-/** How thick print is, which a board doesn't say. */
-private const val PRINT = 10_000
 private const val OPAQUE_INK = 0xFF000000.toInt()
 private val CORE = Color(0xFF54524A)
 private val USE = 112.dp
