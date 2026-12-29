@@ -12,6 +12,7 @@ import dittotrace.board.edited
 import dittotrace.board.editing.MoveItems
 import dittotrace.board.editing.PastedReferences
 import dittotrace.board.editing.Pasting
+import dittotrace.board.editing.TurnItems
 import dittotrace.board.editing.grouped
 import dittotrace.board.editing.withPasted
 import dittotrace.board.rules.BoardFacts
@@ -23,13 +24,16 @@ import dittotrace.board.view.BoardView
 import dittotrace.footprint.libraries.forLibrary
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
+import dittotrace.geometry.rotated
 import dittotrace.model.LibraryId
 import dittotrace.model.Lookup
 import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 import dittotrace.netlist.NetlistSource
 import dittotrace.project.updated
+import dittotrace.schematic.FieldKind
 import dittotrace.schematic.Schematic
+import dittotrace.schematic.Symbol
 import dittotrace.schematic.connectivity.Connectivity
 import dittotrace.schematic.editing.PasteItems
 import dittotrace.schematic.editing.asFragment
@@ -100,7 +104,9 @@ internal class BlockPlacer(private val open: OpenBoard, private val sheet: Strin
     }
 
     /** The board with the parts that are new on the [sheets], as they are in [layout] or else in rows. */
-    private fun laidOut(sheets: Pieces, block: PartBlock, source: LibraryId?, layout: Board?): PlacedBlock? {
+    private fun laidOut(sheets: Pieces, block: PartBlock, source: LibraryId?, own: Board?): PlacedBlock? {
+        val names = own?.let { namesOn(sheets, it) }.orEmpty()
+        val layout = own?.called(names)
         val beside = open.beside(sheets.schematic)
         val update = beside.updated(sheets, layout)?.takeIf { it.added.isNotEmpty() } ?: return null
         val group = Uuid.random()
@@ -108,11 +114,64 @@ internal class BlockPlacer(private val open: OpenBoard, private val sheet: Strin
         val rules = beside.rules.after(board)
         val handle = checkNotNull(board.handles[group])
         val done = layout?.let { Channels(rules.facts, Random.Default).withBlockLayout(handle, factsOf(it)) }
-        if (done is BlockLayout.Done) return PlacedBlock(beside.with(rules.after(done.board)), done.board.membersOf(handle))
+        if (done is BlockLayout.Done) {
+            val placed = done.board.asSaved(done.board.membersOf(handle), layout).called(
+                names.entries.associate {
+                    it.value to it.key
+                },
+                handle,
+            )
+            return PlacedBlock(beside.with(rules.after(placed)), placed.membersOf(handle))
+        }
         val inRows = board.inRows(board.membersOf(handle).toList(), Point.ZERO) { rules.facts.view[ItemKey(it)]?.box ?: Box.EMPTY }
         val lack = (done as? BlockLayout.Failed)?.reasons?.firstOrNull()
         return PlacedBlock(beside.with(rules.after(inRows)), board.membersOf(handle), lack)
     }
+
+    /** What the symbols on the [sheets] call the footprints of [layout] that it knows by another library, by its own names for them. */
+    private fun namesOn(sheets: Pieces, layout: Board): Map<LibraryId, LibraryId> {
+        val wanted = HashSet<LibraryId>()
+        for (file in sheets.schematic.files.values) {
+            file.items.forEach { _, item ->
+                val text = (item as? Symbol)?.takeIf { it.id in sheets.ids }?.field(FieldKind.FOOTPRINT)?.text
+                text?.let(LibraryId::parse)?.let { wanted += it }
+            }
+        }
+        val own = layout.all<Footprint>().map { it.source }.toSet()
+        return (own - wanted).mapNotNull { id -> wanted.singleOrNull { it.name == id.name && it !in own }?.let { id to it } }.toMap()
+    }
+
+    /** This with other [names] for the footprints that have one of those, or only for those in the [group]. */
+    private fun Board.called(names: Map<LibraryId, LibraryId>, group: Int? = null): Board {
+        if (names.isEmpty()) return this
+        val inside = group?.let { membersOf(it) }
+        return edited {
+            items.forEach { handle, item ->
+                val name = (item as? Footprint)?.takeIf { inside == null || handle in inside }?.let { names[it.source] }
+                if (name != null) set(handle, item.copy(source = name))
+            }
+        }
+    }
+
+    /** This with its [parts] turned back to how they lie in [layout], as their first part was put down straight. */
+    private fun Board.asSaved(parts: Set<Int>, layout: Board): Board {
+        val now = parts.mapNotNull { items[it] as? Footprint }
+        val before = layout.all<Footprint>().toList()
+        val first = now.firstOrNull() ?: return this
+        val center = now.middle()
+        val was = before.middle()
+        val turn = before.filter { it.source == first.source && it.isOnBack == first.isOnBack }
+            .map { it.transform.rotation - first.transform.rotation }.distinct()
+            .minByOrNull { turn ->
+                now.sumOf { part ->
+                    val at = (part.at - center).rotated(turn)
+                    before.filter { it.source == part.source }.minOfOrNull { (it.at - was - at).run { dot(this) } } ?: 0L
+                }
+            } ?: return this
+        return (TurnItems(parts, center, turn).applyTo(this) as? Outcome.Done)?.design ?: this
+    }
+
+    private fun List<Footprint>.middle() = Point((sumOf { it.at.x.toLong() } / size).toInt(), (sumOf { it.at.y.toLong() } / size).toInt())
 
     /** The board of this with the parts that are new on the [sheets], with the footprints of [layout] where it has them. */
     private fun OpenBoard.updated(sheets: Pieces, layout: Board?): BoardUpdate? {
