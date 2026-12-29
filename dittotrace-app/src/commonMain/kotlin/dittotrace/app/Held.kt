@@ -92,8 +92,33 @@ internal fun numbered(names: List<String>): List<String> {
 internal val PointerKeyboardModifiers.addsToChoice: Boolean get() = isCtrlPressed || isMetaPressed || isShiftPressed
 
 /** The next event of the press that began at [down] and was heard of at [last], or null once it was held long enough for its list. */
-internal suspend fun AwaitPointerEventScope.nextOrHeld(down: PointerInputChange, last: Long): PointerEvent? =
+private suspend fun AwaitPointerEventScope.nextOrHeld(down: PointerInputChange, last: Long): PointerEvent? =
     withTimeoutOrNull((DittoMotion.HOLD - (last - down.uptimeMillis)).coerceAtLeast(1)) { awaitPointerEvent() }
+
+/**
+ * Follows the press that began at [down] until it is let go, and tells whether it was, as another can take it. What comes
+ * of it goes to [onEvent], which says whether the press still stays where it is. One that does so for long enough is [onHeld].
+ */
+internal suspend fun AwaitPointerEventScope.follow(
+    down: PointerInputChange,
+    onHeld: () -> Unit,
+    onEvent: (PointerEvent, PointerInputChange) -> Boolean,
+): Boolean {
+    var waits = true
+    var last = down.uptimeMillis
+    while (true) {
+        val event = if (waits) nextOrHeld(down, last) else awaitPointerEvent()
+        if (event == null) {
+            waits = false
+            onHeld()
+            continue
+        }
+        val change = event.changes.firstOrNull { it.id == down.id } ?: return false
+        last = change.uptimeMillis
+        if (!onEvent(event, change)) waits = false
+        if (!change.pressed) return true
+    }
+}
 
 /** Draws the lines of [around], and gives the places of their corners. */
 internal fun DrawScope.drawAround(around: Around, eye: FlatEye): List<Offset> {

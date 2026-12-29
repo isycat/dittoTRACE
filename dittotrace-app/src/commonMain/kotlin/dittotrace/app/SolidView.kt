@@ -1,7 +1,5 @@
 package dittotrace.app
 
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,27 +14,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.PointerInputScope
-import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.ui.input.pointer.isCtrlPressed
-import androidx.compose.ui.input.pointer.isMetaPressed
-import androidx.compose.ui.input.pointer.isPrimaryPressed
-import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.isycat.compose.ditto.Ditto
-import com.isycat.compose.ditto.LoadingMark
-import com.isycat.compose.ditto.Ray
 import com.isycat.compose.ditto.Upright
-import com.isycat.compose.ditto.Vec3
 import com.isycat.compose.ditto.ViewCube
 import com.isycat.ditto3d.renderer.Background
 import com.isycat.ditto3d.renderer.Frame
 import dittotrace.painting.SolidPainting
-import dittotrace.painting.SolidPart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -85,14 +71,12 @@ internal fun SolidView(open: OpenBoard, document: DesignDocument, sight: SolidSi
     var size by remember { mutableStateOf(IntSize.Zero) }
     val shown = painting.parts.filter { it.handle !in document.hiddenParts.handles }
     val parts by rememberUpdatedState(shown)
+    val hand = remember(document, sight) { SolidHand(document, sight) { parts } }
     Box(
         Modifier.fillMaxSize().onSizeChanged { size = it }.takesFocusBack().pointerInput(sight) {
             looksAround(sight)
         }.pointerInput(sight) {
-            presses { at, adds ->
-                val hit = sight.eye?.ray(at)?.let { ray -> parts.hitBy(ray) }?.handle
-                choice.choose(if (adds) hit?.let { choice.items.with(it) } ?: choice.items else setOfNotNull(hit))
-            }
+            hand.presses(this)
         },
     ) {
         if (size.width == 0 || size.height == 0) return@Box
@@ -107,21 +91,21 @@ internal fun SolidView(open: OpenBoard, document: DesignDocument, sight: SolidSi
         val accent = VIEW.primary
         val plain = floatArrayOf(ground.red, ground.green, ground.blue, 1f)
         val line = floatArrayOf(accent.red, accent.green, accent.blue, 1f)
-        val solids = remember(painting, shown, choice.items) {
-            listOf(Solid(0, painting.board)) + shown.map { Solid(it.handle + 1L, it.mesh, it.handle in choice.items) }
+        val solids = remember(painting, shown, choice.items, hand.lit) {
+            listOf(Solid(0, painting.board)) +
+                shown.map { Solid(it.handle + 1L, it.mesh, it.handle in choice.items || it.handle == hand.lit) }
         }
         RenderedPicture(
             Picture(Frame(size.width, size.height, eye.camera(), Background(plain, plain), outline = line), solids = solids),
             Modifier.fillMaxSize(),
         )
         MenuAt(sight, size) { at ->
-            val hit = sight.eye?.ray(at)?.let { ray -> parts.hitBy(ray) }?.handle
+            val hit = hand.at(at)
             if (hit != null) document.tools.menus.onPart(hit) else emptyList()
         }
+        hand.held?.let { HeldList(it, hand::close) }
     }
 }
-
-private fun Set<Int>.with(handle: Int) = if (handle in this) this - handle else this + handle
 
 /** The cube that shows and turns the way [sight] looks. */
 @Composable
@@ -135,48 +119,4 @@ internal fun BoxScope.SolidCube(sight: SolidSight, keys: SolidKeys, modifier: Mo
         menu = { keys.menu(sight) },
         upright = Upright.YUp,
     )
-}
-
-/** Hears presses of the main button or a finger that don't become drags, with whether they add to what is chosen. */
-private suspend fun PointerInputScope.presses(onPress: (Offset, adds: Boolean) -> Unit) {
-    val still = STILL.toPx()
-    awaitEachGesture {
-        val down = awaitFirstDown()
-        if (down.type == PointerType.Mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
-        val adds = currentEvent.keyboardModifiers.run { isCtrlPressed || isMetaPressed || isShiftPressed }
-        var isPress = true
-        do {
-            val changes = awaitPointerEvent().changes
-            val change = changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-            if (changes.size > 1 || (change.position - down.position).getDistance() > still) isPress = false
-        } while (change.pressed)
-        if (isPress) onPress(down.position, adds)
-    }
-}
-
-/** The first of these parts that [ray] meets. */
-internal fun List<SolidPart>.hitBy(ray: Ray): SolidPart? =
-    mapNotNull { part -> ray.into(part)?.let { it to part } }.minByOrNull { it.first }?.second
-
-/** How far along this it goes into the box around [part], or null where it goes past. */
-private fun Ray.into(part: SolidPart): Double? {
-    var first = 0.0
-    var last = Double.MAX_VALUE
-    for ((axis, range) in listOf(
-        Vec3.X to (part.low.x to part.high.x),
-        Vec3.Y to (part.low.y to part.high.y),
-        Vec3.Z to (part.low.z to part.high.z),
-    )) {
-        val start = from dot axis
-        val speed = way dot axis
-        val (one, other) = range
-        if (speed == 0.0) {
-            if (start < one || start > other) return null
-        } else {
-            val (near, far) = ((one - start) / speed to (other - start) / speed).let { (a, b) -> minOf(a, b) to maxOf(a, b) }
-            first = maxOf(first, near)
-            last = minOf(last, far)
-        }
-    }
-    return first.takeIf { it <= last }
 }

@@ -1,5 +1,6 @@
 package dittotrace.app
 
+import dittotrace.drawing.covers
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
 import dittotrace.model.LibraryId
@@ -8,6 +9,7 @@ import dittotrace.model.Uuid
 import dittotrace.painting.FlatMesh
 import dittotrace.painting.SheetPainting
 import dittotrace.schematic.Field
+import dittotrace.schematic.LibraryGraphic
 import dittotrace.schematic.LibraryItem
 import dittotrace.schematic.LibraryPin
 import dittotrace.schematic.LibrarySymbol
@@ -67,6 +69,13 @@ internal fun LibrarySymbol.boxOf(index: Int): Box {
     val item = items[index].let { if (it is LibraryPin) it.copy(isVisible = true) else it }
     return copy(items = listOf(item)).extent(maxOf(item.unit, 1), maxOf(item.bodyStyle, 1))
 }
+
+/** Whether the figure at [index] has a line or fill at [at], or up to [reach] away. A pin or text has them in all of its box. */
+internal fun LibrarySymbol.isDrawnAt(index: Int, at: Point, reach: Int): Boolean =
+    (items.getOrNull(index) as? LibraryGraphic)?.graphic?.covers(at, reach, CURVE_ERROR) ?: true
+
+/** How far a curve may be from the lines that stand for it. */
+private const val CURVE_ERROR = 200
 
 /** The items at the places [chosen] turned by [turn] around the point of the [grid] that is nearest to their middle, and moved by [way]. */
 internal fun LibrarySymbol.placed(chosen: Set<Int>, way: Point, turn: SymbolOrientation, grid: (Point) -> Point): LibrarySymbol {

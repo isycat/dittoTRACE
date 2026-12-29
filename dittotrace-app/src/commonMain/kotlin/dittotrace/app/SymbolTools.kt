@@ -152,10 +152,17 @@ internal class SymbolTools(val document: PartDocument) : FlatHand {
     /** What is at [at], the smallest first. */
     private fun hits(at: Point): List<Int> {
         val reach = (REACH * (sight.eye?.scale ?: 0.0) * FlatEye.SHEET_UNITS).toInt()
-        return (symbol.itemsIn(unit) + symbol.textsSeen()).map {
-            it to symbol.boxOf(it)
-        }.filter { (_, box) -> at in box.inflated(reach) }.sortedBy { (_, box) -> box.area }
-            .map { it.first }
+        return (symbol.itemsIn(unit) + symbol.textsSeen()).map { it to symbol.boxOf(it) }
+            .filter { (index, box) -> at in box.inflated(reach) && symbol.isDrawnAt(index, at, reach) }
+            .sortedBy { (_, box) -> box.area }.map { it.first }
+    }
+
+    override fun under(at: Point): List<Under> = if (pen != null) {
+        emptyList()
+    } else {
+        symbol.under(hits(at)) { hit, adds ->
+            chosen = if (adds) chosen + hit else setOf(hit)
+        }
     }
 
     override fun hover(at: Point) {

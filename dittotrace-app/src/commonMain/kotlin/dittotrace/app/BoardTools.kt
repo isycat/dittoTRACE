@@ -336,6 +336,14 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     override fun leave() = pointing.leave()
 
+    override fun under(at: Point): List<Under> = if (isFree && !choice.isInHand &&
+        !asksGap
+    ) {
+        choice.under(document, at, reach)
+    } else {
+        emptyList()
+    }
+
     override fun lift(at: Point): Boolean {
         pointing.leave()
         if (isFree && !choice.isInHand) choice.lift(at, reach)

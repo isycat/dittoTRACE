@@ -8,13 +8,10 @@ import dittotrace.board.Footprint
 import dittotrace.board.Pad
 import dittotrace.board.view.BoardTexts
 import dittotrace.board.view.BoardView
-import dittotrace.board.view.PickFilter
-import dittotrace.board.view.pick
+import dittotrace.board.view.FootprintItem
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
 import dittotrace.geometry.Transform
-import dittotrace.model.Layer
-import dittotrace.model.LayerSet
 import dittotrace.model.Table
 import dittotrace.model.Uuid
 import dittotrace.painting.BoardPainting
@@ -34,7 +31,7 @@ internal class FootprintDrawing private constructor(val painting: BoardPainting,
 
     /** What is at [at] or up to [reach] away from it, the smallest first. */
     fun at(at: Point, reach: Int, showing: Showing): List<Uuid> =
-        view.pick(at, reach, Layer.FRONT_COPPER, PickFilter(layers = LayerSet.ALL - LayerSet.of(showing.hidden)))
+        view.at(at, reach).filter { it !is FootprintItem && painting.draws(it, showing) }
             .sortedBy { it.box.area }.mapNotNull { ids.getOrNull(it.key.handle) }.distinct()
 
     companion object {
