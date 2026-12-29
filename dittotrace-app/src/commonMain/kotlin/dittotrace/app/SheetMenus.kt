@@ -26,9 +26,26 @@ internal class SheetMenus(private val document: DesignDocument) {
         ViewMenu("Add", ToolIcons.Add, ::add),
         ViewMenu("Names", SheetIcons.Name, ::names),
         ViewMenu("Arrange", TraceIcons.Arrange, ::arrange),
+        ViewMenu("Check", TraceIcons.Rules, ::check),
     )
 
     private fun add(): List<MenuEntry> = listOf(put(SheetKind.TEXT_BOX), put(SheetKind.TABLE))
+
+    private fun check(): List<MenuEntry> {
+        val problems = document.sheetProblems
+        return listOf(
+            MenuItem("Find problems", TraceIcons.Rules, checked = problems.isOn) {
+                problems.isOn = !problems.isOn
+                problems.choose(null)
+            },
+            MenuItem(
+                "Tell of allowed ones again",
+                DittoIcons.RestartAlt,
+                enabled = document.project.head.accepted.isNotEmpty(),
+                why = "No problem is allowed",
+            ) { problems.allowNone() },
+        )
+    }
 
     private fun put(kind: SheetKind) = MenuItem(kind.title, kind.icon) { tools.take(kind) }
 

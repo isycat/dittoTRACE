@@ -29,11 +29,15 @@ kotlin {
             implementation("dittoTRACE-kernel:dittotrace-board-zones")
             implementation("dittoTRACE-kernel:dittotrace-library-search")
             implementation("dittoTRACE-kernel:dittotrace-routing")
+            implementation("dittoTRACE-kernel:dittotrace-schematic-checks")
             implementation("dittoTRACE-kernel:dittotrace-schematic-connectivity")
             implementation("dittoTRACE-kernel:dittotrace-schematic-editing")
             implementation("dittoTRACE-kernel:dittotrace-schematic-files")
             implementation(project(":dittotrace-painting"))
             implementation(libs.renderer)
+        }
+        commonTest.dependencies {
+            implementation(libs.coroutines.test)
         }
         jvmTest.dependencies {
             runtimeOnly(libs.skiko.linux)

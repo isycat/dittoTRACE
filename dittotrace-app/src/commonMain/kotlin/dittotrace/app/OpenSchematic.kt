@@ -19,6 +19,9 @@ import dittotrace.schematic.SheetFile
 import dittotrace.schematic.SheetPlace
 import dittotrace.schematic.Symbol
 import dittotrace.schematic.TopSheet
+import dittotrace.schematic.checks.CheckSettings
+import dittotrace.schematic.checks.SchematicChecks
+import dittotrace.schematic.checks.Violation
 import dittotrace.schematic.connectivity.Connectivity
 import dittotrace.schematic.connectivity.Nets
 import dittotrace.schematic.view.SheetView
@@ -39,6 +42,9 @@ internal class OpenSchematic private constructor(val schematic: Schematic, priva
     /** The sheet at [path], or null where the schematic has none there. */
     fun sheet(path: UuidPath): OpenSheet? =
         SheetView(path, ComputerClock, nets = facts).takeIf { it.update(schematic) }?.let { OpenSheet(it, SheetPainting(it), facts) }
+
+    /** What [checks] find wrong with it. */
+    fun check(checks: SchematicChecks, settings: CheckSettings): List<Violation> = checks.check(schematic, nets, settings)
 
     /** The nets that are on what [handle] names on the sheet at [path], by their names. */
     fun netsOf(path: UuidPath, handle: Int): Set<String> {
@@ -65,6 +71,13 @@ private const val FIRST_SHEET = "schematic/main.dittotrace"
 
 /** One sheet, ready to be looked at. */
 internal class OpenSheet(val view: SheetView, val painting: SheetPainting, private val nets: NetFacts) {
+    /** The name of the part that is [handle], or null where that is none. */
+    fun nameOf(handle: Int?): String? {
+        val part = handle?.let { view.file.items[it] } as? Symbol ?: return null
+        val name = part.field(FieldKind.REFERENCE)?.text.orEmpty()
+        return if (name.startsWith('#')) part.words else name
+    }
+
     /** This sheet in [schematic], a later state of it, or null where that has no such sheet. The nets are those of before. */
     fun with(schematic: Schematic): OpenSheet? = SheetView(view.path, ComputerClock, nets = nets).takeIf {
         it.update(schematic)

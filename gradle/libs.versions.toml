@@ -1,4 +1,5 @@
 [versions]
+coroutines = "1.10.2"
 # The JDK every module compiles for, as dittoCAD's do.
 jdk = "25"
 # dittoCAD's Kotlin: the two build together.
@@ -14,6 +15,7 @@ skiko = "0.156.1"
 jsJoda = "3.2.0"
 
 [libraries]
+coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 editor-frame = { module = "com.isycat:editor-module-frame", version.ref = "editorHost" }
 editor-page = { module = "com.isycat:toolkit-widgets-wasm-js", version.ref = "editorHost" }
 js-joda = { module = "org.webjars.npm:js-joda__core", version.ref = "jsJoda" }

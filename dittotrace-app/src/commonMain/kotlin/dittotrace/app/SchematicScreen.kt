@@ -3,6 +3,7 @@ package dittotrace.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -11,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,8 +27,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.ActionBar
 import com.isycat.compose.ditto.Ditto
+import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.EmptyState
-import com.isycat.compose.ditto.Fact
+import com.isycat.compose.ditto.IconButton
+import com.isycat.compose.ditto.IconSize
 import com.isycat.compose.ditto.LoadingMark
 import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
@@ -37,10 +41,10 @@ import com.isycat.compose.ditto.TreeItem
 import com.isycat.compose.ditto.ViewEye
 import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.geometry.Point
-import dittotrace.model.UuidPath
 import dittotrace.painting.FlatEye
 import dittotrace.schematic.SheetPlace
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import dittotrace.geometry.Box as Extent
 
@@ -112,15 +116,30 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     )
     val where = "${place.name}, page ${place.number} of ${places.size}"
     val facts = what + where + listOfNotNull(sight.eye?.let { "${it.percent}%" })
-    StatusLine(listOf(Fact(facts.joinToString(" \u00b7 "))), emptyList(), Modifier.align(Alignment.BottomStart), onView = true)
+    val problems = document.sheetProblems
+    LookForProblems(open, problems, document.project.head.accepted)
+    val problem = problems.chosen?.takeIf { problems.isOn && it.sheet == place.path }
+    sight.eye?.let { eye -> if (problem != null) ProblemMark(open, problem, eye) }
+    StatusLine(
+        listOf(withProblems(problems, facts.joinToString(" \u00b7 "))),
+        emptyList(),
+        Modifier.align(Alignment.BottomStart),
+        onView = true,
+    )
+    JoinQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = BELOW_BAR))
+    val scope = rememberCoroutineScope()
     val part = remember(open, sight.part) { sight.part?.let(open::part) }
     val panels = listOf(
-        PanelSpec(SHEETS, "Sheets", onRename = null) { Sheets(open, document.sheets, place) },
+        PanelSpec(SHEETS, "Sheets", onRename = null, actions = {
+            IconButton(DittoIcons.Add, "Add a sheet", { tools.take(SheetKind.SHEET) }, size = IconSize.Small, bare = true)
+        }) {
+            Sheets(open, document.sheets, place, problems)
+        },
         PanelSpec(NETS, "Nets", onRename = null) { Nets(open.netNames) },
-    )
+    ) + listOfNotNull(problemList(open, problems) { scope.launch { problems.look(open) } })
     val right = when {
         tools.pen?.kind == SheetKind.POWER -> PanelSpec(POWER, SheetKind.POWER.title, onRename = null) { PowerPanel(tools) }
-        part != null -> PanelSpec(PART, part.reference, onRename = null) { PartPanel(part, document) }
+        part != null -> PanelSpec(PART, part.reference, onRename = null, actions = { DatasheetButton(part) }) { PartPanel(part, document) }
         tools.names.words != null -> PanelSpec(SHEET_WORDS, tools.names.heading, onRename = null) {
             SheetWords(tools.names, tools.edits.isLocked)
         }
@@ -129,7 +148,8 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val adds = tools.pen?.kind == SheetKind.PART
     PanelArea(
         document.sheetPanels,
-        panels + listOfNotNull(right.takeIf { !adds }),
+        panels + listOfNotNull(problem?.let { problemPanel(open, problems, it) }, right).filter { !adds },
+        margins = PaddingValues(EDGE, EDGE, EDGE, BELOW_PANELS),
         oneOff = if (adds) ({ AddPartPanel(document) }) else null,
     )
     ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
@@ -154,6 +174,7 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
         OverlayVertices(sheet.painting.triangles(sight.chosen, showing), version = nextVersion())
     }
     val accent = Ditto.colors.primary
+    val fault = Ditto.colors.error
     val tools = document.sheetTools
     FlatView(
         FlatPicture(sheet.painting, triangles),
@@ -162,6 +183,9 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
         hand = if (takesTools) tools else remember(document) { SmallSheetHand(document, eyes) },
         over = { eye ->
             tools.pen?.let { drawWay(it, eye, accent) }
+            document.sheetProblems.chosen?.takeIf {
+                document.sheetProblems.isOn && it.sheet == sheet.view.path
+            }?.let { drawRing(at(it.at, eye), fault) }
             tools.adder.outline?.let { drawOutline(it, eye, accent) }
             tools.choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
@@ -203,62 +227,6 @@ private fun DrawScope.drawWay(pen: SheetPen, eye: FlatEye, accent: Color) {
     places.lastOrNull()?.let { drawCircle(accent, 4.dp.toPx(), it) }
 }
 
-/** The design as a tree: its sheets with the parts on them, or all that a search finds, the nets too. */
-@Composable
-private fun Sheets(open: OpenSchematic, sights: SheetSights, shown: SheetPlace) {
-    val places = open.schematic.hierarchy.places
-    var search by remember { mutableStateOf("") }
-    var folded by remember { mutableStateOf(emptySet<UuidPath>()) }
-    SearchField(search, { search = it }, "Find a part, net or sheet")
-    val wanted = search.trim()
-    val items = remember(open, wanted, folded) {
-        if (wanted.isEmpty()) {
-            inTree(places).filter { place -> place.upward.drop(1).none { it.path in folded } }.flatMap { place ->
-                val level = place.upward.count() - 1
-                val parts = open.parts[place.path].orEmpty()
-                val isOpen = place.path !in folded
-                val row = TreeItem<Any>(place.path, place.name, level, detail = "page ${place.page}", open = isOpen)
-                listOf(row) + if (isOpen) parts.map { it.row(level + 1) } else emptyList()
-            }
-        } else {
-            places.filter {
-                it.name.contains(wanted, ignoreCase = true)
-            }.map { TreeItem<Any>(it.path, it.name, detail = "page ${it.page}") } +
-                open.parts.values.flatten().filter { it.isFoundBy(wanted) }.map { it.row(0) } +
-                open.netNames.filter {
-                    it.contains(wanted, ignoreCase = true)
-                }.map { TreeItem<Any>(it, it.removePrefix("/"), detail = "net") }
-        }
-    }
-    val lit = sights[shown.path].part
-    Tree(
-        items = items,
-        chosen = setOf(lit ?: shown.path),
-        onChoose = { chosen ->
-            when (val key = chosen.firstOrNull()) {
-                is UuidPath -> sights.path = key
-                is PartKey -> {
-                    sights.path = key.sheet
-                    sights[key.sheet].choose(setOf(key.item), open.parts[key.sheet].orEmpty())
-                }
-            }
-        },
-        onOpen = { key, isOpen -> if (key is UuidPath) folded = if (isOpen) folded - key else folded + key },
-        ordered = false,
-    )
-}
-
-private fun SheetPart.row(level: Int) = TreeItem<Any>(key, reference, level, detail = value)
-
-private fun SheetPart.isFoundBy(wanted: String) = reference.contains(wanted, ignoreCase = true) || value.contains(wanted, ignoreCase = true)
-
-/** Each sheet followed by those on it, which keep the order of their pages. */
-private fun inTree(places: List<SheetPlace>): List<SheetPlace> {
-    val inside = places.groupBy { it.parent?.path }
-    fun below(path: UuidPath?): List<SheetPlace> = inside[path].orEmpty().flatMap { listOf(it) + below(it.path) }
-    return below(null)
-}
-
 @Composable
 private fun Nets(names: List<String>) {
     var search by remember { mutableStateOf("") }
@@ -266,3 +234,11 @@ private fun Nets(names: List<String>) {
     val found = remember(names, search) { names.filter { it.contains(search.trim(), ignoreCase = true) } }
     Tree(items = found.map { TreeItem(it, it.removePrefix("/")) }, chosen = emptySet(), onChoose = {}, ordered = false)
 }
+
+private val EDGE = 16.dp
+
+/** Keeps the status text clear of the panels. */
+private val BELOW_PANELS = 44.dp
+
+/** Keeps a question clear of the menus. */
+private val BELOW_BAR = 72.dp

@@ -72,9 +72,11 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     internal val small = SmallView()
     internal val tools = BoardTools(this)
     internal val sheetTools = SheetTools(this)
+    internal val sheetProblems = SheetProblems(this)
+    internal val sheetJoins = SheetJoins(this)
     internal val boardPanels = PanelPlaces(listOf(LAYERS, BOARD_NETS), listOf(ROUTE, PLACE, WORDS), emptySet())
     internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE), emptySet())
-    internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS), listOf(PART, POWER, SHEET_WORDS), setOf(NETS))
+    internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
 
     override val title: String get() = project.head.name
     override val dirty: Boolean get() = project !== saved
@@ -146,5 +148,7 @@ internal const val WORDS = "words"
 internal const val SHEETS = "sheets"
 internal const val NETS = "nets"
 internal const val PART = "part"
+internal const val PROBLEMS = "problems"
+internal const val PROBLEM = "problem"
 internal const val POWER = "power"
 internal const val SHEET_WORDS = "sheet-words"
