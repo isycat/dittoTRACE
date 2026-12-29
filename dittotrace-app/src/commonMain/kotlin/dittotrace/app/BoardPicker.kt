@@ -73,12 +73,9 @@ internal class BoardPicker(private val document: DesignDocument) {
     }
 
     /**
-     * The copper area whose copper is seen at [at], or null. [at] finds one only by its edge, so that what is dragged on the copper is a
-     * frame and not the area.
+     * The copper areas whose copper is at [at] on a layer that is shown, the nearest first. A press chooses one only by its edge, so
+     * these are for the list of a press held still.
      */
-    fun areaAt(at: Point): Int? = areasAt(at).firstOrNull()
-
-    /** The copper areas whose copper is at [at] on a layer that is shown, the nearest first. */
     fun areasAt(at: Point): List<Int> {
         val view = view ?: return emptyList()
         val painting = painting ?: return emptyList()

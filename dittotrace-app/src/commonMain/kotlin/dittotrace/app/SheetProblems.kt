@@ -29,14 +29,14 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** What is wrong with the schematic of [document]. Once it was looked for, every edit looks again. */
+/** What is wrong with the schematic of [document]. Every edit looks again, unless a person switched that off. */
 internal class SheetProblems(private val document: DesignDocument) {
     private val checks = SchematicChecks(ComputerClock)
     private val turn = Mutex()
     private var settings = CheckSettings()
 
     /** Whether problems are looked for. */
-    var isOn: Boolean by mutableStateOf(false)
+    var isOn: Boolean by mutableStateOf(true)
 
     /** All problems that are not accepted, errors first. */
     var found: List<Violation> by mutableStateOf(emptyList())
