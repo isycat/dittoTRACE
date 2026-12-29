@@ -17,6 +17,7 @@ import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.Setting
 import com.isycat.compose.ditto.SettingsPage
 import com.isycat.compose.ditto.SettingsSection
+import com.isycat.compose.ditto.Tone
 import dittotrace.board.rules.layers
 import dittotrace.files.Json
 import dittotrace.model.LayerSet
@@ -119,12 +120,11 @@ private val Severity.title: String
 /** How grave something is. A rule of the person's own has a switch, so that none [canBeOff] here. */
 @Composable
 internal fun LevelChoice(level: Severity, isOpen: Boolean = true, canBeOff: Boolean = true, onChoose: (Severity) -> Unit) {
-    fun ink(of: Severity, color: Color) = if (level == of) color else Color.Unspecified
     ButtonGroup(
         listOfNotNull(
-            Choice(Severity.ERROR, "Error", DittoIcons.Error, color = ink(Severity.ERROR, Ditto.colors.error), enabled = isOpen),
-            Choice(Severity.WARNING, "Warning", DittoIcons.Warning, color = ink(Severity.WARNING, Ditto.colors.warning), enabled = isOpen),
-            if (canBeOff) Choice(Severity.IGNORED, "Off", enabled = isOpen) else null,
+            Choice(Severity.ERROR, "Error", DittoIcons.Error, enabled = isOpen, tone = Tone.Failed),
+            Choice(Severity.WARNING, "Warning", DittoIcons.Warning, enabled = isOpen, tone = Tone.Warning),
+            if (canBeOff) Choice(Severity.IGNORED, "Off", enabled = isOpen, tone = Tone.Quiet) else null,
         ),
         level,
         onChoose,
