@@ -120,13 +120,14 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
 
 /** What is asked and told over the panels, where a narrow window has no room beside them. One below the other, as work can go on meanwhile. */
 @Composable
-private fun Asked(document: DesignDocument, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-    document.tools.job?.asks?.let { Prompt(it.text, it.answers, about = it.about, icon = it.icon) }
-    TouchQuestion(document, Modifier)
-    FootprintAsked(document, Modifier)
-    WorkTold(document, Modifier)
-    document.inStep.Told(Modifier)
-}
+private fun Asked(document: DesignDocument, modifier: Modifier) =
+    Column(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+        document.tools.job?.asks?.let { Prompt(it.text, it.answers, about = it.about, icon = it.icon) }
+        TouchQuestion(document, Modifier)
+        FootprintAsked(document, Modifier)
+        WorkTold(document, Modifier)
+        document.inStep.Told(Modifier)
+    }
 
 private fun gapPanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> = if (document.tools.asksGap) {
     listOf(PanelSpec(GAP, "Why this gap?", onRename = null, icon = DittoIcons.Help) { GapPanel(open, document) })
