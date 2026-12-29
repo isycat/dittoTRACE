@@ -184,7 +184,7 @@ private fun chosenPanel(open: OpenSchematic, part: ChosenPart?, document: Design
             keyed(chosen) { SeveralOnSheet(several, document) }
         }
         tools.names.words != null -> PanelSpec(SHEET_WORDS, tools.names.heading, onRename = null, icon = tools.names.icon) {
-            keyed(tools.names.chosen?.id) { SheetWords(tools) }
+            keyed(tools.names.chosen?.id) { SheetWords(tools, document) }
         }
         else -> null
     }
