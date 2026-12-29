@@ -56,7 +56,7 @@ private fun panelsOf(document: PartDocument): List<PanelSpec> {
         IconButton(DittoIcons.Add, "Add a pad", { tools.take(FootprintPen.PAD) }, size = IconSize.Small, bare = true)
     }) { PadList(document) }
     val chosen = when (val one = tools.one) {
-        is Pad -> PanelSpec(PAD, one.words, onRename = null, icon = SymbolIcons.Pad) { FootprintPadRows(one, tools) }
+        is Pad -> PanelSpec(PAD, one.inFootprint, onRename = null, icon = SymbolIcons.Pad) { FootprintPadRows(one, tools) }
         is BoardText -> PanelSpec(PAD, "Text", onRename = null, icon = SymbolIcons.Words) { FootprintTextRows(one, tools) }
         is BoardShape -> PanelSpec(PAD, "Drawing", onRename = null, icon = ToolIcons.Draw) { FootprintShapeRows(one, tools) }
         else -> tools.rows.chosen?.let { grid ->
@@ -68,13 +68,11 @@ private fun panelsOf(document: PartDocument): List<PanelSpec> {
     return listOfNotNull(left, chosen, PanelSpec(FOOTPRINT, "Part", onRename = null) { FootprintRows(document) })
 }
 
-private val Pad.words: String get() = if (kind == Pad.Kind.HOLE) "Hole" else "Pad $number"
-
 /** What is chosen in the footprint, in words, or null. */
 private fun FootprintTools.chosenInWords(): String? {
     val pad = one as? Pad
     return when {
-        pad != null -> pad.words
+        pad != null -> pad.inFootprint
         chosen.isEmpty() -> null
         else -> if (chosen.size == 1) "1 thing chosen" else "${chosen.size} things chosen"
     }

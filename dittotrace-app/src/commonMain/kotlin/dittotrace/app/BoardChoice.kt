@@ -160,8 +160,8 @@ internal class BoardChoice(private val document: DesignDocument) {
         return wasDragging
     }
 
-    fun choose(items: Set<Int>) {
-        pad = null
+    fun choose(items: Set<Int>, pad: Int? = null) {
+        this.pad = pad
         this.items = items
         nets = emptySet()
         refusal = null

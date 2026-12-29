@@ -211,7 +211,7 @@ private fun choicePanels(document: DesignDocument): List<PanelSpec> {
         shape != null -> listOf(
             PanelSpec(
                 SHAPE,
-                shape.title,
+                shape.graphic.figure.title,
                 onRename = null,
                 icon = when (shape.figure) {
                     is Figure.Circle -> ToolIcons.Circle
@@ -227,16 +227,6 @@ private fun choicePanels(document: DesignDocument): List<PanelSpec> {
         else -> emptyList()
     }
 }
-
-/** What a drawn thing is called. */
-private val BoardShape.title: String
-    get() = when (graphic.figure) {
-        is Figure.Circle -> "Circle"
-        is Figure.Rectangle -> "Rectangle"
-        is Figure.Segment -> "Line"
-        is Figure.Arc -> "Arc"
-        else -> "Drawing"
-    }
 
 /** What several things are together, such as "6 capacitors". */
 private fun inWords(document: DesignDocument, items: Set<Int>): String =
@@ -400,7 +390,7 @@ internal fun nameOf(document: DesignDocument, items: Set<Int>): String {
         is Track -> "Track"
         is BoardText -> "Text"
         is Barcode -> "Barcode"
-        is BoardShape -> it.title
+        is BoardShape -> it.graphic.figure.title
         is Via -> "Via"
         is GeneratedTable -> it.kind.title
         is Dimension -> "Size"

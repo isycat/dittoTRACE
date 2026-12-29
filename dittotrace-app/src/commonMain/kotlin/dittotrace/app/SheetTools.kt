@@ -171,6 +171,8 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
         tool.press(place, ends = joinsAt(place))?.let { putNew(tool.kind, it) }
     }
 
+    override fun under(at: Point): List<Under> = if (pen == null) choice.under(at, reach) else emptyList()
+
     override fun hover(at: Point) {
         copying.pointer = at
         val tool = pen ?: return

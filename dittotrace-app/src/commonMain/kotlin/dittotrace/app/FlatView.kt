@@ -284,23 +284,17 @@ private suspend fun PointerInputScope.handles(sight: FlatSight, hand: () -> Flat
         before = down.takeIf { !isDouble }
         val how = currentEvent.keyboardModifiers.run { Pressing(addsToChoice, isAltPressed, isDouble) }
         val drag = Drag(sight, size, hand())
-        var last = down.uptimeMillis
         var isHeld = false
-        do {
-            val event = if (isHeld || drag.isUnderWay) awaitPointerEvent() else nextOrHeld(down, last)
-            if (event == null) {
-                isHeld = true
-                holds(down.position, sight.pointAt(down.position, size)?.let(hand()::under).orEmpty())
-                continue
-            }
-            val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-            last = change.uptimeMillis
+        val isOver = follow(down, {
+            isHeld = true
+            holds(down.position, sight.pointAt(down.position, size)?.let(hand()::under).orEmpty())
+        }) { event, change ->
+            val wasStill = !drag.isUnderWay
             drag.follow(down.position, change.position, lifts, isAlone = event.changes.size == 1)
-            if (isHeld && drag.isUnderWay) {
-                isHeld = false
-                holds(down.position, emptyList())
-            }
-        } while (event == null || event.changes.any { it.id == down.id && it.pressed })
+            if (isHeld && wasStill && drag.isUnderWay) holds(down.position, emptyList())
+            !drag.isUnderWay
+        }
+        if (!isOver) return@awaitEachGesture
         drag.end(how)
     }
 }

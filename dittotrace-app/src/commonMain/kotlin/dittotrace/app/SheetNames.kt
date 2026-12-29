@@ -75,21 +75,7 @@ internal class SheetNames(private val document: DesignDocument, private val choi
     val words: String? get() = chosen?.words
 
     /** What the one thing that is chosen is. */
-    val said: String
-        get() = when (val it = chosen) {
-            is Label, is Sheet -> it.words.orEmpty()
-            is Symbol -> it.words ?: "Part"
-            is SheetLine -> if (it.kind == SheetLine.Kind.WIRE) {
-                "Wire"
-            } else if (it.kind == SheetLine.Kind.BUS) {
-                "Bus"
-            } else {
-                "Line"
-            }
-            is NoConnect -> "Not-connected mark"
-            is Note, is TextBox -> "Text"
-            else -> "1 thing"
-        }
+    val said: String get() = chosen.said
 
     /** Writes [text] in the place of [words]. */
     fun write(text: String) {
@@ -153,6 +139,23 @@ internal val SchematicItem.words: String? get() = when (this) {
     }
     else -> null
 }
+
+/** What something on a sheet is called, a name or text by what it says. */
+internal val SchematicItem?.said: String
+    get() = when (this) {
+        is Label, is Sheet -> words.orEmpty()
+        is Symbol -> words ?: "Part"
+        is SheetLine -> if (kind == SheetLine.Kind.WIRE) {
+            "Wire"
+        } else if (kind == SheetLine.Kind.BUS) {
+            "Bus"
+        } else {
+            "Line"
+        }
+        is NoConnect -> "Not-connected mark"
+        is Note, is TextBox -> "Text"
+        else -> "1 thing"
+    }
 
 private fun SchematicItem.saying(text: String): SchematicItem = when (this) {
     is Label -> copy(content = content.copy(text = text))
