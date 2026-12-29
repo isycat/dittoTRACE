@@ -5,10 +5,13 @@ import dittotrace.board.BoardShape
 import dittotrace.board.BoardText
 import dittotrace.board.Dimension
 import dittotrace.board.Footprint
+import dittotrace.board.Track
 import dittotrace.board.Via
 import dittotrace.board.Zone
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
+import dittotrace.routing.RoutingSettings
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -32,6 +35,36 @@ class PutToolTest {
     fun aViaOnAPadHasItsNet() {
         val via = new(PutKind.VIA, listOf(pad)).single() as Via
         assertEquals(open.view.board.nets.find("/A"), via.net)
+    }
+
+    @Test
+    fun aViaKeepsOffWhatIsOfAnotherNet() {
+        val pad = Point((SmallDesign.LEFT + SmallDesign.RIGHT) / 2, SmallDesign.MIDDLE)
+        val wanted = Point(pad.x + 700_000, pad.y)
+        val things = NewThings(open, Layer.FRONT_COPPER, open.view.board.nets.find("/A"))
+        val board = assertNotNull(things.put(PutKind.VIA, listOf(wanted)).board)
+        val via = board.all<Via>().single()
+        assertEquals(open.view.board.nets.find("/A"), via.net)
+        val halfOfPad = 500_000
+        val apart = 190_000
+        val gap = maxOf(abs(via.at.x - pad.x), abs(via.at.y - pad.y)) - halfOfPad - via.stack.main.size.x / 2
+        assertTrue(gap >= apart, "$gap is less than $apart, at ${via.at}")
+        assertTrue(abs(via.at.x - wanted.x) < 1_000_000 && abs(via.at.y - wanted.y) < 1_000_000)
+    }
+
+    @Test
+    fun aViaPushesTheTracksInItsWay() {
+        val tool = RouteTool(open.rules)
+        for (x in listOf(SmallDesign.LEFT, SmallDesign.RIGHT)) {
+            if (x == SmallDesign.RIGHT) tool.press(Point(x - 10_000_000, 5_000_000), REACH, Layer.FRONT_COPPER)
+            tool.press(Point(x, SmallDesign.MIDDLE), REACH, Layer.FRONT_COPPER)
+        }
+        val routed = open.with(open.rules.after(checkNotNull(tool.rules.facts.board)))
+        val at = Point(20_000_000, 5_300_000)
+        val things = NewThings(routed, Layer.FRONT_COPPER, routed.view.board.nets.find("/B"), RoutingSettings().withPush(true))
+        val board = assertNotNull(things.put(PutKind.VIA, listOf(at)).board)
+        assertEquals(at, board.all<Via>().single().at)
+        assertTrue(board.all<Track>().map { it.start to it.end }.toSet() != routed.view.board.all<Track>().map { it.start to it.end }.toSet())
     }
 
     @Test

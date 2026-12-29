@@ -137,7 +137,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     private fun putNew(tool: PutTool, points: List<Point>) {
         val open = document.openBoard ?: return
-        val made = NewThings(open, document.sight.layer, edits.nets.singleOrNull()).put(tool.kind, points)
+        val made = NewThings(open, document.sight.layer, edits.nets.singleOrNull(), routing).put(tool.kind, points)
         made.board?.let { document.keepNew(tool.kind.title, it) }
         choice.refusal = made.refusal
     }

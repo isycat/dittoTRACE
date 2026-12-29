@@ -9,6 +9,7 @@ import dittotrace.board.Dimension
 import dittotrace.board.Drill
 import dittotrace.board.Footprint
 import dittotrace.board.GeneratedTable
+import dittotrace.board.ItemKey
 import dittotrace.board.Nets
 import dittotrace.board.Pad
 import dittotrace.board.PadShape
@@ -38,6 +39,9 @@ import dittotrace.model.LayerSet
 import dittotrace.model.LibraryId
 import dittotrace.model.Uuid
 import dittotrace.model.copperStack
+import dittotrace.routing.Router
+import dittotrace.routing.RoutingSettings
+import dittotrace.routing.startDrag
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -54,7 +58,12 @@ internal fun DesignDocument.keepNew(name: String, board: Board) {
 }
 
 /** Puts new things on the board of [open], on the side of [layer], which is worked on. [net] is the one that is chosen, if one is. */
-internal class NewThings(private val open: OpenBoard, private val layer: Layer, private val net: Int?) {
+internal class NewThings(
+    private val open: OpenBoard,
+    private val layer: Layer,
+    private val net: Int?,
+    private val routing: RoutingSettings = RoutingSettings(),
+) {
     private val board get() = open.view.board
     private val copper: List<Layer> = board.layers.enabled.copper.copperStack()
     private val isOnBack get() = layer == copper.last()
@@ -63,7 +72,7 @@ internal class NewThings(private val open: OpenBoard, private val layer: Layer, 
     fun put(kind: PutKind, points: List<Point>): Put {
         val at = points.first()
         return when (kind) {
-            PutKind.VIA -> with(via(at))
+            PutKind.VIA -> withRoom(via(at))
             PutKind.LASER_VIA -> laserVia(at)
             PutKind.VIA_STACK -> viaStack(at)
             PutKind.STITCHES -> stitches(points)
@@ -85,6 +94,31 @@ internal class NewThings(private val open: OpenBoard, private val layer: Layer, 
 
     private fun with(items: List<BoardItem>) = Put(board.edited { items.forEach { add(it) } })
 
+    /**
+     * The board with [via] where the rules let it be: what is in the way moves aside where tracks push, and else the via goes to the
+     * nearest place that is free. It is dragged there by the router from far off, as that keeps to the rules on the way.
+     */
+    private fun withRoom(via: Via): Put {
+        val far = Point(via.at.x - FAR, via.at.y - FAR)
+        val rules = open.rules.after(board.edited { add(via.copy(at = far)) })
+        val router = Router(rules, routing.copy(keepsViolations = false))
+        val handle = rules.facts.board.handleOf(via.id)
+        val placed = handle?.let { rules.facts.view[ItemKey(it)] }
+        if (placed == null || router.startDrag(far, listOf(placed)) != null) return Put(null, NO_ROOM)
+        val isDone = router.move(via.at) && router.fix(via.at, isLast = true)
+        val made = if (isDone) router.commit() else null
+        router.stop()
+        val at = made?.all<Via>()?.find { it.id == via.id }?.at
+        val isNear = at != null && hypot((at.x - via.at.x).toDouble(), (at.y - via.at.y).toDouble()) <= NEAR
+        return if (isNear) Put(made) else Put(null, NO_ROOM)
+    }
+
+    private fun Board.handleOf(id: Uuid): Int? {
+        var found: Int? = null
+        items.forEach { handle, item -> if (item.id == id) found = handle }
+        return found
+    }
+
     private fun netUnder(at: Point) = open.view.netAt(at, LayerSet.ALL_COPPER).takeIf { it != Nets.NONE } ?: net ?: Nets.NONE
 
     private fun round(diameter: Int, drill: Int) = PadStack(PadShape(size = Point(diameter, diameter)), Drill(Point(drill, drill)))
@@ -103,7 +137,7 @@ internal class NewThings(private val open: OpenBoard, private val layer: Layer, 
         if (copper.size < LAYERS_FOR_LASER) return Put(null, "A laser via needs a board with inner layers")
         val via = via(at).copy(stack = round(LASER_DIAMETER, LASER_DRILL), kind = Via.Kind.MICRO)
         val last = copper.lastIndex
-        return with(
+        return withRoom(
             if (isOnBack) via.copy(first = copper[last - 1], last = copper[last]) else via.copy(first = copper[0], last = copper[1]),
         )
     }
@@ -193,6 +227,11 @@ internal class NewThings(private val open: OpenBoard, private val layer: Layer, 
 
         private val MASKS = LayerSet.of(Layer.FRONT_MASK) or LayerSet.of(Layer.BACK_MASK)
         private val GROUNDS = listOf("GND", "/GND")
+        private const val NO_ROOM = "There is no room for a via here"
+        private const val FAR = 500_000_000
+
+        /** How far from where it was put a via may end. */
+        private const val NEAR = 5_000_000
         private const val LAYERS_FOR_LASER = 4
         private const val DIAMETER = 600_000
         private const val DRILL = 300_000
