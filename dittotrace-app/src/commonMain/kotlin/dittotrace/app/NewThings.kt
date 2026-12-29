@@ -70,6 +70,14 @@ internal class NewThings(
     private val board get() = open.view.board
     private val copper: List<Layer> = board.layers.enabled.copper.copperStack()
     private val isOnBack get() = layer == copper.last()
+
+    /** The copper that an area goes on: the layer that is worked on, or that of its side where that has none, as the outline. */
+    private val poured: Layer
+        get() = when {
+            layer in copper -> layer
+            layer.isBack -> copper.last()
+            else -> copper.first()
+        }
     private val print get() = if (isOnBack) Layer.BACK_SILK else Layer.FRONT_SILK
 
     fun put(kind: PutKind, points: List<Point>): Put {
@@ -177,13 +185,13 @@ internal class NewThings(
     private fun area(points: List<Point>) = Zone(
         Uuid.random(),
         Polygon(Polyline(points, closed = true)),
-        LayerSet.of(layer),
+        LayerSet.of(poured),
         style = NewAreas.of(open.project.boardSettings(open.board)),
     )
 
     /** The net that is chosen, or that of what is under its first corner, or else ground. */
     private fun netOfArea(points: List<Point>): Int = net
-        ?: open.view.netAt(points.first(), LayerSet.of(layer)).takeIf { it != Nets.NONE }
+        ?: open.view.netAt(points.first(), LayerSet.of(poured)).takeIf { it != Nets.NONE }
         ?: GROUNDS.firstNotNullOfOrNull(board.nets::find)
         ?: Nets.NONE
 

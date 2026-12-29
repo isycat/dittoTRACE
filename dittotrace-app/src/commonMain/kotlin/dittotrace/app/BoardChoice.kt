@@ -53,7 +53,7 @@ internal class BoardChoice(private val document: DesignDocument) {
 
     /**
      * Chooses what is at [at] or, where that is chosen and [adds], no longer. What is chosen already leads to what lies under it with
-     * [next], and to the pad there of a part with [goesIn].
+     * [next], and to the pad there with [goesIn], also under the end of a track.
      */
     fun press(at: Point, reach: Int, adds: Boolean = false, next: Boolean = false, goesIn: Boolean = false) {
         nets = emptySet()
@@ -69,7 +69,12 @@ internal class BoardChoice(private val document: DesignDocument) {
             return
         }
         val item = found.firstOrNull()
-        pad = item?.takeIf { goesIn && !adds && items.singleOrNull() == it }?.let { picker.padAt(at, it) }
+        val inside = if (goesIn && !adds) picker.padUnder(at, reach, items) else null
+        pad = inside?.second
+        if (inside != null) {
+            items = setOf(inside.first)
+            return
+        }
         val whole = item?.let(picker::together).orEmpty()
         items = when {
             adds && item == null -> items
