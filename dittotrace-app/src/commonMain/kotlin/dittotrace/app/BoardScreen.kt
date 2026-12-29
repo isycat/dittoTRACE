@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -62,7 +61,6 @@ import dittotrace.project.ProjectBoard
 import dittotrace.routing.RouteMode
 import dittotrace.schematic.Symbol
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.key as keyed
 import dittotrace.geometry.Box as Extent
@@ -162,7 +160,7 @@ private fun DesignDocument.boardShown(open: OpenBoard): Board = (tools.job?.show
 private fun placePanel(part: Footprint, document: DesignDocument) = PanelSpec(PLACE, part.title, onRename = null, icon = PartIcons.Part) {
     // Fields of their own for each part: those at the same place would share what undo brings back.
     keyed(part.reference) {
-        PlacePanel(part, document.tools)
+        PlacePanel(part, document.tools) { document.footprintWanted = part }
         document.tools.choice.items.singleOrNull()?.let { PartInVariant(document, it) }
     }
 }
@@ -181,8 +179,7 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
     val pad = document.tools.choice.chosenPad.takeIf { part != null }
     val one = listOfNotNull(pad).map {
         PanelSpec(PAD, it.name, onRename = null, icon = SymbolIcons.Pad) {
-            val scope = rememberCoroutineScope()
-            keyed(it.pad.id) { PadPanel(it, open, document.tools.choice) { scope.launch { document.openFootprint(it.part) } } }
+            keyed(it.pad.id) { PadPanel(it, open, document.tools.choice) { document.footprintWanted = it.part } }
         }
     }
     val alone = part.takeIf { pad == null }
@@ -213,15 +210,6 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
         words +
         (if (isFree && document.drawings.chosen == null) choicePanels(document) else emptyList()) + listOfNotNull(table, variant) +
         document.tools.job?.panels().orEmpty()
-}
-
-/** Opens the footprint of [part] in a tab of its own, with the symbol that the sheets have for it. */
-private suspend fun DesignDocument.openFootprint(part: Footprint) {
-    val symbol = part.origin.path.steps.lastOrNull()
-    val placed = project.loadSchematic()?.files?.values.orEmpty().firstNotNullOfOrNull { file ->
-        file.items.items.filterIsInstance<Symbol>().find { it.id == symbol }?.let { file.librarySymbol(it)?.asOn(it) }
-    }
-    PartDocument.openFootprint(this, part.source, placed)
 }
 
 /** What is said of several things that are chosen, or of one copper area. */

@@ -121,6 +121,9 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { edits.turn() },
         edit("flip", "Turn to the back", "Brings what is chosen to the other side of the board", KeyCodes.B) { edits.flip() },
         edit("lock", "Lock", "Keeps what is chosen where it is, or lets it go again", KeyCodes.L) { edits.lock(!edits.isLocked) },
+        edit("footprint.open", OPEN_FOOTPRINT, "Opens the footprint of the chosen part in a tab of its own", KeyCodes.E) {
+            document.openChosenFootprint()
+        },
         edit("net", "Choose the whole net", "Chooses all tracks of the net that is chosen", KeyCodes.U) { trackEdits.chooseNets() },
     ) + copying.keys { id, (title, explains), key, enabled, run -> action(id, title, explains, key, enabled, ctrl = true, run = run) }
 

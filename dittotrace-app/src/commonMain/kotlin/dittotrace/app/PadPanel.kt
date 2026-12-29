@@ -102,7 +102,6 @@ internal fun PadPanel(chosen: ChosenPad, open: OpenBoard, choice: BoardChoice, o
         fun change(change: Pad.() -> Pad) = choice.changePad(chosen, change)
         if (pad.kind == Pad.Kind.HOLE) {
             HoleRow(pad) { change { drilled(it) } }
-            Button("Open footprint", onFootprint, Modifier.fillMaxWidth())
             return@PropertyRows
         }
         PropertyRow("Net") { NetField(open, pad.net) { change { copy(net = it) } } }
@@ -140,7 +139,7 @@ internal fun PadPanel(chosen: ChosenPad, open: OpenBoard, choice: BoardChoice, o
             )
         }
         SwitchRow("Teardrop", pad.teardrops.isOn, { change { copy(teardrops = teardrops.copy(isOn = it)) } })
-        Button("Open footprint", onFootprint, Modifier.fillMaxWidth())
+        Button(OPEN_FOOTPRINT, onFootprint, Modifier.fillMaxWidth())
     }
 
 /** A field for the net, by its name. */

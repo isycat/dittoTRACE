@@ -191,6 +191,15 @@ internal class BoardMenus(private val document: DesignDocument) {
             MenuItem(LibraryJob.COMPARE, RulesIcons.Compare, enabled = choice.items.size == 1, why = "Choose one part") {
                 tools.jobs.library(isUpdate = false)
             },
+            MenuItem(
+                OPEN_FOOTPRINT,
+                DittoIcons.Edit,
+                tools.keysOf("footprint.open"),
+                enabled = edits.part != null,
+                why = "Choose one part",
+            ) {
+                document.openChosenFootprint()
+            }.takeUnless { edits.part?.isHole == true },
             saveBlock(document),
             MenuItem(if (locked) "Unlock" else "Lock", DittoIcons.Lock, tools.keysOf("lock")) { edits.lock(!locked) },
         )

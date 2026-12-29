@@ -1,7 +1,9 @@
 package dittotrace.app
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.isycat.compose.ditto.Button
 import com.isycat.compose.ditto.Choice
 import com.isycat.compose.ditto.Measure
 import com.isycat.compose.ditto.NumberField
@@ -16,7 +18,7 @@ import kotlin.math.roundToInt
 
 /** Where [part] is on the board, also while it is carried, and what becomes of its tracks when it moves. */
 @Composable
-internal fun PlacePanel(part: Footprint, tools: BoardTools) = PropertyRows {
+internal fun PlacePanel(part: Footprint, tools: BoardTools, onFootprint: () -> Unit) = PropertyRows {
     val choice = tools.choice
     val edits = tools.edits
     val at = part.at + (choice.carried ?: Point.ZERO)
@@ -46,6 +48,7 @@ internal fun PlacePanel(part: Footprint, tools: BoardTools) = PropertyRows {
     }
     SwitchRow("Push tracks aside", tools.routing.pushes, { tools.togglePush() })
     SwitchRow("Locked", part.isLocked, { edits.lock(it) })
+    if (!part.isHole) Button(OPEN_FOOTPRINT, onFootprint, Modifier.fillMaxWidth())
 }
 
 private fun units(millimetres: Double) = (millimetres * FlatEye.BOARD_UNITS).roundToInt()

@@ -19,6 +19,7 @@ import com.isycat.compose.ditto.PanelPlaces
 import com.isycat.editormodule.extension.DocumentContext
 import com.isycat.editormodule.extension.DocumentSnapshot
 import com.isycat.editormodule.extension.EditorDocument
+import dittotrace.board.Footprint
 import dittotrace.model.Layer
 import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
@@ -157,6 +158,9 @@ class DesignDocument(
     internal val barRoom = BarRoom()
     internal val partsTable = PartsDocument(this)
 
+    /** The part whose footprint is to be opened, or null. */
+    internal var footprintWanted: Footprint? by mutableStateOf(null)
+
     /** The parts that are worked on in tabs of their own. */
     internal var parts: List<PartDocument> by mutableStateOf(emptyList())
 
@@ -228,6 +232,7 @@ class DesignDocument(
             exporting?.let { ExportDialog(it) }
             printing?.let { PrintDialog(it) }
             tools.job?.let { job -> LaunchedEffect(job) { job.work() } }
+            FootprintOpened(this@DesignDocument)
             when (side) {
                 Side.SCHEMATIC -> places.Kept("schematic") { SchematicScreen(this@DesignDocument, Modifier) }
                 Side.BOARD -> places.Kept("board") { BoardScreen(this@DesignDocument, Modifier) }

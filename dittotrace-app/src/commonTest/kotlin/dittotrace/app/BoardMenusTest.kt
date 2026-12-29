@@ -27,9 +27,20 @@ class BoardMenusTest {
         val names = tools.menus.onChosen().filterIsInstance<MenuItem>().map { it.text }
         assertEquals(
             listOf("Move", "Turn", "Turn to the back", "Auto trace its nets", "Fan out its pins", "Choose all like this") +
-                listOf("Update from the library", "Compare with the library", "Save as a block", "Lock", "Copy", "Cut", "Delete"),
+                listOf(
+                    "Update from the library",
+                    "Compare with the library",
+                    OPEN_FOOTPRINT,
+                    "Save as a block",
+                    "Lock",
+                    "Copy",
+                    "Cut",
+                    "Delete",
+                ),
             names,
         )
+        document.openChosenFootprint()
+        assertEquals(tools.edits.part, document.footprintWanted)
         assertFalse(tools.choice.pointAt(Point(5_000_000, 3_000_000), REACH))
     }
 
