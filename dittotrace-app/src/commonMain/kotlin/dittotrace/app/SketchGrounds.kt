@@ -21,10 +21,10 @@ internal class BoardGround(private val document: DesignDocument) : SketchGround 
 
     override fun isSeen(item: BoardItem): Boolean = item !is LayerItem || item.layer !in document.sight.showing.hidden
 
-    override fun free(at: Point): Point = document.openBoard?.view?.placeNear(at, pixel, document.sight.snaps, document.sight.snaps.evenGrid) ?: at
+    override fun free(at: Point): Point =
+        document.openBoard?.view?.placeNear(at, pixel, document.sight.snaps, document.sight.snaps.evenGrid) ?: at
 
-    override fun shapeOf(figure: Figure): BoardShape =
-        NewThings(checkNotNull(document.openBoard), document.sight.layer, null).drawn(figure)
+    override fun shapeOf(figure: Figure): BoardShape = NewThings(checkNotNull(document.openBoard), document.sight.layer, null).drawn(figure)
 
     override fun keep(name: String, board: Board, chosen: Set<Uuid>) {
         if (chosen.isEmpty()) return document.tools.choice.keep(name, board)

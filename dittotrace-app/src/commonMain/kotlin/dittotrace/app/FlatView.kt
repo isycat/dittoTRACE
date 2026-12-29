@@ -68,6 +68,9 @@ internal open class FlatSight {
     /** Null until the view has a size to show everything in. */
     var eye: FlatEye? by mutableStateOf(null)
 
+    /** How far off a thing on a board the pointer still finds it. */
+    val reach: Int get() = (REACH * (eye?.run { scale * units } ?: 0.0)).toInt()
+
     /** Brings [at] into the middle, large enough to see what is there. */
     fun lookAt(at: Point) {
         eye = eye?.run { copy(x = at.x / units, y = at.y / units, scale = minOf(scale, NEAR)) }
@@ -76,6 +79,9 @@ internal open class FlatSight {
     private companion object {
         /** The scale at which one place is looked at, where a board is six times as large as it is. */
         const val NEAR = FlatEye.TRUE_SIZE / 600
+
+        /** The same in pixels. */
+        const val REACH = 6
     }
 }
 
@@ -215,7 +221,8 @@ private suspend fun PointerInputScope.handles(sight: FlatSight, hand: () -> Flat
         val down = awaitFirstDown()
         if (down.type == PointerType.Mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
         val isDouble = last?.let {
-            down.uptimeMillis - it.uptimeMillis <= viewConfiguration.doubleTapTimeoutMillis && (down.position - it.position).getDistance() <= lifts
+            down.uptimeMillis - it.uptimeMillis <= viewConfiguration.doubleTapTimeoutMillis &&
+                (down.position - it.position).getDistance() <= lifts
         } == true
         last = down.takeIf { !isDouble }
         val how = currentEvent.keyboardModifiers.run { Pressing(isCtrlPressed || isMetaPressed || isShiftPressed, isAltPressed, isDouble) }

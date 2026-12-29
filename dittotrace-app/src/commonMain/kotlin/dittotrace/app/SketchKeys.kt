@@ -16,17 +16,18 @@ private enum class SketchKey(val kind: SketchKind, val title: String, val chord:
 }
 
 /** The keys of the tools that draw, which [take] one while [isDrawing]. They come before what else the same letters do. */
-internal fun sketchKeys(tools: String, isDrawing: () -> Boolean, take: (SketchKind) -> Unit): List<KeyAction> = SketchKey.entries.map { key ->
-    KeyAction(
-        id = "$tools.sketch.${key.name.lowercase()}",
-        title = key.title,
-        explains = "Changes to this tool while you draw",
-        context = SKETCH_KEYS,
-        defaults = listOf(key.chord),
-        enabled = isDrawing,
-        run = { take(key.kind) },
-    )
-}
+internal fun sketchKeys(tools: String, isDrawing: () -> Boolean, take: (SketchKind) -> Unit): List<KeyAction> =
+    SketchKey.entries.map { key ->
+        KeyAction(
+            id = "$tools.sketch.${key.name.lowercase()}",
+            title = key.title,
+            explains = "Changes to this tool while you draw",
+            context = SKETCH_KEYS,
+            defaults = listOf(key.chord),
+            enabled = isDrawing,
+            run = { take(key.kind) },
+        )
+    }
 
 /** The key that changes to the tool for [kind], as a menu writes it; none unless something [isDrawn], as only then it does. */
 internal fun sketchKeyOf(kind: SketchKind?, isDrawn: Boolean): List<String> =

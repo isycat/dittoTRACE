@@ -17,10 +17,13 @@ fun Board.ground(): PolygonSet {
     return BoardOutline.of(if (open.isEmpty()) this else edited { open.forEach { remove(it.first) } }, ACCURACY).area
 }
 
-/** The colour of the ground of a board: that of its [outline] as if one could see through it. */
-internal fun groundOf(outline: Rgb): Rgb = towardsHole(outline, SEEN)
+/** The colour that a closed profile has in dittoCAD, before one sees through it. */
+const val PROFILE: Rgb = 0xFFB86B
+
+/** The same as it is seen over the empty view. */
+internal val GROUND: Rgb = towardsHole(PROFILE, SEEN)
 
 private const val ACCURACY = 5_000
 
-/** How many hundredths of the outline's colour the ground has. */
+/** How many hundredths of its colour a profile has, as in dittoCAD. */
 private const val SEEN = 18

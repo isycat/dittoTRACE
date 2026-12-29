@@ -17,10 +17,10 @@ internal enum class SketchKind(val places: Int?) {
     LINE(null),
 
     /** Its centre, where it starts, and where it ends, against the clock from there. */
-    ARC(3),
+    ARC(THREE),
 
     /** Its ends, and then a place on it. */
-    ARC_THROUGH(3),
+    ARC_THROUGH(THREE),
 
     /** The end of a line or an arc, from which it leaves smoothly, and where it ends. */
     TANGENT_ARC(2),
@@ -35,13 +35,13 @@ internal enum class SketchKind(val places: Int?) {
     CIRCLE(2),
 
     /** The middles of its round ends, and a place on its side. */
-    SLOT(3),
+    SLOT(THREE),
 
     /** The corners around an area. A press on the first one closes it. */
     AREA(null),
 
     /** What is measured, and where that is written. */
-    DIMENSION(3),
+    DIMENSION(THREE),
 }
 
 /**
@@ -56,7 +56,15 @@ internal fun SketchKind.figures(places: List<Point>, way: Double = 0.0): List<Fi
         SketchKind.LINE -> listOf(Figure.Segment(from, to))
         SketchKind.ARC -> listOfNotNull(if (places.size == 2) Figure.Segment(from, to) else arcAbout(from, places[1], to))
         SketchKind.TANGENT_ARC -> listOfNotNull(arcLeaving(from, way, to))
-        SketchKind.ARC_THROUGH -> listOf(if (places.size == 2) Figure.Segment(from, to) else arcThrough(from, to, places[1]) ?: Figure.Segment(from, places[1]))
+        SketchKind.ARC_THROUGH -> listOf(
+            if (places.size ==
+                2
+            ) {
+                Figure.Segment(from, to)
+            } else {
+                arcThrough(from, to, places[1]) ?: Figure.Segment(from, places[1])
+            },
+        )
         SketchKind.RECTANGLE -> listOfNotNull(rectangle(from, to))
         SketchKind.MIDDLE_RECTANGLE -> listOfNotNull(rectangle(Point(2 * from.x - to.x, 2 * from.y - to.y), to))
         SketchKind.CIRCLE -> listOf(Figure.Circle(from, to))
@@ -154,7 +162,7 @@ private fun turns(center: Point, radius: Double, from: Double, sweep: Double): L
 
 private fun Figure.Bezier.along(t: Double): Point {
     val s = 1 - t
-    fun at(a: Int, b: Int, c: Int, d: Int) = (s * s * s * a + 3 * s * s * t * b + 3 * s * t * t * c + t * t * t * d).roundToInt()
+    fun at(a: Int, b: Int, c: Int, d: Int) = (s * s * s * a + THREE * s * s * t * b + THREE * s * t * t * c + t * t * t * d).roundToInt()
     return Point(at(start.x, startControl.x, endControl.x, end.x), at(start.y, startControl.y, endControl.y, end.y))
 }
 
@@ -169,3 +177,5 @@ internal fun Point.at(degrees: Double, length: Double): Point {
 
 private const val HALF_TURN = 180.0
 private const val STEPS = 64
+
+private const val THREE = 3

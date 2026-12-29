@@ -72,7 +72,8 @@ internal class ShapeEdits(private val document: DesignDocument) {
         val board = board ?: return
         val there = board.tiesAbout(shape.id).find { it.kind == kind }
         val tie = Constraint(there?.id ?: Uuid.random(), kind, listOf(Constraint.Member(shape.id)), length.toDouble())
-        val made = AddConstraint(tie).applyTo(if (there == null) board else board.without(setOf(there.id)))
+        val before = if (there == null) board else board.without(setOf(there.id))
+        val made = before.changedJoined(setOf(shape.id), AddConstraint(tie)::applyTo)
         if (made is Outcome.Done) choice.keep("Change size", made.design) else choice.refusal = "What holds it doesn't let it be that long"
     }
 
@@ -99,7 +100,7 @@ internal class ShapeEdits(private val document: DesignDocument) {
 
     /** The lengths that stand on the drawing beside the chosen shape, each with its place: over it and right of it. */
     fun labels(): List<Pair<Point, String>> {
-        if (document.tools.sketcher.pull != null) return emptyList()
+        if (document.tools.sketcher.puller.pull != null) return emptyList()
         val box = (shape?.figure as? Figure.Rectangle)?.box ?: return emptyList()
         return listOf(
             Point(box.center.x, box.top) to shortMillimetres(box.width.toInt()),

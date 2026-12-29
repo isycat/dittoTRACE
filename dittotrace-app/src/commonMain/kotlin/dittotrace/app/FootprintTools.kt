@@ -13,10 +13,10 @@ import dittotrace.board.BoardItem
 import dittotrace.board.BoardShape
 import dittotrace.board.Footprint
 import dittotrace.board.Pad
+import dittotrace.board.constraints.madeOf
 import dittotrace.board.mirrored
 import dittotrace.board.moved
 import dittotrace.board.rotated
-import dittotrace.board.constraints.madeOf
 import dittotrace.geometry.Angle
 import dittotrace.geometry.Point
 import dittotrace.geometry.Segment
@@ -98,10 +98,14 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     /** The footprint with what is carried where it is now. */
     val shown: Footprint by derivedStateOf {
         val by = carried
-        if (by != null) footprint.mapped(chosen) { it.moved(by) } else sketcher.pull?.let { pull ->
-            sketcher.pulled
-            footprint.madeOf(pull.now)
-        } ?: footprint
+        if (by != null) {
+            footprint.mapped(chosen) { it.moved(by) }
+        } else {
+            sketcher.puller.pull?.let { pull ->
+                sketcher.puller.pulled
+                footprint.madeOf(pull.now)
+            } ?: footprint
+        }
     }
     val drawing: FootprintDrawing by derivedStateOf { FootprintDrawing.of(shown) }
 
@@ -123,7 +127,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
             sketcher.canFinish
         }) { sketcher.finish() },
         action("drop", "Stop", "Drops what is under way, then puts the tool away", KeyCodes.ESCAPE, {
-            pen != null || chosen.isNotEmpty() || frame.ends != null || sketcher.pull != null
+            pen != null || chosen.isNotEmpty() || frame.ends != null || sketcher.puller.pull != null
         }) { stop() },
         edit("delete", "Delete", "Takes what is chosen out of the footprint", KeyCodes.DELETE) { delete() },
         edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { turn() },
@@ -217,7 +221,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
 
     override fun hover(at: Point) {
         copying.pointer = at
-        sketcher.hover(at)
+        sketcher.pointer = at
         if (pen == FootprintPen.MEASURE) measure.move(near(at))
     }
 
@@ -230,8 +234,8 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
         val board = footprint.things.filterIsInstance<BoardShape>().associateBy { it.id }
         val held = (chosen + hits.take(1)).mapNotNull(board::get)
         val whole = if (hits.any { it in chosen }) chosen else setOf(hits.first())
-        if (sketcher.lift(at, held, whole)) {
-            chosen = (sketcher.pull as? HandlePull)?.let { setOf(it.id) } ?: whole
+        if (sketcher.puller.lift(at, held, whole)) {
+            chosen = (sketcher.puller.pull as? HandlePull)?.let { setOf(it.id) } ?: whole
             return true
         }
         chosen = whole
@@ -241,13 +245,13 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     }
 
     override fun carry(to: Point) {
-        if (sketcher.pull != null || sketcher.isBending) return sketcher.carry(to)
+        if (sketcher.isDragging) return sketcher.carry(to)
         frame.drag(to)
         if (carried != null) carried = near(to - grip)
     }
 
     override fun letGo(how: Pressing) {
-        if (sketcher.pull != null || sketcher.isBending) return sketcher.letGo()
+        if (sketcher.isDragging) return sketcher.letGo()
         val inside = frame.take(footprint.things.map { it.id }) { footprint.boxOf(setOf(it)) }
         if (inside != null) chosen = if (how.adds) chosen + inside else inside
         val by = carried ?: return
@@ -266,7 +270,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     /** Lets go of what is no longer in [footprint], which another state of the part has. */
     fun keepIn(footprint: Footprint) {
         carried = null
-        if (sketcher.pull != null) sketcher.drop()
+        if (sketcher.puller.pull != null) sketcher.drop()
         val there = footprint.things.mapTo(HashSet()) { it.id }
         chosen = chosen.filterTo(HashSet()) { it in there }
     }

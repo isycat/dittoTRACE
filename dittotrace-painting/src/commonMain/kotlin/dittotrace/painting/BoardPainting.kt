@@ -115,8 +115,19 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         }
         val ring = flat(Sheet.Rings).without(gone) to shown(LayerColours.RING)
         val hole = flat(Sheet.Holes).without(gone) to LayerColours.HOLE
-        val board = listOfNotNull((filled to groundOf(showing.colours[Layer.EDGE_CUTS])).takeIf { showing.hasGround && Layer.EDGE_CUTS !in showing.hidden })
-        return FlatMesh(board + all(below) + ring + chosen(below.filter { it.isCopper }) + hole + all(above) + chosen(above - Layer.EDGE_CUTS))
+        val board = listOfNotNull(
+            (filled to GROUND).takeIf {
+                showing.hasGround &&
+                    Layer.EDGE_CUTS !in showing.hidden
+            },
+        )
+        return FlatMesh(
+            board + all(below) + ring + chosen(
+                below.filter {
+                    it.isCopper
+                },
+            ) + hole + all(above) + chosen(above - Layer.EDGE_CUTS),
+        )
     }
 
     /** The layers that are shown, from the far side to the near one: those that holes go through, and those over them. */

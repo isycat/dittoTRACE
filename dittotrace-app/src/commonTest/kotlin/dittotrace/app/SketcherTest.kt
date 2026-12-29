@@ -68,7 +68,7 @@ class SketcherTest {
 
     private fun pull(from: Point, to: Point, whole: BoardShape? = null) {
         sketcher.take(null)
-        assertTrue(sketcher.lift(from, if (whole == null) shapes else emptyList(), setOfNotNull(whole?.id)))
+        assertTrue(sketcher.puller.lift(from, if (whole == null) shapes else emptyList(), setOfNotNull(whole?.id)))
         sketcher.carry(from.halfwayTo(to))
         sketcher.carry(to)
         sketcher.letGo()
@@ -124,7 +124,7 @@ class SketcherTest {
     fun typedSizesAreKept() {
         sketcher.take(SketchKind.LINE)
         sketcher.press(mm(0.0, 0.0))
-        sketcher.hover(mm(7.0, 3.0))
+        sketcher.pointer = mm(7.0, 3.0)
         assertEquals(listOf("Length", "Angle"), sketcher.sizes.map { it.name })
         sketcher.type(0, 25.0)
         sketcher.type(1, 90.0)
@@ -141,7 +141,7 @@ class SketcherTest {
     fun aRectangleKeepsOnlyWhatWasTyped() {
         sketcher.take(SketchKind.RECTANGLE)
         sketcher.press(mm(0.0, 0.0))
-        sketcher.hover(mm(-20.0, 10.0))
+        sketcher.pointer = mm(-20.0, 10.0)
         sketcher.type(0, 30.0)
         sketcher.press(mm(-20.0, 10.0))
         val shape = shapes.single()
@@ -174,10 +174,10 @@ class SketcherTest {
     fun aSlotIsAsLongAndWideAsTyped() {
         sketcher.take(SketchKind.SLOT)
         sketcher.press(mm(0.0, 0.0))
-        sketcher.hover(mm(8.0, 0.1))
+        sketcher.pointer = mm(8.0, 0.1)
         sketcher.type(0, 10.0)
         sketcher.apply()
-        sketcher.hover(mm(5.0, 1.0))
+        sketcher.pointer = mm(5.0, 1.0)
         sketcher.type(0, 4.0)
         sketcher.apply()
         assertEquals(4, shapes.size)
@@ -196,13 +196,13 @@ class SketcherTest {
         draw(SketchKind.DIMENSION, listOf(mm(12.0, 0.1), mm(12.0, -5.0)))
         val dimension = paper.board.all<Dimension>().single()
         assertEquals(width, abs(dimension.end.x - dimension.start.x))
-        assertEquals(dimension.id, sketcher.asked)
-        sketcher.answer(60.0)
-        assertNull(sketcher.asked)
+        assertEquals(dimension.id, sketcher.measure.asked)
+        sketcher.measure.answer(60.0)
+        assertNull(sketcher.measure.asked)
         val lines = shapes.map { it.figure as Figure.Segment }
         assertEquals(60.0 * MM, lines[0].start.distance(lines[0].end), 2_000.0)
         assertEquals(60.0 * MM, lines[2].start.distance(lines[2].end), 4_000.0)
-        assertTrue(sketcher.ask(dimension.id), "It can be typed again")
+        assertTrue(sketcher.measure.ask(dimension.id), "It can be typed again")
     }
 
     @Test
@@ -210,7 +210,7 @@ class SketcherTest {
         draw(SketchKind.CIRCLE, listOf(mm(0.0, 0.0), mm(5.0, 0.0)))
         draw(SketchKind.DIMENSION, listOf(mm(0.0, 5.1), mm(3.0, 12.0)))
         assertIs<Dimension.Radial>(paper.board.all<Dimension>().single().kind)
-        sketcher.answer(7.5)
+        sketcher.measure.answer(7.5)
         assertEquals(7.5 * MM, (shapes.single().figure as Figure.Circle).radius.toDouble(), 2_000.0)
     }
 
@@ -229,7 +229,7 @@ class SketcherTest {
         val shape = shapes.single()
         paper.board = paper.board.edited { set(paper.board.handles.getValue(shape.id), shape.copy(isLocked = true)) }
         sketcher.take(null)
-        assertTrue(!sketcher.lift(mm(0.0, 0.0), shapes, setOf(shape.id)))
+        assertTrue(!sketcher.puller.lift(mm(0.0, 0.0), shapes, setOf(shape.id)))
     }
 
     @Test
@@ -255,7 +255,7 @@ class SketcherTest {
     fun aCircleIsAsLargeAsItsTypedRadius() {
         sketcher.take(SketchKind.CIRCLE)
         sketcher.press(mm(0.0, 0.0))
-        sketcher.hover(mm(5.0, 0.0))
+        sketcher.pointer = mm(5.0, 0.0)
         assertEquals("Radius", sketcher.sizes.single().name)
         sketcher.type(0, 7.0)
         sketcher.apply()
@@ -267,7 +267,7 @@ class SketcherTest {
     fun anArcGoesAgainstTheClockAboutItsCentre() {
         sketcher.take(SketchKind.ARC)
         sketcher.press(mm(0.0, 0.0))
-        sketcher.hover(mm(5.0, 0.0))
+        sketcher.pointer = mm(5.0, 0.0)
         sketcher.type(0, 10.0)
         sketcher.press(mm(5.0, 0.0))
         sketcher.press(mm(0.0, -30.0))
@@ -314,6 +314,9 @@ class SketcherTest {
         val lines = shapes.map { it.figure as Figure.Segment }
         lines.zipWithNext { a, b -> assertNear(a.end, b.start) }
         assertTrue(ties.isEmpty(), "Only held while pulled")
+        draw(SketchKind.DIMENSION, listOf(lines[0].start.halfwayTo(lines[0].end), mm(12.0, -5.0)))
+        sketcher.measure.answer(60.0)
+        shapes.map { it.figure as Figure.Segment }.zipWithNext { a, b -> assertNear(a.end, b.start) }
     }
 
     private companion object {

@@ -10,8 +10,10 @@ import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
 import dittotrace.geometry.Segment
 import dittotrace.model.Uuid
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -24,7 +26,7 @@ internal data class Caught(
     val by: CaughtBy = CaughtBy.NOTHING,
     val on: Constraint.Member? = null,
     /** The place that it is level with or straight over. */
-    val guides: List<Point> = emptyList(),
+    val guide: Point? = null,
     /** Whether it lies on the grid or something else that is no drawing. */
     val isFree: Boolean = by == CaughtBy.NOTHING,
 )
@@ -37,13 +39,21 @@ internal class SketchCatch(private val board: Board, private val except: Set<Uui
     /** What is at most [reach] from [at]: places before edges, and of each the nearest. */
     fun near(at: Point, reach: Double): Caught? = place(at, reach) ?: edge(at, reach)?.second
 
-    private fun place(at: Point, reach: Double): Caught? =
-        places.minByOrNull { it.at.distance(at) }?.takeIf { it.at.distance(at) <= reach }
+    private fun place(at: Point, reach: Double): Caught? = places.minByOrNull { it.at.distance(at) }?.takeIf { it.at.distance(at) <= reach }
 
     /** The shape whose edge is nearest to [at], and where it is. */
     fun edge(at: Point, reach: Double): Pair<BoardShape, Caught>? = shapes.mapNotNull { shape ->
         shape.figure.nearest(at)?.takeIf { it.distance(at) <= reach }?.let { shape to Caught(it, CaughtBy.EDGE, shape.asEdge()) }
     }.minByOrNull { (_, caught) -> caught.at.distance(at) }
+
+    /** Where the edge under a place that is level with or straight over another crosses that line, to be on the one and as the other. */
+    fun edgeAt(lined: Caught, reach: Double): Caught? {
+        val guide = lined.guide ?: return null
+        val shape = edge(lined.at, reach)?.first ?: return null
+        val isLevel = guide.y == lined.at.y
+        return shape.sides().firstNotNullOfOrNull { side -> side.crossing(guide, isLevel) }?.takeIf { it.distance(lined.at) <= 2 * reach }
+            ?.let { Caught(it, CaughtBy.EDGE, Constraint.Member(shape.id).takeIf { shape.figure is Figure.Segment }, guide) }
+    }
 
     private fun dittotrace.board.constraints.AnchorPoint.caught(shape: BoardShape) =
         Caught(at, if (anchor == Anchor.CENTER) CaughtBy.CENTRE else CaughtBy.END, of(shape))
@@ -112,17 +122,39 @@ internal fun Board.tiedTo(ids: Set<Uuid>): Set<Uuid> {
     return found
 }
 
-/** Brings [at] level with or straight over one of [places] where it is within two degrees of it. */
-internal fun lined(at: Point, free: Point, places: List<Point>): Caught {
-    val level = places.filter { abs(it.y - at.y) <= abs(it.x - at.x) * NEARLY && it.x != at.x }.minByOrNull { abs(it.y - at.y) }
-    val upright = places.filter { abs(it.x - at.x) <= abs(it.y - at.y) * NEARLY && it.y != at.y }.minByOrNull { abs(it.x - at.x) }
-    // One place can't have it both ways: then it would lie on it.
-    val both = level != null && upright != null && level != upright
-    val isLevel = level != null && (both || upright == null || abs(level.y - at.y) <= abs(upright.x - at.x))
-    val isUpright = upright != null && (both || !isLevel)
-    val to = Point(if (isUpright) upright.x else free.x, if (isLevel) level.y else free.y)
-    return Caught(to, guides = listOfNotNull(level.takeIf { isLevel }, upright.takeIf { isUpright }))
+/** Where the line through [guide] that [isLevel], or else is upright, crosses this side; null where it doesn't. */
+private fun Segment.crossing(guide: Point, isLevel: Boolean): Point? {
+    val (from, to) = if (isLevel) a.y to b.y else a.x to b.x
+    val wanted = if (isLevel) guide.y else guide.x
+    if (from == to || wanted !in minOf(from, to)..maxOf(from, to)) return null
+    val share = (wanted - from).toDouble() / (to.toDouble() - from)
+    fun across(one: Int, other: Int) = (one + (other.toDouble() - one) * share).roundToInt()
+    return if (isLevel) Point(across(a.x, b.x), wanted) else Point(wanted, across(a.y, b.y))
+}
+
+/** [free], or brought level with or straight over [from] where [at] is within two degrees of it. */
+internal fun lined(at: Point, free: Point, from: Point?): Caught {
+    if (from == null || at == from) return Caught(free)
+    val (wide, high) = abs(at.x - from.x) to abs(at.y - from.y)
+    return when {
+        high <= wide * NEARLY -> Caught(Point(free.x, from.y), guide = from)
+        wide <= high * NEARLY -> Caught(Point(from.x, free.y), guide = from)
+        else -> Caught(free)
+    }
 }
 
 /** The slope of two degrees, up to which a line is meant to be level, as in dittoCAD. */
 internal const val NEARLY = 0.035
+
+/** The direction in which something goes on smoothly from the end of a line or an arc that [place] is on, or null where it is on none. */
+internal fun Board.wayOutOf(place: Caught): Double? {
+    val on = place.on?.takeIf { place.by == CaughtBy.END }?.let { handles[it.id] }?.let(items::find) as? BoardShape
+    val figure = on?.figure?.takeIf { it is Figure.Segment || it is Figure.Arc } ?: return null
+    val path = figure.path().let { if (it.first().distance(place.at) < it.last().distance(place.at)) it.reversed() else it }
+    val last = path.last()
+    val along = path[path.lastIndex - 1].angleTo(last)
+    val arc = figure as? Figure.Arc ?: return along
+    // Square to the radius, on the side away from the arc.
+    val square = arc.center.angleTo(last) + PI / 2
+    return if (cos(square - along) > 0) square else square + PI
+}

@@ -50,8 +50,8 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun BoxScope.SketchSizes(sketcher: Sketcher, eye: FlatEye?) {
-    val asked = sketcher.askedNow
-    if (eye == null || sketcher.kind == null && asked == null) return
+    val asked = sketcher.measure.askedNow
+    if (eye == null || (sketcher.kind == null && asked == null)) return
     val home = remember { FocusRequester() }
     val keys = remember(sketcher.step) { List(MOST_SIZES) { OnModelKeys() } }
     // Digits come here while nothing else has the keyboard, and all other keys go on to the tools.
@@ -65,9 +65,9 @@ internal fun BoxScope.SketchSizes(sketcher: Sketcher, eye: FlatEye?) {
 @Composable
 private fun BoxScope.AskedLength(sketcher: Sketcher, asked: Dimension, eye: FlatEye, home: FocusRequester) = OnModelField(
     asked.length / FlatEye.BOARD_UNITS,
-    { sketcher.answer(it) },
+    { sketcher.measure.answer(it) },
     "Length",
-    beside(asked.text.at, asked.text.at, eye) {}.leaves(sketcher, home),
+    beside(asked.written, asked.start.halfwayTo(asked.end), eye) {}.leaves(sketcher, home),
     Measure.Millimetres,
     decimals = SIZE_DECIMALS,
     focused = true,
@@ -85,7 +85,7 @@ private fun BoxScope.DrawnSizes(sketcher: Sketcher, eye: FlatEye, home: FocusReq
             size.value,
             { sketcher.type(index, it) },
             size.name,
-            beside(size.at, size.clearOf, eye) { sketcher.hover(it) }.leaves(sketcher, home).onKeyEvent { typed.keyed(it) },
+            beside(size.at, size.clearOf, eye) { sketcher.pointer = it }.leaves(sketcher, home).onKeyEvent { typed.keyed(it) },
             if (size.isAngle) Measure.Degrees else Measure.Millimetres,
             onLive = { sketcher.type(index, it) },
             onApply = { sketcher.apply() },
@@ -135,7 +135,7 @@ internal fun DrawScope.drawSketch(sketcher: Sketcher, eye: FlatEye, accent: Colo
     val dashes = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx()))
     fun line(points: List<Point>, colour: Color = accent, width: Float = thin, dashed: PathEffect? = null) =
         drawPoints(points.map { at(it, eye) }, PointMode.Polygon, colour, width, StrokeCap.Butt, dashed)
-    for (shape in sketcher.pulled.values) {
+    for (shape in sketcher.puller.pulled.values) {
         line(shape.figure.path(), width = maxOf(thin, (shape.graphic.stroke.width / eye.units / eye.scale).toFloat()))
     }
     sketcher.ghost?.let { ghost ->
@@ -152,7 +152,13 @@ internal fun DrawScope.drawSketch(sketcher: Sketcher, eye: FlatEye, accent: Colo
         val ends = listOf(dimension.start, dimension.end)
         val moved = if (off == null) ends else ends.map { it.besides(dimension.start, dimension.end, off) }
         line(moved)
-        if (off != null) ends.zip(moved).forEach { (from, to) -> line(listOf(from, to), width = 1.dp.toPx()) } else line(listOf(middle, dimension.text.at))
+        if (off !=
+            null
+        ) {
+            ends.zip(moved).forEach { (from, to) -> line(listOf(from, to), width = 1.dp.toPx()) }
+        } else {
+            line(listOf(middle, dimension.text.at))
+        }
     }
     for (place in sketcher.places) drawCircle(accent, 3.dp.toPx(), at(place.at, eye))
     sketcher.next?.let { drawCaught(it, eye, accent) }
@@ -180,6 +186,10 @@ internal fun DrawScope.drawHandles(shape: BoardShape, eye: FlatEye, accent: Colo
 
 /** How strong what only leads the eye is drawn. */
 private const val GHOST = 0.35f
+
+/** Where the length of this stands, which the board writes in the middle of the line. */
+private val Dimension.written: Point
+    get() = (kind as? Dimension.Straight)?.let { start.halfwayTo(end).besides(start, end, it.height.toDouble()) } ?: text.at
 
 /** How long what this dimension measures is. */
 private val Dimension.length: Double get() = start.distance(end)

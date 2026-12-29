@@ -8,6 +8,7 @@ import dittotrace.board.constraints.repeats
 import dittotrace.board.edited
 import dittotrace.board.view.BoardOutline
 import dittotrace.geometry.Point
+import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 
 /** This with all of [shapes] on its layer whose ends join it, one after the other: the whole outline that a line is part of. */
@@ -37,11 +38,23 @@ internal fun Board.withEndsHeld(ids: Set<Uuid>): Pair<Board, List<Uuid>> {
     val ends = shapes.filter { it.id in joined }.flatMap { shape -> shape.endPoints().map { it to shape } }
     val held = all<Constraint>()
     val ties = ends.flatMapIndexed { i, (one, shape) ->
-        ends.drop(i + 1).filter { (other, on) -> on.id != shape.id && on.layer == shape.layer && other.at.distance(one.at) <= BoardOutline.REACH }
+        ends.drop(i + 1).filter { (other, on) ->
+            on.id != shape.id && on.layer == shape.layer &&
+                other.at.distance(one.at) <= BoardOutline.REACH
+        }
             .take(1).map { (other, on) -> Constraint(Uuid.random(), Constraint.Kind.COINCIDENT, listOf(one.of(shape), other.of(on))) }
     }.filter { tie -> held.none(tie::repeats) }
     if (ties.isEmpty()) return this to emptyList()
     return edited { ties.forEach { add(it) } } to ties.map { it.id }
+}
+
+/** This after [change], with the shapes [ids] kept joined to those whose ends lie on theirs. */
+internal fun Board.changedJoined(ids: Set<Uuid>, change: (Board) -> Outcome<Board>): Outcome<Board> {
+    val (held, ties) = withEndsHeld(ids)
+    return when (val made = change(held)) {
+        is Outcome.Refused -> made
+        is Outcome.Done -> if (ties.isEmpty()) made else Outcome.Done(made.design.without(ties.toSet()))
+    }
 }
 
 /** From so many lines on, each is pulled alone: holding them all would take longer than a picture. */

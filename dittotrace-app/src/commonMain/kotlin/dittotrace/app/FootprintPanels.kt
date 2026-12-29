@@ -23,13 +23,13 @@ import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
-import dittotrace.board.constraints.asBoard
-import dittotrace.board.constraints.madeOf
 import dittotrace.board.BoardShape
 import dittotrace.board.BoardText
 import dittotrace.board.FileModel
 import dittotrace.board.Pad
 import dittotrace.board.PadShape
+import dittotrace.board.constraints.asBoard
+import dittotrace.board.constraints.madeOf
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
 import dittotrace.model.LayerSet

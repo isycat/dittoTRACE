@@ -103,7 +103,9 @@ private fun FlatFootprint(tools: FootprintTools) {
         over = { eye ->
             drawOrigin(eye)
             for (span in spans) drawSpan(span, eye, writer, words)
-            (tools.one as? BoardShape)?.takeIf { tools.pen == null && tools.sketcher.pull == null }?.let { drawHandles(it, eye, accent) }
+            (tools.one as? BoardShape)?.takeIf {
+                tools.pen == null && tools.sketcher.puller.pull == null
+            }?.let { drawHandles(it, eye, accent) }
             drawSketch(tools.sketcher, eye, accent)
             tools.frame.ends?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
             tools.measure.line?.let { (from, to) -> drawLine(ON_COPPER, at(from, eye), at(to, eye), 2.dp.toPx(), StrokeCap.Round) }

@@ -74,9 +74,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     val place = document.places.bar("board")
 
     /** How near the pointer has to come to something, in the units of the board. */
-    private val reach: Int get() = reachWith(document.sight)
-
-    fun reachWith(eyes: FlatSight): Int = (REACH * (eyes.eye?.run { scale * units } ?: 0.0)).toInt()
+    private val reach: Int get() = document.sight.reach
 
     val keyActions: List<KeyAction> = sketchKeys(TOOLS, { document.side.showsBoard && isSketching }) { kind ->
         SKETCHED.find { it.sketch == kind }?.let(::take)
@@ -111,7 +109,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         },
         action("drop", "Stop", "Drops the track under way, then puts the tool away", KeyCodes.ESCAPE, {
             route != null || measure != null || put != null || choice.items.isNotEmpty() || choice.frame != null ||
-                document.problems.chosen != null || asksGap || sketcher.asked != null
+                document.problems.chosen != null || asksGap || sketcher.measure.asked != null
         }) { stop() },
         action("delete", "Delete", "Takes what is chosen off the board", KeyCodes.DELETE, {
             isFree && pointing.hasAim
@@ -313,18 +311,18 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     }
 
     override fun press(at: Point, how: Pressing) {
-        if (job != null) return
-        if (choice.isInHand) return choice.letGo()
-        measure?.let { return it.press(near(at)) }
-        put?.let { tool ->
-            if (sketcher.kind != null) sketcher.press(at) else putNew(tool, listOf(near(at, document.sight.snaps.evenGrid)))
-            return
+        val (tool, measuring, putting) = Triple(route, measure, put)
+        when {
+            job != null -> Unit
+            choice.isInHand -> choice.letGo()
+            measuring != null -> measuring.press(near(at))
+            sketcher.kind != null -> sketcher.press(at)
+            putting != null -> putNew(putting, listOf(near(at, document.sight.snaps.evenGrid)))
+            tool != null -> route(tool, at)
+            how.isDouble && choosesJoined(at) -> Unit
+            // A third thing begins a new pair.
+            !asksLength(at) -> choice.press(at, reach, how.adds || (asksGap && choice.items.size == 1), how.next)
         }
-        if (route == null && (how.isDouble && choosesJoined(at) || asksLength(at))) return
-        // A third thing begins a new pair.
-        val adds = how.adds || (asksGap && choice.items.size == 1)
-        val tool = route ?: return choice.press(at, reach, adds, how.next)
-        route(tool, at)
     }
 
     /** Takes the net under a press at [at] for several tracks, or else goes on with the track. */
@@ -345,7 +343,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     override fun hover(at: Point) {
         measure?.move(near(at))
         put?.move(near(at, document.sight.snaps.evenGrid))
-        sketcher.hover(at)
+        sketcher.pointer = at
         route?.move(at, reach)
         choice.pointer = at
         if (choice.isInHand) choice.carry(at)
@@ -367,8 +365,8 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         val under = choice.picker.at(at, reach)
         val whole = if (under.any { it in choice.items }) choice.items else under.firstOrNull()?.let(choice.picker::together).orEmpty()
         val shapes = (choice.items + under.take(1)).mapNotNull { board.items.find(it) as? BoardShape }
-        if (!sketcher.lift(at, shapes, whole.mapTo(HashSet()) { board.items[it].id })) return false
-        val pulled = sketcher.pull
+        if (!sketcher.puller.lift(at, shapes, whole.mapTo(HashSet()) { board.items[it].id })) return false
+        val pulled = sketcher.puller.pull
         if (pulled is HandlePull) choice.choose(setOf(board.handles.getValue(pulled.id))) else choice.choose(whole)
         return true
     }
@@ -385,7 +383,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     /** Asks for the length of the dimension at [at], where that is the one that is chosen already. */
     private fun asksLength(at: Point): Boolean {
         val one = choice.items.singleOrNull()?.takeIf { it == choice.picker.at(at, reach).firstOrNull() } ?: return false
-        return (document.openBoard?.view?.board?.items?.find(one) as? Dimension)?.let { sketcher.ask(it.id) } == true
+        return (document.openBoard?.view?.board?.items?.find(one) as? Dimension)?.let { sketcher.measure.ask(it.id) } == true
     }
 
     private fun near(at: Point, grid: EvenGrid? = null): Point {
@@ -394,11 +392,19 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     }
 
     override fun carry(to: Point) {
-        if (sketcher.pull != null || sketcher.isBending) sketcher.carry(to) else if (!jobs.carry(to)) choice.carry(to)
+        if (sketcher.isDragging) {
+            sketcher.carry(to)
+        } else if (!jobs.carry(to)) {
+            choice.carry(to)
+        }
     }
 
     override fun letGo(how: Pressing) {
-        if (sketcher.pull != null || sketcher.isBending) sketcher.letGo() else if (!jobs.letGo()) choice.letGo(how.adds)
+        if (sketcher.isDragging) {
+            sketcher.letGo()
+        } else if (!jobs.letGo()) {
+            choice.letGo(how.adds)
+        }
     }
 
     private fun keep(rules: RuleBook) {
@@ -447,8 +453,5 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         /** The kinds that one tool of the bar is held for each, which shows the last one of them. */
         val FAMILIES = listOf(VIAS, AREAS, PutKind.DRAWN)
         const val TOOLS = "dittotrace.board.tools"
-
-        /** How many pixels off a thing the pointer still finds it. */
-        const val REACH = 6
     }
 }

@@ -19,7 +19,12 @@ internal typealias Typed = Map<Int, Double>
 
 /** The new [shapes] that [kind] drew by [places], put on this board and tied to what those places are on. */
 internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, places: List<Caught>, typed: Typed): Board {
-    val ties = SketchTies(kind, shapes, places, typed).all().filter { tie -> tie.members.all { it.id in handles || shapes.any { new -> new.id == it.id } } }
+    val ties = SketchTies(kind, shapes, places, typed).all().filter { tie ->
+        tie.members.all {
+            it.id in handles ||
+                shapes.any { new -> new.id == it.id }
+        }
+    }
     val drawn = edited {
         shapes.forEach { add(it) }
         ties.forEach { add(it) }
@@ -38,9 +43,16 @@ internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, plac
 private fun Board.levelled(line: BoardShape): Board {
     val figure = line.figure as Figure.Segment
     val (wide, high) = abs(figure.end.x - figure.start.x) to abs(figure.end.y - figure.start.y)
-    val kind = if (high <= wide * NEARLY) Kind.HORIZONTAL else if (wide <= high * NEARLY) Kind.VERTICAL else return this
+    val kind = if (high <= wide * NEARLY) {
+        Kind.HORIZONTAL
+    } else if (wide <= high * NEARLY) {
+        Kind.VERTICAL
+    } else {
+        return this
+    }
     if (wide == 0 || high == 0) return this
-    return (AddConstraint(Constraint(Uuid.random(), kind, listOf(Constraint.Member(line.id)))).applyTo(this) as? Outcome.Done)?.design ?: this
+    return (AddConstraint(Constraint(Uuid.random(), kind, listOf(Constraint.Member(line.id)))).applyTo(this) as? Outcome.Done)?.design
+        ?: this
 }
 
 private class SketchTies(
@@ -122,17 +134,16 @@ private class SketchTies(
 
     /** Ties the ends, corners and middles of [shapes] to what the places are on that they lie at. */
     private fun joinEnds(shapes: List<BoardShape>) {
-        for (shape in shapes) for (own in shape.anchorPoints()) {
-            val place = places.find { it.at == own.at } ?: continue
-            place.tieFor(own.of(shape))?.let { (kind, on) -> tie(kind, own.of(shape), on) }
+        for (shape in shapes) {
+            for (own in shape.anchorPoints()) {
+                val place = places.find { it.at == own.at } ?: continue
+                place.tieFor(own.of(shape))?.let { (kind, on) -> tie(kind, own.of(shape), on) }
+            }
         }
     }
 
     companion object {
         const val PARTS_OF_SLOT = 4
-
-        /** Where the length of a slot is among what was typed, after its width, which is asked for last. */
-        const val LENGTH_OF_SLOT = 2
     }
 }
 

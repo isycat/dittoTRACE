@@ -13,9 +13,6 @@ import dittotrace.footprints.FootprintWish
 import dittotrace.footprints.UsualParts
 import dittotrace.footprints.footprint
 import dittotrace.footprints.renumbered
-import dittotrace.board.BoardShape
-import dittotrace.board.constraints.asBoard
-import dittotrace.board.constraints.madeOf
 import dittotrace.model.Layer
 import dittotrace.model.compareNatural
 import dittotrace.painting.FlatEye

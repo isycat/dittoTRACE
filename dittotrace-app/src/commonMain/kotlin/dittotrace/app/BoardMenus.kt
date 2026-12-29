@@ -7,7 +7,6 @@ import com.isycat.compose.ditto.MenuLine
 import dittotrace.board.Track
 import dittotrace.board.editing.Edge
 import dittotrace.board.editing.Trait
-import dittotrace.board.BoardShape
 import dittotrace.board.view.FootprintItem
 import dittotrace.board.view.PlacedItem
 import dittotrace.model.Layer

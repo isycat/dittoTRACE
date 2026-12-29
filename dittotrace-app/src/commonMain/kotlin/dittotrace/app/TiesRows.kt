@@ -20,7 +20,9 @@ internal fun TiesRows(shape: BoardShape, board: Board, keep: (String, Board) -> 
     board.tiesAbout(shape.id).forEachIndexed { i, tie ->
         PropertyRow(if (i == 0) "Constraints" else "") {
             Text(tie.said, Modifier.weight(1f))
-            IconButton(DittoIcons.Close, "Delete", { keep("Delete constraint", board.without(setOf(tie.id))) }, size = IconSize.Small, bare = true)
+            IconButton(DittoIcons.Close, "Delete", {
+                keep("Delete constraint", board.without(setOf(tie.id)))
+            }, size = IconSize.Small, bare = true)
         }
     }
 }

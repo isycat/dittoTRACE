@@ -86,21 +86,24 @@ internal class HandlePull(before: Board, private val shape: BoardShape, private 
 
     companion object {
         /** The points of [shape] that it is pulled by, without its sides and the round of a circle or an arc. */
-        fun placesOf(shape: BoardShape): List<Handle> =
-            handlesOf(shape).filter { !it.id.isSide && it.id.index != shape.roundHandle }
+        fun placesOf(shape: BoardShape): List<Handle> = handlesOf(shape).filter { !it.id.isSide && it.id.index != shape.roundHandle }
 
         /** What of [shape] is up to [reach] from [at]: one of its places, or else a side or the round all along. */
         fun handleAt(shape: BoardShape, at: Point, reach: Double): Handle? {
             val all = handlesOf(shape)
             val place = placesOf(shape).minByOrNull { it.at.distance(at) }
-            if (place != null && place.at.distance(at) <= reach) return place
-            if (shape.roundHandle != null) {
-                val off = shape.figure.path().zipWithNext { a, b -> Segment(a, b).nearestPoint(at).distance(at) }.min()
-                return all.first { it.id.index == shape.roundHandle }.takeIf { off <= reach }
+            return when {
+                place != null && place.at.distance(at) <= reach -> place
+                shape.roundHandle != null -> all.first { it.id.index == shape.roundHandle }.takeIf {
+                    shape.figure.path().distance(at) <=
+                        reach
+                }
+                else -> shape.sides().minByOrNull { it.nearestPoint(at).distance(at) }?.takeIf { it.nearestPoint(at).distance(at) <= reach }
+                    ?.let { side -> all.filter { it.id.isSide }.minByOrNull { it.at.distance(side.a.halfwayTo(side.b)) } }
             }
-            val side = shape.sides().minByOrNull { it.nearestPoint(at).distance(at) }?.takeIf { it.nearestPoint(at).distance(at) <= reach } ?: return null
-            return all.filter { it.id.isSide }.minByOrNull { it.at.distance(side.a.halfwayTo(side.b)) }
         }
+
+        private fun List<Point>.distance(at: Point): Double = zipWithNext { a, b -> Segment(a, b).nearestPoint(at).distance(at) }.min()
 
         /** The handles of [shape] that it is pulled by. */
         fun handlesOf(shape: BoardShape): List<Handle> {
@@ -131,8 +134,6 @@ internal class ShapesPull private constructor(before: Board, ids: Set<Uuid>, ove
 
     companion object {
         /** Null where nothing is tied to them, or not all are shapes. */
-        fun of(board: Board, ids: Set<Uuid>, from: Point): ShapesPull? =
-            ShapesMove.of(board, ids)?.let { ShapesPull(board, ids, from, it) }
+        fun of(board: Board, ids: Set<Uuid>, from: Point): ShapesPull? = ShapesMove.of(board, ids)?.let { ShapesPull(board, ids, from, it) }
     }
 }
-
