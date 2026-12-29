@@ -120,9 +120,11 @@ private fun attributeInWords(name: String, change: SingleChange): String {
 /** What a part is said to be with each attribute, by the kernel's names for them in small letters, and without it. */
 private val ATTRIBUTES = mapOf(
     "exclude from bom" to ("is left out of the parts list" to "goes into the parts list"),
+    "exclude from bill of materials" to ("is left out of the parts list" to "goes into the parts list"),
     "exclude from simulation" to ("is left out of simulation" to "takes part in simulation"),
     "exclude from position files" to ("is left out of placement files" to "goes into placement files"),
     "do not place" to ("is not fitted" to "is fitted"),
+    "do not populate" to ("is not fitted" to "is fitted"),
 )
 
 private fun wasInWords(old: String?) = if (old.isNullOrEmpty()) "Was empty" else "Was $old"
