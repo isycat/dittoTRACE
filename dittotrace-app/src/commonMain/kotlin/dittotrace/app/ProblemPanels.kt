@@ -38,10 +38,10 @@ import dittotrace.schematic.PinType
 import dittotrace.schematic.checks.Check
 import dittotrace.schematic.checks.Violation
 
-/** Looks for problems again when [open] is another state of the design, while they are looked for. */
+/** Looks for problems again when [open] is another state of the design or [libraries] are other ones, while they are looked for. */
 @Composable
-internal fun LookForProblems(open: OpenSchematic, problems: SheetProblems, accepted: Any) {
-    LaunchedEffect(open, problems.isOn, accepted) { if (problems.isOn) problems.look(open) }
+internal fun LookForProblems(open: OpenSchematic, problems: SheetProblems, accepted: Any, libraries: KnownParts) {
+    LaunchedEffect(open, problems.isOn, accepted, libraries) { if (problems.isOn) problems.look(open) }
 }
 
 /** The list of what is wrong, or null where nothing is. */

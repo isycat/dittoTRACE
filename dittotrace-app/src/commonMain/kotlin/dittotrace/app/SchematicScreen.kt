@@ -118,7 +118,7 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     EyeBeside(document.sheetPanels) { listOf(document.frameKey.item(), MenuLine) + sheetViewMenu(document) }
     val facts = sheetFacts(document, sight, "${place.name}, page ${place.number} of ${places.size}")
     val problems = document.sheetProblems
-    LookForProblems(open, problems, document.project.head.accepted)
+    LookForProblems(open, problems, document.project.head.accepted, document.shelf.known)
     val problem = problems.chosen?.takeIf { problems.isOn && it.sheet == place.path }
     sight.eye?.let { eye -> if (problem != null) ProblemMark(open, problem, eye) }
     ViewStatus(withProblems(problems, facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))

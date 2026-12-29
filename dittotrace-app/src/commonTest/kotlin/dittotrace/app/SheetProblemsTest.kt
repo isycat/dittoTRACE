@@ -1,15 +1,20 @@
 package dittotrace.app
 
 import dittotrace.geometry.Point
+import dittotrace.model.LibraryId
 import dittotrace.model.UuidPath
+import dittotrace.schematic.LibrarySymbol
 import dittotrace.schematic.NoConnect
 import dittotrace.schematic.Symbol
 import dittotrace.schematic.checks.Check
+import dittotrace.schematic.files.writeSymbolLibrary
 import kotlinx.coroutines.test.runTest
+import toolkit.files.systemFiles
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class SheetProblemsTest {
@@ -39,6 +44,47 @@ class SheetProblemsTest {
         assertNull(find(Check.PIN_NOT_CONNECTED))
         problems.allowNone()
         assertNotNull(find(Check.PIN_NOT_CONNECTED))
+    }
+
+    @Test
+    fun partsAreComparedWithTheLibrariesThatThereAre() = runTest {
+        val directory = systemFiles.temporaryDirectory("parts")
+        val file = directory.resolve("power.kicad_sym")
+        val ground = PowerSymbols.of("GND")
+        val part = ground.copy(id = LibraryId("power", "Part"), power = null)
+        val other = part.copy(id = LibraryId("power", "Other"))
+        suspend fun faultsAgainst(vararg symbols: LibrarySymbol): List<Check> {
+            systemFiles.write(file, writeSymbolLibrary(symbols.asList()))
+            document.shelf.look()
+            document.shelf.take(document.project)
+            problems.look(look())
+            return problems.found.map { it.check }.filter { it == Check.LIBRARY_SYMBOL_MISSING || it == Check.LIBRARY_SYMBOL_DIFFERS }
+        }
+        try {
+            faultsAgainst(part)
+            assertNull(document.shelf.add(file))
+            document.shelf.take(document.project)
+            place(document.shelf.newest, part.id)
+            assertEquals(emptyList(), faultsAgainst(part, other))
+            assertEquals(listOf(Check.LIBRARY_SYMBOL_DIFFERS), faultsAgainst(part.copy(keywords = "new"), other))
+            assertEquals(listOf(Check.LIBRARY_SYMBOL_MISSING), faultsAgainst(other))
+            tools.take(SheetKind.POWER)
+            tools.power = "GND"
+            tools.press(at(20, 4), press)
+            tools.putAway()
+            assertEquals(listOf(Check.LIBRARY_SYMBOL_MISSING), faultsAgainst(part, other))
+            assertEquals(listOf(Check.LIBRARY_SYMBOL_DIFFERS), faultsAgainst(part, other, ground))
+            val known = document.shelf.known
+            document.shelf.take(document.project)
+            assertSame(known, document.shelf.known)
+        } finally {
+            systemFiles.delete(file)
+            systemFiles.delete(directory)
+        }
+        document.shelf.look()
+        document.shelf.take(document.project)
+        problems.look(look())
+        assertNull(problems.found.find { it.check == Check.LIBRARY_SYMBOL_DIFFERS || it.check == Check.LIBRARY_SYMBOL_MISSING })
     }
 
     @Test
@@ -80,9 +126,13 @@ class SheetProblemsTest {
         val lamp = PowerSymbols.of("Lamp").run {
             copy(power = null, fields = fields.map { if (it.text.startsWith("#")) it.withText("H") else it })
         }
+        place(PartLibraries(mapOf(lamp.id to lamp), emptyMap()), lamp.id)
+    }
+
+    private fun place(libraries: PartLibraries, part: LibraryId) {
         tools.take(SheetKind.PART)
-        tools.adder.libraries = PartLibraries(mapOf(lamp.id to lamp), emptyMap())
-        tools.adder.choose(lamp.id)
+        tools.adder.libraries = libraries
+        tools.adder.choose(part)
         tools.adder.start()
         tools.press(at(4, 4), press)
         tools.putAway()

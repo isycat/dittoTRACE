@@ -51,6 +51,10 @@ internal class PartShelf(private val document: DesignDocument) {
     val newest: PartLibraries
         get() = PartLibraries.all(libraries.orEmpty().sortedByDescending { it.kind }.map { it.kept })
 
+    /** What the schematic is checked against. It is another one only when the libraries are other ones. */
+    var known: KnownParts by mutableStateOf(KnownParts(NO_PARTS))
+        private set
+
     /** The footprint [id] as a library has it, or as it is on a board where none does. */
     fun footprint(id: LibraryId): Footprint? {
         val all = libraries.orEmpty()
@@ -94,6 +98,8 @@ internal class PartShelf(private val document: DesignDocument) {
         }
         all = together
         libraries = found
+        val now = withContext(Dispatchers.Default) { KnownParts(newest).takeIf { !it.isLike(known) } }
+        if (now != null) known = now
     }
 
     /** Reads the libraries on the computer again, as their files may have changed. */
