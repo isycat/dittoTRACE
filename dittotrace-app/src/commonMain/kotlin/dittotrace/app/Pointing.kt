@@ -7,56 +7,73 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
+import dittotrace.board.BoardText
 import dittotrace.board.Footprint
 import dittotrace.board.ItemKey
 import dittotrace.board.NetItem
 import dittotrace.board.Track
 import dittotrace.board.TrackArc
 import dittotrace.board.Zone
+import dittotrace.board.view.DrawnItem
 import dittotrace.board.view.FootprintItem
-import dittotrace.board.view.PadItem
 import dittotrace.board.view.PlacedItem
-import dittotrace.geometry.Box
+import dittotrace.board.view.ZoneItem
 import dittotrace.geometry.ErrorSide
 import dittotrace.geometry.Point
 import dittotrace.geometry.PolygonSet
 import dittotrace.painting.FlatEye
 
-/** What the pointer is over on the board of [document], for the keys to act on it without a press first. */
+/** What the pointer is over on the board of [document], which is what a press there chooses, for the keys to act on it without one. */
 internal class Pointing(private val document: DesignDocument) {
     private val tools get() = document.tools
+    private val choice get() = tools.choice
 
-    /** What the pointer is over, or null while a tool is in the hand or it is over nothing. */
-    val over: Int? get() = last?.takeIf { isAsked }
-    private var last: Int? by mutableStateOf(null)
+    /** The thing that was hit, or the [piece] of a part. An area can be hit [inCopper], away from its edge. */
+    private class Hit(val piece: PlacedItem, val inCopper: Boolean) {
+        val handle: Int get() = piece.key.handle
+    }
+
+    private var last: Hit? by mutableStateOf(null)
+    private val hit: Hit? get() = last?.takeIf { isAsked }
+
+    /**
+     * What the pointer is over, or null while a tool is in the hand or it is over nothing. It is not an area whose copper is all that is
+     * there, which a press chooses but no key acts on.
+     */
+    val over: Int? get() = hit?.takeIf { !it.inCopper }?.handle
+
+    /** All that a press here chooses, or nothing. */
+    val items: Set<Int> get() = hit?.handle?.let { choice.picker.pressed(it, choice.items) }.orEmpty()
 
     /** Follows the pointer, which has come to [at], where things up to [reach] away count as hit. */
     fun move(at: Point, reach: Int) {
-        last = if (isAsked) tools.choice.picker.at(at, reach).firstOrNull() else null
+        last = if (isAsked) {
+            choice.picker.pieces(at, reach).firstOrNull()?.let { Hit(it, inCopper = false) }
+                ?: choice.picker.areaAt(at)?.let { document.openBoard?.view?.get(ItemKey(it)) }?.let { Hit(it, inCopper = true) }
+        } else {
+            null
+        }
     }
 
     private val isAsked: Boolean
         get() = document.wishes[Wishes.Wish.AT_POINTER] && document.side == DesignDocument.Side.BOARD &&
-            tools.isFree && tools.choice.carried == null && !tools.asksGap
+            tools.isFree && choice.carried == null && !tools.asksGap
 
     fun leave() {
         last = null
     }
 
     /** Whether a key has something to act on: what is under the pointer, or what is chosen. */
-    val hasAim: Boolean get() = over != null || tools.choice.items.isNotEmpty()
+    val hasAim: Boolean get() = over != null || choice.items.isNotEmpty()
 
     /** Chooses what is under the pointer, unless that is chosen already. */
     fun aim() {
-        over?.takeIf { it !in tools.choice.items }?.let { tools.choice.choose(setOf(it)) }
+        over?.takeIf { it !in choice.items }?.let { choice.choose(choice.picker.pressed(it, choice.items)) }
     }
 
     private val item: PlacedItem? get() = over?.let { document.openBoard?.view?.get(ItemKey(it)) }
@@ -64,7 +81,7 @@ internal class Pointing(private val document: DesignDocument) {
     /** The pad, track or via of a net under the pointer, which a track can start on. */
     val hasStart: Boolean
         get() {
-            val at = tools.choice.pointer
+            val at = choice.pointer
             val item = item ?: return false
             return if (item is FootprintItem) item.pads.any { it.net > 0 && it.covers(at) } else item.net > 0 && item.item.isTrackOrVia
         }
@@ -73,66 +90,72 @@ internal class Pointing(private val document: DesignDocument) {
     val placeOnTrack: Point?
         get() = when (val track = item?.item) {
             is TrackArc -> null
-            is Track -> dittotrace.geometry.Segment(track.start, track.end).nearestPoint(tools.choice.pointer)
+            is Track -> dittotrace.geometry.Segment(track.start, track.end).nearestPoint(choice.pointer)
             else -> null
+        }
+
+    /** The pad that a press chooses, as its part is chosen already. */
+    private val pad: ChosenPad?
+        get() {
+            val handle = hit?.handle?.takeIf { choice.pad == null && choice.items.singleOrNull() == it } ?: return null
+            val part = document.openBoard?.view?.get(ItemKey(handle)) as? FootprintItem ?: return null
+            return choice.picker.padAt(choice.pointer, handle)?.let { ChosenPad(handle, part.item, it) }
         }
 
     /** What stands beside it: a part with its value, and anything else with its net. */
     val label: String?
         get() {
-            val item = item ?: return null
-            val about = when (val it = item.item) {
-                is Footprint -> it.value
-                // It is called by its net already.
-                is Zone -> null
-                is NetItem -> document.openBoard?.view?.board?.nets?.name(it.net)?.removePrefix("/")
-                else -> null
-            }
-            return listOfNotNull(nameOf(document, setOf(item.key.handle)), about?.takeIf { it.isNotEmpty() }).joinToString(", ")
+            val items = items.ifEmpty { return null }
+            val item = items.singleOrNull()?.let { document.openBoard?.view?.get(ItemKey(it)) }
+            val pad = pad
+            val about = if (pad != null) document.netName(pad.pad.net) else item?.let(document::about)
+            return listOfNotNull(pad?.name ?: nameOf(document, items), about?.takeIf { it.isNotEmpty() }).joinToString(", ")
         }
 
-    /** The edges of it, in the units of the board. */
-    val outline: PolygonSet
+    /** The lines around it, and around the text or note of a part that was hit away from it. */
+    val around: List<Around>
         get() {
-            val set = PolygonSet()
-            val item = item ?: return set
-            val layer = document.sight.layer.takeIf { it in item.layers } ?: item.layers.firstOrNull { it.isCopper }
-            if (layer != null && item !is FootprintItem) item.addTo(set, layer, 0, ACCURACY, ErrorSide.OUTSIDE)
-            return set
+            val view = document.openBoard?.view ?: return emptyList()
+            pad?.let { pad -> return listOfNotNull(view[ItemKey(pad.handle, ItemKey.Part.PAD, pad.index)]?.let(document::around)) }
+            val all = items.mapNotNull { view[ItemKey(it)] }.map(document::around)
+            val piece = hit?.piece?.takeIf { it.parent != null } ?: return all
+            val isBeside = all.mapNotNull { it.box }.none { piece.box in it }
+            return if (isBeside) all + document.around(piece) else all
         }
-
-    /** What it covers, where that is a part, whose outline is its box. */
-    val box: Box? get() = item?.let { it as? FootprintItem }?.let { part ->
-        part.pads.map(PadItem::box).reduceOrNull(Box::merged)
-            ?: part.box
-    }
-
-    private companion object {
-        const val ACCURACY = 5_000
-    }
 }
+
+/** What the net is called, without the sheet that it is on. */
+internal fun DesignDocument.netName(net: Int): String = openBoard?.view?.board?.nets?.name(net)?.removePrefix("/").orEmpty()
+
+/** What tells [item] from others of the same name: the value of a part, and else the net. */
+internal fun DesignDocument.about(item: PlacedItem): String = when (val it = item.item) {
+    is Footprint -> it.value
+    // It is called by its net already.
+    is Zone -> ""
+    is NetItem -> netName(it.net)
+    else -> ""
+}
+
+/** The lines around [item] where it is drawn. */
+internal fun DesignDocument.around(item: PlacedItem): Around {
+    if (item is FootprintItem) return Around(tools.choice.picker.body(item)?.box ?: item.box)
+    if (item is DrawnItem && item.parent != null && item.item is BoardText) return Around(item.box)
+    val set = if (item is ZoneItem) item.outline else PolygonSet()
+    if (item !is ZoneItem) {
+        val layers = openBoard?.painting?.layersOf(item, sight.showing).orEmpty()
+        val layer = sight.layer.takeIf { it in layers } ?: layers.firstOrNull()
+        if (layer != null) item.addTo(set, layer, 0, ACCURACY, ErrorSide.OUTSIDE)
+        if (layer == null) item.hole?.addTo(set, ACCURACY, ErrorSide.OUTSIDE)
+    }
+    return Around(edges = set.polygons.flatMap { it.contours }.map { line -> line.indices.map { line[it] } })
+}
+
+private const val ACCURACY = 5_000
 
 /** Draws the outline of what the pointer is over, and a dark label under it. */
 internal fun DrawScope.drawPointed(pointing: Pointing, eye: FlatEye, writer: TextMeasurer, style: TextStyle) {
     val label = pointing.label ?: return
-    val box = pointing.box
-    val edge = Stroke(1.5.dp.toPx(), join = StrokeJoin.Round)
-    val places = if (box != null) {
-        val (a, b) = at(box.origin, eye) to at(box.end, eye)
-        val corner = Offset(minOf(a.x, b.x), minOf(a.y, b.y)) - Offset(GAP_AROUND.toPx(), GAP_AROUND.toPx())
-        val far = Offset(maxOf(a.x, b.x), maxOf(a.y, b.y)) + Offset(GAP_AROUND.toPx(), GAP_AROUND.toPx())
-        drawRoundRect(ON_COPPER, corner, Size(far.x - corner.x, far.y - corner.y), CornerRadius(4.dp.toPx()), edge)
-        listOf(corner, far)
-    } else {
-        pointing.outline.polygons.flatMap { it.contours }.flatMap { line ->
-            val corners = line.indices.map { at(line[it], eye) }.apart()
-            val path = Path()
-            corners.forEachIndexed { i, corner -> if (i == 0) path.moveTo(corner.x, corner.y) else path.lineTo(corner.x, corner.y) }
-            path.close()
-            drawPath(path, ON_COPPER, style = edge)
-            corners
-        }
-    }
+    val places = pointing.around.flatMap { drawAround(it, eye) }
     if (places.isEmpty()) return
     val text = writer.measure(label, style)
     val room = Size(text.size.width + 16.dp.toPx(), text.size.height + 8.dp.toPx())
@@ -145,10 +168,4 @@ internal fun DrawScope.drawPointed(pointing: Pointing, eye: FlatEye, writer: Tex
     drawText(text, ON_COPPER, at + Offset(8.dp.toPx(), 4.dp.toPx()))
 }
 
-private val GAP_AROUND = 3.dp
 private val LABEL = Color(0xF20C0B12)
-
-/** The corners without those that fall on the one before, from which a line can grow a long spike. */
-private fun List<Offset>.apart(): List<Offset> = fold(ArrayList(size)) { kept, corner ->
-    kept.also { if (it.isEmpty() || (it.last() - corner).getDistance() >= 1f) it += corner }
-}

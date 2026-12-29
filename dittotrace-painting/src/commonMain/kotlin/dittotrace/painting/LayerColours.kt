@@ -17,11 +17,23 @@ data class LayerColours(
         LayerColours(if (colour == null || colour == standard(layer)) chosen - layer else chosen + (layer to colour))
 
     companion object {
-        /** The ring around a hole that goes through the board. */
-        const val RING: Rgb = 0xC9A67A
+        /** The copper of a pad or via that goes through the board. */
+        const val RING: Rgb = 0xCDB98A
 
-        /** What shows through a hole, which is the ground behind the board. */
-        const val HOLE: Rgb = 0x14131B
+        /** The edge of a hole that has no copper. */
+        const val RIM: Rgb = 0x7E7C96
+
+        /** The ground behind a board. */
+        const val GROUND: Rgb = 0x14131B
+
+        /** The dark of a hole. */
+        const val HOLE: Rgb = 0x111118
+
+        /** The shape and the name of a part on the side that is looked at, and on the other one. */
+        const val BODY: Rgb = 0xB4B1CC
+        const val NAME: Rgb = 0xECEBF5
+        const val FAR_BODY: Rgb = 0xA3A0BE
+        const val FAR_NAME: Rgb = 0xB4B1CC
 
         private const val FRONT: Rgb = 0xE07A5F
         private const val BACK: Rgb = 0x5AA2EE
