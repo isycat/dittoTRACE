@@ -85,13 +85,18 @@ internal class BlockSaveJob(private val document: DesignDocument, name: String, 
             withFrameNanos {}
             first.requestFocus()
         }
+        val canSave = id != null && made != null && !isSaving
+        val onEnter = {
+            if (canSave) scope.launch { save() }
+            canSave
+        }
         OneOffPanel(
             TITLE,
             { scope.launch { save() } },
             ::cancel,
             main = if (isTaken) "Replace block" else "Save block",
             icon = ToolIcons.Block,
-            enabled = id != null && made != null && !isSaving,
+            enabled = canSave,
             why = if (id == null) "Give it a name that a file can have" else "It is being put together",
         ) {
             Field(
@@ -102,8 +107,17 @@ internal class BlockSaveJob(private val document: DesignDocument, name: String, 
                 placeholder = "Name",
                 icon = ToolIcons.Block,
                 live = true,
+                onEnter = onEnter,
             )
-            Field(about, { about = it }, "What it does", Modifier.fillMaxWidth(), placeholder = "What it does", live = true)
+            Field(
+                about,
+                { about = it },
+                "What it does",
+                Modifier.fillMaxWidth(),
+                placeholder = "What it does",
+                live = true,
+                onEnter = onEnter,
+            )
             PropertyRows {
                 PropertyRow("Library") {
                     SelectField(document.homes().map { Option(it, it.name) }, home, { home = it }, "Library", Modifier.weight(1f))
