@@ -59,6 +59,8 @@ class DesignDocument(
     internal var openBoard: OpenBoard? by mutableStateOf(null)
         private set
 
+    internal val boardsBefore = BoardsBefore()
+
     /** Puts [changed] in the place of the project, as one step that can be undone by that [name]. */
     internal fun change(name: String, changed: Project) = undo.perform(DesignEdit(name, project, changed))
 
@@ -76,7 +78,7 @@ class DesignDocument(
     internal fun change(name: String, worked: OpenBoard) {
         if (board?.isLocked == true) return tools.choice.refuseLocked()
         change(name, worked.project)
-        openBoard = worked
+        openBoard = worked.also(boardsBefore::keep)
     }
 
     /** Adds the first board, whose outline is drawn before anything else. */
@@ -92,7 +94,7 @@ class DesignDocument(
         if (project !== of) return
         if (saved === project) saved = read.project
         project = read.project
-        openBoard = read
+        openBoard = read.also(boardsBefore::keep)
         tools.choice.keepIn(read.view.board)
     }
 

@@ -1,11 +1,13 @@
 package dittotrace.app
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.isycat.compose.ditto.Choice
 import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.LoadingMark
@@ -38,24 +40,26 @@ internal fun BoardNets(open: OpenBoard, choice: BoardChoice, menu: () -> List<Me
     if (rows.isEmpty()) {
         EmptyState(if (search.isBlank() && shown == NetsShown.TO_ROUTE) "Every net is routed" else "No net found")
     } else {
-        Tree(
-            items = rows,
-            chosen = rows.map {
-                it.key
-            }.filterTo(HashSet()) { row -> nets.of(row).let { it.isNotEmpty() && choice.nets.containsAll(it) } },
-            onChoose = { chosen ->
-                choice.choose(emptySet())
-                choice.nets = chosen.flatMapTo(HashSet()) { nets.of(it) }
-            },
-            onOpen = { row, isOpen -> if (row is NetRow.Group) unfolded = if (isOpen) unfolded + row.name else unfolded - row.name },
-            ordered = false,
-            menu = { row ->
-                val pressed = nets.of(row)
-                if (!choice.nets.containsAll(pressed)) choice.nets = pressed.toSet()
-                menu()
-            },
-            letters = false,
-        )
+        Box(Modifier.escapeLeaves(choice.nets.isNotEmpty()) { choice.nets = emptySet() }) {
+            Tree(
+                items = rows,
+                chosen = rows.map {
+                    it.key
+                }.filterTo(HashSet()) { row -> nets.of(row).let { it.isNotEmpty() && choice.nets.containsAll(it) } },
+                onChoose = { chosen ->
+                    choice.choose(emptySet())
+                    choice.nets = chosen.flatMapTo(HashSet()) { nets.of(it) }
+                },
+                onOpen = { row, isOpen -> if (row is NetRow.Group) unfolded = if (isOpen) unfolded + row.name else unfolded - row.name },
+                ordered = false,
+                menu = { row ->
+                    val pressed = nets.of(row)
+                    if (!choice.nets.containsAll(pressed)) choice.nets = pressed.toSet()
+                    menu()
+                },
+                letters = false,
+            )
+        }
     }
 }
 

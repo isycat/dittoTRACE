@@ -8,7 +8,7 @@ import dittotrace.work.StopSign
 private const val FILLING = 0.7
 
 internal actual suspend fun fillBeside(open: OpenBoard, stop: StopSign, progress: Progress): OpenBoard? =
-    open.filled(stop) { progress.report(FILLING * it) }?.withAreasReady()
+    open.filled(stop) { progress.report(FILLING * it) }?.readyToSee()
 
 internal actual suspend fun checkBeside(open: OpenBoard, before: BoardReport?, stop: StopSign, progress: Progress): BoardReport =
     checkHere(open, before, stop, progress)

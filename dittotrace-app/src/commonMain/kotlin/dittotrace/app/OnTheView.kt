@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoColors
 import com.isycat.compose.ditto.DittoTheme
@@ -30,8 +32,20 @@ private fun OnTheView(modifier: Modifier, content: @Composable () -> Unit) = Box
     DittoTheme(Scheme.Dark, Ditto.touch, interfaceFonts, reduceMotion = Ditto.motion.reduced, words = Ditto.words, content = content)
 }
 
+/** The status text at the bottom left. Where it would reach under the tools at the middle, it stands over them. */
 @Composable
-internal fun ViewStatus(fact: Fact, modifier: Modifier) = OnTheView(modifier) { StatusLine(listOf(fact), emptyList(), onView = true) }
+internal fun ViewStatus(fact: Fact, modifier: Modifier) {
+    val aboveTools = Modifier.layout { measurable, constraints ->
+        val text = measurable.measure(constraints)
+        val isLong = text.width > (constraints.maxWidth - TOOLS_WIDE.roundToPx()) / 2
+        layout(text.width, text.height + if (isLong) TOOLS_HIGH.roundToPx() else 0) { text.place(0, 0) }
+    }
+    OnTheView(modifier.then(aboveTools)) { StatusLine(listOf(fact), emptyList(), onView = true) }
+}
+
+/** The room that the bar with the tools takes at the bottom of a view. */
+private val TOOLS_WIDE = 440.dp
+private val TOOLS_HIGH = 56.dp
 
 @Composable
 internal fun ViewLoading(modifier: Modifier) = OnTheView(modifier) { LoadingMark() }
