@@ -13,6 +13,15 @@ internal object PartIcons {
     val Repeat: ImageVector by lazy { DittoIcons.symbol(REPEAT_PATH) }
     val Check: ImageVector by lazy { DittoIcons.symbol(CHECK_PATH) }
 
+    /** All parts in a table. */
+    val Table: ImageVector by lazy { DittoIcons.symbol(TABLE_PATH) }
+
+    /** Something that holds. */
+    val Ticked: ImageVector by lazy { DittoIcons.symbol(TICKED_PATH) }
+
+    /** Something that does not hold. */
+    val Unticked: ImageVector by lazy { DittoIcons.symbol(UNTICKED_PATH) }
+
     private const val PART_PATH =
         "M377-407v-145q0-12.75 8.63-21.38Q394.25-582 407-582h145q12.75 0 21.38 8.62Q582-564.75 582-552v145q0 12.75-8.62" +
             " 21.37Q564.75-377 552-377H407q-12.75 0-21.37-8.63Q377-394.25 377-407Zm60-30h85v-85h-85v85Zm-77 287v-50H260q-24" +
@@ -75,4 +84,13 @@ internal object PartIcons {
             "21t-9 21L680-555q-9 9-21 9t-21-9L538-655q-9-9-9-21t9-21q9-9 21-8.5t21 8.5l79 78ZM110-350h300q13 0 21.5 8.5T440" +
             "-320q0 13-8.5 21.5T410-290H110q-13 0-21.5-8.5T80-320q0-13 8.5-21.5T110-350Zm0-320h300q13 0 21.5 8.5T440-640q0 " +
             "13-8.5 21.5T410-610H110q-13 0-21.5-8.5T80-640q0-13 8.5-21.5T110-670Z"
+    private const val TABLE_PATH =
+        "M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm270-250H180v190h27" +
+            "0v-190Zm60 0v190h270v-190H510Zm-60-60v-190H180v190h270Zm60 0h270v-190H510v190ZM180-680h600v-100H180v100Z"
+    private const val TICKED_PATH =
+        "m419-407-98-98q-9-9-21-9t-21 9q-9 9-9 21.5t9 21.5l119 120q9 9 21 9t21-9l247-248q9-9 9-21t-9-21q-9-9-21.5-9t-21.5 9L4" +
+            "19-407ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Z"
+    private const val UNTICKED_PATH =
+        "M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v" +
+            "600Z"
 }

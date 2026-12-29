@@ -19,6 +19,7 @@ import toolkit.appshell.filesSection
 import toolkit.appshell.interfaceSection
 import toolkit.ui.Dropdown
 import toolkit.ui.MenuItem
+import toolkit.ui.SearchResult
 
 /** What dittoTRACE shows as a program of its own, beside what its module brings. */
 object TraceProgram {
@@ -44,6 +45,9 @@ object TraceProgram {
 
     /** The menu, in the order of every ditto app. */
     fun menu(state: HostDocuments, rows: HostMenu): List<MenuItem> = traceMenu(state, rows)
+
+    /** What the search finds beside commands: the parts of the design in front. */
+    fun searchables(state: HostDocuments): List<SearchResult> = partsFound(state)
 
     /** The page without a design. When it is first seen, it asks how new designs are saved, after how many buttons there should be. */
     @Composable

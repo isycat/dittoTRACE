@@ -182,10 +182,7 @@ private fun Naming(document: DesignDocument, board: ProjectBoard, onClose: () ->
     }
 }
 
-internal fun addBoard(document: DesignDocument) = MenuItem(BoardAddJob.TITLE, DittoIcons.Add) {
-    document.tools.putAway()
-    document.tools.jobs.now = BoardAddJob(document)
-}
+internal fun addBoard(document: DesignDocument) = MenuItem(BoardAddJob.TITLE, DittoIcons.Add) { document.tools.jobs.addBoard() }
 
 /** A board with its size, and whether it is as the schematic says. */
 @Composable

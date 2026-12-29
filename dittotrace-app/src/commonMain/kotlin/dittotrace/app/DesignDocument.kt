@@ -143,6 +143,9 @@ class DesignDocument(
     /** The rules of this design, whose tab closes with this one. */
     internal val rules = RulesDocument(this)
 
+    /** The table of its parts, whose tab closes with this one too. */
+    internal val partsTable = PartsDocument(this)
+
     /** The parts that are worked on in tabs of their own. */
     internal var parts: List<PartDocument> by mutableStateOf(emptyList())
 
@@ -152,6 +155,8 @@ class DesignDocument(
                 ProjectHead.FILE
         },
         MenuItem(EXPORT, exportKey(this).defaults.first().text(), ExportIcons.Export) { export() },
+        MenuItem("All parts", icon = PartIcons.Table) { showParts() },
+        MenuItem(BoardAddJob.TITLE, icon = DittoIcons.Add) { tools.jobs.addBoard() },
         MenuItem("Rules", icon = TraceIcons.Rules) { showRules() },
     )
 
@@ -168,8 +173,14 @@ class DesignDocument(
         context?.show(rules)
     }
 
+    /** Shows all parts in their tab. */
+    internal fun showParts() {
+        context?.show(partsTable)
+    }
+
     override fun close() {
         context?.close(rules)
+        context?.close(partsTable)
         // One that is not saved stays, so that nothing is lost.
         parts.filter { !it.dirty }.forEach { context?.close(it) }
     }

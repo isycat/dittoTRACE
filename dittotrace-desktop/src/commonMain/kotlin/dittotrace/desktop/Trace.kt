@@ -15,6 +15,8 @@ internal val trace: EditorProgram = EditorProgram(
     barStart = { TraceProgram.KeepBars(it) },
     about = ProgramAbout(line = "", version = "0.1", mark = { TraceProgram.mark }, wordmark = { TraceProgram.Name() }),
     actionBar = TraceProgram.actionBar,
+    searchables = TraceProgram::searchables,
+    searchFinds = "parts",
     start = { TraceProgram.Start(it, trace) },
 )
 
