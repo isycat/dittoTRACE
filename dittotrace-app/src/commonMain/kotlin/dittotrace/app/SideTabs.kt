@@ -65,7 +65,7 @@ internal fun SideTabs(document: DesignDocument) {
         FloatingContent {
             Tab("Schematic", side == Side.SCHEMATIC, hasMenu = false) { document.side = Side.SCHEMATIC }
             Box {
-                Tab("Board, ${board.name}", side == Side.BOARD, hasMenu = true) {
+                Tab("Board, ${board.name}", side == Side.BOARD, hasMenu = side == Side.BOARD) {
                     if (side == Side.BOARD) isOpen = true else document.side = Side.BOARD
                 }
                 if (isOpen) {

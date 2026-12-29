@@ -37,7 +37,6 @@ import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.StatusLine
 import com.isycat.compose.ditto.ViewEye
-import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
 import dittotrace.schematic.LibraryPin
@@ -111,7 +110,18 @@ private fun BoxScope.Panels(document: PartDocument) {
 
 /** What the panels of a part editor keep clear of: the menus, where those reach over the right ones, and the button to save. */
 internal fun marginsOf(document: PartDocument): (Edge) -> PaddingValues = { edge ->
-    PaddingValues(VIEW_EDGE, if (edge == Edge.Right) document.barRoom.top else VIEW_EDGE, VIEW_EDGE, BELOW_SAVE)
+    PaddingValues(
+        VIEW_EDGE,
+        if (edge ==
+            Edge.Right
+        ) {
+            document.barRoom.top
+        } else {
+            VIEW_EDGE
+        },
+        VIEW_EDGE,
+        maxOf(BELOW_SAVE, document.barRoom.below()),
+    )
 }
 
 /** What is chosen in the symbol, in words, or null. */
@@ -129,7 +139,7 @@ private fun chosenInWords(document: PartDocument): String? {
 private fun FlatSymbol(tools: SymbolTools) {
     val shown = tools.shown
     val drawing = remember(shown, tools.unit) { SymbolDrawing.of(shown, tools.unit) } ?: return
-    val triangles = remember(drawing, tools.chosen) { OverlayVertices(drawing.triangles(tools.chosen), version = nextVersion()) }
+    val triangles = remember(drawing, tools.chosen) { drawing.triangles(tools.chosen) }
     val accent = VIEW.primary
     val quiet = Ditto.quietInk
     FlatView(

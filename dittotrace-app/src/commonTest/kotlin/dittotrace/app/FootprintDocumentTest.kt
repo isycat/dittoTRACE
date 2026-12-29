@@ -74,7 +74,7 @@ class FootprintDocumentTest {
         assertEquals(Point(500_000, 0), part.footprint.pads.single().at)
         tools.delete()
         assertTrue(part.footprint.pads.isEmpty())
-        assertTrue(tools.drawing.triangles(emptySet(), tools.showing).isNotEmpty())
+        assertTrue(tools.drawing.triangles(emptySet(), tools.showing).corners().isNotEmpty())
     }
 
     @Test

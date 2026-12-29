@@ -59,6 +59,7 @@ import com.isycat.ditto3d.renderer.OverlayVertices
 import com.isycat.ditto3d.renderer.Overlays
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
+import dittotrace.painting.FlatMesh
 import dittotrace.painting.FlatPainting
 
 /** Where something flat is looked at from, which is no part of the design and not undone. */
@@ -81,7 +82,7 @@ internal open class FlatSight {
 internal typealias FirstLook = (width: Int, height: Int) -> FlatEye
 
 /** What a view draws: a [painting] as those of its [triangles] that are shown. */
-internal class FlatPicture(val painting: FlatPainting, val triangles: OverlayVertices)
+internal class FlatPicture(val painting: FlatPainting, val triangles: FlatMesh)
 
 /** A press of the main button: whether it [adds] to what is chosen, or goes on to the [next] thing under the pointer. */
 internal class Pressing(val adds: Boolean, val next: Boolean)
@@ -108,14 +109,17 @@ internal interface FlatHand {
 
 /**
  * What of a view of this [size] nothing stands on: neither the panels at the left, nor the bars, nor what is as large as [corner]
- * in the lower corner at the right. Beside that and over it are both given, as a wide thing is seen larger over it.
+ * in the lower corner at the right. Beside that and over it are both given, as a wide thing is seen larger over it. In a wide view
+ * it is clear of the panels at the right too, which come as soon as something is chosen or routed.
  */
 private fun Density.freeOf(size: IntSize, corner: DpSize): List<IntRect> {
     val left = PANELS.roundToPx()
     if (left >= size.width / LEAST_FREE) return listOf(IntRect(IntOffset.Zero, size))
-    val all = IntRect(left, TOP_BAR.roundToPx(), size.width, size.height - BOTTOM_BAR.roundToPx())
-    if (corner == DpSize.Zero) return listOf(all)
-    val beside = all.copy(right = size.width - corner.width.roundToPx())
+    val right = if (size.width - left * 2 >= ROOMY.roundToPx()) size.width - left else size.width
+    val all = IntRect(left, TOP_BAR.roundToPx(), right, size.height - BOTTOM_BAR.roundToPx())
+    // A narrow window has no small view.
+    if (corner == DpSize.Zero || size.width < NARROW.roundToPx()) return listOf(all)
+    val beside = all.copy(right = minOf(right, size.width - corner.width.roundToPx()))
     val over = all.copy(bottom = size.height - corner.height.roundToPx())
     return listOf(beside, over).filter {
         it.width > size.width / LEAST_FREE && it.height > size.height / LEAST_FREE
@@ -128,6 +132,9 @@ private fun IntRect.look(size: IntSize, first: FirstLook): FlatEye =
 
 /** A part of the width that is this small is too little to look at something in. */
 private const val LEAST_FREE = 3
+
+/** Between the panels at both sides there must be this much for a view to keep clear of the right ones before they are there. */
+private val ROOMY = 360.dp
 private val TOP_BAR = 52.dp
 private val BOTTOM_BAR = 60.dp
 
@@ -174,8 +181,10 @@ internal fun FlatView(
         }
         val eye = sight.eye ?: return@Box
         val ground = VIEW.surface
-        val drawn = remember(eye, size, picture.triangles, ground) {
-            Picture(frameOf(eye, size, picture.painting, ground), Overlays(picture.triangles))
+        val least = picture.triangles.leastWidth(eye.scale * size.thinnestLine)
+        val vertices = remember(picture.triangles, least) { OverlayVertices(picture.triangles.corners(least), version = nextVersion()) }
+        val drawn = remember(eye, size, vertices, ground) {
+            Picture(frameOf(eye, size, picture.painting, ground), Overlays(vertices))
         }
         RenderedPicture(drawn, Modifier.fillMaxSize())
         Canvas(Modifier.fillMaxSize()) {
@@ -272,13 +281,20 @@ private const val MOST_SMOOTHED = 2_500_000
 /** The most pixels of a small view, where the lines of a whole sheet are thinner than one. */
 private const val SMALL = 300_000
 
-/** The renderer draws hard edges, so that thin lines break up. Drawn twice as large and shown at half the size, they are smooth. */
-private fun frameOf(eye: FlatEye, size: IntSize, painting: FlatPainting, ground: Color): Frame {
-    val finer = when (size.width * size.height) {
+/** How many pixels wide and high each pixel of a view of this size is drawn. */
+private val IntSize.finer: Int
+    get() = when (width * height) {
         in 0..SMALL -> 4
         in SMALL..MOST_SMOOTHED -> 2
         else -> 1
     }
+
+/** How many pixels wide a line has to be at least: a little over what is needed for no gaps, so that much on little room stays light. */
+private val IntSize.thinnestLine: Double get() = minOf(1.0, 1.5 / finer)
+
+/** The renderer draws hard edges. Drawn twice as large and shown at half the size, they are smooth. */
+private fun frameOf(eye: FlatEye, size: IntSize, painting: FlatPainting, ground: Color): Frame {
+    val finer = size.finer
     val plain = floatArrayOf(ground.red, ground.green, ground.blue, 1f)
     val camera = Camera(
         viewProjection = eye.projection(size.width, size.height, painting.fromX, painting.fromY),

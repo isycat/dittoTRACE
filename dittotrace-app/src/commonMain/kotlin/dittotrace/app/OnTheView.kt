@@ -44,7 +44,7 @@ internal fun ViewStatus(fact: Fact, modifier: Modifier) {
 }
 
 /** The room that the bar with the tools takes at the bottom of a view. */
-private val TOOLS_WIDE = 440.dp
+internal val TOOLS_WIDE = 440.dp
 internal val TOOLS_HIGH = 56.dp
 
 @Composable

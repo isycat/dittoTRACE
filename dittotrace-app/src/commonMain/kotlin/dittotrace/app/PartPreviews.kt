@@ -13,7 +13,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Ditto
-import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.board.Board
 import dittotrace.board.Footprint
 import dittotrace.board.FootprintField
@@ -24,6 +23,7 @@ import dittotrace.geometry.Transform
 import dittotrace.model.Table
 import dittotrace.painting.BoardPainting
 import dittotrace.painting.FlatEye
+import dittotrace.painting.FlatMesh
 import dittotrace.painting.FlatPainting
 import dittotrace.painting.Showing
 import dittotrace.schematic.LibrarySymbol
@@ -49,13 +49,11 @@ private fun Preview(modifier: Modifier, content: @Composable () -> Unit) = Box(
 private val PREVIEW = 112.dp
 
 /** Something small with all its triangles, and what it covers. */
-private class Drawing(val painting: FlatPainting, triangles: FloatArray, val box: dittotrace.geometry.Box) {
-    val vertices = OverlayVertices(triangles, version = nextVersion())
-}
+private class Drawing(val painting: FlatPainting, val triangles: FlatMesh, val box: dittotrace.geometry.Box)
 
 @Composable
 private fun Drawn(drawing: Drawing, units: Double) = FlatView(
-    FlatPicture(drawing.painting, drawing.vertices),
+    FlatPicture(drawing.painting, drawing.triangles),
     remember(drawing) { FlatSight() },
     Modifier.fillMaxSize(),
     hand = StillHand,

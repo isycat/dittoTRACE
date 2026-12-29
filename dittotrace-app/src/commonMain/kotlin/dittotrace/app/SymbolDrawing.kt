@@ -5,6 +5,7 @@ import dittotrace.geometry.Point
 import dittotrace.model.LibraryId
 import dittotrace.model.Outcome
 import dittotrace.model.Uuid
+import dittotrace.painting.FlatMesh
 import dittotrace.painting.SheetPainting
 import dittotrace.schematic.Field
 import dittotrace.schematic.LibraryItem
@@ -25,7 +26,7 @@ import dittotrace.schematic.placed as movedBy
  */
 internal class SymbolDrawing private constructor(val painting: SheetPainting, private val handles: Map<Int, Int>) {
     /** The triangles, with the items at the places [chosen] lit. */
-    fun triangles(chosen: Set<Int>): FloatArray = painting.triangles(chosen.mapNotNullTo(HashSet(), handles::get))
+    fun triangles(chosen: Set<Int>): FlatMesh = painting.triangles(chosen.mapNotNullTo(HashSet(), handles::get))
 
     companion object {
         fun of(symbol: LibrarySymbol, unit: Int): SymbolDrawing? {

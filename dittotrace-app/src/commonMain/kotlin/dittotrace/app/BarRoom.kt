@@ -11,10 +11,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Whether the menus over a view reach to where its panels at the right stand, which then begin below them. */
+/**
+ * Where the bars over a view reach its panels: those at the right then begin below the menus, and a column that the tools at the
+ * bottom would lie on ends above them.
+ */
 internal class BarRoom {
     /** How much room is left at the right of the menus. */
     private var left: Dp by mutableStateOf(Dp.Infinity)
+
+    /** How wide the view is. */
+    private var wide: Dp by mutableStateOf(Dp.Infinity)
 
     /** Whether the menus reach to where the panels at the right stand. */
     val isTight: Boolean get() = covers(VIEW_EDGE + PANEL_WIDE)
@@ -25,11 +31,18 @@ internal class BarRoom {
     /** Whether something at the top that reaches [wide] from the right edge would lie under the menus. */
     fun covers(wide: Dp): Boolean = left < wide
 
+    /** How far from the bottom a [column] at one side of the view ends: clear of the status text, and of the tools where they reach it. */
+    fun below(column: Dp = PANEL_WIDE): Dp {
+        val isFree = (wide - TOOLS_WIDE) / 2 >= column + VIEW_EDGE * 2
+        return if (isFree) BELOW_PANELS else TOOLS_HIGH + BELOW_PANELS
+    }
+
     /** For the row with the menus, which stands in a view that is [wide]. */
     @Composable
     fun watched(wide: Dp): Modifier {
         val density = LocalDensity.current
         return Modifier.onGloballyPositioned { bar ->
+            this.wide = wide
             left = wide - with(density) { bar.boundsInParent().right.toDp() }
         }
     }

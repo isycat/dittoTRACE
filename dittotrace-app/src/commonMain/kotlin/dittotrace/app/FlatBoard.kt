@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Ditto
-import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.board.BoardItem
 import dittotrace.board.BoardShape
 import dittotrace.board.ItemKey
@@ -68,7 +67,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val triangles = remember(painting, sight.showing, lit, choice.items, choice.pad, choice.nets, gone) {
         val standsOut =
             open.footprintsOf(lit?.onBoard.orEmpty()) + if (table == null && choice.pad == null) choice.lit(open) else emptySet()
-        OverlayVertices(painting.triangles(sight.showing, standsOut, gone), version = nextVersion())
+        painting.triangles(sight.showing, standsOut, gone)
     }
     val areas = remember(open, choice.items, choice.pad) { open.edgesOf(choice) }
     val pads = remember(open, choice.nets) { open.padsOn(choice.nets) }
