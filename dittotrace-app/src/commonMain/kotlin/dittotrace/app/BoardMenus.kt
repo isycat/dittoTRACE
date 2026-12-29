@@ -97,6 +97,8 @@ internal class BoardMenus(private val document: DesignDocument) {
                 trackEdits.takeOut(nets)
             },
             MenuItem("All tracks", deletes = true) { trackEdits.takeOut(null) },
+            // Auto trace joins its tracks to the vias that are there, so they show it the way.
+            MenuItem("All tracks, keep vias", deletes = true) { trackEdits.takeOut(null, keepsVias = true) },
         )
     }
 
