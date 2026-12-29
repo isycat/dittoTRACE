@@ -94,14 +94,14 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             drawVariant(document, eye, amber, accent)
             if (sight.hasNetNames) netNames.draw(this, sight.showing, eye, gone)
             drawWhole(carried, painting, way, eye)
-            val dashes = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+            val dashes = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx()))
             for ((colour, ends) in links) {
                 drawPoints(ends.map { at(it, eye) }, PointMode.Lines, colour, 1.dp.toPx(), pathEffect = dashes)
             }
             if (pulled.isEmpty()) drawEdges(areas, way, eye, accent, isFilled = choice.pad != null)
             drawHandles(document.tools, eye, accent)
             drawEdges(pads, Point.ZERO, eye, accent, isFilled = true)
-            drawUnderWay(document.tools, eye, accent, amber)
+            drawUnderWay(document.tools, eye, accent)
             drawPointed(document.tools.pointing, eye, writer, words)
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
@@ -177,10 +177,10 @@ private fun OpenBoard.shownFirst(): Extent =
 private const val ROOM = 100_000_000
 
 /** Draws what the tool in the hand and the job that is open have so far. */
-private fun DrawScope.drawUnderWay(tools: BoardTools, eye: FlatEye, accent: Color, amber: Color) {
+private fun DrawScope.drawUnderWay(tools: BoardTools, eye: FlatEye, accent: Color) {
     drawMeasured(tools, eye)
     drawSketch(tools.sketcher, eye, accent)
-    (tools.job as? AutoJob)?.let { drawAuto(it, eye, accent, amber) }
+    (tools.job as? AutoJob)?.let { drawAuto(it, eye, accent) }
     tools.job?.outlines.orEmpty().forEach { drawOutline(it, eye, accent) }
 }
 
@@ -312,14 +312,9 @@ private fun DrawScope.drawMeasured(tools: BoardTools, eye: FlatEye) {
     for (end in listOf(from, to)) drawCircle(ON_COPPER, 4.dp.toPx(), at(end, eye))
 }
 
-/** Draws the area that is traced, and the connections that could not be made. */
-private fun DrawScope.drawAuto(job: AutoJob, eye: FlatEye, accent: Color, amber: Color) {
+/** Draws the area that is traced. What is not connected afterwards is only still to route, and drawn as ever. */
+private fun DrawScope.drawAuto(job: AutoJob, eye: FlatEye, accent: Color) {
     if (job.isInArea) job.area?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
-    for (joint in job.missing) {
-        val (from, to) = at(joint.from.at, eye) to at(joint.to.at, eye)
-        drawLine(amber, from, to, 2.dp.toPx(), StrokeCap.Round)
-        for (end in listOf(from, to)) drawCircle(amber, 4.dp.toPx(), end)
-    }
 }
 
 /** Draws the frame around what is to be chosen. */
