@@ -191,6 +191,9 @@ class DesignDocument(
         saved = taken
     }
 
+    /** What did not come along from KiCad, until the person was told. */
+    internal var leftBehind: LeftBehind? by mutableStateOf(null)
+
     /** Asks for the directory that this design becomes a project in. */
     internal var newDirectory: NewDirectory? by mutableStateOf(null)
 
@@ -200,6 +203,7 @@ class DesignDocument(
             val isNarrow = maxWidth < NARROW
             inStep.KeptUp()
             KeepPlaces()
+            leftBehind?.let { left -> LaunchedEffect(left) { left.tell(this@DesignDocument) } }
             newDirectory?.let { SaveAsProject(it) }
             exporting?.let { ExportDialog(it) }
             tools.job?.let { job -> LaunchedEffect(job) { job.work() } }

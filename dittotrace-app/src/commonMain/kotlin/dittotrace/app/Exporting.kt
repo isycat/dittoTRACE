@@ -248,4 +248,4 @@ private suspend fun FileStore.modelsOf(design: Exportable, home: FilePath?): Map
     return found
 }
 
-private const val PROJECT_DIRECTORY = "\${KIPRJMOD}"
+internal const val PROJECT_DIRECTORY = "\${KIPRJMOD}"
