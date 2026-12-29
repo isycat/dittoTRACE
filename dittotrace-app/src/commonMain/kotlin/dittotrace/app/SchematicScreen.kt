@@ -47,6 +47,7 @@ import dittotrace.schematic.SheetPlace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.key as keyed
 import dittotrace.geometry.Box as Extent
 
 /** What is still being worked out ([isDone] false), or came to [value]. */
@@ -174,9 +175,12 @@ private fun chosenPanel(open: OpenSchematic, part: ChosenPart?, document: Design
     return when {
         tools.pen?.kind == SheetKind.POWER -> PanelSpec(POWER, SheetKind.POWER.title, onRename = null) { PowerPanel(tools) }
         part != null -> PanelSpec(PART, part.reference, { tools.rows.name(part.key, it) }, actions = { DatasheetButton(part) }) {
-            PartPanel(part, document)
+            // Fields of their own for each choice: parts with the same text would share what undo brings back.
+            keyed(part.key) { PartPanel(part, document) }
         }
-        several.size > 1 -> PanelSpec(SEVERAL, many(several.size, "part"), onRename = null) { SeveralOnSheet(several, document) }
+        several.size > 1 -> PanelSpec(SEVERAL, many(several.size, "part"), onRename = null) {
+            keyed(chosen) { SeveralOnSheet(several, document) }
+        }
         tools.names.words != null -> PanelSpec(SHEET_WORDS, tools.names.heading, onRename = null) {
             SheetWords(tools.names, tools.edits.isLocked)
         }

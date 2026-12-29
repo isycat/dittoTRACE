@@ -46,6 +46,7 @@ import com.isycat.compose.ditto.TableColumn
 import com.isycat.compose.ditto.TabularList
 import com.isycat.compose.ditto.Text
 import dittotrace.schematic.editing.SymbolAttribute
+import androidx.compose.runtime.key as keyed
 
 /** The table with the filter over it, and what is picked in it at the right. */
 @Composable
@@ -80,7 +81,8 @@ internal fun PartsTable(table: PartsDocument, modifier: Modifier) {
                 PartIcons.Part,
                 Edge.Right,
             ) {
-                PickedParts(table, picked)
+                // Fields of their own for each choice: parts with the same text would share what undo brings back.
+                keyed(table.picked) { PickedParts(table, picked) }
             }
         }
     }
