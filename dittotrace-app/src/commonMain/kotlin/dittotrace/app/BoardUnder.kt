@@ -19,7 +19,8 @@ internal fun BoardChoice.under(document: DesignDocument, at: Point, reach: Int):
         val part = piece.parent
         if (piece is PadItem && part != null) {
             val pad = ChosenPad(piece.key.handle, part.item, piece.key.index)
-            Under(if (pad.pad.kind == Pad.Kind.HOLE) "${pad.name}, hole" else pad.name, detail = document.netName(piece.net), around = document.around(piece)) { adds ->
+            val name = if (pad.pad.kind == Pad.Kind.HOLE) "${pad.name}, hole" else pad.name
+            Under(name, detail = document.netName(piece.net), around = document.around(piece)) { adds ->
                 take(setOf(pad.handle), adds, pad.index)
             }
         } else {
