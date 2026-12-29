@@ -26,6 +26,7 @@ class ExportingTest {
     fun gerbersAreOfTheLayersThatAreOn() = runTest {
         val asked = asked()
         val all = looked(asked).files.mapNotNull { it.layer }
+        assertEquals(all.size, all.map(::nameOf).distinct().size)
         assertTrue(Layer.FRONT_COPPER in all && Layer.EDGE_CUTS in all)
         asked.set { copy(layers = layers.filterTo(HashSet()) { it.name != "COPPER" }) }
         assertEquals(all.filter { !it.isCopper }, looked(asked).files.mapNotNull { it.layer })
@@ -37,6 +38,8 @@ class ExportingTest {
         val asked = asked()
         asked.file.rename("for the shop?.zip")
         assertEquals("for the shop.zip", asked.file.name)
+        asked.file.rename("order")
+        assertEquals("order.zip", asked.file.name)
         asked.turnTo(ExportPage.MODEL)
         assertTrue(asked.file.name.endsWith(".step"))
     }

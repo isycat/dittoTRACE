@@ -88,7 +88,14 @@ internal fun Layers(board: Board, sight: BoardSight) {
 internal fun nameOf(layer: Layer): String = when (layer) {
     Layer.FRONT_COPPER -> "Front copper"
     Layer.BACK_COPPER -> "Back copper"
-    else -> "Inner ${layer.copperOrdinal}"
+    Layer.FRONT_SILK -> "Front print"
+    Layer.BACK_SILK -> "Back print"
+    Layer.FRONT_MASK -> "Front mask"
+    Layer.BACK_MASK -> "Back mask"
+    Layer.FRONT_PASTE -> "Front paste"
+    Layer.BACK_PASTE -> "Back paste"
+    Layer.EDGE_CUTS -> "Board outline"
+    else -> if (layer.isCopper) "Inner ${layer.copperOrdinal}" else layer.fileName
 }
 
 /** What a copper layer is for: the net that fills it, or else what the board calls its use. */

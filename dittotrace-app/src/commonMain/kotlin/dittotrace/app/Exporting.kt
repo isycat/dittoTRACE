@@ -195,7 +195,8 @@ internal class ExportFile(private val asked: Exporting) {
     private var chosen: FilePath? by mutableStateOf(null)
     val isChosen: Boolean get() = target == chosen
 
-    val name: String get() = typed ?: asked.page.fileName(nameOfDesign, asked.choices.settings, asked.showsLayers)
+    val name: String get() = typed ?: usual
+    private val usual: String get() = asked.page.fileName(nameOfDesign, asked.choices.settings, asked.showsLayers)
     private val nameOfDesign: String
         get() = asked.design.title + asked.exportable?.addition?.takeIf { asked.page == ExportPage.WHOLE_SET }.orEmpty()
 
@@ -211,8 +212,10 @@ internal class ExportFile(private val asked: Exporting) {
         typed = null
     }
 
+    /** A name without an ending gets the one that its kind of file has. */
     fun rename(to: String) {
-        typed = to.trim().filterNot { it in REFUSED }.ifEmpty { null }
+        val named = to.trim().filterNot { it in REFUSED }.trimEnd('.').ifEmpty { null }
+        typed = named?.let { if ('.' in it) it else "$it.${usual.substringAfterLast('.')}" }
     }
 
     fun choose(file: FilePath) {

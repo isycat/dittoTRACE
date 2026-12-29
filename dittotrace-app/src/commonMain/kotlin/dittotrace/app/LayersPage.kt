@@ -162,13 +162,10 @@ private fun RowScope.Material(name: String, now: String, known: Map<String, Stri
     )
 }
 
-private fun StackLayer.inWords(): String = when (layer) {
-    Layer.FRONT_SILK -> "Front print"
-    Layer.BACK_SILK -> "Back print"
-    Layer.FRONT_MASK -> "Front mask"
-    Layer.BACK_MASK -> "Back mask"
-    else -> if (layer.isCopper) nameOf(layer) else typeName.ifEmpty { "core" }.replaceFirstChar(Char::uppercase)
-}
+private fun StackLayer.inWords(): String =
+    if (layer.isCopper || layer in SIDES) nameOf(layer) else typeName.ifEmpty { "core" }.replaceFirstChar(Char::uppercase)
+
+private val SIDES = setOf(Layer.FRONT_SILK, Layer.BACK_SILK, Layer.FRONT_MASK, Layer.BACK_MASK)
 
 private fun smallestSizes(edits: RulesEdits): SettingsSection {
     fun length(key: String) = edits.length("$LEAST.$key") ?: USUAL_SIZES.getValue(key)
