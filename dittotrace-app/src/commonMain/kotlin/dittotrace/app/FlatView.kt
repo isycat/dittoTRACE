@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,7 +25,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -33,9 +33,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -59,11 +57,24 @@ import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
 import dittotrace.painting.FlatMesh
 import dittotrace.painting.FlatPainting
+import dittotrace.geometry.Box as Extent
 
 /** Where something flat is looked at from, which is no part of the design and not undone. */
 internal open class FlatSight {
     /** Null until the view has a size to show everything in. */
     var eye: FlatEye? by mutableStateOf(null)
+
+    /** From where a box is seen as a whole, or all that there is for null. The view that shows this gives it. */
+    var framing: ((Extent?) -> FlatEye)? = null
+
+    /** Shows all of [box], or all that there is where that is null. A [box] that is a point comes into the middle, as large as it is. */
+    fun frame(box: Extent?) {
+        if (box != null && box.width == 0L && box.height == 0L) {
+            eye = eye?.run { copy(x = box.center.x / units, y = box.center.y / units) }
+        } else {
+            eye = framing?.invoke(box) ?: return
+        }
+    }
 
     /** How far off a thing on a board the pointer still finds it. */
     val reach: Int get() = (REACH * (eye?.run { scale * units } ?: 0.0)).toInt()
@@ -146,7 +157,7 @@ private val TOP_BAR = 52.dp
 private val BOTTOM_BAR = 60.dp
 
 /**
- * [picture] seen straight on. The wheel comes closer, and the middle or right button drags. The main
+ * [picture] seen straight on, moved and zoomed as [FlatLooks] says. The main
  * button is for the [hand], and [over] draws on top of the triangles, where the dots of the [grid] are too. In a large
  * view, what is seen [first] keeps clear of the panels at the left, the bars, and what stands in the [corner].
  */
@@ -171,8 +182,16 @@ internal fun FlatView(
     ) {
         if (size.width == 0 || size.height == 0) return@Box
         val free = with(LocalDensity.current) { freeOf(size, corner) }
+        val framing = { box: Extent? ->
+            val look: FirstLook = { width, height ->
+                val all = first(width, height)
+                if (box == null) all else FlatEye.around(box, width, height, all.isFromBack, all.units)
+            }
+            free.map { it.look(size, look) }.minBy { it.scale }
+        }
+        SideEffect { sight.framing = framing }
         LaunchedEffect(sight, size, sight.eye == null) {
-            if (sight.eye == null) sight.eye = free.map { it.look(size, first) }.minBy { it.scale }
+            if (sight.eye == null) sight.eye = framing(null)
         }
         val eye = sight.eye ?: return@Box
         // The view moves under a pointer that rests, too.
@@ -219,9 +238,10 @@ private class ViewPointer(private val sight: FlatSight, private val hand: () -> 
     }
 
     suspend fun follows(scope: PointerInputScope) = scope.awaitPointerEventScope {
+        val looks = FlatLooks(sight, MOVES_AFTER.toPx())
         while (true) {
             val event = awaitPointerEvent()
-            sight.follow(event, size)
+            looks.follow(event, size)
             val place = event.changes.firstOrNull()?.position ?: continue
             when (event.type) {
                 PointerEventType.Move, PointerEventType.Enter -> {
@@ -268,9 +288,9 @@ private suspend fun PointerInputScope.handles(sight: FlatSight, hand: () -> Flat
         val isOver = follow(down, {
             isHeld = true
             holds(down.position, sight.pointAt(down.position, size)?.let(hand()::under).orEmpty())
-        }) { _, change ->
+        }) { event, change ->
             val wasStill = !drag.isUnderWay
-            drag.follow(down.position, change.position, lifts)
+            drag.follow(down.position, change.position, lifts, isAlone = event.changes.size == 1)
             if (isHeld && wasStill && drag.isUnderWay) holds(down.position, emptyList())
             !drag.isUnderWay
         }
@@ -287,7 +307,12 @@ private class Drag(private val sight: FlatSight, private val view: IntSize, priv
     private var at: Point? = null
     val isUnderWay: Boolean get() = kind != Kind.NONE
 
-    fun follow(from: Offset, to: Offset, lifts: Float) {
+    /** The pointer went [from] there [to] here. Where it is not [isAlone], two fingers move the view, and whatever comes now is no press. */
+    fun follow(from: Offset, to: Offset, lifts: Float, isAlone: Boolean) {
+        if (!isAlone) {
+            if (kind == Kind.NONE) kind = Kind.OTHER
+            return
+        }
         at = sight.pointAt(to, view)
         if (kind == Kind.NONE && (to - from).getDistance() > lifts) {
             kind = if (sight.pointAt(from, view)?.let(hand::lift) == true) Kind.CARRIES else Kind.OTHER
@@ -313,22 +338,6 @@ private var versions = 0L
 
 /** Tells the renderer that the triangles are others than before, which it otherwise keeps. */
 internal fun nextVersion(): Long = ++versions
-
-private fun FlatSight.follow(event: PointerEvent, size: IntSize) {
-    val change = event.changes.firstOrNull() ?: return
-    val eye = eye ?: return
-    val buttons = event.buttons
-    val drags = buttons.isTertiaryPressed || (buttons.isSecondaryPressed && !buttons.isPrimaryPressed)
-    if (event.type == PointerEventType.Scroll) {
-        val at = change.position - Offset(size.width / 2f, size.height / 2f)
-        this.eye = eye.zoomed(change.closer, at.x.toDouble(), at.y.toDouble())
-        change.consume()
-    } else if (event.type == PointerEventType.Move && drags) {
-        val way = change.positionChange()
-        this.eye = eye.dragged(way.x.toDouble(), way.y.toDouble())
-        change.consume()
-    }
-}
 
 /** The column of panels at the left, which the first look keeps clear. */
 private val PANELS = 304.dp
@@ -409,7 +418,7 @@ internal fun MenuAt(sight: Any, size: IntSize, menu: (Offset) -> List<MenuEntry>
                     if (event.type == PointerEventType.Press) {
                         from = at.takeIf { event.buttons.isSecondaryPressed && !event.buttons.isPrimaryPressed }
                     } else if (event.type == PointerEventType.Release) {
-                        val still = from?.let { start -> at?.takeIf { (it - start).getDistance() <= LIFTS_AFTER.toPx() } }
+                        val still = from?.let { start -> at?.takeIf { (it - start).getDistance() <= MOVES_AFTER.toPx() } }
                         from = null
                         val entries = still?.let(asked).orEmpty()
                         if (still != null && entries.isNotEmpty()) open = still.round() to entries

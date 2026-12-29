@@ -29,6 +29,7 @@ import com.isycat.compose.ditto.ActionBar
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
+import com.isycat.compose.ditto.MenuLine
 import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.SearchField
@@ -114,7 +115,7 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val sight = document.sheets[place.path]
     val tools = document.sheetTools
     ShownSheet(open, place, document, sight, takesTools = true)
-    EyeBeside(document.sheetPanels) { sheetViewMenu(document) }
+    EyeBeside(document.sheetPanels) { listOf(document.frameKey.item(), MenuLine) + sheetViewMenu(document) }
     val facts = sheetFacts(document, sight, "${place.name}, page ${place.number} of ${places.size}")
     val problems = document.sheetProblems
     LookForProblems(open, problems, document.project.head.accepted)

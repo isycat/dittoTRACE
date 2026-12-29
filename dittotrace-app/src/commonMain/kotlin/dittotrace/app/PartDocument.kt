@@ -77,6 +77,7 @@ internal class PartDocument(
     val barRoom = BarRoom()
     val tools = SymbolTools(this)
     val footprintTools = FootprintTools(this)
+    val frameKey = FrameKey({ if (side == Side.SYMBOL) tools.sight else footprintTools.sight }, { chosenBox() })
     val panels = PanelPlaces(listOf(PINS), listOf(PIN, PART))
     val footprintPanels = PanelPlaces(listOf(PADS), listOf(PAD, FOOTPRINT))
 
@@ -89,7 +90,8 @@ internal class PartDocument(
     override val icon: ImageVector get() = SheetIcons.Part
     override val undo: UndoStack = UndoStack()
     override val dirty: Boolean get() = saved?.isSame(state) != true
-    override val keyActions: List<KeyAction> get() = if (side == Side.SYMBOL) tools.keyActions else footprintTools.keyActions
+    override val keyActions: List<KeyAction>
+        get() = (if (side == Side.SYMBOL) tools.keyActions else footprintTools.keyActions) + frameKey.action
 
     /** A copy would have to be put into a library, which only saving does. */
     override val canAutoSave: Boolean get() = false

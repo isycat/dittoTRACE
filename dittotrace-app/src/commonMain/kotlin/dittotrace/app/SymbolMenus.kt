@@ -40,7 +40,7 @@ internal class SymbolMenus(private val document: PartDocument, private val tools
                 document.change("Pin numbers", symbol.copy(showsPinNumbers = !symbol.showsPinNumbers))
             },
             MenuLine,
-            MenuItem("Show all of it") { tools.sight.eye = null },
+            document.frameKey.item(),
         )
     }
 

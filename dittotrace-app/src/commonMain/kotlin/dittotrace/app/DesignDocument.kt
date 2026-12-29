@@ -110,6 +110,7 @@ class DesignDocument(
     internal val places = if (context == null) KeptPlaces() else KeptPlaces.OF_COMPUTER
     internal val cubeSpot = places.cube("solid")
     internal val tools = BoardTools(this)
+    internal val frameKey = FrameKey({ flatSight }, { chosenBox() })
     internal val solidKeys = SolidKeys(this)
     internal val problems = BoardProblems(this)
 
@@ -145,8 +146,11 @@ class DesignDocument(
     internal val directory: FilePath? get() = if (!untitled && isProjectPlace(file)) file else file.parent
     override val dirty: Boolean get() = project !== saved
     override val undo: UndoStack = UndoStack()
+
+    /** Where a key is for more than one that can be done, the first of them is. */
     override val keyActions: List<KeyAction> =
-        listOf(sight.turnOver, exportKey(this), printKey(this)) + tools.keyActions + sheetTools.keyActions + solidKeys.actions
+        listOf(sight.turnOver, exportKey(this), printKey(this)) + tools.keyActions + sheetTools.keyActions +
+            frameKey.action + solidKeys.actions
 
     /** The rules of this design, whose tab closes with this one. */
     internal val rules = RulesDocument(this)
