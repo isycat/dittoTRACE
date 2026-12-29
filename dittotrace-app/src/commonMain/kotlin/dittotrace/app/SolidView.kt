@@ -102,7 +102,8 @@ internal fun SolidView(open: OpenBoard, document: DesignDocument, sight: SolidSi
             sight.eye = sight.eye?.copy(width = size.width, height = size.height)
                 ?: SolidEye.around(painting.width, painting.depth, size.width, size.height)
         }
-        val eye = sight.eye?.takeIf { it.width == size.width && it.height == size.height } ?: return@Box
+        // In the new size at once: a frame without the picture would close its renderer and open another.
+        val eye = sight.eye?.copy(width = size.width, height = size.height) ?: return@Box
         val ground = VIEW.surface
         val accent = VIEW.primary
         val plain = floatArrayOf(ground.red, ground.green, ground.blue, 1f)
