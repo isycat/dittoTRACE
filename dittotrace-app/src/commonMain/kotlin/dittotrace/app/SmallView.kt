@@ -100,10 +100,10 @@ internal class SmallView {
 /** How far from the bottom the small view stands beside a long panel, clear of the bar with the tools. */
 private val ASIDE_BOTTOM = 80.dp
 
-/** What panels keep clear of: the text below, and at the right the small view of [document] in its corner. */
+/** What panels keep clear of: the text below, and at the right the menus and the small view of [document] in its corner. */
 internal fun marginsBeside(document: DesignDocument): (Edge) -> PaddingValues = { edge ->
     val below = if (edge == Edge.Right) maxOf(BELOW_PANELS, document.small.room) else BELOW_PANELS
-    PaddingValues(VIEW_EDGE, VIEW_EDGE, VIEW_EDGE, below)
+    PaddingValues(VIEW_EDGE, if (edge == Edge.Right) document.barRoom.top else VIEW_EDGE, VIEW_EDGE, below)
 }
 
 /** The side of [document] that isn't in the main view, small over it. What is chosen there is chosen in both. */

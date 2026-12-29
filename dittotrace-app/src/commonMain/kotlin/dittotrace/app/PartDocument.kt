@@ -74,6 +74,7 @@ internal class PartDocument(
     val footprint: Footprint get() = state.footprint ?: usual ?: none
     private val none: Footprint by derivedStateOf { NewInFootprint.empty(LibraryId.repaired(this.symbol.name)) }
 
+    val barRoom = BarRoom()
     val tools = SymbolTools(this)
     val footprintTools = FootprintTools(this)
     val panels = PanelPlaces(listOf(PINS), listOf(PIN, PART))

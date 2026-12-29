@@ -152,6 +152,7 @@ class DesignDocument(
     internal val rules = RulesDocument(this)
 
     /** The table of its parts, whose tab closes with this one too. */
+    internal val barRoom = BarRoom()
     internal val partsTable = PartsDocument(this)
 
     /** The parts that are worked on in tabs of their own. */
@@ -233,7 +234,10 @@ class DesignDocument(
             // A part that is added needs the room of its panel.
             val isAddingPart = side == Side.SCHEMATIC && sheetTools.pen?.kind == SheetKind.PART
             if (!isNarrow && !isAddingPart) SmallView(this@DesignDocument)
-            Row(Modifier.padding(start = panelsShown.besideLeft, top = 16.dp).clearOfNotice(), Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.padding(start = panelsShown.besideLeft, top = 16.dp).then(barRoom.watched(maxWidth)).clearOfNotice(),
+                Arrangement.spacedBy(8.dp),
+            ) {
                 SideTabs(this@DesignDocument)
                 if (side != Side.SCHEMATIC && openBoard != null) ViewMenus(tools.menus.overView().fitting(isNarrow))
                 if (side == Side.SCHEMATIC && sheets.shown != null) ViewMenus(sheetTools.menus.overView().fitting(isNarrow))

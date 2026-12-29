@@ -51,7 +51,7 @@ internal fun BoxScope.FootprintScreen(document: PartDocument) {
     val grid = "grid ${millimetres(tools.step, FlatEye.BOARD_UNITS)}"
     val facts = listOfNotNull(measured ?: tools.chosenInWords(), grid, tools.sight.eye?.let { "${it.percent}%" })
     ViewStatus(Fact(facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
-    PanelArea(document.footprintPanels, panelsOf(document), margins = PaddingValues(VIEW_EDGE, VIEW_EDGE, VIEW_EDGE, BELOW_SAVE))
+    PanelArea(document.footprintPanels, panelsOf(document), margins = marginsOf(document))
     ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
 }
 
