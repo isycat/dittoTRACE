@@ -98,7 +98,6 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             drawWhole(carried, painting, way, eye)
             for ((colour, ends) in links) drawPoints(ends.map { at(it, eye) }, PointMode.Lines, colour, 1.dp.toPx())
             drawEdges(areas, way, eye, accent)
-            drawMeasured(document.tools, eye)
             drawUnderWay(document.tools, eye, accent, amber)
             drawPointed(document.tools.pointing, eye, writer, words)
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
@@ -108,6 +107,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
 
 /** Draws what the tool in the hand and the job that is open have so far. */
 private fun DrawScope.drawUnderWay(tools: BoardTools, eye: FlatEye, accent: Color, amber: Color) {
+    drawMeasured(tools, eye)
     tools.put?.let { drawPlaces(it, eye, accent) }
     (tools.job as? AutoJob)?.let { drawAuto(it, eye, accent, amber) }
     tools.job?.outlines.orEmpty().forEach { drawOutline(it, eye, accent) }

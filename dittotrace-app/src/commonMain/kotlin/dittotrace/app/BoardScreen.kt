@@ -113,6 +113,9 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
     }
 }
 
+private fun gapPanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> =
+    if (document.tools.asksGap) listOf(PanelSpec(GAP, "Why this gap?", onRename = null) { GapPanel(open, document) }) else emptyList()
+
 private fun routePanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
     val route = document.tools.route ?: return emptyList()
     val sketch = route.sketch ?: return emptyList()
@@ -130,11 +133,7 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
         }) { BoardNets(open, document.tools.choice, document.tools.menus::onNets) },
     )
     val route = document.tools.route
-    val gap = if (document.tools.asksGap) {
-        listOf(PanelSpec(GAP, "Why this gap?", onRename = null) { GapPanel(open, document) })
-    } else {
-        emptyList()
-    }
+    val gap = gapPanels(document, open)
     val part = document.tools.edits.part.takeIf { route == null && gap.isEmpty() && document.tools.job == null }
     val pad = document.tools.choice.chosenPad.takeIf { part != null }
     val one = listOfNotNull(pad).map {
