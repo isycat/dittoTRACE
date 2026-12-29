@@ -105,7 +105,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
         grid = gridOf(open, sight.snaps.pitch, document.wishes.gridOpacity),
-        end = document.small.aside(document),
+        corner = document.small.corner(document),
     ) { width, height -> FlatEye.around(open.shownFirst(), width, height, sight.showing.isFromBack) }
 }
 

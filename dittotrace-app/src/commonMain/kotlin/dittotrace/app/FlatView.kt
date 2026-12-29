@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -105,12 +106,20 @@ internal interface FlatHand {
     fun menu(at: Point): List<MenuEntry> = emptyList()
 }
 
-/** What of a view of this [size] nothing stands on: neither the panels at the left, nor the bars, nor what is [end] wide at the right. */
-private fun Density.freeOf(size: IntSize, end: Dp): IntRect {
+/**
+ * What of a view of this [size] nothing stands on: neither the panels at the left, nor the bars, nor what is as large as [corner]
+ * in the lower corner at the right. Beside that and over it are both given, as a wide thing is seen larger over it.
+ */
+private fun Density.freeOf(size: IntSize, corner: DpSize): List<IntRect> {
     val left = PANELS.roundToPx()
-    if (left >= size.width / LEAST_FREE) return IntRect(IntOffset.Zero, size)
-    val right = end.roundToPx().takeIf { size.width - left - it > size.width / LEAST_FREE } ?: 0
-    return IntRect(left, TOP_BAR.roundToPx(), size.width - right, size.height - BOTTOM_BAR.roundToPx())
+    if (left >= size.width / LEAST_FREE) return listOf(IntRect(IntOffset.Zero, size))
+    val all = IntRect(left, TOP_BAR.roundToPx(), size.width, size.height - BOTTOM_BAR.roundToPx())
+    if (corner == DpSize.Zero) return listOf(all)
+    val beside = all.copy(right = size.width - corner.width.roundToPx())
+    val over = all.copy(bottom = size.height - corner.height.roundToPx())
+    return listOf(beside, over).filter {
+        it.width > size.width / LEAST_FREE && it.height > size.height / LEAST_FREE
+    }.ifEmpty { listOf(all) }
 }
 
 /** What is seen [first] in this part of a view of that [size]. */
@@ -125,7 +134,7 @@ private val BOTTOM_BAR = 60.dp
 /**
  * [picture] seen straight on. The wheel comes closer, and the middle or right button drags. The main
  * button is for the [hand], and [over] draws on top of the triangles, where the dots of the [grid] are too. In a large
- * view, what is seen [first] keeps clear of the panels at the left, the bars, and what stands [end] wide at the right.
+ * view, what is seen [first] keeps clear of the panels at the left, the bars, and what stands in the [corner].
  */
 @Composable
 internal fun FlatView(
@@ -135,7 +144,7 @@ internal fun FlatView(
     hand: FlatHand,
     over: DrawScope.(FlatEye) -> Unit = {},
     grid: Grid? = null,
-    end: Dp = 0.dp,
+    corner: DpSize = DpSize.Zero,
     first: FirstLook,
 ) {
     val holder by rememberUpdatedState(hand)
@@ -159,9 +168,9 @@ internal fun FlatView(
         },
     ) {
         if (size.width == 0 || size.height == 0) return@Box
-        val free = with(LocalDensity.current) { freeOf(size, end) }
+        val free = with(LocalDensity.current) { freeOf(size, corner) }
         LaunchedEffect(sight, size, sight.eye == null) {
-            if (sight.eye == null) sight.eye = free.look(size, first)
+            if (sight.eye == null) sight.eye = free.map { it.look(size, first) }.minBy { it.scale }
         }
         val eye = sight.eye ?: return@Box
         val ground = VIEW.surface

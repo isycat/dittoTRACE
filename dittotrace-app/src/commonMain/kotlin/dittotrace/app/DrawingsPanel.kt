@@ -62,7 +62,7 @@ internal fun tablePanel(document: DesignDocument): PanelSpec? = document.drawing
 @Composable
 private fun AddDrawing(drawings: Drawings) = Box {
     var isOpen by remember { mutableStateOf(false) }
-    IconButton(DittoIcons.Add, "Add to the drawings", { isOpen = true })
+    IconButton(DittoIcons.Add, "Add to the drawings", { isOpen = true }, opensMenu = true)
     if (isOpen) Menu({ isOpen = false }) { drawings.entries { isOpen = false } }
 }
 
