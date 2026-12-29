@@ -94,32 +94,31 @@ internal class PartShelf(private val document: DesignDocument) {
         looks++
     }
 
-    /** Adds what is in [directory] as a library of the design. Why it could not, or null. */
+    /** Adds what is in [directory] as a library of the design. An empty one is a new library. Why it could not, or null. */
     suspend fun add(directory: FilePath): String? {
         val taken = libraries.orEmpty().map { it.name }.toSet()
         val name = freeName(directory.name.ifEmpty { directory.text }, taken)
-        return name(name, directory, "Add ${directory.name}")
+        val isNew = files.kind(directory) == FileKind.DIRECTORY && files.entries(directory).all { it.path.name.startsWith('.') }
+        return name(name, directory, "Add ${directory.name}", isNew)
     }
 
     /** Takes [library] from [directory], where it lies now. Why it could not, or null. */
     suspend fun find(library: PartLibrary, directory: FilePath): String? = name(library.name, directory, "Find ${library.name}")
 
-    private suspend fun name(name: String, directory: FilePath, edit: String): String? {
+    private suspend fun name(name: String, directory: FilePath, edit: String, isNew: Boolean = false): String? {
         val parts = readAt(name, directory.text)
-        if (parts == null || parts.isEmpty) return "There are no parts in ${directory.name}"
+        if (parts == null || (parts.isEmpty && !isNew)) return "There are no parts in ${directory.name}"
         read[directory.text] = parts
         val row = LibraryTable.Row(name, directory.text)
         val kinds = setOfNotNull(
-            LibraryTable.Kind.SYMBOLS.takeIf { parts.symbols.isNotEmpty() },
+            LibraryTable.Kind.SYMBOLS.takeIf { parts.symbols.isNotEmpty() || isNew },
             LibraryTable.Kind.FOOTPRINTS.takeIf { parts.footprints.isNotEmpty() },
             LibraryTable.Kind.DESIGN_BLOCKS.takeIf { parts.blocks.isNotEmpty() },
         )
         change(edit) { kind, rows ->
             val at = rows.indexOfFirst { it.name == name }
             val others = rows.filter { it.name != name }
-            if (kind !in
-                kinds
-            ) {
+            if (kind !in kinds) {
                 others
             } else {
                 others.take(if (at < 0) others.size else at) + row + others.drop(if (at < 0) others.size else at)

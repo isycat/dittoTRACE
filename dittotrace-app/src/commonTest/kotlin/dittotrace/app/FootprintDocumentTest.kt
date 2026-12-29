@@ -187,6 +187,27 @@ class FootprintDocumentTest {
     }
 
     @Test
+    fun anEmptyDirectoryIsANewLibrary() = runTest {
+        val place = systemFiles.temporaryDirectory("parts")
+        try {
+            val empty = place.resolve("Mine").also { systemFiles.makeDirectories(it) }
+            val other = place.resolve("Other").also { systemFiles.makeDirectories(it) }
+            systemFiles.write(other.resolve("notes.txt"), "notes".encodeToByteArray())
+            design.shelf.take(design.project)
+            assertNull(design.shelf.add(empty))
+            assertEquals("There are no parts in Other", design.shelf.add(other))
+            design.shelf.take(design.project)
+            val library = assertNotNull(design.shelf.libraries).first { it.kind == PartLibrary.Kind.COMPUTER }
+            assertEquals("Mine", library.name)
+            val part = new(home = library.home)
+            assertEquals(SaveOutcome.Saved, part.saveAndWait())
+            assertEquals(listOf("Mine.kicad_sym"), systemFiles.entries(empty).map { it.path.name })
+        } finally {
+            deleteAll(place)
+        }
+    }
+
+    @Test
     fun aFileOfSymbolsTakesNoFootprint() = runTest {
         val place = systemFiles.temporaryDirectory("parts")
         try {

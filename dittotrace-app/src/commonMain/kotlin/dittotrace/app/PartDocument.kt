@@ -1,8 +1,10 @@
 package dittotrace.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -18,10 +20,8 @@ import dittotrace.model.LibraryId
 import dittotrace.schematic.FieldKind
 import dittotrace.schematic.LibrarySymbol
 import dittotrace.schematic.Symbol
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import toolkit.appshell.keys.KeyAction
 import toolkit.files.FilePath
 import toolkit.ui.Notice
@@ -78,7 +78,9 @@ internal class PartDocument(
     val footprintTools = FootprintTools(this)
     val panels = PanelPlaces(listOf(PINS), listOf(PIN, PART), emptySet())
     val footprintPanels = PanelPlaces(listOf(PADS), listOf(PAD, FOOTPRINT), emptySet())
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** How often it was asked to be saved. Its tab does that, as not every platform has a thread for windows that is known here. */
+    private var asked by mutableIntStateOf(0)
 
     override val file: FilePath get() = design.file
     override val untitled: Boolean get() = false
@@ -143,14 +145,22 @@ internal class PartDocument(
 
     /** Saves the part, and tells why where it can't. */
     fun save() {
-        scope.launch {
-            val outcome = saveAndWait()
-            if (outcome is SaveOutcome.NotSaved) design.context?.tell(Notice(outcome.why, tone = Tone.Warning))
-        }
+        asked++
     }
 
+    private var answered = 0
+
     @Composable
-    override fun Content(modifier: Modifier) = PartScreen(this, modifier)
+    override fun Content(modifier: Modifier) {
+        LaunchedEffect(asked) {
+            if (asked == answered) return@LaunchedEffect
+            answered = asked
+            // Another tab may come to the front meanwhile, which must not leave half of it written.
+            val outcome = withContext(NonCancellable) { saveAndWait() }
+            if (outcome is SaveOutcome.NotSaved) design.context?.tell(Notice(outcome.why, tone = Tone.Warning))
+        }
+        PartScreen(this, modifier)
+    }
 
     private inner class PartEdit(override val name: String, private val before: PartState, private val after: PartState) : Edit {
         override fun apply() = show(after)
