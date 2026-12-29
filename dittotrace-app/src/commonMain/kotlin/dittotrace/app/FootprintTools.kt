@@ -52,10 +52,10 @@ internal enum class FootprintPen(
 }
 
 /** The tools for the footprint of the part in [document], of which one is in the hand. */
-internal class FootprintTools(private val document: PartDocument) : FlatHand {
+internal class FootprintTools(val document: PartDocument) : FlatHand {
     private val footprint: Footprint get() = document.footprint
     val sight = FlatSight()
-    val place = document.design.places.bar("footprint" + KeptPlaces.BAR)
+    val place = document.design.places.bar("footprint")
     val measure = MeasureTool()
     val menus = FootprintMenus(document, this)
     val rows = PadRows(document)

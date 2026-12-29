@@ -31,10 +31,10 @@ internal enum class SymbolPen(val title: String, private val symbol: () -> Image
 }
 
 /** The tools for the symbol of the part in [document], of which one is in the hand. */
-internal class SymbolTools(private val document: PartDocument) : FlatHand {
+internal class SymbolTools(val document: PartDocument) : FlatHand {
     private val symbol: LibrarySymbol get() = document.symbol
     val sight = FlatSight()
-    val place = document.design.places.bar("symbol" + KeptPlaces.BAR)
+    val place = document.design.places.bar("symbol")
     val menus = SymbolMenus(document, this)
 
     /** Which unit is worked on. */

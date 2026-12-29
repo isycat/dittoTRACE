@@ -22,7 +22,6 @@ import com.isycat.editormodule.extension.EditorDocument
 import dittotrace.model.Layer
 import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
-import dittotrace.project.ProjectHead
 import dittotrace.project.withNewBoard
 import toolkit.appshell.keys.KeyAction
 import toolkit.appshell.keys.KeyChord
@@ -127,26 +126,26 @@ class DesignDocument(
     internal val drawings = Drawings(this)
     internal val variants = Variants(this)
     internal val boardPanels =
-        places.panels(
-            "board",
+        PanelPlaces(
             listOf(VARIANTS, LAYERS, DRAWINGS, TO_PLACE, CLICKS, AREA_ORDER, PROBLEMS, BOARD_NETS),
             listOf(LENGTHS, ROUTE, GAP, PROBLEM, PAD, PLACE, SEVERAL, AREA, SHAPE, WORDS, TABLE, VARIANT),
         )
-    internal val solidPanels = places.panels("solid", listOf(PARTS), listOf(PLACE))
+    internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE))
     internal val sheetPanels =
-        places.panels("schematic", listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
+        PanelPlaces(listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
 
-    override val title: String get() = if (file.name ==
-        ProjectHead.FILE
-    ) {
-        file.parent?.name ?: project.head.name
-    } else {
-        file.nameWithoutExtension
-    }
+    override val title: String get() = if (isProjectPlace(file)) file.name else file.nameWithoutExtension
+
+    /** What it lies in: a project in its own directory, and one file beside others. One that was never saved comes from where it would go. */
+    internal val directory: FilePath? get() = if (!untitled && isProjectPlace(file)) file else file.parent
     override val dirty: Boolean get() = project !== saved
     override val undo: UndoStack = UndoStack()
     override val keyActions: List<KeyAction> =
         listOf(sight.turnOver, exportKey(this), printKey(this)) + tools.keyActions + sheetTools.keyActions
+
+    init {
+        context?.let { OpenDesigns.of(it).add(this) }
+    }
 
     /** The rules of this design, whose tab closes with this one. */
     internal val rules = RulesDocument(this)
@@ -159,8 +158,7 @@ class DesignDocument(
 
     override fun commands(): List<MenuItem> = listOfNotNull(
         MenuItem(SAVE_AS_PROJECT, icon = DittoIcons.AccountTree) { newDirectory = NewDirectory(this) }.takeIf {
-            file.name !=
-                ProjectHead.FILE
+            untitled || !isProjectPlace(file)
         },
         MenuItem(EXPORT, exportKey(this).defaults.first().text(), ExportIcons.Export) { export() },
         MenuItem(PRINTING, printKey(this).defaults.first().text(), PaperIcons.Print) { print() },
@@ -196,6 +194,7 @@ class DesignDocument(
     }
 
     override fun close() {
+        context?.let { OpenDesigns.of(it).remove(this) }
         context?.close(rules)
         context?.close(partsTable)
         // One that is not saved stays, so that nothing is lost.
@@ -226,9 +225,9 @@ class DesignDocument(
             printing?.let { PrintDialog(it) }
             tools.job?.let { job -> LaunchedEffect(job) { job.work() } }
             when (side) {
-                Side.SCHEMATIC -> SchematicScreen(this@DesignDocument, Modifier)
-                Side.BOARD -> BoardScreen(this@DesignDocument, Modifier)
-                Side.SOLID -> SolidScreen(this@DesignDocument, Modifier)
+                Side.SCHEMATIC -> places.Kept("schematic") { SchematicScreen(this@DesignDocument, Modifier) }
+                Side.BOARD -> places.Kept("board") { BoardScreen(this@DesignDocument, Modifier) }
+                Side.SOLID -> places.Kept("solid") { SolidScreen(this@DesignDocument, Modifier) }
             }
             // A part that is added needs the room of its panel.
             val isAddingPart = side == Side.SCHEMATIC && sheetTools.pen?.kind == SheetKind.PART
@@ -256,13 +255,12 @@ class DesignDocument(
 
     @Composable
     private fun KeepPlaces() {
-        places.Keep("board", boardPanels, tools.place)
-        places.Keep("solid", solidPanels)
-        places.Keep("schematic", sheetPanels, sheetTools.place)
+        places.Keep("board", tools.place)
+        places.Keep("schematic", sheetTools.place)
     }
 
     /** The panels over the view that is shown. */
-    private val panelsShown: PanelPlaces
+    internal val panelsShown: PanelPlaces
         get() = when (side) {
             Side.SCHEMATIC -> sheetPanels
             Side.BOARD -> boardPanels

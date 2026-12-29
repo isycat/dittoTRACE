@@ -4,11 +4,13 @@ import dittotrace.project.ProjectHead
 import dittotrace.project.withNewBoard
 import kotlinx.coroutines.test.runTest
 import toolkit.files.FilePath
+import toolkit.files.FileProblem
 import toolkit.files.FileStore
 import toolkit.files.systemFiles
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -53,9 +55,39 @@ class SavingTest {
     @Test
     fun aFreshRepositoryTakesAProject() = runTest {
         place = files.temporaryDirectory("saving")
-        files.write(place.resolve("cloned").resolve("README.md"), "Mine".encodeToByteArray())
-        assertNull(saved("cloned").newDirectory)
-        assertEquals("Mine", files.read(place.resolve("cloned").resolve("README.md")).decodeToString())
+        val mine = listOf("README.md", "LICENSE", ".gitignore", ".gitattributes", ".git/config")
+        val cloned = place.resolve("cloned")
+
+        fun at(name: String) = name.split('/').fold(cloned, FilePath::resolve)
+        for (name in mine) files.write(at(name), "Mine".encodeToByteArray())
+        val design = saved("cloned")
+        assertNull(design.newDirectory)
+        design.change("Start the board", design.project.withNewBoard("Board"))
+        design.snapshot().write(files, design.file)
+        for (name in mine) assertEquals("Mine", files.read(at(name)).decodeToString(), name)
+    }
+
+    @Test
+    fun aProjectIsKnownByTheFileThatItStartsFrom() = runTest {
+        val design = saved("small")
+        val head = design.file.resolve(ProjectHead.FILE)
+        assertEquals(design.file, projectOf(files, head))
+        assertTrue(holdsDesign(files, design.file))
+        assertFalse(holdsDesign(files, place))
+        // One file by that name would leave the project without its beginning.
+        assertFailsWith<FileProblem> { design.snapshot().write(files, head) }
+        val alone = place.resolve(ProjectHead.FILE)
+        design.snapshot().write(files, alone)
+        assertNull(projectOf(files, alone))
+        assertNotNull(readDesign(files, alone))
+    }
+
+    @Test
+    fun whatIsWantedIsOfferedFirst() {
+        val wish = SaveWish()
+        assertEquals(listOf("One file", "Project directory (for git)"), wish.types.map { it.name })
+        wish.choose(SaveKind.PROJECT)
+        assertTrue(wish.types.first().directory && wish.types.size == 2)
     }
 
     @Test
@@ -77,7 +109,7 @@ class SavingTest {
         asked.moveTo(place.resolve(name).text)
         asked.save()
         assertNull(asked.problem)
-        assertEquals(place.resolve(name).resolve(ProjectHead.FILE), design.file)
+        assertEquals(place.resolve(name), design.file)
         return design
     }
 

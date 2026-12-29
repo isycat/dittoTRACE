@@ -3,13 +3,14 @@ package dittotrace.app
 import com.isycat.compose.ditto.Setting
 import com.isycat.compose.ditto.SettingsSection
 import com.isycat.compose.ditto.Switch
+import com.isycat.compose.ditto.gridOpacitySetting
 import toolkit.appshell.PreferencesPage
 
 /** The page of the preferences about drawing and routing. */
 internal fun wishesPage(wishes: Wishes): PreferencesPage = PreferencesPage.of(
     "Drawing and routing",
     TraceIcons.Tracks,
-    "How tracks are routed, and things chosen and moved",
+    "How tracks are routed, things chosen and moved, and the grid drawn",
 ) {
     Wishes.Wish.entries.groupBy { it.section }.map { (name, all) ->
         SettingsSection(
@@ -18,5 +19,5 @@ internal fun wishesPage(wishes: Wishes): PreferencesPage = PreferencesPage.of(
                 Setting(wish.title, wish.explains) { Switch(wishes[wish], { wishes[wish] = it }, wish.title) }
             },
         )
-    }
+    } + SettingsSection("View", listOf(gridOpacitySetting(wishes.gridOpacity, { wishes.gridOpacity = it })))
 }

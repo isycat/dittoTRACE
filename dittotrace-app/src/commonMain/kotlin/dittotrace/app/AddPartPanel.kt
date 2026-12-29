@@ -46,6 +46,7 @@ internal fun AddPartPanel(document: DesignDocument) {
         main = "Add part",
         icon = SheetIcons.Part,
         enabled = adder.symbol != null,
+        why = "Choose a part first",
     ) {
         val libraries = adder.libraries
         val focus = LocalFocusManager.current

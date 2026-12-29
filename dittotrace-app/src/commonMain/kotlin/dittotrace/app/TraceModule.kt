@@ -8,9 +8,11 @@ import com.isycat.editormodule.extension.EditorExtension
 import com.isycat.editormodule.extension.EditorExtensionHost
 import com.isycat.editormodule.extension.EditorModuleApi
 import com.isycat.editormodule.extension.FileDocumentType
+import com.isycat.editormodule.extension.SaveType
 import com.isycat.editormodule.host.systemHost
 import dittotrace.project.Project
 import dittotrace.project.withSchematic
+import toolkit.files.FileKind
 import toolkit.files.FilePath
 
 /** dittoTRACE as a module of any program on the shared host: its own, and dittoCAD. */
@@ -35,15 +37,25 @@ object DesignType : FileDocumentType {
     override val icon: ImageVector get() = DittoIcons.Description
     override val extensions = listOf(DESIGN_ENDING)
     override val imports = listOf(KICAD_ENDING)
+    override val saveTypes: List<SaveType> get() = SaveWish.OF_COMPUTER.types
+    override val saveTitle = "Save design"
 
-    /** A KiCad project is brought in as a new design, and its own files stay as they are. */
-    override suspend fun open(context: DocumentContext, file: FilePath): EditorDocument = if (file.extension == KICAD_ENDING) {
+    /**
+     * A KiCad project is brought in as a new design, and its own files stay as they are. A project directory can be opened by the
+     * file that it starts from too, and what is open already by the one name is not read again by the other.
+     */
+    override suspend fun open(context: DocumentContext, file: FilePath): EditorDocument? = if (file.extension == KICAD_ENDING) {
         val read = readKicad(context.files, file)
-        DesignDocument(file.sibling("${file.nameWithoutExtension}.$DESIGN_ENDING"), read.project, untitled = true, context).also {
+        DesignDocument(file.sibling(file.nameWithoutExtension), read.project, untitled = true, context).also {
             it.leftBehind = LeftBehind.by(read, context.files)
         }
     } else {
-        DesignDocument(file, readDesign(context.files, file), untitled = false, context)
+        val place = projectOf(context.files, file) ?: file
+        if (place == file && context.files.kind(file) == FileKind.DIRECTORY && !holdsDesign(context.files, file)) {
+            null
+        } else {
+            OpenDesigns.of(context).find(place) ?: DesignDocument(place, readDesign(context.files, place), untitled = false, context)
+        }
     }
 
     override fun new(context: DocumentContext): EditorDocument = untitled(context)
@@ -56,10 +68,10 @@ object DesignType : FileDocumentType {
     )
 
     override suspend fun recover(context: DocumentContext, copy: FilePath, file: FilePath?): EditorDocument =
-        DesignDocument(file ?: copy.sibling("$UNTITLED.$DESIGN_ENDING"), readDesign(context.files, copy), untitled = true, context)
+        DesignDocument(file ?: copy.sibling(UNTITLED), readDesign(context.files, copy), untitled = true, context)
 
     private const val UNTITLED = "Untitled"
 }
 
-/** Where a design called [title] would go that was never saved: among the documents of the person. */
-internal fun placeOfNew(title: String): FilePath = systemHost.documentsDirectory().resolve("$title.$DESIGN_ENDING")
+/** Where a design called [title] would go that was never saved: among the documents of the person. What it is saved as is asked then. */
+internal fun placeOfNew(title: String): FilePath = systemHost.documentsDirectory().resolve(title)

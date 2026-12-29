@@ -107,7 +107,7 @@ private fun FlatFootprint(tools: FootprintTools) {
             drawPoints(tools.drawnWay.map { at(it, eye) }, PointMode.Polygon, accent, 2.dp.toPx(), StrokeCap.Round)
             tools.measure.line?.let { (from, to) -> drawLine(ON_COPPER, at(from, eye), at(to, eye), 2.dp.toPx(), StrokeCap.Round) }
         },
-        grid = Grid(tools.step),
+        grid = Grid(tools.step, tools.document.design.wishes.gridOpacity),
     ) { width, height ->
         val eye = FlatEye.around(shown.drawnBox ?: drawing.box, width, height)
         eye.copy(scale = maxOf(eye.scale, CLOSEST))

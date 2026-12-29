@@ -48,7 +48,7 @@ internal fun problemPanels(document: DesignDocument, open: OpenBoard): List<Pane
         onRename = null,
         actions = {
             CountBadge(problems.all.size)
-            IconButton(DittoIcons.Refresh, "Check again", problems::check, enabled = !problems.isChecking)
+            IconButton(DittoIcons.Refresh, "Check again", problems::check, enabled = !problems.isChecking, why = "it is being checked")
         },
     ) { ProblemList(problems, open) }
     val chosen = problems.chosen ?: return listOf(list)

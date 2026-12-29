@@ -176,7 +176,7 @@ private fun Naming(document: DesignDocument, board: ProjectBoard, onClose: () ->
         onClose()
     }
     OverWindow {
-        Dialog("Rename the board", "Rename", { rename() }, onClose, enabled = canRename) {
+        Dialog("Rename the board", "Rename", { rename() }, onClose, enabled = canRename, why = problem ?: "The board needs a name") {
             NewName(draft, problem, { rename() }) { draft = it }
         }
     }

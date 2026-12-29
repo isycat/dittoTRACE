@@ -164,6 +164,7 @@ internal class DrawingJob(private val document: DesignDocument, private val file
         main = "Add drawing",
         icon = PaperIcons.Picture,
         enabled = canApply,
+        why = notices.firstOrNull() ?: "The drawing is still being read",
     ) {
         if (taken == null && notices.isEmpty()) LoadingMark(Modifier.align(Alignment.CenterHorizontally))
         if (taken != null) DrawingRows(this@DrawingJob, open?.view?.board?.layers?.enabled?.toList().orEmpty())

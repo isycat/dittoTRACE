@@ -81,7 +81,15 @@ internal class BlockJob(private val document: DesignDocument, private val open: 
     @Composable
     override fun Panel() {
         document.shelf.Kept()
-        OneOffPanel(TITLE, ::apply, ::cancel, main = "Add block", icon = ToolIcons.Block, enabled = placed != null) {
+        OneOffPanel(
+            TITLE,
+            ::apply,
+            ::cancel,
+            main = "Add block",
+            icon = ToolIcons.Block,
+            enabled = placed != null,
+            why = "Choose a block first",
+        ) {
             SearchField(
                 search,
                 { search = it },

@@ -157,7 +157,7 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
                 },
                 right,
             ).filter { !adds && !tools.replace.isOpen && job == null },
-        margins = PaddingValues(EDGE, EDGE, EDGE, BELOW_PANELS),
+        margins = marginsBeside(document),
         oneOff = when {
             adds -> ({ AddPartPanel(document) })
             tools.replace.isOpen -> ({ ReplacePanel(document) })
@@ -207,7 +207,7 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
             tools.adder.outline?.let { drawOutline(it, eye, accent) }
             tools.choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
-        grid = Grid(PITCH),
+        grid = Grid(PITCH, document.wishes.gridOpacity),
     ) { width, height ->
         val eye = FlatEye.around(sheet.area, width, height, units = FlatEye.SHEET_UNITS)
         // One begins on an empty sheet at its true size.
@@ -284,8 +284,6 @@ private fun Nets(open: OpenSchematic, sights: SheetSights) {
         ordered = false,
     )
 }
-
-private val EDGE = 16.dp
 
 /** Keeps the status text clear of the panels. */
 internal val BELOW_PANELS = 44.dp

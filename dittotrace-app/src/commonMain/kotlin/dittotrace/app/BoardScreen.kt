@@ -105,7 +105,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
             PanelArea(
                 document.boardPanels,
                 panelsOf(document, open),
-                margins = PaddingValues(16.dp, 16.dp, 16.dp, BELOW_PANELS),
+                margins = marginsBeside(document),
                 oneOff = job?.let { { it.Panel() } },
             )
             val tools = document.tools

@@ -3,6 +3,7 @@ package dittotrace.app
 import dittotrace.project.ImportedProject
 import dittotrace.project.Project
 import dittotrace.project.ProjectDirectory
+import dittotrace.project.ProjectHead
 import dittotrace.project.importKicadProject
 import dittotrace.project.isHeadFile
 import dittotrace.project.openProject
@@ -16,8 +17,20 @@ internal const val DESIGN_ENDING = "dittotrace"
 /** The ending of KiCad's project files, which can be brought in. */
 internal const val KICAD_ENDING = "kicad_pro"
 
-/** Reads the design in [file]: one file with all of it, or the file at the top of its directory. */
+/** Whether [directory] is that of a design. */
+internal suspend fun holdsDesign(files: FileStore, directory: FilePath): Boolean =
+    files.kind(directory.resolve(ProjectHead.FILE)) == FileKind.FILE
+
+/** The directory of the project that starts from [file], or null where it is no such file. */
+internal suspend fun projectOf(files: FileStore, file: FilePath): FilePath? =
+    file.parent?.takeIf { file.name == ProjectHead.FILE && files.kind(file) == FileKind.FILE && isHeadFile(files.read(file)) }
+
+/** Whether a design is a project directory where it is kept at [place], and else one file. */
+internal fun isProjectPlace(place: FilePath): Boolean = !place.name.endsWith(".$DESIGN_ENDING", ignoreCase = true)
+
+/** Reads the design in [file]: one file with all of it, the directory of a project, or the file at the top of that. */
 internal suspend fun readDesign(files: FileStore, file: FilePath): Project {
+    if (files.kind(file) == FileKind.DIRECTORY) return openProject(ReadDirectory.of(files, file)).project
     val own = files.read(file)
     return if (isHeadFile(own)) openProject(directoryOf(files, file)).project else Project.read(own)
 }

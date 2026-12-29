@@ -43,18 +43,11 @@ internal fun SolidScreen(document: DesignDocument, modifier: Modifier) {
             document.solidPanels,
             listOf(PanelSpec(PARTS, "Parts", onRename = null) { PartsPanel(open, document) }) +
                 listOfNotNull(part).map { PanelSpec(PLACE, it.reference, onRename = null) { SolidPartPanel(it, body, tools) } },
+            margins = marginsBeside(document),
         )
         SolidCube(
             document.solidSight,
-            Modifier.padding(
-                end = if (document.small.isOpen &&
-                    maxWidth >= NARROW
-                ) {
-                    document.small.size.width + 16.dp
-                } else {
-                    0.dp
-                },
-            ),
+            Modifier.padding(end = document.small.size.width.let { if (it > 0.dp) it + VIEW_EDGE else it }),
         )
         val chosen = solid?.parts.orEmpty().map { it.handle }.filter { it in tools.choice.items }.toSet()
         val buttons = PartButtons(
