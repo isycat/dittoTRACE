@@ -89,6 +89,9 @@ internal interface FlatHand {
 
     fun hover(at: Point) = Unit
 
+    /** The pointer went off the view. */
+    fun leave() = Unit
+
     /** Whether a drag that begins at [at] is one for this hand. */
     fun lift(at: Point): Boolean = false
 
@@ -123,10 +126,9 @@ internal fun FlatView(
                     val view = IntSize(this.size.width, this.size.height)
                     sight.follow(event, view)
                     val at = event.changes.firstOrNull()?.position ?: continue
-                    if (event.type ==
-                        PointerEventType.Move
-                    ) {
-                        sight.pointAt(at, view)?.let(holder::hover)
+                    when (event.type) {
+                        PointerEventType.Move -> sight.pointAt(at, view)?.let(holder::hover)
+                        PointerEventType.Exit -> holder.leave()
                     }
                 }
             }

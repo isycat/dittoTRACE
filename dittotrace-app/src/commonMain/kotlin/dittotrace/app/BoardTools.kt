@@ -295,6 +295,8 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         pointing.move(at, reach)
     }
 
+    override fun leave() = pointing.leave()
+
     override fun lift(at: Point): Boolean {
         pointing.leave()
         if (isFree && !choice.isInHand) choice.lift(at, reach)

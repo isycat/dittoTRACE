@@ -11,6 +11,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
@@ -68,6 +73,11 @@ private fun VariantList(variants: Variants) {
             ListItem(name, words, icon = StepIcons.Board, about = variants.about(name))
         },
         picked = variants.chosen.takeIf { !variants.isNaming },
+        modifier = Modifier.onKeyEvent { event ->
+            val renames = event.key == Key.F2 && event.type == KeyEventType.KeyDown && variants.chosen.isNotEmpty()
+            if (renames) renaming = variants.chosen
+            renames
+        },
         onPick = { name -> if (name != null && name != NEW) variants.chosen = name },
         menu = { name -> if (name.isEmpty() || name == NEW) emptyList() else menuOf(variants, name) { renaming = name } },
         naming = NEW.takeIf { variants.isNaming } ?: renaming,
@@ -98,7 +108,7 @@ private fun differing(count: Int): String = when (count) {
 private fun menuOf(variants: Variants, name: String, onRename: () -> Unit): List<MenuEntry> {
     val reason = variants.reasonToKeep(name)
     return listOf(
-        MenuItem("Rename", DittoIcons.Edit, onClick = onRename),
+        MenuItem("Rename", DittoIcons.Edit, keys = "F2", onClick = onRename),
         MenuItem("Duplicate", DittoIcons.ContentCopy) { variants.copy(name) },
         MenuItem("Remove", DittoIcons.Delete, enabled = reason == null, why = reason.orEmpty(), deletes = true) { variants.remove(name) },
     )
