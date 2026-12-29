@@ -2,9 +2,7 @@ package dittotrace.app
 
 import com.isycat.compose.ditto.MenuItem
 import dittotrace.board.Barcode
-import dittotrace.board.BoardShape
 import dittotrace.board.BoardText
-import dittotrace.board.Dimension
 import dittotrace.board.Footprint
 import dittotrace.board.GeneratedTable
 import dittotrace.board.Track
@@ -105,7 +103,6 @@ class PutToolTest {
         assertNotNull((new(PutKind.KEEP_OUT).single() as Zone).rule)
         assertTrue(new(PutKind.TEXT).single() is BoardText)
         assertTrue(new(PutKind.BARCODE).single() is Barcode)
-        assertEquals(2, new(PutKind.DRAWING).filterIsInstance<BoardShape>().size)
         assertEquals(corners.first(), (new(PutKind.HOLE).single() as Footprint).at)
     }
 
@@ -113,20 +110,6 @@ class PutToolTest {
     fun aTableIsPutWhereItCanBeSeen() {
         assertTrue(new(PutKind.LAYER_TABLE, listOf(pad)).any { it is GeneratedTable })
         assertTrue(Layer.DRAWINGS !in document.sight.showing.hidden)
-    }
-
-    @Test
-    fun aDimensionStandsOffByWhereThePointerIs() {
-        val kind = (new(PutKind.DIMENSION).single() as Dimension).kind as Dimension.Aligned
-        assertEquals(16_000_000, kind.height)
-    }
-
-    @Test
-    fun anAreaEndsWhereItBegan() {
-        val tool = PutTool(PutKind.COPPER)
-        for (corner in corners) assertNull(tool.press(corner, REACH))
-        assertEquals(corners, tool.press(corners.first(), REACH))
-        assertTrue(!tool.drop())
     }
 
     @Test

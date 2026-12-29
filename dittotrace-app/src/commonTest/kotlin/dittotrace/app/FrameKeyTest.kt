@@ -49,7 +49,11 @@ class FrameKeyTest {
     fun fStillFinishesWhatIsDrawn() {
         open()
         assertEquals(document.frameKey.action, document.keyActions.ofF())
-        document.tools.take(PutKind.DRAWING)
+        document.tools.take(PutKind.COPPER)
+        assertEquals(document.frameKey.action, document.keyActions.ofF())
+        listOf(12 to 2, 18 to 2, 18 to 8).forEach { (x, y) ->
+            document.tools.press(Point(x * 1_000_000, y * 1_000_000), Pressing(adds = false, next = false))
+        }
         assertEquals("Finish this track", document.keyActions.ofF().title)
     }
 

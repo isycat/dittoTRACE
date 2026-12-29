@@ -77,5 +77,7 @@ private fun LibrarySymbol.drawn(): Drawing? {
 private fun Footprint.drawn(called: String): Drawing {
     val named = fields.map { if (it.name == FootprintField.REFERENCE) it.withValue(called) else it }
     val view = BoardView(BoardTexts(Board(Table.of(listOf(copy(transform = Transform(), fields = named)))), ComputerClock))
-    return BoardPainting(view).let { Drawing(it, it.triangles(Showing(colours = LayerTints.OF_COMPUTER.colours)), view.box) }
+    return BoardPainting(view).let {
+        Drawing(it, it.triangles(Showing(colours = LayerTints.OF_COMPUTER.colours)), view.box)
+    }
 }

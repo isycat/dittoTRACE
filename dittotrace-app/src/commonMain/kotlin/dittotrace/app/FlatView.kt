@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isAltPressed
@@ -75,6 +76,9 @@ internal open class FlatSight {
         }
     }
 
+    /** How far off a thing on a board the pointer still finds it. */
+    val reach: Int get() = (REACH * (eye?.run { scale * units } ?: 0.0)).toInt()
+
     /** Brings [at] into the middle, large enough to see what is there. */
     fun lookAt(at: Point) {
         eye = eye?.run { copy(x = at.x / units, y = at.y / units, scale = minOf(scale, NEAR)) }
@@ -83,6 +87,9 @@ internal open class FlatSight {
     private companion object {
         /** The scale at which one place is looked at, where a board is six times as large as it is. */
         const val NEAR = FlatEye.TRUE_SIZE / 600
+
+        /** The same in pixels. */
+        const val REACH = 6
     }
 }
 
@@ -92,8 +99,8 @@ internal typealias FirstLook = (width: Int, height: Int) -> FlatEye
 /** What a view draws: a [painting] as those of its [triangles] that are shown. */
 internal class FlatPicture(val painting: FlatPainting, val triangles: FlatMesh)
 
-/** A press of the main button: whether it [adds] to what is chosen, or goes on to the [next] thing under the pointer. */
-internal class Pressing(val adds: Boolean, val next: Boolean)
+/** A press of the main button: whether it [adds] to what is chosen, or goes on to the [next] thing under the pointer, or is the second of two quick ones. */
+internal class Pressing(val adds: Boolean, val next: Boolean, val isDouble: Boolean = false)
 
 /** What the main button does in a [FlatView]. A drag lifts first, is then carried along, and in the end let go. */
 internal interface FlatHand {
@@ -261,13 +268,21 @@ internal fun Modifier.takesFocusBack(): Modifier {
     }
 }
 
+/** Whether [down] is the second of two quick presses, less than [near] from the one [before]. */
+private fun PointerInputScope.isSecond(down: PointerInputChange, before: PointerInputChange?, near: Float): Boolean =
+    before != null && down.uptimeMillis - before.uptimeMillis <= viewConfiguration.doubleTapTimeoutMillis &&
+        (down.position - before.position).getDistance() <= near
+
 /** Tells the [hand] of what the main button or a finger does, and [holds] of what lies under it where it is held still, or of nothing. */
 private suspend fun PointerInputScope.handles(sight: FlatSight, hand: () -> FlatHand, holds: (Offset, List<Under>) -> Unit) {
     val lifts = LIFTS_AFTER.toPx()
+    var before: PointerInputChange? = null
     awaitEachGesture {
         val down = awaitFirstDown()
         if (down.type == PointerType.Mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
-        val how = currentEvent.keyboardModifiers.run { Pressing(addsToChoice, isAltPressed) }
+        val isDouble = isSecond(down, before, lifts)
+        before = down.takeIf { !isDouble }
+        val how = currentEvent.keyboardModifiers.run { Pressing(addsToChoice, isAltPressed, isDouble) }
         val drag = Drag(sight, size, hand())
         var last = down.uptimeMillis
         var isHeld = false

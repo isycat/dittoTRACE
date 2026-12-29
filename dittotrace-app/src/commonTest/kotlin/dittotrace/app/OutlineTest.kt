@@ -56,7 +56,8 @@ class OutlineTest {
         draw(Point(0, 0), Point(SIDE, SIDE / 2))
         val shape = assertNotNull(tools.shapes.shape)
         assertEquals(Layer.EDGE_CUTS, shape.layer)
-        assertEquals(ShapeTie.entries.toSet(), tools.shapes.ties)
+        assertTrue(tools.shapes.ties.isEmpty(), "It can be pulled until a size is typed")
+        tools.shapes.tie(ShapeTie.entries.toSet())
         assertEquals(listOf("60 mm", "30 mm"), tools.shapes.labels().map { it.second })
         tools.shapes.resize(SIDE / 2, SIDE / 2)
         val figure = tools.shapes.shape?.figure as Figure.Rectangle

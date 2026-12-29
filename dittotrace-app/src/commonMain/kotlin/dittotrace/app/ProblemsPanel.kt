@@ -114,6 +114,7 @@ internal fun BoxScope.OnTheBoard(document: DesignDocument) {
     val eye = document.sight.eye ?: return
     if (job == null) {
         ProblemMark(document)
+        SketchSizes(document.tools.sketcher, eye)
         for ((at, text) in document.tools.shapes.labels()) LabelAt(at, eye, text, ViewLabelKind.Name, 20.dp)
         return
     }

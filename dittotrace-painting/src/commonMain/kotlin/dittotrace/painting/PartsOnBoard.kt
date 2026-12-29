@@ -4,7 +4,6 @@ import dittotrace.board.BoardShape
 import dittotrace.board.FootprintField
 import dittotrace.board.ItemKey
 import dittotrace.board.Pad
-import dittotrace.board.view.BoardOutline
 import dittotrace.board.view.BoardView
 import dittotrace.board.view.DrawnItem
 import dittotrace.board.view.FootprintItem
@@ -52,7 +51,7 @@ internal fun PlacedItem.addRingTo(into: PolygonSet, stack: List<Layer>, error: I
 /** What the board itself covers, which only depends on what is drawn on the layer of its [edges]. */
 internal class Face(private val view: BoardView, private val edges: List<PlacedItem>) {
     /** Nothing where the edge isn't closed. */
-    val area: PolygonSet by lazy { BoardOutline.of(view.board).run { if (isWhole) area else PolygonSet() } }
+    val area: PolygonSet by lazy { view.board.ground() }
 
     fun isOf(others: List<PlacedItem>): Boolean = edges.size == others.size && edges.indices.all { edges[it] === others[it] }
 }

@@ -62,4 +62,21 @@ class BoardPaintingTest {
         assertEquals(4.0f, widths(1f).first(), 0.03f)
         assertEquals(6.0f, widths(1f).last(), 0.05f)
     }
+
+    @Test
+    fun theGroundIsWhatIsClosedWithoutItsCutOuts() {
+        fun lines(vararg ends: Pair<Int, Int>) = ends.toList().zipWithNext { (x, y), (u, v) ->
+            """(gr_line (start $x $y) (end $u $v) (stroke (width 0.1) (type solid)) (layer "Edge.Cuts"))"""
+        }.joinToString("")
+
+        fun area(shapes: String) = readBoard(
+            """(kicad_pcb (version 20240108) (generator "pcbnew") (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user)) $shapes)"""
+                .encodeToByteArray(),
+        ).value.ground().area / 1e12
+        val outline = lines(0 to 0, 30 to 0, 30 to 20, 0 to 20, 0 to 0)
+        val cutOut = lines(5 to 5, 10 to 5, 10 to 10, 5 to 10, 5 to 5)
+        assertEquals(600.0, area(outline), 0.1)
+        assertEquals(575.0, area(outline + cutOut + lines(40 to 0, 50 to 0)), 0.1)
+        assertEquals(0.0, area(lines(0 to 0, 30 to 0, 30 to 20)), 0.1)
+    }
 }

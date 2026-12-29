@@ -11,6 +11,8 @@ import com.isycat.compose.ditto.SwitchRow
 import dittotrace.board.Board
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
+import dittotrace.board.constraints.AddConstraint
+import dittotrace.board.constraints.withOthersFollowing
 import dittotrace.board.edited
 import dittotrace.drawing.Figure
 import dittotrace.drawing.Fill
@@ -20,6 +22,7 @@ import dittotrace.geometry.Box
 import dittotrace.geometry.Point
 import dittotrace.geometry.distanceTo
 import dittotrace.model.Layer
+import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 import kotlin.math.roundToInt
 
@@ -45,7 +48,9 @@ internal class ShapeEdits(private val document: DesignDocument) {
         if (shape.isLocked) return Unit.also { choice.refusal = "This is locked" }
         val new = change(shape)
         val ties = board.tiesOf(shape)
-        choice.keep(name, board.edited { set(board.handles.getValue(shape.id), new) }.withTies(new, ties))
+        val changed = board.edited { set(board.handles.getValue(shape.id), new) }.withTies(new, ties)
+        // What is tied to it comes along.
+        choice.keep(name, changed.withOthersFollowing(setOf(shape.id))?.takeIf { it.isSolved }?.board ?: changed)
     }
 
     fun resize(width: Int, height: Int) = change("Change size") { shape ->
@@ -61,9 +66,15 @@ internal class ShapeEdits(private val document: DesignDocument) {
         shape.with(old.copy(cornerRadius = radius.coerceAtMost(minOf(old.box.width, old.box.height).toInt() / 2)))
     }
 
-    fun setAcross(diameter: Int) = change("Change size") { shape ->
-        val center = (shape.figure as? Figure.Circle)?.center ?: return@change shape
-        shape.with(Figure.Circle(center, Point(center.x + diameter / 2, center.y)))
+    /** Gives a line that [length], which it then keeps, or a circle or an arc that radius. */
+    fun hold(kind: Constraint.Kind, length: Int) {
+        val shape = shape ?: return
+        val board = board ?: return
+        val there = board.tiesAbout(shape.id).find { it.kind == kind }
+        val tie = Constraint(there?.id ?: Uuid.random(), kind, listOf(Constraint.Member(shape.id)), length.toDouble())
+        val before = if (there == null) board else board.without(setOf(there.id))
+        val made = before.changedJoined(setOf(shape.id), AddConstraint(tie)::applyTo)
+        if (made is Outcome.Done) choice.keep("Change size", made.design) else choice.refusal = "What holds it doesn't let it be that long"
     }
 
     fun move(layer: Layer) = change("Change layer") { it.copy(layer = layer) }
@@ -89,6 +100,7 @@ internal class ShapeEdits(private val document: DesignDocument) {
 
     /** The lengths that stand on the drawing beside the chosen shape, each with its place: over it and right of it. */
     fun labels(): List<Pair<Point, String>> {
+        if (document.tools.sketcher.puller.pull != null) return emptyList()
         val box = (shape?.figure as? Figure.Rectangle)?.box ?: return emptyList()
         return listOf(
             Point(box.center.x, box.top) to shortMillimetres(box.width.toInt()),
@@ -151,8 +163,14 @@ internal fun ShapePanel(shape: BoardShape, document: DesignDocument) = PropertyR
     val edits = document.tools.shapes
     when (val figure = shape.figure) {
         is Figure.Rectangle -> OfRectangle(figure, edits)
-        is Figure.Circle -> PropertyRow("Across") {
-            Length("Across", (2 * figure.center.distanceTo(figure.edge)).roundToInt()) { edits.setAcross(it) }
+        is Figure.Circle -> PropertyRow("Radius") {
+            Length("Radius", figure.center.distanceTo(figure.edge).roundToInt()) { edits.hold(Constraint.Kind.FIXED_RADIUS, it) }
+        }
+        is Figure.Segment -> PropertyRow("Length") {
+            Length("Length", figure.start.distance(figure.end).roundToInt()) { edits.hold(Constraint.Kind.FIXED_LENGTH, it) }
+        }
+        is Figure.Arc -> PropertyRow("Radius") {
+            Length("Radius", figure.radius) { edits.hold(Constraint.Kind.FIXED_RADIUS, it) }
         }
         else -> Unit
     }
@@ -160,6 +178,10 @@ internal fun ShapePanel(shape: BoardShape, document: DesignDocument) = PropertyR
     OnLayer(shape.layer, document, listOf(Layer.EDGE_CUTS)) { edits.move(it) }
     if (shape.figure is Figure.Rectangle || shape.figure is Figure.Circle) {
         SwitchRow("Cut out of the board", edits.isCut, { edits.cut(it) })
+    }
+    document.openBoard?.view?.board?.let { board ->
+        // The ties of a rectangle have a row of their own.
+        if (shape.figure !is Figure.Rectangle) TiesRows(shape, board) { name, new -> document.tools.choice.keep(name, new) }
     }
     SwitchRow("Locked", shape.isLocked, { document.tools.edits.lock(it) })
 }

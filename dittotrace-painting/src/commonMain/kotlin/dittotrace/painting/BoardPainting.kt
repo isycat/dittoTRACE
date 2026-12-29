@@ -34,6 +34,8 @@ data class Showing(
     val hasBodies: Boolean = true,
     /** Whether what footprints have on the layer for drawings is shown. */
     val hasPartNotes: Boolean = false,
+    /** Whether the board itself is shown within its edge. */
+    val hasFace: Boolean = true,
     /** Whether all else is darker while something is chosen. */
     val dims: Boolean = true,
 ) {
@@ -125,7 +127,12 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
 
         val (far, near) = if (showing.isFromBack) PartSide.FRONT to PartSide.BACK else PartSide.BACK to PartSide.FRONT
         val face =
-            listOfNotNull((faceCorners to faint(showing.colours[Layer.EDGE_CUTS], FACE)).takeIf { Layer.EDGE_CUTS !in showing.hidden })
+            listOfNotNull(
+                (faceCorners to faint(showing.colours[Layer.EDGE_CUTS], FACE_PERCENT)).takeIf {
+                    showing.hasFace &&
+                        Layer.EDGE_CUTS !in showing.hidden
+                },
+            )
         val rings = listOf(
             plain(Sheet.Plated(showing.isFromBack), shown(LayerColours.RING)),
             plain(Sheet.Rims, shown(LayerColours.RIM)),
@@ -410,9 +417,6 @@ private const val HUNDRED = 100
 
 /** How many hundredths of a colour are left where it is dimmed. */
 private const val DIMMED_TO = 45
-
-/** How many hundredths of the colour of its edge the board itself has, so that holes and slots are seen to go through it. */
-private const val FACE = 11
 
 /** The copper layers of a board that has [count] of them, the front one first. */
 fun copperLayers(count: Int): List<Layer> = listOf(Layer.FRONT_COPPER) + (1..count - 2).map { Layer(2 * it + 2) } + Layer.BACK_COPPER

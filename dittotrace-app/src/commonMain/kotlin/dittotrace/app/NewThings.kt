@@ -81,15 +81,13 @@ internal class NewThings(
             PutKind.STITCHES -> stitches(points)
             PutKind.COPPER -> with(area(points).copy(net = netOfArea(points)))
             PutKind.KEEP_OUT -> with(area(points).copy(rule = RuleArea(forbidsFills = true)))
-            PutKind.DIMENSION -> with(dimension(points))
-            PutKind.DRAWING -> with(points.zipWithNext { from, to -> drawn(Figure.Segment(from, to)) })
-            PutKind.RECTANGLE -> rectangle(points)
-            PutKind.CIRCLE -> with(drawn(Figure.Circle(points.first(), points.last())))
             PutKind.TEXT -> with(BoardText(Uuid.random(), StyledText("Text", format()), at, print))
             PutKind.BARCODE -> with(Barcode(Uuid.random(), at, print, board.titleOrName(), size = Point(CODE, CODE), textHeight = TEXT))
             PutKind.HOLE -> with(hole(at))
             PutKind.HOLE_TABLE -> table(GeneratedTable.Holes(hasTotals = false), at)
             PutKind.LAYER_TABLE -> table(GeneratedTable.Stack, at)
+            PutKind.DIMENSION, in PutKind.DRAWN -> error("This is sketched")
+            else -> error("Nothing puts $kind")
         }
     }
 
@@ -190,27 +188,9 @@ internal class NewThings(
         ?: Nets.NONE
 
     /** [figure] on the outline of the board where that is worked on, and else on the print. */
-    private fun drawn(figure: Figure): BoardShape {
+    fun drawn(figure: Figure): BoardShape {
         val isOutline = layer == Layer.EDGE_CUTS
         return BoardShape(Uuid.random(), Graphic(figure, Stroke(if (isOutline) OUTLINE else LINE)), if (isOutline) layer else print)
-    }
-
-    /** A rectangle from corner to corner. That of a board keeps its size until it is given another. */
-    private fun rectangle(points: List<Point>): Put {
-        val (a, b) = points
-        if (a.x == b.x || a.y == b.y) return Put(null, "A rectangle needs a width and a height")
-        val shape = drawn(Figure.Rectangle(Point(minOf(a.x, b.x), minOf(a.y, b.y)), Point(maxOf(a.x, b.x), maxOf(a.y, b.y))))
-        val made = board.edited { add(shape) }
-        return Put(if (shape.layer == Layer.EDGE_CUTS) made.withTies(shape, ShapeTie.entries.toSet()) else made)
-    }
-
-    private fun dimension(points: List<Point>): Dimension {
-        val (start, end, beside) = points
-        val along = end - start
-        val off = beside - end
-        val length = hypot(along.x.toDouble(), along.y.toDouble()).coerceAtLeast(1.0)
-        val height = (along.x.toDouble() * off.y - along.y.toDouble() * off.x) / length
-        return newDimension(start, end, height.roundToInt())
     }
 
     private fun format() = TextFormat(Point(TEXT, TEXT), thickness = LINE, isMirrored = isOnBack)
