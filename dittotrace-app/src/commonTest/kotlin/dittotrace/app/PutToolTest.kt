@@ -51,6 +51,17 @@ class PutToolTest {
     }
 
     @Test
+    fun anAreaGoesOnCopperWhateverIsWorkedOn() {
+        fun on(layer: Layer): List<Layer> {
+            val board = assertNotNull(NewThings(open, layer, null).put(PutKind.COPPER, corners).board)
+            return board.all<Zone>().single().layers.toList()
+        }
+        assertEquals(listOf(Layer.FRONT_COPPER), on(Layer.EDGE_CUTS))
+        assertEquals(listOf(Layer.BACK_COPPER), on(Layer.BACK_COPPER))
+        assertEquals(listOf(Layer.BACK_COPPER), on(Layer.BACK_SILK))
+    }
+
+    @Test
     fun aViaOnAPadHasItsNet() {
         val via = new(PutKind.VIA, listOf(pad)).single() as Via
         assertEquals(open.view.board.nets.find("/A"), via.net)
