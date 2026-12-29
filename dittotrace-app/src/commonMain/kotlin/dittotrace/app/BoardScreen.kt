@@ -229,7 +229,7 @@ internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
     LaunchedEffect(project, board, document.filling.asked) {
         val read = document.openBoard?.takeIf { it.project === project && it.board.file == board.file }
             ?: withContext(Dispatchers.Default) { OpenBoard.of(project, board) }.also { document.take(it, project) }
-        document.filling.run { stop, progress -> read.filled(stop, progress) }?.let { document.take(it, project) }
+        document.filling.run { stop, progress -> fillBeside(read, stop, progress) }?.let { document.take(it, project) }
     }
     val rules = document.openBoard?.rules ?: return
     LaunchedEffect(rules) { document.tools.route?.sync(rules) }

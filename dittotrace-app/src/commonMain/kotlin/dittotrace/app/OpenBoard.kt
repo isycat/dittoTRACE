@@ -78,7 +78,11 @@ internal class OpenBoard private constructor(
     /** This with the copper of its areas and with what its tables say, or null where that is there. */
     fun filled(stop: StopSign = StopSign.NEVER, progress: Progress = Progress.NONE): OpenBoard? {
         if (project.hasCopper(board)) return null
-        val poured: Board = ZoneFiller(rules, stop, progress).fill().board
+        return filledAs(ZoneFiller(rules, stop, progress).fill().board)
+    }
+
+    /** This with its copper as [poured] has it, which is this board filled. */
+    fun filledAs(poured: Board): OpenBoard {
         val content = if (board.isLocked) poured else rules.after(poured).facts.withTablesUpdated()
         return OpenBoard(project.withBoard(board, content), board, rules.after(content), netsKnown)
     }

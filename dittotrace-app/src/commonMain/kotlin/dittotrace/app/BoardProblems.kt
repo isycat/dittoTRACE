@@ -63,7 +63,7 @@ internal class BoardProblems(private val document: DesignDocument) {
         if (asked == 0 || !open.project.hasCopper(open.board)) return
         val before = report
         val found = work.run { stop, progress ->
-            before?.after(open.rules, stop = stop, progress = progress) ?: BoardReport.of(open.rules, stop = stop, progress = progress)
+            checkBeside(open, before, stop, progress)
         } ?: return
         report = found
         known = withContext(Dispatchers.Default) {

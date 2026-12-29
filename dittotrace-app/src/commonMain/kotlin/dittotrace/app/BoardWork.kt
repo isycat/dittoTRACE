@@ -46,7 +46,7 @@ internal class BoardWork(
     private var reached = 0.0
 
     /** What [work] gives, done beside the window, or null where it was stopped. */
-    suspend fun <T : Any> run(work: (StopSign, WorkProgress) -> T?): T? {
+    suspend fun <T : Any> run(work: suspend (StopSign, WorkProgress) -> T?): T? {
         if (isStopped) return null
         isUnwanted = false
         reached = 0.0

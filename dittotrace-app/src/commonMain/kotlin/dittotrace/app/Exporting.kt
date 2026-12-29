@@ -18,7 +18,12 @@ import toolkit.files.FileStore
 import toolkit.files.systemFiles
 
 /** The dialog that asks what [design] is exported as, and how. */
-internal class Exporting(val design: DesignDocument, val choices: ExportChoices) {
+internal class Exporting(
+    val design: DesignDocument,
+    val choices: ExportChoices,
+    /** Whether the board is checked, as it is worth to do before it is made. */
+    private val isForMaking: Boolean = true,
+) {
     private val files: FileStore get() = design.context?.files ?: systemFiles
 
     var page: ExportPage by mutableStateOf(if (design.board == null) ExportPage.PARTS else ExportPage.GERBERS)
@@ -95,7 +100,7 @@ internal class Exporting(val design: DesignDocument, val choices: ExportChoices)
             val read = withContext(Dispatchers.Default) { Exportable.of(project, board, variant) }
             exportable = read.withModels(files.modelsOf(read, design.file.parent))
             problem = null
-            if (board != null && problems.asked == 0) {
+            if (isForMaking && board != null && problems.asked == 0) {
                 problems.check()
                 problems.checkOn(read.open)
             }
@@ -135,7 +140,7 @@ internal class Exporting(val design: DesignDocument, val choices: ExportChoices)
             question = open
             if (open != null) return
             design.exporting = null
-            ExportRun(design, files, plan.set, file.target, page.isPacked || plan.files.size > 1).start()
+            ExportRun(design, plan.set, ToFile(files, file.target, page.isPacked || plan.files.size > 1)).start()
         } finally {
             isWaiting = false
         }

@@ -82,6 +82,7 @@ kotlin {
             implementation("dittoTRACE-kernel:dittotrace-footprints")
             implementation("dittoTRACE-kernel:dittotrace-library-search")
             implementation("dittoTRACE-kernel:dittotrace-netlist")
+            implementation("dittoTRACE-kernel:dittotrace-pdf")
             implementation("dittoTRACE-kernel:dittotrace-routing")
             implementation("dittoTRACE-kernel:dittotrace-schematic-checks")
             implementation("dittoTRACE-kernel:dittotrace-schematic-connectivity")

@@ -27,15 +27,39 @@ import toolkit.files.FilePath
 import toolkit.files.FileStore
 import toolkit.ui.Notice
 
+/** Where files go that are made of a design, and what a person reads of that. */
+internal interface ExportGoal {
+    val doing: String
+    val failed: String
+    val again: String
+
+    /** Shows what came of it, or null where nothing can be shown. It is told what to do with a reason why it did not work. */
+    val show: ((onFailure: (String) -> Unit) -> Unit)? get() = null
+
+    fun done(count: Int): String
+
+    /** Takes what was [made]. Where it shows only later that this did not work, [onFailure] hears why. */
+    suspend fun take(made: List<ExportedFile>, onFailure: (String) -> Unit)
+}
+
+/** To the file [target] in [files], or a download in a page: a ZIP file with all where it [isPacked]. */
+internal class ToFile(private val files: FileStore, private val target: FilePath, private val isPacked: Boolean) : ExportGoal {
+    override val doing get() = "Exporting ${target.name}"
+    override val failed get() = "The export did not finish"
+    override val again get() = "Export again"
+    override val show: ((onFailure: (String) -> Unit) -> Unit)?
+        get() = { onFailure: (String) -> Unit -> systemHost.reveal(target, onFailure) }.takeIf { systemHost.hasFileManager }
+
+    override fun done(count: Int) = "Exported ${many(count, "file")}"
+
+    override suspend fun take(made: List<ExportedFile>, onFailure: (String) -> Unit) {
+        val content = if (isPacked) zipped(made) else made.single().content
+        if (systemHost.downloads) systemHost.download(target.name, content) else files.write(target, content)
+    }
+}
+
 /** Makes the files of [set] while the person works on, and tells of it in a notice over the window that shows [design]. */
-internal class ExportRun(
-    private val design: DesignDocument,
-    private val files: FileStore,
-    private val set: ExportSet,
-    /** The file to write: a ZIP file with all where [isPacked]. */
-    private val target: FilePath,
-    private val isPacked: Boolean,
-) : Notice {
+internal class ExportRun(private val design: DesignDocument, private val set: ExportSet, private val goal: ExportGoal) : Notice {
     private enum class State { WORKING, DONE, FAILED }
 
     private var state: State by mutableStateOf(State.WORKING)
@@ -47,9 +71,9 @@ internal class ExportRun(
 
     override val text: String
         get() = when (state) {
-            State.WORKING -> "Exporting ${target.name}"
-            State.DONE -> "Exported ${many(set.files.size, "file")}"
-            State.FAILED -> "The export did not finish"
+            State.WORKING -> goal.doing
+            State.DONE -> goal.done(set.files.size)
+            State.FAILED -> goal.failed
         }
     override val about: String
         get() = when (state) {
@@ -69,8 +93,8 @@ internal class ExportRun(
     override val actions: List<NoticeAction>
         get() = when (state) {
             State.WORKING -> listOf(NoticeAction("Cancel", onClick = ::cancel))
-            State.DONE -> if (systemHost.hasFileManager) listOf(NoticeAction("Show", ButtonKind.Main, ::show)) else emptyList()
-            State.FAILED -> listOf(NoticeAction("Export again", ButtonKind.Main, ::start))
+            State.DONE -> goal.show?.let { show -> listOf(NoticeAction("Show", ButtonKind.Main) { show { trouble = it } }) }.orEmpty()
+            State.FAILED -> listOf(NoticeAction(goal.again, ButtonKind.Main, ::start))
         }
 
     fun start() {
@@ -82,8 +106,11 @@ internal class ExportRun(
             attempt {
                 val made = make()
                 trouble = made.problems.inWords()
-                write(made.files)
-            }.onSuccess { state = State.DONE }.onFailure {
+                goal.take(made.files) { reason ->
+                    trouble = reason
+                    state = State.FAILED
+                }
+            }.onSuccess { if (state == State.WORKING) state = State.DONE }.onFailure {
                 // One that was stopped is put away already.
                 if (it is Stopped) return@launch
                 trouble = systemHost.reason(it) ?: it.message.orEmpty()
@@ -97,8 +124,6 @@ internal class ExportRun(
         design.context?.putAway(this)
     }
 
-    private fun show() = systemHost.reveal(target) { trouble = it }
-
     private suspend fun CoroutineScope.make(): ExportResult {
         val stop = StopSign { !isActive }
         if (!systemHost.downloads) return set.make(stop) { if (it.done < it.count) step = it }
@@ -109,11 +134,6 @@ internal class ExportRun(
             set.make(file, stop)
         }
         return ExportResult(made.flatMap { it.files }, made.flatMap { it.problems })
-    }
-
-    private suspend fun write(made: List<ExportedFile>) {
-        val content = if (isPacked) zipped(made) else made.single().content
-        if (systemHost.downloads) systemHost.download(target.name, content) else files.write(target, content)
     }
 
     private companion object {

@@ -78,7 +78,8 @@ internal val BRING_IN = KeyDeclaration(
 
 /** The menu of the program in the order of the designs, with what the design in front has. */
 internal fun traceMenu(state: HostDocuments, rows: HostMenu): List<MenuItem> {
-    val (saving, others) = rows.document.partition { it.label in BESIDE_SAVE }
+    val (saving, rest) = rows.document.partition { it.label in BESIDE_SAVE }
+    val (printing, others) = rest.partition { it.label == PRINTING }
     val kicad = MenuItem("KiCad design", icon = ExportIcons.BringIn, searchAs = "Import a KiCad design") { state.askKicad() }
     val refusal = state.drawingRefusal()
     val drawing = MenuItem(
@@ -95,7 +96,7 @@ internal fun traceMenu(state: HostDocuments, rows: HostMenu): List<MenuItem> {
             rows.recent.shownAs("Recent", DittoIcons.History),
         ),
         listOf(rows.save, rows.saveAs.shownAs(icon = ExportIcons.SaveAs)) + saving +
-            MenuItem("Import", icon = DittoIcons.Download, children = listOf(kicad, drawing)),
+            MenuItem("Import", icon = DittoIcons.Download, children = listOf(kicad, drawing)) + printing,
         others,
         listOfNotNull(rows.preferences, rows.about, rows.quit?.shownAs(icon = DittoIcons.Close)),
     ).filter { it.isNotEmpty() }.reduce { before, next -> before + MenuItem.SEPARATOR + next }

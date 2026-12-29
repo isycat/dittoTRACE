@@ -236,8 +236,14 @@ private fun DrawingRows(asked: Exporting) {
 
 @Composable
 private fun PdfRows(asked: Exporting) {
-    val pdf = asked.choices.settings.pdf
     FileRow(asked)
+    PaperRows(asked)
+}
+
+/** What of a design is on paper, and how. */
+@Composable
+internal fun PaperRows(asked: Exporting) {
+    val pdf = asked.choices.settings.pdf
     if (asked.exportable?.hasBoard == true) {
         EitherRow("Of", "Schematic", "Layers", !asked.showsLayers) { asked.showLayers(!it) }
     }

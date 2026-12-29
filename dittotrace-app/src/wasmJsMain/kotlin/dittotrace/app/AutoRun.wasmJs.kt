@@ -14,26 +14,26 @@ import kotlin.js.JsAny
 import kotlin.js.js
 import kotlin.time.Duration.Companion.milliseconds
 
-private external interface Worker : JsAny {
+internal external interface Worker : JsAny {
     fun terminate()
 }
 
 /** What page and worker send each other: what [kind] of words there are in [text], and a design where one goes with them. */
-private external interface Mail : JsAny {
+internal external interface Mail : JsAny {
     val kind: String
     val text: String
     val design: Int8Array?
 }
 
-private const val READY = "ready"
+internal const val READY = "ready"
 private const val ORDER = "order"
 private const val FINISH = "finish"
 private const val NEWS = "news"
 private const val END = "end"
-private const val FAILED = "failed"
+internal const val FAILED = "failed"
 
 /** Another one of this program, which finds itself without a window and then works for this one. */
-private fun newWorker(hear: (Mail) -> Unit, fail: (String) -> Unit): Worker = js(
+internal fun newWorker(hear: (Mail) -> Unit, fail: (String) -> Unit): Worker = js(
     """{
     const worker = new Worker(new URL('./dittotrace.mjs', document.baseURI), { type: 'module' });
     worker.onmessage = event => hear(event.data);
@@ -42,10 +42,10 @@ private fun newWorker(hear: (Mail) -> Unit, fail: (String) -> Unit): Worker = js
 }""",
 )
 
-private fun send(worker: Worker, kind: String, text: String, design: Int8Array): Unit =
+internal fun send(worker: Worker, kind: String, text: String, design: Int8Array): Unit =
     js("worker.postMessage({ kind, text, design }, [design.buffer])")
 
-private fun answer(kind: String, text: String, design: Int8Array?): Unit =
+internal fun answer(kind: String, text: String, design: Int8Array?): Unit =
     js("self.postMessage({ kind, text, design }, design ? [design.buffer] : [])")
 
 private fun listen(hear: (Mail) -> Unit): Unit = js("{ self.onmessage = event => hear(event.data); }")
@@ -53,20 +53,31 @@ private fun listen(hear: (Mail) -> Unit): Unit = js("{ self.onmessage = event =>
 /** Whether this runs beside a page, to trace nets for it. */
 fun isTraceWorker(): Boolean = js("typeof document === 'undefined'")
 
-/** Waits for a board to trace, and tells the page that asked how far it is. The page ends this worker when it has what it wants. */
+/** Waits for a board to trace, fill or check, and tells the page that asked how far it is. The page ends this worker when it has what it wants. */
 fun runTraceWorker() {
-    listen { mail -> traceFor(mail.text, checkNotNull(mail.design).toByteArray(), isLast = mail.kind == FINISH) }
+    listen { mail ->
+        if (isBoardWork(mail)) {
+            orFail { workOnBoard(mail) }
+        } else {
+            traceFor(mail.text, checkNotNull(mail.design).toByteArray(), isLast = mail.kind == FINISH)
+        }
+    }
     answer(READY, "", null)
 }
 
 /** Does what [order] says to a [design]. One that [isLast] has all the tracks it will get, and only what is open and wrong is told. */
-private fun traceFor(order: String, design: ByteArray, isLast: Boolean) = try {
+private fun traceFor(order: String, design: ByteArray, isLast: Boolean) = orFail {
     val (open, options) = AutoWire.readOrder(order, design)
     val end = traceHere(open, options, { isLast }) { status ->
         val soFar = open.with(open.rules.after(status.board))
         answer(NEWS, AutoWire.news(status.newsSince(open.view.board)), soFar.project.toFile().toInt8Array())
     }
     answer(END, AutoWire.end(end), end.after.project.toFile().toInt8Array())
+}
+
+/** Does [work], and tells the page where that fails. */
+private fun orFail(work: () -> Unit) = try {
+    work()
 } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
     // The page has to hear of it, whatever it is, or it would wait for ever.
     answer(FAILED, error.toString(), null)
@@ -120,4 +131,4 @@ private suspend fun ask(
 }
 
 /** How often it looks whether it is to stop. */
-private val PAUSE = 100.milliseconds
+internal val PAUSE = 100.milliseconds

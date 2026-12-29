@@ -145,7 +145,8 @@ class DesignDocument(
     }
     override val dirty: Boolean get() = project !== saved
     override val undo: UndoStack = UndoStack()
-    override val keyActions: List<KeyAction> = listOf(sight.turnOver, exportKey(this)) + tools.keyActions + sheetTools.keyActions
+    override val keyActions: List<KeyAction> =
+        listOf(sight.turnOver, exportKey(this), printKey(this)) + tools.keyActions + sheetTools.keyActions
 
     /** The rules of this design, whose tab closes with this one. */
     internal val rules = RulesDocument(this)
@@ -162,6 +163,7 @@ class DesignDocument(
                 ProjectHead.FILE
         },
         MenuItem(EXPORT, exportKey(this).defaults.first().text(), ExportIcons.Export) { export() },
+        MenuItem(PRINTING, printKey(this).defaults.first().text(), PaperIcons.Print) { print() },
         MenuItem("All parts", icon = PartIcons.Table) { showParts() },
         MenuItem(BoardAddJob.TITLE, icon = DittoIcons.Add) { addBoard() },
         MenuItem("Rules", icon = TraceIcons.Rules) { showRules() },
@@ -172,6 +174,14 @@ class DesignDocument(
 
     internal fun export() {
         exporting = Exporting(this, if (context == null) ExportChoices() else ExportChoices.OF_COMPUTER)
+    }
+
+    /** What is asked about before the design is printed, or null while that is not wanted. */
+    internal var printing: Exporting? by mutableStateOf(null)
+
+    /** Asks how the side in the view is printed. */
+    internal fun print() {
+        printing = toPrint(this)
     }
 
     /** Shows the rules in their tab, at [page] where one is given. */
@@ -213,6 +223,7 @@ class DesignDocument(
             leftBehind?.let { left -> LaunchedEffect(left) { left.tell(this@DesignDocument) } }
             newDirectory?.let { SaveAsProject(it) }
             exporting?.let { ExportDialog(it) }
+            printing?.let { PrintDialog(it) }
             tools.job?.let { job -> LaunchedEffect(job) { job.work() } }
             when (side) {
                 Side.SCHEMATIC -> SchematicScreen(this@DesignDocument, Modifier)
@@ -283,12 +294,23 @@ private fun exportKey(design: DesignDocument) = KeyAction(
     run = { design.export() },
 )
 
+/** The key that asks how the design is printed, whichever of its sides is seen. */
+private fun printKey(design: DesignDocument) = KeyAction(
+    id = "dittotrace.print",
+    title = "Print",
+    explains = "Asks how the design is printed",
+    context = KeyContext("dittotrace.design", "Design"),
+    defaults = listOf(KeyChord(KeyCodes.P, control = true)),
+    run = { design.print() },
+)
+
 /** Right of the panels at the left, with 16 on both sides of them. */
 internal val PanelPlaces.besideLeft: Dp get() = width(Edge.Left) + 32.dp
 
 /** What stands beside Save in the menu. */
 internal const val SAVE_AS_PROJECT = "Save as project…"
 internal const val EXPORT = "Export…"
+internal const val PRINTING = "Print…"
 
 /** The panels, by the names their places are kept under. */
 internal const val LAYERS = "layers"
