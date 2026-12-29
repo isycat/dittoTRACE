@@ -226,7 +226,7 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
             tools.choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
         grid = Grid(PITCH, document.wishes.gridOpacity),
-        end = document.small.aside(document),
+        corner = document.small.corner(document),
     ) { width, height ->
         val eye = FlatEye.around(sheet.area, width, height, units = FlatEye.SHEET_UNITS)
         // One begins on an empty sheet at its true size.

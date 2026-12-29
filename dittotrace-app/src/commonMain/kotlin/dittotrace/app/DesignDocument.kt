@@ -30,6 +30,7 @@ import toolkit.appshell.keys.KeyContext
 import toolkit.files.FilePath
 import toolkit.files.FileStore
 import toolkit.ui.MenuItem
+import toolkit.ui.clearOfNotice
 import toolkit.ui.model.Edit
 import toolkit.ui.model.UndoStack
 
@@ -232,7 +233,7 @@ class DesignDocument(
             // A part that is added needs the room of its panel.
             val isAddingPart = side == Side.SCHEMATIC && sheetTools.pen?.kind == SheetKind.PART
             if (!isNarrow && !isAddingPart) SmallView(this@DesignDocument)
-            Row(Modifier.padding(start = panelsShown.besideLeft, top = 16.dp), Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(start = panelsShown.besideLeft, top = 16.dp).clearOfNotice(), Arrangement.spacedBy(8.dp)) {
                 SideTabs(this@DesignDocument)
                 if (side != Side.SCHEMATIC && openBoard != null) ViewMenus(tools.menus.overView().fitting(isNarrow))
                 if (side == Side.SCHEMATIC && sheets.shown != null) ViewMenus(sheetTools.menus.overView().fitting(isNarrow))
