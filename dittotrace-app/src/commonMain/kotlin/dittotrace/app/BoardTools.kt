@@ -42,6 +42,9 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     var put: PutTool? by mutableStateOf(null)
         private set
 
+    /** Whether a panel tells why the two things that are pressed have to be so far apart. */
+    var asksGap: Boolean by mutableStateOf(false)
+
     /** What the held tools of the bar show: how tracks were routed last, and what was put on the board last. */
     private var way: RouteWay by mutableStateOf(RouteWay.SINGLE)
     private var lastPut: Set<PutKind> by mutableStateOf(emptySet())
@@ -77,7 +80,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         },
         action("drop", "Stop", "Drops the track under way, then puts the tool away", KeyCodes.ESCAPE, {
             route != null || measure != null || put != null || choice.items.isNotEmpty() || choice.frame != null ||
-                document.problems.chosen != null
+                document.problems.chosen != null || asksGap
         }) { stop() },
         action("delete", "Delete", "Takes what is chosen off the board", KeyCodes.DELETE, {
             isFree && choice.items.isNotEmpty()
@@ -163,6 +166,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             putting != null -> if (!putting.drop()) put = null
             tool != null -> if (!tool.drop()) route = null
             choice.putBack() -> Unit
+            asksGap && choice.items.isEmpty() -> asksGap = false
             choice.items.isNotEmpty() || choice.nets.isNotEmpty() -> choice.choose(emptySet())
             else -> document.problems.choose(null)
         }
@@ -213,7 +217,9 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             tool.press(near(at), reach)?.let { putNew(tool, it) }
             return
         }
-        val tool = route ?: return choice.press(at, reach, how.adds, how.next)
+        // A third thing begins a new pair.
+        val adds = how.adds || (asksGap && choice.items.size == 1)
+        val tool = route ?: return choice.press(at, reach, adds, how.next)
         val made = tool.press(at, reach, document.sight.layer)
         tool.sketch?.let { document.sight.layer = it.layer }
         made?.let(::keep)

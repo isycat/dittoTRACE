@@ -14,11 +14,13 @@ internal fun Connectivity.missingLinks(): List<MissingLink> = board.nets.table.h
     wiring(net).gaps.map { MissingLink(net, it.from.at, it.to.at, it.from.node.key.handle, it.to.node.key.handle) }
 }
 
-/** The ends of the lines for these links, two for each, while the [items] on the board of [wiring] are carried by [way]. */
-internal fun List<MissingLink>.endsWhile(items: Set<Int>, way: Point?, wiring: () -> Connectivity): List<Point> {
-    if (way == null) return flatMap { listOf(it.from, it.to) }
-    val others = filter { !it.isOn(items) }.flatMap { listOf(it.from, it.to) }
-    return others + wiring().gapsWhileMoving(items, way).filter { gap -> any { it.net == gap.net } }.flatMap { listOf(it.from, it.to) }
+/** The ends of the lines for these links, two for each and by net, while the [items] on the board of [wiring] are carried by [way]. */
+internal fun List<MissingLink>.endsWhile(items: Set<Int>, way: Point?, wiring: () -> Connectivity): Map<Int, List<Point>> {
+    if (way == null) return groupBy({ it.net }) { listOf(it.from, it.to) }.mapValues { it.value.flatten() }
+    val nets = mapTo(HashSet()) { it.net }
+    val others = filter { !it.isOn(items) }.map { it.net to listOf(it.from, it.to) }
+    val moved = wiring().gapsWhileMoving(items, way).filter { it.net in nets }.map { it.net to listOf(it.from, it.to) }
+    return (others + moved).groupBy({ it.first }) { it.second }.mapValues { it.value.flatten() }
 }
 
 /** Those of the lines that are to be seen while the [items] are chosen. */

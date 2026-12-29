@@ -115,13 +115,18 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
             },
         )
     }
-    val part = document.tools.edits.part.takeIf { route == null }
+    val gap = if (document.tools.asksGap) {
+        listOf(PanelSpec(GAP, "Why this gap?", onRename = null) { GapPanel(open, document) })
+    } else {
+        emptyList()
+    }
+    val part = document.tools.edits.part.takeIf { route == null && gap.isEmpty() }
     val place = listOfNotNull(part).map { PanelSpec(PLACE, it.reference, onRename = null) { PlacePanel(it, document.tools) } }
     val words = listOfNotNull(document.chosenWords().takeIf { route == null })
         .map {
             PanelSpec(WORDS, if (it is Barcode) "Barcode" else "Text", onRename = null) { WordsPanel(it, document.tools.choice) }
         }
-    return panels + problemPanels(document, open) + routing + place + words + document.tools.job?.panels().orEmpty()
+    return panels + problemPanels(document, open) + routing + gap + place + words + document.tools.job?.panels().orEmpty()
 }
 
 /** Reads the board when the project has another state than the one in the view, as after an undo, and fills its areas where that is due. */

@@ -33,6 +33,13 @@ internal class OpenBoard private constructor(
     /** How far each net is, which takes a while on a large board when it is first asked for. */
     val nets: NetList by netsKnown
 
+    /** The nets that a part takes its power from, ground too. */
+    val powerNets: Set<Int> by lazy {
+        val nets = HashSet<Int>()
+        view.forEach { item -> (item as? FootprintItem)?.item?.pads?.filter { it.pinType.startsWith("power") }?.mapTo(nets) { it.net } }
+        nets
+    }
+
     /** The connections that no copper makes yet. */
     val missing: List<MissingLink> get() = missingLinks.value
 

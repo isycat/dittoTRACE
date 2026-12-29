@@ -60,9 +60,13 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     }
     // The last lines stay until the next ones are there, so that nothing flickers.
     val missing by produceState(emptyList<MissingLink>(), open) { value = withContext(Dispatchers.Default) { open.missing } }
-    val links = remember(open, missing, choice.items, choice.carrying, choice.carried, sight.links) {
-        missing.shown(sight.links, choice.items).endsWhile(choice.items, choice.carried) { open.rules.facts.connectivity.value }
-    }
+    val links =
+        remember(open, missing, choice.items, choice.carrying, choice.carried, sight.links, sight.hasPowerLinks, sight.hasGroupColours) {
+            missing.shown(sight.links, choice.items)
+                .filter { sight.hasPowerLinks || it.net !in open.powerNets }
+                .endsWhile(choice.items, choice.carried) { open.rules.facts.connectivity.value }
+                .map { (net, points) -> open.linkColour(net, sight.hasGroupColours) to points }
+        }
     val accent = Ditto.colors.primary
     val amber = Ditto.colors.warning
     val writer = rememberTextMeasurer()
@@ -76,7 +80,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             draw(sketch?.pieces ?: (choice.tracks.first + auto.pieces), sight.layer, eye, sight.showing)
             if (sight.hasNetNames) drawNetNames(open.view, sight.showing, eye, gone, writer)
             drawWhole(carried, painting, way, eye)
-            drawPoints(links.map { at(it, eye) }, PointMode.Lines, LINK, 1.dp.toPx())
+            for ((colour, ends) in links) drawPoints(ends.map { at(it, eye) }, PointMode.Lines, colour, 1.dp.toPx())
             drawEdges(areas, way, eye, accent)
             document.tools.measure?.line?.let { (from, to) ->
                 drawLine(ON_COPPER, at(from, eye), at(to, eye), 2.dp.toPx(), StrokeCap.Round)
@@ -91,6 +95,13 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
 
 /** How a connection that is missing is drawn. */
 private val LINK = Color(0xB3D8D6EA)
+
+/** What a line for the [net] is drawn in: the colour that its net group was given, if those are to be seen. */
+private fun OpenBoard.linkColour(net: Int, isOfGroup: Boolean): Color {
+    val own = rules.facts.netClass(net).values.boardColor
+    if (!isOfGroup || own.isUnspecified) return LINK
+    return Color(own.red.toFloat(), own.green.toFloat(), own.blue.toFloat(), LINK.alpha)
+}
 
 /** The handles of the tracks and vias with these [ids]. */
 private fun OpenBoard.tracksOf(ids: Set<Uuid>): Set<Int> = if (ids.isEmpty()) {

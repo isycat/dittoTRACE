@@ -29,6 +29,10 @@ internal class BoardMenus(private val document: DesignDocument) {
 
     private fun check(): List<MenuEntry> = listOf(
         MenuItem(if (document.problems.asked == 0) "Check the board" else "Check again", DittoIcons.Refresh) { document.problems.check() },
+        MenuItem("Why this gap?", DittoIcons.Help, checked = tools.asksGap) {
+            tools.putAway()
+            tools.asksGap = !tools.asksGap
+        },
     )
 
     private fun add(): List<MenuEntry> = listOf(
@@ -179,6 +183,7 @@ internal class BoardMenus(private val document: DesignDocument) {
             move.takeIf { on != null && copper.size > 1 },
             MenuItem("Choose the whole net", TraceIcons.Net, tools.keysOf("net")) { trackEdits.chooseNets() },
             MenuItem("Choose all like this", TraceIcons.Alike, submenu = ::alike),
+            MenuItem("Rules for this net", TraceIcons.Rules) { document.showRules(RulesPage.NET_GROUPS) },
         )
     }
 
@@ -215,6 +220,8 @@ internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sigh
             listOf(
                 switch("All nets", links == LinksShown.ALL) { links = if (it) LinksShown.ALL else LinksShown.NONE },
                 switch("Only the chosen part", links == LinksShown.CHOSEN) { links = if (it) LinksShown.CHOSEN else LinksShown.NONE },
+                switch("Net groups\u2019 colours", hasGroupColours) { hasGroupColours = it },
+                switch("Ground and power", hasPowerLinks) { hasPowerLinks = it },
             )
         }),
         switch("Copper areas", showing.hasAreas) { change(showing.copy(hasAreas = it)) },
@@ -224,6 +231,9 @@ internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sigh
         switch("Dim what isn\u2019t chosen", showing.dims) { change(showing.copy(dims = it)) },
         switch("Second view", document.small.isOpen) { document.small.isOpen = it },
         MenuLine,
+        MenuItem("Grid ${shortMillimetres(snaps.pitch)}", submenu = {
+            Snaps.GRIDS.map { MenuItem(shortMillimetres(it), checked = it == snaps.pitch) { snaps = snaps.copy(pitch = it) } }
+        }),
         MenuItem("Snap to", submenu = {
             listOf(
                 switch("Grid", snaps.grid) { snaps = snaps.copy(grid = it) },

@@ -19,6 +19,10 @@ internal class BoardSight : FlatSight() {
     /** Which of the lines still to route are drawn. */
     var links: LinksShown by mutableStateOf(LinksShown.ALL)
 
+    /** Whether lines of nets for ground and power are drawn too, and whether lines have the colour that their net group has. */
+    var hasPowerLinks: Boolean by mutableStateOf(true)
+    var hasGroupColours: Boolean by mutableStateOf(true)
+
     /** Whether the name of its net is written on a track that is wide enough in the view. */
     var hasNetNames: Boolean by mutableStateOf(true)
 
@@ -66,6 +70,13 @@ internal data class Snaps(
     val tracks: Boolean = true,
     val lines: Boolean = true,
     val gaps: Boolean = false,
+    /** How far apart the points of the grid are. */
+    val pitch: Int = GRIDS[1],
 ) {
     fun targets() = SnapTargets(pads = pads, tracks = tracks, graphics = false, curves = false, contacts = lines, layout = gaps)
+
+    companion object {
+        /** The grids to choose from. */
+        val GRIDS = listOf(50_000, 100_000, 250_000, 500_000, 1_000_000, 1_270_000, 2_540_000)
+    }
 }

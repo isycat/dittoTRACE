@@ -81,4 +81,16 @@ class BoardMenusTest {
     private companion object {
         const val REACH = 100_000
     }
+
+    @Test
+    fun theGapBetweenTwoPadsIsToldWithWhatDecidesIt() {
+        val document = SmallDesign.document()
+        val open = OpenBoard.of(document.project, checkNotNull(document.board))
+        val parts = open.view.board.items.run { buildList { forEach { handle, item -> if (item is Footprint) add(handle to item.at.x) } } }
+        val (left, middle) = parts.sortedBy { it.second }.map { it.first }
+        val gap = checkNotNull(Gap.between(open, left, middle))
+        assertEquals(9_000_000, gap.now)
+        assertTrue(checkNotNull(gap.needed) > 0)
+        assertEquals("Net group Default", gap.voices.first().name)
+    }
 }

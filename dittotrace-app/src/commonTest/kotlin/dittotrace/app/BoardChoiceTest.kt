@@ -97,7 +97,7 @@ class BoardChoiceTest {
         assertEquals(setOf(left, right), open.missing.single().run { setOf(from, to) })
         choice.lift(left, REACH)
         val ends = open.missing.endsWhile(choice.items, way) { open.rules.facts.connectivity.value }
-        assertEquals(setOf(left + way, right), ends.toSet())
+        assertEquals(setOf(left + way, right), ends.values.single().toSet())
     }
 
     @Test

@@ -53,7 +53,7 @@ internal class Carrying(
     }
 
     private val snapping = BoardSnapping(rules.facts.view, items.map { ItemKey(it) }, snaps.targets())
-    private val grid = GRID.takeIf { snaps.grid }
+    private val grid = EvenGrid(Point(snaps.pitch, snaps.pitch)).takeIf { snaps.grid }
     private val grip = snapping.dragOrigin(from, cornerReach = Int.MAX_VALUE)
     private var snapped: BoardSnap? = null
 
@@ -100,9 +100,6 @@ internal class Carrying(
 
     companion object {
         val NONE = emptyList<RoutePiece>() to emptySet<Uuid>()
-
-        /** Points that are a tenth of a millimetre apart. */
-        private val GRID = EvenGrid(Point(100_000, 100_000))
 
         private fun BlockRefusal.words(): String = when (this) {
             BlockRefusal.LOCKED -> "This is locked"
