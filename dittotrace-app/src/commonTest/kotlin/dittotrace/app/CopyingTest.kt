@@ -1,9 +1,11 @@
 package dittotrace.app
 
+import com.isycat.compose.ditto.BarFill
 import com.isycat.compose.ditto.MenuItem
 import dittotrace.board.Footprint
 import dittotrace.geometry.Point
 import dittotrace.schematic.Line
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -12,6 +14,11 @@ import kotlin.test.assertTrue
 
 class CopyingTest {
     private val press = Pressing(adds = false, next = false)
+
+    @AfterTest
+    fun takeButtonsAway() {
+        ActionButtons.fill = BarFill.Slick
+    }
 
     @Test
     fun wiresGoFromOneDesignToAnother() {
@@ -48,6 +55,8 @@ class CopyingTest {
         assertTrue(tools.choice.pointAt(Point(SmallDesign.LEFT, SmallDesign.MIDDLE), REACH))
         tools.keyActions.single { it.title == "Copy" }.run()
         tools.hover(Point(0, 0))
+        assertTrue(tools.menu(Point(5_000_000, 3_000_000)).isEmpty())
+        ActionButtons.fill = BarFill.Clicky
         val menu = tools.menu(Point(5_000_000, 3_000_000)).filterIsInstance<MenuItem>()
         assertEquals(listOf("Paste", "Choose all"), menu.map { it.text })
         menu.first().onClick()

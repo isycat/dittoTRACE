@@ -30,7 +30,7 @@ internal class SheetMenus(private val document: DesignDocument) {
         FloatingMenu("Check", TraceIcons.Rules, entries = ::check),
     )
 
-    private fun add(): List<MenuEntry> = listOf(put(SheetKind.TEXT_BOX), put(SheetKind.TABLE), saveBlock(document))
+    private fun add(): List<MenuEntry> = listOf(put(SheetKind.TEXT_BOX), put(SheetKind.TABLE))
 
     private fun check(): List<MenuEntry> {
         val problems = document.sheetProblems

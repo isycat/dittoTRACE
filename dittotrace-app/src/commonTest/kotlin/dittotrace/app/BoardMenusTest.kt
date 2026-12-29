@@ -1,9 +1,11 @@
 package dittotrace.app
 
+import com.isycat.compose.ditto.BarFill
 import com.isycat.compose.ditto.MenuItem
 import dittotrace.board.Footprint
 import dittotrace.board.editing.Edge
 import dittotrace.geometry.Point
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,6 +23,11 @@ class BoardMenusTest {
     @BeforeTest
     fun open() = document.take(OpenBoard.of(document.project, checkNotNull(document.board)), document.project)
 
+    @AfterTest
+    fun takeButtonsAway() {
+        ActionButtons.fill = BarFill.Slick
+    }
+
     @Test
     fun aRightPressOffersWhatAPartCanDo() {
         assertTrue(tools.choice.pointAt(left, REACH))
@@ -33,8 +40,6 @@ class BoardMenusTest {
                     OPEN_FOOTPRINT,
                     "Save as a block",
                     "Lock",
-                    "Copy",
-                    "Cut",
                     "Delete",
                 ),
             names,
@@ -42,6 +47,14 @@ class BoardMenusTest {
         document.openChosenFootprint()
         assertEquals(tools.edits.part, document.footprintWanted)
         assertFalse(tools.choice.pointAt(Point(5_000_000, 3_000_000), REACH))
+    }
+
+    @Test
+    fun copyAndCutStandInTheMenuForWhoWantsButtons() {
+        assertTrue(tools.choice.pointAt(left, REACH))
+        ActionButtons.fill = BarFill.Clicky
+        val names = tools.menus.onChosen().filterIsInstance<MenuItem>().map { it.text }
+        assertEquals(listOf("Lock", "Copy", "Cut", "Delete"), names.takeLast(4))
     }
 
     @Test
