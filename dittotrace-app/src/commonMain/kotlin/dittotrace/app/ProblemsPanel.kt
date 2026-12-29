@@ -47,7 +47,7 @@ internal fun problemPanels(document: DesignDocument, open: OpenBoard): List<Pane
         "Problems",
         onRename = null,
         actions = {
-            CountBadge(problems.all.size)
+            CountBadge(problems.all.size, asks = problems.errors > 0)
             IconButton(DittoIcons.Refresh, "Check again", problems::check, enabled = !problems.isChecking, why = "it is being checked")
         },
     ) { ProblemList(problems, open) }

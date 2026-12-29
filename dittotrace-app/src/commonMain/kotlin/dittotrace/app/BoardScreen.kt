@@ -39,6 +39,8 @@ import com.isycat.compose.ditto.ViewEye
 import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.board.Barcode
 import dittotrace.board.Board
+import dittotrace.board.BoardShape
+import dittotrace.board.BoardText
 import dittotrace.board.Dimension
 import dittotrace.board.Footprint
 import dittotrace.board.GeneratedTable
@@ -154,7 +156,7 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
     val one = listOfNotNull(pad).map {
         PanelSpec(PAD, it.name, onRename = null, icon = SymbolIcons.Pad) {
             val scope = rememberCoroutineScope()
-            PadPanel(it, open, document.tools.choice) { scope.launch { document.openFootprint(it.part) } }
+            keyed(it.pad.id) { PadPanel(it, open, document.tools.choice) { scope.launch { document.openFootprint(it.part) } } }
         }
     }
     val alone = part.takeIf { pad == null }
@@ -167,7 +169,7 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
     val words = listOfNotNull(document.chosenWords().takeIf { route == null })
         .map {
             val kind = if (it is Barcode) PutKind.BARCODE else PutKind.TEXT
-            PanelSpec(WORDS, kind.title, onRename = null, icon = kind.icon) { WordsPanel(it, document.tools.choice) }
+            PanelSpec(WORDS, kind.title, onRename = null, icon = kind.icon) { keyed(it.id) { WordsPanel(it, document) } }
         }
     val isFree = route == null && gap.isEmpty() && document.tools.job == null
     val clicks = listOfNotNull(document.tools.choice.picker.kinds.panel(document.tools.choice.items.size)).filter {
@@ -221,18 +223,32 @@ private fun choicePanels(document: DesignDocument): List<PanelSpec> {
         shape != null -> listOf(
             PanelSpec(
                 SHAPE,
-                if (shape.figure is Figure.Circle) "Circle" else "Rectangle",
+                shape.title,
                 onRename = null,
-                icon = if (shape.figure is Figure.Circle) ToolIcons.Circle else ToolIcons.Rectangle,
-            ) { ShapePanel(shape, document) },
+                icon = when (shape.figure) {
+                    is Figure.Circle -> ToolIcons.Circle
+                    is Figure.Rectangle -> ToolIcons.Rectangle
+                    else -> ToolIcons.Draw
+                },
+            ) { keyed(shape.id) { ShapePanel(shape, document) } },
         )
         area != null -> listOf(
             PanelSpec(AREA_ORDER, "On top first", onRename = null) { AreaOrder(document) },
-            PanelSpec(AREA, "Copper area", onRename = null, icon = ToolIcons.Area) { AreaPanel(area, document) },
+            PanelSpec(AREA, "Copper area", onRename = null, icon = ToolIcons.Area) { keyed(area.id) { AreaPanel(area, document) } },
         )
         else -> emptyList()
     }
 }
+
+/** What a drawn thing is called. */
+private val BoardShape.title: String
+    get() = when (graphic.figure) {
+        is Figure.Circle -> "Circle"
+        is Figure.Rectangle -> "Rectangle"
+        is Figure.Segment -> "Line"
+        is Figure.Arc -> "Arc"
+        else -> "Drawing"
+    }
 
 /** What several things are together, such as "6 capacitors". */
 private fun inWords(document: DesignDocument, items: Set<Int>): String =
@@ -381,6 +397,9 @@ internal fun nameOf(document: DesignDocument, items: Set<Int>): String {
     return when (val it = document.openBoard?.placed(setOf(item))?.singleOrNull()?.item) {
         is Footprint -> it.reference.ifEmpty { "Part" }
         is Track -> "Track"
+        is BoardText -> "Text"
+        is Barcode -> "Barcode"
+        is BoardShape -> it.title
         is Via -> "Via"
         is GeneratedTable -> it.kind.title
         is Dimension -> "Size"

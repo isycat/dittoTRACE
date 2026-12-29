@@ -8,6 +8,7 @@ import com.isycat.compose.ditto.Tool
 import dittotrace.board.rules.RuleBook
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
+import dittotrace.model.Uuid
 import dittotrace.routing.RouteMode
 import dittotrace.routing.RoutingSettings
 import dittotrace.snapping.EvenGrid
@@ -195,10 +196,14 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         put = PutTool(kind)
     }
 
+    /** The text or barcode that was just put on the board and has yet to be typed. */
+    var newText: Uuid? by mutableStateOf(null)
+
     private fun putNew(tool: PutTool, points: List<Point>) {
         val open = document.openBoard ?: return
         val made = NewThings(open, document.sight.layer, edits.nets.singleOrNull(), routing).put(tool.kind, points)
         made.board?.let { document.keepNew(tool.kind.title, it) }
+        newText = document.chosenWords()?.id
         choice.refusal = made.refusal
     }
 

@@ -51,6 +51,10 @@ internal class SmallView {
     val solid = SolidSight()
     private val sheets = HashMap<UuidPath, FlatSight>()
 
+    /** How wide it stands over the main view of [document], which first shows all that there is beside it. */
+    fun aside(document: DesignDocument): Dp =
+        if (isOpen && document.board != null) (size.width.takeIf { it > 0.dp } ?: USUAL.width) + VIEW_EDGE else 0.dp
+
     fun sheet(path: UuidPath): FlatSight = sheets.getOrPut(path) { FlatSight() }
 
     /** The sides as they were when the person last changed something here. */

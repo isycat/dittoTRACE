@@ -62,8 +62,9 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     }
     val table = document.drawings.table
     val signs = remember(open, hidden) { open.signs(hidden) }
-    val triangles = remember(painting, sight.showing, lit, choice.items, choice.nets, gone) {
-        val standsOut = open.footprintsOf(lit?.onBoard.orEmpty()) + if (table == null) choice.lit(open) else emptySet()
+    val triangles = remember(painting, sight.showing, lit, choice.items, choice.pad, choice.nets, gone) {
+        val standsOut =
+            open.footprintsOf(lit?.onBoard.orEmpty()) + if (table == null && choice.pad == null) choice.lit(open) else emptySet()
         OverlayVertices(painting.triangles(sight.showing, standsOut, gone), version = nextVersion())
     }
     val areas = remember(open, choice.items, choice.pad) { open.edgesOf(choice) }
@@ -79,10 +80,8 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
                 .endsWhile(choice.items, choice.carried) { open.rules.facts.connectivity.value }
                 .map { (net, points) -> open.linkColour(net, sight.hasGroupColours) to points }
         }
-    val panels = with(LocalDensity.current) { document.boardPanels.besideLeft.roundToPx() }
     val (accent, amber) = VIEW.primary to VIEW.warning
-    val writer = rememberTextMeasurer()
-    val words = Ditto.type.body
+    val (writer, words) = rememberTextMeasurer() to Ditto.type.body
     FlatView(
         FlatPicture(painting, triangles),
         eyes,
@@ -98,13 +97,14 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             if (sight.hasNetNames) drawNetNames(open.view, sight.showing, eye, gone, writer)
             drawWhole(carried, painting, way, eye)
             for ((colour, ends) in links) drawPoints(ends.map { at(it, eye) }, PointMode.Lines, colour, 1.dp.toPx())
-            drawEdges(areas, way, eye, accent)
+            drawEdges(areas, way, eye, accent, isFilled = choice.pad != null)
             drawUnderWay(document.tools, eye, accent, amber)
             drawPointed(document.tools.pointing, eye, writer, words)
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
         grid = gridOf(open, sight.snaps.pitch, document.wishes.gridOpacity),
-    ) { width, height -> FlatEye.around(open.shownFirst(), betweenPanels(width, panels), height, sight.showing.isFromBack) }
+        end = document.small.aside(document),
+    ) { width, height -> FlatEye.around(open.shownFirst(), width, height, sight.showing.isFromBack) }
 }
 
 /** The grid around the board. */
@@ -126,9 +126,6 @@ private fun DrawScope.drawUnderWay(tools: BoardTools, eye: FlatEye, accent: Colo
     (tools.job as? AutoJob)?.let { drawAuto(it, eye, accent, amber) }
     tools.job?.outlines.orEmpty().forEach { drawOutline(it, eye, accent) }
 }
-
-/** How much of a view of this [width] is free with [panels] at both sides, where that is most of it. */
-private fun betweenPanels(width: Int, panels: Int): Int = (width - 2 * panels).takeIf { it > width / 2 } ?: width
 
 /** The edges of the areas that are chosen, or of the one pad. */
 private fun OpenBoard.edgesOf(choice: BoardChoice): List<Polygon> {
@@ -153,6 +150,9 @@ private const val EDGE_ACCURACY = 5_000
 /** Those of the tracks [gone] from the board that are not of the net that is routed in [sketch]. */
 private fun OpenBoard.tracksThatMakeWay(gone: Set<Int>, sketch: RouteSketch): List<Track> =
     placed(gone).mapNotNull { item -> (item.item as? Track)?.takeIf { it.net != sketch.net } }
+
+/** How strongly a chosen pad is lit, so that its hole still shows. */
+private const val PAD_FILL = 0.6f
 
 /** How a connection that is missing is drawn. */
 private val LINK = Color(0xB3D8D6EA)
@@ -217,10 +217,11 @@ private fun DrawScope.drawWhole(shapes: List<Pair<Color, Path>>, painting: Board
 }
 
 /** Draws the edges of the [areas] that are chosen, [way] from where they are on the board. */
-private fun DrawScope.drawEdges(areas: List<Polygon>, way: Point, eye: FlatEye, accent: Color) {
+private fun DrawScope.drawEdges(areas: List<Polygon>, way: Point, eye: FlatEye, accent: Color, isFilled: Boolean) {
     for (line in areas.flatMap { it.contours }) {
         val path = Path()
         path.addPolygon(line.indices.map { at(line[it] + way, eye) })
+        if (isFilled) drawPath(path, accent, PAD_FILL)
         drawPath(path, accent, style = Stroke(2.dp.toPx()))
     }
 }

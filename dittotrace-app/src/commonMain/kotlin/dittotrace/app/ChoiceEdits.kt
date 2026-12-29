@@ -1,9 +1,12 @@
 package dittotrace.app
 
+import dittotrace.board.Barcode
 import dittotrace.board.Board
 import dittotrace.board.BoardItem
 import dittotrace.board.BoardShape
 import dittotrace.board.BoardText
+import dittotrace.board.BoardTextBox
+import dittotrace.board.Dimension
 import dittotrace.board.Footprint
 import dittotrace.board.ItemKey
 import dittotrace.board.NetItem
@@ -110,5 +113,8 @@ private fun BoardItem.locked(isLocked: Boolean): BoardItem = when (this) {
     is Zone -> copy(isLocked = isLocked)
     is BoardShape -> copy(isLocked = isLocked)
     is BoardText -> copy(isLocked = isLocked)
+    is Barcode -> copy(isLocked = isLocked)
+    is BoardTextBox -> copy(isLocked = isLocked)
+    is Dimension -> copy(isLocked = isLocked)
     else -> this
 }

@@ -1,8 +1,14 @@
 package dittotrace.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextRange
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Field
 import com.isycat.compose.ditto.IconButton
@@ -23,11 +29,34 @@ internal val SheetNames.heading: String
         else -> "Text"
     }
 
+/** What stands before [heading]. */
+internal val SheetNames.icon: ImageVector
+    get() = when (chosen) {
+        is Label -> SheetIcons.Name
+        is Sheet -> SheetIcons.Sheet
+        is Symbol -> SheetIcons.Power
+        else -> ToolIcons.Text
+    }
+
 /** What the chosen name, sheet, power symbol or text says. */
 @Composable
-internal fun SheetWords(names: SheetNames, isLocked: Boolean) = PropertyRows {
+internal fun SheetWords(tools: SheetTools) = PropertyRows {
+    val names = tools.names
+    val isLocked = tools.edits.isLocked
+    val focus = remember { FocusRequester() }
     val name = if (names.chosen is Symbol) "Net" else names.heading.takeIf { it == "Text" } ?: "Name"
-    PropertyRow(name) { Field(names.words.orEmpty(), names::write, name, Modifier.weight(1f), enabled = !isLocked) }
+    PropertyRow(name) {
+        Field(names.words.orEmpty(), names::write, name, Modifier.weight(1f).focusRequester(focus), enabled = !isLocked, selection = {
+            TextRange(0, it.length)
+        })
+    }
+    // What was just put on the sheet is typed at once.
+    if (tools.newName != null && tools.newName == names.chosen?.id) {
+        LaunchedEffect(Unit) {
+            focus.requestFocus()
+            tools.newName = null
+        }
+    }
     for (pin in names.sheetPins) {
         key(pin.id) {
             PropertyRow("Pin") {

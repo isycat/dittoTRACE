@@ -8,6 +8,7 @@ import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.Tool
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
+import dittotrace.model.Uuid
 import dittotrace.painting.FlatEye
 import dittotrace.schematic.Label
 import dittotrace.schematic.Line
@@ -137,12 +138,16 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
         pen?.let { tool -> tool.finish()?.let { putNew(tool.kind, it) } }
     }
 
+    /** The name or text that was just put on the sheet and has yet to be typed. */
+    var newName: Uuid? by mutableStateOf(null)
+
     private fun putNew(kind: SheetKind, points: List<Point>) {
         val schematic = document.project.loadSchematic() ?: return
         val path = choice.sheet?.view?.place?.file ?: return
         val name = if (kind == SheetKind.POWER) power else names.nameFor(points.first())
         val made = NewOnSheet(schematic, path).put(kind, points, name)
         made.schematic?.let { keepNew(kind, it) }
+        newName = names.chosen?.takeIf { it.words != null }?.id
         choice.refusal = made.refusal
     }
 
