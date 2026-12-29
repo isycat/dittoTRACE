@@ -52,6 +52,8 @@ internal class PartBlock(val id: LibraryId, private val files: Map<String, ByteA
     }
 
     companion object {
+        /** What a library of blocks ends with. */
+        const val LIBRARY = ".kicad_blocks"
         private const val DIRECTORY = ".kicad_block/"
         private const val SCHEMATIC = ".kicad_sch"
         private const val BOARD = ".kicad_pcb"

@@ -170,10 +170,7 @@ internal fun LibraryRow(document: PartDocument) = PropertyRow("Library") {
 }
 
 /** The libraries that a part can be saved in: all but that of the app. */
-private fun homesOf(document: PartDocument): List<PartHome> {
-    val found = document.design.shelf.libraries.orEmpty().filter { it.kind == PartLibrary.Kind.COMPUTER && it.isFound }.map { it.home }
-    return (listOf(document.design.home) + found + document.home).distinct()
-}
+private fun homesOf(document: PartDocument): List<PartHome> = (document.design.homes() + document.home).distinct()
 
 /** A unit by its letter, as schematics name it. */
 private fun nameOf(unit: Int): String = if (unit <= LETTERS) "${'A' + unit - 1}" else "$unit"

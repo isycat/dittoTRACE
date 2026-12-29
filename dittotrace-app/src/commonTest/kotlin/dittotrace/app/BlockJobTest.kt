@@ -5,15 +5,24 @@ import dittotrace.board.Footprint
 import dittotrace.board.Group
 import dittotrace.board.TrackSegment
 import dittotrace.board.edited
+import dittotrace.board.editing.TurnItems
+import dittotrace.board.files.writeBoard
+import dittotrace.geometry.Angle
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
+import dittotrace.geometry.normalized
 import dittotrace.model.Layer
 import dittotrace.model.LibraryId
+import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 import dittotrace.painting.FlatEye
 import dittotrace.project.toKicad
 import dittotrace.project.withSchematic
+import dittotrace.schematic.Line
+import dittotrace.schematic.Symbol
 import dittotrace.schematic.SymbolOrientation
+import dittotrace.schematic.connectionPoints
+import dittotrace.schematic.editing.AddItems
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -136,6 +145,81 @@ class BlockJobTest {
         )
         document.undo.undo()
         assertTrue(document.project === before)
+    }
+
+    /** Two parts that are joined on the sheet and on the board, the first of them also with a third. */
+    private fun joined(): DesignDocument {
+        val document = design(3)
+        val before = checkNotNull(document.project.loadSchematic())
+        val (path, file) = before.files.entries.first()
+        val ends = file.items.handles.map { file.items[it] }.filterIsInstance<Symbol>().map { file.connectionPoints(it) }
+        val wires = (0..1).map { Line(Uuid.random(), Line.Kind.WIRE, ends[it][0], ends[it + 1][0]) }
+        val after = (AddItems(path, wires, Uuid.random()).applyTo(before) as Outcome.Done).design
+        document.change("Join", document.project.withSchematic(after))
+        return document
+    }
+
+    @Test
+    fun whatIsChosenOnASheetIsSavedAndPlacedAgain() = runTest {
+        val document = joined()
+        val schematic = checkNotNull(document.project.loadSchematic())
+        val place = schematic.hierarchy.places.first()
+        val file = checkNotNull(schematic.fileAt(place))
+        val parts = file.items.handles.filter { file.items[it] is Symbol }
+        val source = BlockSource.ofSheet(schematic, place, parts.take(2).toSet(), document.openBoard)
+        val saver = BlockSaver(document)
+        val saved = assertNotNull(saver.idOf(" Pair ", document.home))
+        assertNull(saver.idOf("a/b", document.home))
+        assertNull(saver.save(saved, source.files(saved.name, "Two in a row"), document.home))
+        document.shelf.take(document.project)
+        val block = document.shelf.all.blocks.getValue(saved)
+        val made = checkNotNull(block.schematic).files.values.single()
+        assertEquals(2, made.items.handles.count { made.items[it] is Symbol })
+        // The wires are broken at the four pins they come by. The last piece, to the third part, stays behind.
+        assertEquals(4, file.items.handles.count { file.items[it] is Line })
+        assertEquals(3, made.items.handles.count { made.items[it] is Line })
+        assertEquals(listOf(block), PartBlock.search(document.shelf.all.blocks.values, "row"))
+    }
+
+    @Test
+    fun aBlockIsLaidOutThoughItsBoardNamesOtherLibraries() {
+        val board = checkNotNull(block.board)
+        val renamed = board.edited {
+            for (handle in board.items.handles) {
+                (get(handle) as? Footprint)?.let { set(handle, it.copy(source = it.source.copy(library = "older"))) }
+            }
+        }
+        val files = files() + ("supplies.kicad_blocks/Divider.kicad_block/Divider.kicad_pcb" to writeBoard(renamed))
+        val older = PartLibraries.read(files) { it.nameInPath }.blocks.getValue(id)
+        val placed = assertNotNull(BlockPlacer(checkNotNull(document.openBoard), null, emptyMap()).with(older, middle, true, true))
+        assertNull(placed.lack)
+        assertEquals(setOf("older"), placed.open.view.board.all<Footprint>().map { it.source.library }.toSet())
+    }
+
+    @Test
+    fun aBlockLiesAsItWasSaved() {
+        val board = checkNotNull(block.board)
+        val turned = (TurnItems(board.items.handles.toSet(), Point.ZERO, Angle(90.0)).applyTo(board) as Outcome.Done).design
+        val files = files() + ("supplies.kicad_blocks/Divider.kicad_block/Divider.kicad_pcb" to writeBoard(turned))
+        val upright = PartLibraries.read(files) { it.nameInPath }.blocks.getValue(id)
+        val placed = assertNotNull(BlockPlacer(checkNotNull(document.openBoard), null, emptyMap()).with(upright, middle, true, true))
+        val parts = placed.open.view.board.all<Footprint>().toList()
+        assertEquals(1, parts.map { it.at.x }.distinct().size)
+        assertEquals(setOf(Angle(90.0)), parts.map { it.transform.rotation.normalized() }.toSet())
+    }
+
+    @Test
+    fun whatIsChosenOnABoardComesWithItsTracksAndItsSheet() {
+        document.change("Add", placed().open)
+        document.read()
+        val open = checkNotNull(document.openBoard)
+        val parts = open.view.board.items.handles.filter { open.view.board.items[it] is Footprint }.toSet()
+        val source = BlockSource.ofBoard(open, parts)
+        assertNull(source.lack)
+        val block = PartBlock(id, source.files(id.name, ""))
+        assertEquals(2, checkNotNull(block.board).all<Footprint>().count())
+        assertEquals(2, checkNotNull(block.schematic).files.values.single().let { it.items.handles.count { at -> it.items[at] is Symbol } })
+        assertNull(assertNotNull(BlockPlacer(open, null, emptyMap()).with(block, middle, keepsTracks = true, follows = true)).lack)
     }
 
     private companion object {

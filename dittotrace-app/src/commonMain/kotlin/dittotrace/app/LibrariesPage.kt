@@ -151,7 +151,10 @@ private fun ColumnScope.Libraries(sight: LibrariesSight, libraries: List<PartLib
 }
 
 private fun PartLibrary.inWords(): String = when {
-    kind == PartLibrary.Kind.DESIGN -> "In this project, " + if (parts.symbols.size == 1) "1 part" else "${parts.symbols.size} parts"
+    kind == PartLibrary.Kind.DESIGN -> "In this project, " + listOfNotNull(
+        many(parts.symbols.size, "part"),
+        parts.blocks.size.takeIf { it > 0 }?.let { many(it, "block") },
+    ).joinToString(", ")
     kind == PartLibrary.Kind.APP -> "Comes with the app, kept up to date"
     isFound -> address.orEmpty()
     else -> "Not found, $address"

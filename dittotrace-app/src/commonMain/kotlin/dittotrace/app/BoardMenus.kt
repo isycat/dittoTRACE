@@ -42,6 +42,7 @@ internal class BoardMenus(private val document: DesignDocument) {
             tools.putAway()
             tools.jobs.now = document.openBoard?.let { BlockJob(document, it) }
         },
+        saveBlock(document),
         put(PutKind.BARCODE),
         MenuItem("Table", ToolIcons.Table, submenu = {
             listOf(PutKind.HOLE_TABLE, PutKind.LAYER_TABLE).map { kind -> MenuItem(kind.title) { tools.take(kind) } }
@@ -191,6 +192,7 @@ internal class BoardMenus(private val document: DesignDocument) {
             MenuItem(LibraryJob.COMPARE, RulesIcons.Compare, enabled = choice.items.size == 1, why = "Choose one part") {
                 tools.jobs.library(isUpdate = false)
             },
+            saveBlock(document),
             MenuItem(if (locked) "Unlock" else "Lock", DittoIcons.Lock, tools.keysOf("lock")) { edits.lock(!locked) },
         )
     }
