@@ -57,6 +57,7 @@ import dittotrace.schematic.Symbol
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.key as keyed
 import dittotrace.geometry.Box as Extent
 
 /** 16 under the choice between the schematic and the board. */
@@ -148,7 +149,12 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
         }
     }
     val alone = part.takeIf { pad == null }
-    val place = listOfNotNull(alone).map { PanelSpec(PLACE, it.reference, onRename = null) { PlacePanel(it, document.tools) } }
+    val place = listOfNotNull(alone).map {
+        PanelSpec(PLACE, it.reference, onRename = null) {
+            // Fields of their own for each part: those at the same place would share what undo brings back.
+            keyed(it.reference) { PlacePanel(it, document.tools) }
+        }
+    }
     val words = listOfNotNull(document.chosenWords().takeIf { route == null })
         .map {
             PanelSpec(WORDS, if (it is Barcode) "Barcode" else "Text", onRename = null) { WordsPanel(it, document.tools.choice) }
