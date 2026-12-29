@@ -1,20 +1,24 @@
 package dittotrace.app
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.BesidePanels
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoColors
 import com.isycat.compose.ditto.DittoTheme
+import com.isycat.compose.ditto.Edge
 import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.Fact
 import com.isycat.compose.ditto.LoadingMark
 import com.isycat.compose.ditto.LocalInk
 import com.isycat.compose.ditto.MenuEntry
+import com.isycat.compose.ditto.PanelPlaces
 import com.isycat.compose.ditto.Scheme
 import com.isycat.compose.ditto.StatusLine
 import com.isycat.compose.ditto.ViewEye
@@ -59,3 +63,8 @@ internal fun ViewEmpty(words: String, modifier: Modifier, action: String = "", o
 @Composable
 internal fun EyeOnView(modifier: Modifier, entries: () -> List<MenuEntry>) =
     CompositionLocalProvider(LocalInk provides ON_COPPER) { ViewEye(modifier, entries = entries) }
+
+/** The eye at the bottom right of a view, beside the panels of [places] where they reach down to it. */
+@Composable
+internal fun EyeBeside(places: PanelPlaces, entries: () -> List<MenuEntry>) =
+    BesidePanels(places, Edge.Right, low = true, margins = PaddingValues(end = 8.dp, bottom = 8.dp)) { EyeOnView(Modifier, entries) }

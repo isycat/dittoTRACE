@@ -1,6 +1,7 @@
 package dittotrace.app
 
 import com.isycat.compose.ditto.DittoIcons
+import com.isycat.compose.ditto.FloatingMenu
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.MenuLine
@@ -21,10 +22,10 @@ import dittotrace.painting.FlatEye
 internal class FootprintMenus(private val document: PartDocument, private val tools: FootprintTools) {
     private val footprint: Footprint get() = document.footprint
 
-    fun overView(): List<ViewMenu> = listOf(
-        ViewMenu("Add", ToolIcons.Add, ::add),
-        ViewMenu("Arrange", DittoIcons.GridView) { arrange() + listOf(choose(), beginRow()) + listOf(MenuLine, number(), grid()) },
-        ViewMenu("Check", TraceIcons.Rules, ::check),
+    fun overView(): List<FloatingMenu> = listOf(
+        FloatingMenu("Add", ToolIcons.Add, entries = ::add),
+        FloatingMenu("Arrange", DittoIcons.GridView) { arrange() + listOf(choose(), beginRow()) + listOf(MenuLine, number(), grid()) },
+        FloatingMenu("Check", TraceIcons.Rules, entries = ::check),
     )
 
     fun onChosen(): List<MenuEntry> = arrange() + listOf(choose(), beginRow(), MenuLine) + tools.copying.onChosen(tools::keysOf) +

@@ -12,8 +12,8 @@ import com.isycat.compose.ditto.Measure
 import com.isycat.compose.ditto.NumberField
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
+import com.isycat.compose.ditto.ReadValue
 import com.isycat.compose.ditto.SearchField
-import com.isycat.compose.ditto.Text
 import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
 import dittotrace.board.Board
@@ -132,7 +132,7 @@ internal fun SolidPartPanel(part: Footprint, solid: SolidPart?, tools: BoardTool
         }
     }
     val model = part.models.filterIsInstance<FileModel>().firstOrNull { it.isShown }
-    PropertyRow("3D model") { Text(model?.path?.substringAfterLast('/')?.substringBeforeLast('.') ?: "From its outline") }
+    PropertyRow("3D model") { ReadValue(model?.path?.substringAfterLast('/')?.substringBeforeLast('.') ?: "From its outline") }
 }
 
 /** Gives the part that alone is chosen a body of this [height]. */

@@ -100,6 +100,9 @@ internal class SmallView {
 /** How far from the bottom the small view stands beside a long panel, clear of the bar with the tools. */
 private val ASIDE_BOTTOM = 80.dp
 
+/** Under this width a window has no second view. */
+internal val NARROW = 1100.dp
+
 /** What panels keep clear of: the text below, and at the right the menus and the small view of [document] in its corner. */
 internal fun marginsBeside(document: DesignDocument): (Edge) -> PaddingValues = { edge ->
     val free = document.barRoom.below(document.panelsShown.width(edge))
