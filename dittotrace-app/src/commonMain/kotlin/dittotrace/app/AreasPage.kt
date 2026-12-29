@@ -19,10 +19,7 @@ import dittotrace.board.PadShape
 import dittotrace.board.TeardropStyle
 import dittotrace.board.Via
 import dittotrace.board.ViaFinish
-import dittotrace.board.ZoneJoin
 import dittotrace.board.ZoneStyle
-import dittotrace.files.Json
-import dittotrace.painting.FlatEye
 
 /** What new copper areas are like, where joins get teardrops, and what covers the vias. */
 @Composable
@@ -47,33 +44,6 @@ private fun RulesEdits.resetAreas(board: Board?) {
     val teardrops = TeardropStyle.DEFAULT
     val plain = board.withTeardrops(atVias = true, { true }) { it.copy(isOn = teardrops.isOn, longest = teardrops.longest) }
     change(name, plain.copy(setup = plain.setup.copy(vias = ViaFinish())), usual)
-}
-
-/** What new copper areas are like by the [settings][Json] of a design. */
-internal object NewAreas {
-    private const val AT = "${RulesEdits.DESIGN}.defaults.zones"
-
-    fun of(settings: Json.Object): ZoneStyle {
-        val usual = ZoneStyle()
-        fun length(name: String, usual: Int) = settings.number("$AT.$name")?.let { (it * FlatEye.BOARD_UNITS).toInt() } ?: usual
-        return usual.copy(
-            clearance = length("min_clearance", usual.clearance),
-            minWidth = length("min_thickness", usual.minWidth),
-            thermalGap = length("thermal_gap", usual.thermalGap),
-            spokeWidth = length("thermal_width", usual.spokeWidth),
-            padJoin = ZoneJoin.entries.find { it.name == settings.text("$AT.pads") } ?: usual.padJoin,
-            islands = ZoneStyle.Islands.entries.find { it.name == settings.text("$AT.islands") } ?: usual.islands,
-        )
-    }
-
-    fun put(style: ZoneStyle, settings: Json.Object): Json.Object = mapOf(
-        "min_clearance" to RulesEdits.millimetres(style.clearance),
-        "min_thickness" to RulesEdits.millimetres(style.minWidth),
-        "thermal_gap" to RulesEdits.millimetres(style.thermalGap),
-        "thermal_width" to RulesEdits.millimetres(style.spokeWidth),
-        "pads" to Json.Text(style.padJoin.name),
-        "islands" to Json.Text(style.islands.name),
-    ).entries.fold(settings) { json, (name, value) -> json.with("$AT.$name", value) }
 }
 
 private fun newAreas(edits: RulesEdits): SettingsSection {

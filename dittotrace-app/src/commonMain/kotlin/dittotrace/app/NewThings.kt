@@ -79,7 +79,7 @@ internal class NewThings(
             PutKind.LASER_VIA -> laserVia(at)
             PutKind.VIA_STACK -> viaStack(at)
             PutKind.STITCHES -> stitches(points)
-            PutKind.COPPER -> with(area(points).copy(net = netOfArea(points)))
+            PutKind.COPPER -> with(area(points).copy(net = netOfArea(points)).let { it.withStyle(it.style) })
             PutKind.KEEP_OUT -> with(area(points).copy(rule = RuleArea(forbidsFills = true)))
             PutKind.TEXT -> with(BoardText(Uuid.random(), StyledText("Text", format()), at, print))
             PutKind.BARCODE -> with(Barcode(Uuid.random(), at, print, board.titleOrName(), size = Point(CODE, CODE), textHeight = TEXT))
