@@ -64,12 +64,18 @@ internal fun sketchBar(sketcher: Sketcher, take: (SketchKind?) -> Unit): List<Li
         Tool(hold.title, hold.sign?.icon ?: SketchToolIcons.Dimension, keys, open.holding.arming == hold) { sketcher.hold(hold, take) }
     }
     val construction = Tool("Construction", SketchToolIcons.Construction, listOf("X"), open.isConstruction) { open.toggleConstruction() }
+    val offset = Tool("Offset", SketchToolIcons.Offset, on = sketcher.kind == SketchKind.OFFSET) { sketcher.offset(take) }
     val mirror = Tool("Mirror", SketchToolIcons.Mirror, enabled = open.copying.mirror != null) { open.copying.mirror() }
     val finish = Tool("Finish", SketchToolIcons.Finish) {
         take(null)
         open.close()
     }
-    return listOf(drawing, constraints + construction + mirror, listOf(finish))
+    return listOf(drawing, constraints + construction + offset + mirror, listOf(finish))
+}
+
+/** Offsets what is picked, or takes the tool that does with what is pressed, or puts that away. */
+internal fun Sketcher.offset(take: (SketchKind?) -> Unit) {
+    if (open.offsetPicked.isNotEmpty()) open.copying.offset() else take(if (kind == SketchKind.OFFSET) null else SketchKind.OFFSET)
 }
 
 /** Puts [hold] on what is picked, or waits for that, with the tool in the hand put away by [take]. */

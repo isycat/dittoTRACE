@@ -56,6 +56,9 @@ internal interface SketchGround {
 
     fun refuse(why: String)
 
+    /** Says [why] no more, as it can be done now. */
+    fun forgive(why: String) = Unit
+
     /** Puts the tool away, as what it drew is finished. */
     fun putAway()
 }
@@ -97,7 +100,13 @@ internal class Sketcher(private val ground: SketchGround) {
     val measure = SketchMeasure(ground)
 
     /** Where the pointer is, or null before it is over the view. */
-    var pointer: Point? by mutableStateOf(null)
+    var pointer: Point?
+        get() = pointedAt
+        set(to) {
+            pointedAt = to
+            to?.let { open.made.follow(it, SKETCH_REACH * ground.pixel) }
+        }
+    private var pointedAt: Point? by mutableStateOf(null)
     private var kept: Typed = Typed()
 
     /** Where the last press was, before it was caught by anything. */
@@ -114,7 +123,7 @@ internal class Sketcher(private val ground: SketchGround) {
     val next: Caught? by derivedStateOf {
         when (kind) {
             null -> puller.to
-            SketchKind.TRIM, SketchKind.FILLET, SketchKind.CHAMFER -> null
+            SketchKind.TRIM, SketchKind.FILLET, SketchKind.CHAMFER, SketchKind.OFFSET -> null
             else -> pointer?.let(::placed)
         }
     }
@@ -206,10 +215,12 @@ internal class Sketcher(private val ground: SketchGround) {
 
     /** Places the next one as it was typed. */
     fun apply() {
+        if (open.made.putDown()) return
         if (!open.made.settle()) next?.let(::put)
     }
 
     fun press(at: Point) {
+        if (open.made.putDown()) return
         pointer = at
         if (kind?.isReshaping == true) return reshape(at)
         // After an undo, what the next line goes on from may be gone.
@@ -227,6 +238,7 @@ internal class Sketcher(private val ground: SketchGround) {
     /** A press at [at] with a tool that changes what is there. */
     private fun reshape(at: Point) {
         if (kind == SketchKind.TRIM) return if (trim.press(at)) ground.putAway() else Unit
+        if (kind == SketchKind.OFFSET) return open.copying.beginOffset(at)
         val tool = kind ?: return
         val isFillet = tool == SketchKind.FILLET
         val corner = open.scene?.cornerAt(at, SKETCH_REACH * ground.pixel)
@@ -398,6 +410,9 @@ internal class Sketcher(private val ground: SketchGround) {
     }
 }
 
+/** Takes back an offset that is being placed, or else lets go of what is begun. Whether there was anything. */
+internal fun Sketcher.stepBack(): Boolean = open.made.cancel() || drop()
+
 /** How many pixels off a place it is caught. */
 internal const val SKETCH_REACH = 8
 
@@ -427,4 +442,5 @@ private val SketchKind.step: String
         SketchKind.TRIM -> "Trim"
         SketchKind.FILLET -> "Fillet"
         SketchKind.CHAMFER -> "Chamfer"
+        SketchKind.OFFSET -> "Offset"
     }

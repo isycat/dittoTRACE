@@ -195,8 +195,7 @@ private fun OpenBoard.edgesOf(choice: BoardChoice): List<Polygon> {
 }
 
 /** The edges of the areas among [handles]. */
-private fun OpenBoard.edgesOfAreas(handles: Set<Int>): List<Polygon> =
-    handles.mapNotNull { (view.board.items.find(it) as? Zone)?.outline }
+private fun OpenBoard.edgesOfAreas(handles: Set<Int>): List<Polygon> = handles.mapNotNull { (view.board.items.find(it) as? Zone)?.outline }
 
 /** The edges of the pads of [nets], as those are chosen by themselves. None of very many nets, where they would only be in the way. */
 private fun OpenBoard.padsOn(nets: Set<Int>): List<Polygon> {

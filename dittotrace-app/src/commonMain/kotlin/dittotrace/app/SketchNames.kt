@@ -59,6 +59,7 @@ internal class SketchNames(val scene: SketchScene) {
             Kind.ANGULAR_DIMENSION -> "Angle $value from ${lower(first)} to $second"
             Kind.HORIZONTAL_DISTANCE -> "$value across from ${lower(first)} to $second"
             Kind.VERTICAL_DISTANCE -> "$value up from ${lower(first)} to $second"
+            Kind.OFFSET -> "$first $value off $second"
             Kind.ARC_ANGLE -> "Angle $value of ${lower(first)}"
         }
     }

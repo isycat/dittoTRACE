@@ -155,16 +155,14 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
         val board = ground.board ?: return
         val old = board.all<Constraint>().find { it.id == key.tie }
         val shape = key.measured?.let { board.handles[it] }?.let(board.items::find) as? BoardShape
-        val new = when {
-            old != null -> old.copy(value = if (old.kind == Kind.ANGULAR_DIMENSION) value else value * FlatEye.BOARD_UNITS)
-            shape != null -> {
-                val kind = if (shape.figure.middle == null) Kind.FIXED_LENGTH else Kind.FIXED_RADIUS
-                Constraint(Uuid.random(), kind, listOf(Constraint.Member(shape.id)), value * FlatEye.BOARD_UNITS)
-            }
-            else -> return
-        }.withSum(sum)
-        val before = if (old == null) board else board.edited { remove(board.handles.getValue(old.id)) }
-        ground.keep("Change size", before.holding(listOf(new)), emptySet())
+        val after = if (old != null) {
+            board.resized(old, if (old.kind == Kind.ANGULAR_DIMENSION) value else value * FlatEye.BOARD_UNITS, sum)
+        } else {
+            val kind = if ((shape ?: return).figure.middle == null) Kind.FIXED_LENGTH else Kind.FIXED_RADIUS
+            val size = Constraint(Uuid.random(), kind, listOf(Constraint.Member(shape.id)), value * FlatEye.BOARD_UNITS)
+            board.holding(listOf(size.withSum(sum)))
+        }
+        ground.keep("Change size", after, emptySet())
     }
 
     /** What of it is at [at]: a point before a curve, and a region last. While a constraint waits, only what that takes. */

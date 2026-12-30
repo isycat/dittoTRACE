@@ -129,6 +129,7 @@ internal class LeftoverQuestions(val document: DesignDocument) {
     fun putOff(these: List<Leftover>) {
         picked = null
         putOff = putOff + these.map { it.key }
+        lastPutOff = lastPutOff + putOff.associateWith { document.project }
     }
 
     fun give(

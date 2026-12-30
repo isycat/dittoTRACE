@@ -270,7 +270,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         val measuring = measure
         val putting = put
         when {
-            sketcher.drop() -> Unit
+            sketcher.stepBack() -> Unit
             measuring != null -> if (!measuring.drop()) measure = null
             isInSketch && sketcher.open.letGo() -> Unit
             putting != null -> putAway()
@@ -333,7 +333,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     /** What a right press at [at] opens. */
     override fun menu(at: Point): List<MenuEntry> = when {
         choice.isInHand -> toolMenu(::keysOf, true, choice::letGo, choice::putBack)
-        isInSketch -> sketchMenu(sketcher, keysOf("delete"))
+        isInSketch -> sketchMenu(sketcher, keysOf("delete"), ::takeSketched)
         !isFree -> toolMenu(::keysOf, canFinish, ::finish, ::putAway)
         choice.pointAt(at, reach) -> menus.onChosen()
         else -> copying.onNothing(::keysOf)

@@ -93,7 +93,8 @@ private class SketchTies(
             SketchKind.SLOT -> slot()
             SketchKind.RECTANGLE -> rectangle()
             SketchKind.MIDDLE_RECTANGLE -> joinEnds(shapes)
-            SketchKind.AREA, SketchKind.DIMENSION, SketchKind.TRIM, SketchKind.FILLET, SketchKind.CHAMFER -> Unit
+            SketchKind.AREA, SketchKind.DIMENSION -> Unit
+            SketchKind.TRIM, SketchKind.FILLET, SketchKind.CHAMFER, SketchKind.OFFSET -> Unit
         }
         return found
     }
@@ -225,6 +226,7 @@ internal val Kind.words: String
         Kind.TANGENT -> "Touching"
         Kind.HORIZONTAL_DISTANCE -> "Across"
         Kind.VERTICAL_DISTANCE -> "Up"
+        Kind.OFFSET -> "Offset"
     }
 
 /** Those of the constraints of this board that are about the shape [id]. */

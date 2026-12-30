@@ -148,7 +148,7 @@ private val Kind.sign: SketchConstraintKind?
         Kind.MIDPOINT -> SketchConstraintKind.MIDDLE
         Kind.FIXED_POSITION -> SketchConstraintKind.FIXED
         Kind.COINCIDENT, Kind.FIXED_LENGTH, Kind.FIXED_RADIUS, Kind.ANGULAR_DIMENSION, Kind.ARC_ANGLE -> null
-        Kind.HORIZONTAL_DISTANCE, Kind.VERTICAL_DISTANCE -> null
+        Kind.HORIZONTAL_DISTANCE, Kind.VERTICAL_DISTANCE, Kind.OFFSET -> null
     }
 
 private const val QUARTER = 4

@@ -7,9 +7,11 @@ import dittotrace.board.Constraint.Anchor
 import dittotrace.board.Constraint.Kind
 import dittotrace.board.Constraint.Member
 import dittotrace.board.edited
+import dittotrace.board.editing.DeleteItems
 import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
 import dittotrace.geometry.toReal
+import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 import kotlin.math.roundToInt
 
@@ -29,7 +31,73 @@ internal class SketchCopying(private val ground: SketchGround, private val open:
         open.picks.take(emptyList())
         ground.keep("Mirror", board, emptySet())
     }
+
+    /** Draws the curves that are picked again beside them, out from their middle. */
+    fun offset() {
+        val offset = SketchOffset(open.scene ?: return, open.offsetPicked.ifEmpty { return })
+        keep("Offset", offset.made(offset.startingDistance, isOut = true) ?: return ground.refuse(OffsetPlacing.NO_ROOM))
+    }
+
+    /** Begins to place an offset of the curve at [at] and of all that is joined to it. */
+    fun beginOffset(at: Point) {
+        val scene = open.scene ?: return
+        val pick = scene.curveAt(at, SKETCH_REACH * ground.pixel) as? SketchPick.Curve ?: return
+        val from = scene.shape(pick.id)?.takeIf { it.figure.isCurve } ?: return
+        val curves = scene.connected(pick).filterIsInstance<SketchPick.Curve>().mapNotNull {
+            scene.shape(it.id)
+        }.filter { it.figure.isCurve }
+        // The one that is pressed comes first, so that it has the size that is shown.
+        val placing = OffsetPlacing(SketchOffset(scene, listOf(from) + (curves - from)), from, at)
+        placing.made?.let { open.add(it.new) }
+        open.made.place(placing)
+    }
+
+    /** The offset that is picked, by its size or by one of its copies. */
+    val flippable: Constraint?
+        get() {
+            val offsets = open.scene?.ties.orEmpty().filter { it.kind == Kind.OFFSET }
+            return open.picks.all.firstNotNullOfOrNull { pick ->
+                when (pick) {
+                    is SketchPick.Tie -> offsets.find { it.id == pick.id }
+                    is SketchPick.Curve -> offsets.find { it.members[0].id == pick.id }
+                    else -> null
+                }
+            }
+        }
+
+    /** Draws the offset that is picked on the other side of what it copies, as far off that. What else held the copies goes with them. */
+    fun flipOffset() {
+        val (scene, tie) = (open.scene ?: return) to (flippable ?: return)
+        val made = scene.flipped(tie) ?: return ground.refuse(NO_ROOM_THERE)
+        keep("Flip the offset's side", made)
+    }
+
+    /** This sketch with what [tie] belongs to on the other side, or null where that has no room. */
+    private fun SketchScene.flipped(tie: Constraint): OffsetMade? {
+        val chain = board.offsetsWith(tie)
+        val copies = chain.mapNotNullTo(HashSet()) { board.handles[it.members[0].id] }
+        val without = (DeleteItems(copies).applyTo(board) as? Outcome.Done)?.design ?: return null
+        val left = SketchScene(without, ids)
+        val isOut = SketchOffset(this, chain.mapNotNull { shape(it.members[1].id) }).isOutside(tie)
+        val offset = SketchOffset(left, chain.mapNotNull { left.shape(it.members[1].id) })
+        return tie.value?.let { offset.made(it, !isOut, tie.sum) }
+    }
+
+    private fun keep(step: String, made: OffsetMade) {
+        open.add(made.new)
+        open.picks.take(emptyList())
+        ground.keep(step, made.board, emptySet())
+    }
+
+    private companion object {
+        const val NO_ROOM_THERE =
+            "The other side has no room: a circle or an arc there is smaller than the offset. Offset by less, or keep it on this side"
+    }
 }
+
+/** The curves that are picked, to offset. */
+internal val OpenSketch.offsetPicked: List<BoardShape>
+    get() = picks.all.filterIsInstance<SketchPick.Curve>().mapNotNull { scene?.shape(it.id) }.filter { it.figure.isCurve }
 
 /** The mirror that [picks] ask for: some curves, and then the line to mirror them across; null for anything else. */
 internal fun SketchScene.mirrorOf(picks: List<SketchPick>): SketchMirror? {
