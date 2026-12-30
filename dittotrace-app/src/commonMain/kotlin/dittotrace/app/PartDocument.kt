@@ -79,7 +79,7 @@ internal class PartDocument(
     val footprintTools = FootprintTools(this)
     val frameKey = FrameKey({ if (side == Side.SYMBOL) tools.sight else footprintTools.sight }, { chosenBox() })
     val panels = PanelPlaces(listOf(PINS), listOf(PIN, PART))
-    val footprintPanels = PanelPlaces(listOf(PADS), listOf(PAD, FOOTPRINT) + SKETCH_PANELS)
+    val footprintPanels = PanelPlaces(listOf(PADS), listOf(PAD, FOOTPRINT))
 
     /** How often it was asked to be saved. Its tab does that, as not every platform has a thread for windows that is known here. */
     private var asked by mutableIntStateOf(0)

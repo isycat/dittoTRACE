@@ -55,9 +55,6 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
     var isConstruction: Boolean by mutableStateOf(false)
         private set
 
-    /** Lists what can still move in it, and holds that. */
-    val defining = SketchDefining(ground) { ids }
-
     /** Draws what is picked again. */
     val copying = SketchCopying(ground, this)
 
@@ -84,7 +81,6 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
 
     /** Lets go of what is picked. Whether there was anything. */
     fun letGo(): Boolean {
-        defining.list(false)
         val had = holding.arming != null || asked != null || picks.all.isNotEmpty()
         holding.disarm()
         pointedTie = null

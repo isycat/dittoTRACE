@@ -81,13 +81,6 @@ internal class SketchHolding(private val ground: SketchGround, private val picks
         scene?.run { ties.filter { it.id in conflicts && it.id != added && isTold(it) } }
     }
 
-    /** Takes the constraint [id] off the sketch. */
-    fun remove(id: Uuid) {
-        val board = ground.board ?: return
-        picks.take(picks.all - SketchPick.Tie(id))
-        ground.keep("Delete", board.without(setOf(id)), emptySet())
-    }
-
     /** Leaves the conflict as it is. */
     fun accept() {
         added = null

@@ -57,8 +57,6 @@ private fun panelsOf(document: PartDocument): List<PanelSpec> {
     val left = PanelSpec(PADS, "Pads", onRename = null, actions = {
         IconButton(DittoIcons.Add, "Add a pad", { tools.take(FootprintPen.PAD) }, size = IconSize.Small, bare = true)
     }) { PadList(document) }
-    val sketch = sketchPanels(tools.sketcher.open) { FootprintShapeRows(it, tools) }
-    if (tools.sketcher.open.ids != null) return listOf(left) + sketch
     val chosen = when (val one = tools.one) {
         is Pad -> PanelSpec(PAD, one.inFootprint, onRename = null, icon = SymbolIcons.Pad) { FootprintPadRows(one, tools) }
         is BoardText -> PanelSpec(PAD, "Text", onRename = null, icon = SymbolIcons.Words) { FootprintTextRows(one, tools) }

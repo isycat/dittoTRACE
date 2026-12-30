@@ -78,3 +78,7 @@ internal class SketchNames(val scene: SketchScene) {
     /** A name inside another reads in lower case. */
     private fun lower(name: String) = if (name == "Origin") "the origin" else name.replaceFirstChar(Char::lowercase)
 }
+
+/** How far across and up [at] is from where the axes cross, in millimetres. */
+internal fun SketchScene.fromOrigin(at: Point): Pair<Double, Double> =
+    (at.x - board.origin.x) / FlatEye.BOARD_UNITS to (board.origin.y - at.y) / FlatEye.BOARD_UNITS

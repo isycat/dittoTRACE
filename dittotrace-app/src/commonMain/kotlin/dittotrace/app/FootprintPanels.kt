@@ -169,11 +169,8 @@ internal fun FootprintShapeRows(shape: BoardShape, tools: FootprintTools) = Prop
             }
         }
     }
-    // An open sketch has a panel for them.
-    if (tools.sketcher.open.ids == null) {
-        TiesRows(shape, tools.document.footprint.asBoard()) { name, board ->
-            tools.document.change(name, tools.document.footprint.madeOf(board))
-        }
+    TiesRows(shape, tools.document.footprint.asBoard()) { name, board ->
+        tools.document.change(name, tools.document.footprint.madeOf(board))
     }
 }
 

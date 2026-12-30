@@ -174,30 +174,16 @@ internal fun ShapePanel(shape: BoardShape, document: DesignDocument) = PropertyR
         }
         else -> Unit
     }
-    ShapeLook(shape, document)
-    document.openBoard?.view?.board?.let { board ->
-        // The ties of a rectangle have a row of their own.
-        if (shape.figure !is Figure.Rectangle) TiesRows(shape, board) { name, new -> document.tools.choice.keep(name, new) }
-    }
-    SwitchRow("Locked", shape.isLocked, { document.tools.edits.lock(it) })
-}
-
-/** What a curve of an open sketch has on a board that dittoCAD's sketches don't know. */
-@Composable
-internal fun ShapeInSketch(shape: BoardShape, document: DesignDocument) = PropertyRows {
-    (shape.figure as? Figure.Rectangle)?.let { OfRectangle(it, document.tools.shapes) }
-    ShapeLook(shape, document)
-    SwitchRow("Locked", shape.isLocked, { document.tools.edits.lock(it) })
-}
-
-@Composable
-private fun ShapeLook(shape: BoardShape, document: DesignDocument) {
-    val edits = document.tools.shapes
     PropertyRow("Line") { Length("Line", shape.graphic.stroke.width) { edits.draw(it) } }
     OnLayer(shape.layer, document, listOf(Layer.EDGE_CUTS)) { edits.move(it) }
     if (shape.figure is Figure.Rectangle || shape.figure is Figure.Circle) {
         SwitchRow("Cut out of the board", edits.isCut, { edits.cut(it) })
     }
+    document.openBoard?.view?.board?.let { board ->
+        // The ties of a rectangle have a row of their own.
+        if (shape.figure !is Figure.Rectangle) TiesRows(shape, board) { name, new -> document.tools.choice.keep(name, new) }
+    }
+    SwitchRow("Locked", shape.isLocked, { document.tools.edits.lock(it) })
 }
 
 @Composable

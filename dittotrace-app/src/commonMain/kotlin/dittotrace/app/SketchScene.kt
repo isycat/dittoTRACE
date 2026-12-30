@@ -33,13 +33,8 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
     /** The circles and arcs whose radius can still change. */
     val rounds: Set<Uuid> get() = motions.rounds
 
-    /** In how many ways it can still move. */
-    val freedom: Int get() = motions.freedom
     private val diagnosis = if (ties.isEmpty()) ConstraintDiagnosis() else ConstraintDiagnoser().diagnose(board)
     val conflicts: Set<Uuid> = diagnosis.conflicting.toSet()
-
-    /** The constraints that say what the others say already. */
-    val repeating: Set<Uuid> = diagnosis.redundant.toSet() - conflicts
 
     val points: List<ScenePoint> = shapes.flatMap { shape -> shape.anchorPoints().map { it.at to it.of(shape) } }
         .groupBy({ it.first }, { it.second })
@@ -90,9 +85,6 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
 
     /** Whether [tie] is one of its own, and not what makes one point of several ends. */
     fun isTold(tie: Constraint): Boolean = tie.kind.hasLength || tie.kind.hasAngle || signOf(tie) != null
-
-    /** Which constraints of those [among] are told: what makes one point of several ends is no constraint to whoever draws. */
-    fun told(among: Set<Uuid>): List<Constraint> = ties.filter { it.id in among && isTold(it) }
 
     fun placeOf(member: Constraint.Member): Point? =
         if (member.id == Constraint.ORIGIN) board.origin else points.find { member in it.members }?.at
