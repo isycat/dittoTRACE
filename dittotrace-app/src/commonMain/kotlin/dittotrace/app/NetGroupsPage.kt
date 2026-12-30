@@ -125,7 +125,7 @@ internal fun NetClasses.with(group: NetClass, old: String = group.name): NetClas
 internal fun RulesEdits.rename(group: NetClass, typed: String) {
     val name = typed.trim()
     if (name.isEmpty() || name == NetClass.DEFAULT_NAME || name in classes.classes) return
-    change("Rename ${group.name}", classes.with(group.copy(name = name), group.name))
+    change("Rename ${group.name}", classes.with(group.copy(name = name), group.name)) { it.withLabelsRenamed(group.name, name) }
     design.rules.group = name
 }
 

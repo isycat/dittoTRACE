@@ -71,6 +71,18 @@ class LabelClassesTest {
     }
 
     @Test
+    fun aRenamedGroupKeepsTheNetsThatLabelsPutThere() {
+        draw("A", "Power")
+        val rules = RulesEdits(document)
+        rules.rename(rules.classes.classes.getValue("Power"), "Supply")
+        assertEquals(Pair("Supply", "Supply"), classOf("/A") to classOf("/B"))
+        draw("C", "")
+        assertEquals("Supply", classOf("/A"))
+        repeat(2) { document.undo.undo() }
+        assertEquals(Pair("Power", "Power"), classOf("/A") to classOf("/B"))
+    }
+
+    @Test
     fun aLockedBoardStaysAsItWasMade() {
         document.change("Lock", document.project.withChanged(checkNotNull(document.board).copy(isLocked = true)))
         draw("A", "Power")
