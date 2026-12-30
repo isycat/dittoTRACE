@@ -31,6 +31,7 @@ import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.Popover
 import com.isycat.compose.ditto.Text
+import dittotrace.app.sketch.sizeWords
 import dittotrace.board.Constraint
 import dittotrace.model.Uuid
 
@@ -63,7 +64,17 @@ internal fun SketchState(open: OpenSketch, scene: SketchScene, names: SketchName
     val opens = free.isNotEmpty() || troubled.isNotEmpty()
     Column(verticalArrangement = Arrangement.spacedBy(Ditto.sizes.gap)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).then(if (opens) Modifier.pointerHoverIcon(PointerIcon.Hand).clickable { open.listFreedom(true) } else Modifier)) {
+            Box(
+                Modifier.weight(1f).then(
+                    if (opens) {
+                        Modifier.pointerHoverIcon(PointerIcon.Hand).clickable {
+                            open.defining.list(true)
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
+            ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(RING).border(2.dp, colour, CircleShape))
                     Column {
@@ -72,7 +83,7 @@ internal fun SketchState(open: OpenSketch, scene: SketchScene, names: SketchName
                     }
                 }
                 when {
-                    !open.listsFreedom -> Unit
+                    !open.defining.isListed -> Unit
                     troubled.isNotEmpty() && (hasConflict || free.isEmpty()) -> Conflicts(open, names, troubled, hasConflict)
                     free.isNotEmpty() -> FreeList(open, scene, names, free)
                 }
@@ -80,7 +91,7 @@ internal fun SketchState(open: OpenSketch, scene: SketchScene, names: SketchName
             if (free.isNotEmpty() && !hasConflict) {
                 Button(
                     "Fully define",
-                    { open.define() },
+                    { open.defining.define() },
                     icon = DittoIcons.Straighten,
                     tip = "Dimension every free point from the origin and every free radius, as they are now",
                 )
@@ -95,21 +106,21 @@ private fun repeatsWords(count: Int) = if (count == 1) "1 constraint repeats oth
 /** Each thing that can still move and how, to pick, to be given a size or to be fixed. */
 @Composable
 private fun FreeList(open: OpenSketch, scene: SketchScene, names: SketchNames, free: List<SketchPick>) =
-    Popover({ open.listFreedom(false) }, Modifier.width(LIST)) {
+    Popover({ open.defining.list(false) }, Modifier.width(LIST)) {
         for (pick in free) {
             val point = (pick as? SketchPick.End)?.let(scene::pointOf)
             val round = (pick as? SketchPick.Curve)?.id?.takeIf { it in scene.rounds }
             val how = point?.let { motionWords(it.ways) } ?: if (round != null) "its radius can change" else "moves with its points"
             Row(Modifier.listed(open, pick), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(names.one(pick), style = Ditto.type.body)
+                    Text(sizeWords(names.one(pick)), style = Ditto.type.body)
                     Caption(how)
                 }
                 if (point != null || round != null) {
                     val ties = { point?.let(scene::holding) ?: round?.let(scene::holdingRadius).orEmpty() }
-                    Button("Dimension", { open.hold(ties()) }, kind = ButtonKind.Text)
+                    Button("Dimension", { open.defining.hold(ties()) }, kind = ButtonKind.Text)
                 }
-                if (point != null) Button("Fix", { open.hold(listOf(fixing(point))) }, kind = ButtonKind.Text)
+                if (point != null) Button("Fix", { open.defining.hold(listOf(fixing(point))) }, kind = ButtonKind.Text)
             }
         }
     }
@@ -119,16 +130,16 @@ private fun fixing(point: ScenePoint) = Constraint(Uuid.random(), Constraint.Kin
 /** The constraints that can't all hold, or else that repeat others, to pick or to delete. */
 @Composable
 private fun Conflicts(open: OpenSketch, names: SketchNames, ties: List<Constraint>, hasConflict: Boolean) =
-    Popover({ open.listFreedom(false) }, Modifier.width(LIST)) {
+    Popover({ open.defining.list(false) }, Modifier.width(LIST)) {
         Caption(
             if (hasConflict) "Delete one of these, or change a size" else "These hold already; deleting one changes nothing",
             Modifier.padding(vertical = 4.dp),
         )
         for (tie in ties) {
             Row(Modifier.listed(open, SketchPick.Tie(tie.id)), verticalAlignment = Alignment.CenterVertically) {
-                Text(names.numbered(tie), style = Ditto.type.body, modifier = Modifier.weight(1f))
+                Text(sizeWords(names.numbered(tie)), style = Ditto.type.body, modifier = Modifier.weight(1f))
                 IconButton(DittoIcons.Delete, "Delete", {
-                    open.listed = null
+                    open.defining.listed = null
                     open.holding.remove(tie.id)
                 })
             }
@@ -145,8 +156,8 @@ private fun Modifier.listed(open: OpenSketch, pick: SketchPick): Modifier {
                 val event = awaitPointerEvent()
                 val keys = event.keyboardModifiers
                 when (event.type) {
-                    PointerEventType.Enter -> open.listed = now
-                    PointerEventType.Exit -> if (open.listed == now) open.listed = null
+                    PointerEventType.Enter -> open.defining.listed = now
+                    PointerEventType.Exit -> if (open.defining.listed == now) open.defining.listed = null
                     PointerEventType.Press -> if (event.changes.none { it.isConsumed }) {
                         open.picks.pick(now, adds = keys.isShiftPressed || keys.isCtrlPressed || keys.isMetaPressed)
                     }

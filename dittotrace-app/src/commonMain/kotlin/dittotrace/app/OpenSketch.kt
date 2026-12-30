@@ -49,30 +49,8 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
     var isConstruction: Boolean by mutableStateOf(false)
         private set
 
-    /** Whether the list of what can still move in it, or of what conflicts, is open. */
-    var listsFreedom: Boolean by mutableStateOf(false)
-        private set
-
-    /** What the pointer is on in that list. */
-    var listed: SketchPick? by mutableStateOf(null)
-
-    fun listFreedom(isOpen: Boolean) {
-        listsFreedom = isOpen
-        listed = null
-    }
-
-    /** Puts [ties] on it as they are. */
-    fun hold(ties: List<Constraint>) {
-        val board = ground.board ?: return
-        if (ties.isNotEmpty()) ground.keep("Add constraint", board.holding(ties), emptySet())
-    }
-
-    /** Gives all that can still move the size that it has now, in one step. */
-    fun define() {
-        val (board, ids) = (ground.board ?: return) to (ids ?: return)
-        val defined = board.fullyDefined(ids)
-        if (defined !== board) ground.keep("Fully define", defined, emptySet())
-    }
+    /** Lists what can still move in it, and holds that. */
+    val defining = SketchDefining(ground) { ids }
 
     /** Puts constraints on it. */
     val holding = SketchHolding(ground, picks) { scene }
@@ -97,7 +75,7 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
 
     /** Lets go of what is picked. Whether there was anything. */
     fun letGo(): Boolean {
-        listFreedom(false)
+        defining.list(false)
         val had = holding.arming != null || asked != null || picks.all.isNotEmpty()
         holding.disarm()
         pointedTie = null

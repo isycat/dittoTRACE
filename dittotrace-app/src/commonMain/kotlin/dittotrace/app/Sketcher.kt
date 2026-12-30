@@ -191,7 +191,8 @@ internal class Sketcher(private val ground: SketchGround) {
 
     /** What of the open sketch the pointer is on, while nothing is pulled. */
     val pointed: SketchPick? by derivedStateOf {
-        open.listed ?: pointer?.takeIf { kind != SketchKind.AREA && kind != SketchKind.DIMENSION && !isDragging }?.let { open.under(it) }
+        open.defining.listed
+            ?: pointer?.takeIf { kind != SketchKind.AREA && kind != SketchKind.DIMENSION && !isDragging }?.let { open.under(it) }
     }
 
     /** The piece that a press with the tool that trims takes away. */

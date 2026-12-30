@@ -223,6 +223,8 @@ internal val Kind.words: String
         Kind.FIXED_RADIUS -> "Radius"
         Kind.ANGULAR_DIMENSION, Kind.ARC_ANGLE -> "Angle"
         Kind.TANGENT -> "Touching"
+        Kind.HORIZONTAL_DISTANCE -> "Across"
+        Kind.VERTICAL_DISTANCE -> "Up"
     }
 
 /** Those of the constraints of this board that are about the shape [id]. */

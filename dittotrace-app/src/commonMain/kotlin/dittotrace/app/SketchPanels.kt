@@ -164,8 +164,6 @@ private fun Constraints(open: OpenSketch, scene: SketchScene, names: SketchNames
         val size = tie.value?.takeIf { tie.kind.hasLength || tie.kind.hasAngle }
         val word = when {
             tie.isGap -> "Distance"
-            tie.kind == Kind.HORIZONTAL_DISTANCE -> "Across"
-            tie.kind == Kind.VERTICAL_DISTANCE -> "Up"
             else -> Hold.entries.find { it.sign != null && it.sign == scene.signOf(tie) }?.title ?: tie.kind.words
         }
         ListItem(
@@ -223,7 +221,8 @@ private fun RowScope.SizeField(name: String, value: Double, sum: String?, isAngl
 private fun Freedom(state: SketchState) = Caption(if (state == SketchState.FREE) "Free to move" else "Fully defined")
 
 @Composable
-internal fun Caption(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = Ditto.type.small, color = Ditto.colors.onSurfaceVariant)
+internal fun Caption(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier, style = Ditto.type.small, color = Ditto.colors.onSurfaceVariant)
 
 @Composable
 private fun Read(name: String, value: String) = PropertyRow(name) { ReadValue(value) }

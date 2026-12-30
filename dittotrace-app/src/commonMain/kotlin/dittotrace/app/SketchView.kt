@@ -112,7 +112,7 @@ internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, panels: Pa
             scene?.heldBy(setOfNotNull(open.pointedTie)).orEmpty(),
         )
         Canvas(Modifier.fillMaxSize().clipToBounds()) {
-            if (scene != null) drawScene(scene, view, picked, pointed, showsAllWays = open.listsFreedom)
+            if (scene != null) drawScene(scene, view, picked, pointed, showsAllWays = open.defining.isListed)
             drawDrawn(sketcher, view)
             open.picks.frame?.let { sketchBox(view.at(it.from), view.at(it.to), VIEW, it.isCrossing) }
         }

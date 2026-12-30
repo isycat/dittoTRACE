@@ -1,5 +1,8 @@
 package dittotrace.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import dittotrace.board.Board
 import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Anchor
@@ -13,6 +16,34 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.round
 import kotlin.math.roundToInt
+
+/** The list of what can still move in the sketch with the shapes [ids] on [ground], and what holds that. */
+internal class SketchDefining(private val ground: SketchGround, private val ids: () -> Set<Uuid>?) {
+    /** Whether the list of what can still move in it, or of what conflicts, is open. */
+    var isListed: Boolean by mutableStateOf(false)
+        private set
+
+    /** What the pointer is on in that list. */
+    var listed: SketchPick? by mutableStateOf(null)
+
+    fun list(isOpen: Boolean) {
+        isListed = isOpen
+        listed = null
+    }
+
+    /** Puts [ties] on it as they are. */
+    fun hold(ties: List<Constraint>) {
+        val board = ground.board ?: return
+        if (ties.isNotEmpty()) ground.keep("Add constraint", board.holding(ties), emptySet())
+    }
+
+    /** Gives all that can still move the size that it has now, in one step. */
+    fun define() {
+        val (board, ids) = (ground.board ?: return) to (ids() ?: return)
+        val defined = board.fullyDefined(ids)
+        if (defined !== board) ground.keep("Fully define", defined, emptySet())
+    }
+}
 
 /** How a point can go that can go in these ways, as dittoCAD says it: anywhere, along one axis, or along a line at an angle. */
 internal fun motionWords(ways: List<Way>): String {
@@ -33,11 +64,15 @@ internal fun SketchScene.holding(point: ScenePoint): List<Constraint> {
     if (ways.isEmpty()) return emptyList()
     val isAcross = ways.size > 1 || abs(ways.single().x) >= abs(ways.single().y)
     val isUp = ways.size > 1 || !isAcross
-    fun from(kind: Kind, long: Int) =
-        Constraint(Uuid.random(), kind, listOf(Member(Constraint.ORIGIN, Anchor.CENTER), point.members.first()), written(abs(long.toDouble())))
+
+    // Each from the left to the right or from below upwards, as it is written beside the first of them.
+    fun apart(kind: Kind, long: Int): Constraint {
+        val ends = listOf(Member(Constraint.ORIGIN, Anchor.CENTER), point.members.first())
+        return Constraint(Uuid.random(), kind, if (long >= 0) ends else ends.reversed(), written(abs(long.toDouble())))
+    }
     return listOfNotNull(
-        if (isAcross) from(Kind.HORIZONTAL_DISTANCE, point.at.x - board.origin.x) else null,
-        if (isUp) from(Kind.VERTICAL_DISTANCE, point.at.y - board.origin.y) else null,
+        if (isAcross) apart(Kind.HORIZONTAL_DISTANCE, point.at.x - board.origin.x) else null,
+        if (isUp) apart(Kind.VERTICAL_DISTANCE, board.origin.y - point.at.y) else null,
     )
 }
 
