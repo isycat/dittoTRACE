@@ -32,9 +32,7 @@ internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, plac
         shapes.forEach { add(it) }
         ties.forEach { add(it) }
     }
-    if (kind ==
-        SketchKind.LINE
-    ) {
+    if (kind == SketchKind.LINE) {
         return typed[1]?.takeIf { it.mod(HALF_CIRCLE) != 0.0 }?.let { drawn.turned(shapes.single(), it) }
             ?: drawn.levelled(shapes.single())
     }

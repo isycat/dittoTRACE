@@ -153,7 +153,7 @@ class SketcherTest {
         sketcher.apply()
         val line = shapes.single { !it.isConstruction }.figure as Figure.Segment
         assertEquals(mm(0.0, -25.0), line.end, "Angles count against the clock, and down is more")
-        assertTrue(Kind.FIXED_LENGTH in ties && Kind.VERTICAL in ties)
+        assertTrue(Kind.FIXED_LENGTH in ties && Kind.ANGULAR_DIMENSION in ties)
         assertTrue(sketcher.isBegun, "The next line goes on from there")
         assertTrue(sketcher.typed.isEmpty())
     }
