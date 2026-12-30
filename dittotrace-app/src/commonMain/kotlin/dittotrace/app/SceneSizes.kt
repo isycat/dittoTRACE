@@ -16,12 +16,13 @@ import kotlin.math.hypot
 /** Which size of a sketch it is: that of the constraint [tie], or what the shape [measured] measures without one. */
 internal data class SizeKey(val tie: Uuid?, val measured: Uuid?)
 
-/** A size of an open sketch, in millimetres or degrees, and [on] the view how it is drawn there. */
+/** A size of an open sketch, in millimetres or degrees, the [sum] that was typed for it, and [on] the view how it is drawn there. */
 internal class SceneSize(
     val key: SizeKey?,
     val value: Double,
     val word: String,
     val isAngle: Boolean = false,
+    val sum: String? = null,
     val on: (OnView) -> SketchSize,
 )
 
@@ -86,18 +87,20 @@ private fun SketchScene.sizeOf(tie: Constraint): SceneSize? {
                     } else {
                         null
                     },
+                    sum = tie.sum,
                 )
             }
         }
-        Kind.FIXED_RADIUS -> tie.members.firstNotNullOfOrNull { shape(it.id) }?.let { radius(key, it.figure) }
+        Kind.FIXED_RADIUS -> tie.members.firstNotNullOfOrNull { shape(it.id) }?.let { radius(key, it.figure, tie.sum) }
         Kind.ANGULAR_DIMENSION -> angle(key, tie)
         else -> null
     }
 }
 
 /** How far something is from a whole line or circle. */
-private fun SketchScene.gap(key: SizeKey, tie: Constraint): SceneSize? =
-    board.gapBetween(tie.members[0], tie.members[1])?.let { (a, b) -> length(key, a.rounded(), b.rounded(), word = "Distance") }
+private fun SketchScene.gap(key: SizeKey, tie: Constraint): SceneSize? = board.gapBetween(tie.members[0], tie.members[1])?.let { (a, b) ->
+    length(key, a.rounded(), b.rounded(), word = "Distance", sum = tie.sum)
+}
 
 private fun SketchScene.length(
     key: SizeKey,
@@ -105,21 +108,24 @@ private fun SketchScene.length(
     b: Point,
     beside: Pair<Double, Double>? = null,
     word: String = "Length",
+    sum: String? = null,
 ): SceneSize? {
     if (a == b) return null
     val long = a.distance(b) / FlatEye.BOARD_UNITS
     val (x, y) = (b.y - a.y).toDouble() to (a.x - b.x).toDouble()
     val isOutward = x * (a.x - middle.x) + y * (a.y - middle.y) >= 0
     val side = beside ?: if (isOutward) x to y else -x to -y
-    return SceneSize(key, long, word) { SketchSize.Span(it.at(a), it.at(b), it.way(side), lengthWords(long), key) }
+    val words = lengthWords(long).after(sum)
+    return SceneSize(key, long, word, sum = sum) { SketchSize.Span(it.at(a), it.at(b), it.way(side), words, key) }
 }
 
-private fun radius(key: SizeKey, figure: Figure): SceneSize? {
+private fun radius(key: SizeKey, figure: Figure, sum: String? = null): SceneSize? {
     val centre = figure.middle ?: return null
     val round = figure.roundness / FlatEye.BOARD_UNITS
     val reach = figure.roundness * HALF_ROOT
     val rim = Point((centre.x + reach).toInt(), (centre.y - reach).toInt())
-    return SceneSize(key, round, "Radius") { SketchSize.Radius(it.at(centre), it.at(rim), "R ${lengthWords(round)}", key) }
+    val words = "R " + lengthWords(round).after(sum)
+    return SceneSize(key, round, "Radius", sum = sum) { SketchSize.Radius(it.at(centre), it.at(rim), words, key) }
 }
 
 /** The radius of a circle or an arc, in the board's units. */
@@ -142,8 +148,9 @@ private fun SketchScene.angle(key: SizeKey, tie: Constraint): SceneSize? {
     val arc = (0..ARC_STEPS).map { vertex.along(from + turn * it / ARC_STEPS, reach) }
     val degrees = abs(turn) * HALF_TURN / PI
     val arms = listOf(from, from + turn).map { vertex.along(it, reach * ARM_REACH) }
-    return SceneSize(key, degrees, "Angle", isAngle = true) { view ->
-        SketchSize.Angle(view.at(vertex), arc.map(view::at), arms.map(view::at), angleWords(degrees), key)
+    val words = angleWords(degrees).after(tie.sum)
+    return SceneSize(key, degrees, "Angle", isAngle = true, sum = tie.sum) { view ->
+        SketchSize.Angle(view.at(vertex), arc.map(view::at), arms.map(view::at), words, key)
     }
 }
 
@@ -161,6 +168,9 @@ internal fun Point.along(angle: Double, length: Double): Point =
 
 /** A length on the drawing: in millimetres without saying so, with four places at most. */
 internal fun lengthWords(millimetres: Double): String = placesOf(millimetres)
+
+/** This size as it is written after the [sum] that it comes of, if it was typed as one. */
+private fun String.after(sum: String?): String = if (sum == null) this else "$sum = $this"
 
 internal fun angleWords(degrees: Double): String = placesOf(degrees) + "\u00b0"
 

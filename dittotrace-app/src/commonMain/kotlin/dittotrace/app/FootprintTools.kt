@@ -120,10 +120,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     /** The one thing that is chosen, or null. */
     val one: BoardItem? get() = chosen.singleOrNull()?.let { id -> footprint.things.find { it.id == id } }
 
-    val keyActions: List<KeyAction> = sketchKeys(TOOLS, sketcher, { sketcher.kind != null || isInSketch }) { kind ->
-        // The key of the tool in the hand puts that away.
-        (FootprintPen.DRAWN + FootprintPen.TRIM).find { it.sketch == kind && it != pen }?.let(::take) ?: putAway()
-    } + listOf(
+    val keyActions: List<KeyAction> = sketchKeys(TOOLS, sketcher, { sketcher.kind != null || isInSketch }, ::takeSketched) + listOf(
         action("pad", "Add a pad", "Puts a pad where you press", KeyCodes.P) { take(FootprintPen.PAD) },
         action("hole", "Add a hole", "Puts a hole without copper where you press", KeyCodes.H) { take(FootprintPen.HOLE) },
         action("draw", "Draw a line", "Starts a line with the next press", KeyCodes.D) { take(FootprintPen.LINE) },
@@ -141,7 +138,13 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     /** Whether a sketch is open, so that only what is of it is chosen and changed. */
     private val isInSketch: Boolean get() = sketcher.open.ids != null
 
-    fun bar(): List<List<Tool>> = listOf(
+    /** Takes the tool that draws [kind]. The key and the button of the tool in the hand put that away. */
+    private fun takeSketched(kind: SketchKind?) =
+        (FootprintPen.DRAWN + FootprintPen.TRIM).find { it.sketch == kind && it != pen }?.let(::take) ?: putAway()
+
+    fun bar(): List<List<Tool>> = if (isInSketch) sketchBar(sketcher, ::takeSketched) else footprintBar()
+
+    private fun footprintBar(): List<List<Tool>> = listOf(
         listOf(Tool("Select", TraceIcons.Select, keys = listOf("Esc"), on = pen == null) { putAway() }),
         listOf(tool(FootprintPen.PAD), tool(FootprintPen.HOLE), draw(), tool(FootprintPen.TEXT), tool(FootprintPen.MEASURE)),
     )

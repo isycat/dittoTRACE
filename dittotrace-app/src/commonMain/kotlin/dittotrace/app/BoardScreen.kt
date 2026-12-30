@@ -159,19 +159,26 @@ private fun placePanel(part: Footprint, document: DesignDocument) = PanelSpec(PL
 
 /** The panels over a board, but for that of a job. */
 private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
-    val panels = listOf(
-        PanelSpec(LAYERS, "Layers", onRename = null) { Layers(document.boardShown(open).view.board, document.sight) },
-        PanelSpec(BOARD_NETS, "Nets", onRename = null, actions = {
-            IconButton(PartIcons.AutoTrace, "Auto trace all of these", { document.tools.jobs.auto(isOfChosen = false) })
-        }) {
-            BoardNets(
-                document.boardShown(open),
-                (document.tools.job as? AutoJob)?.left,
-                document.tools.choice,
-                document.tools.menus::onNets,
-            )
-        },
-    )
+    val sketch = document.tools.sketcher.open
+    val panels = listPanels(document, open)
+    return if (sketch.ids == null) boardPanels(document, open, panels) else panels + sketchPanels(sketch) { ShapeInSketch(it, document) }
+}
+
+private fun listPanels(document: DesignDocument, open: OpenBoard) = listOf(
+    PanelSpec(LAYERS, "Layers", onRename = null) { Layers(document.boardShown(open).view.board, document.sight) },
+    PanelSpec(BOARD_NETS, "Nets", onRename = null, actions = {
+        IconButton(PartIcons.AutoTrace, "Auto trace all of these", { document.tools.jobs.auto(isOfChosen = false) })
+    }) {
+        BoardNets(
+            document.boardShown(open),
+            (document.tools.job as? AutoJob)?.left,
+            document.tools.choice,
+            document.tools.menus::onNets,
+        )
+    },
+)
+
+private fun boardPanels(document: DesignDocument, open: OpenBoard, panels: List<PanelSpec>): List<PanelSpec> {
     val route = document.tools.route
     val gap = gapPanels(document, open)
     val part = document.tools.edits.part.takeIf { route == null && gap.isEmpty() && !document.tools.isBusy }

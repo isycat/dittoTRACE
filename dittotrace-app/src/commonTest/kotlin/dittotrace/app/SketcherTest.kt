@@ -155,7 +155,7 @@ class SketcherTest {
         assertEquals(mm(0.0, -25.0), line.end, "Angles count against the clock, and down is more")
         assertTrue(Kind.FIXED_LENGTH in ties && Kind.ANGULAR_DIMENSION in ties)
         assertTrue(sketcher.isBegun, "The next line goes on from there")
-        assertTrue(sketcher.typed.isEmpty())
+        assertTrue(sketcher.typed.isEmpty)
     }
 
     @Test
@@ -564,6 +564,12 @@ class SketcherTest {
         assertEquals((12.7 * MM).toInt(), sketcher.next?.at?.x)
         typing.edit("20+")
         assertTrue(typing.isWrong)
+        typing.edit("20+4")
+        sketcher.apply()
+        val size = sketcher.open.sizes.single()
+        assertEquals("20 mm + 4 mm", size.sum)
+        sketcher.open.answer(checkNotNull(size.key), 30.0)
+        assertNull(sketcher.open.sizes.single().sum)
     }
 
     @Test
@@ -577,5 +583,50 @@ class SketcherTest {
         assertEquals(15.0, paper.board.all<Constraint>().single { it.kind == Constraint.Kind.ANGULAR_DIMENSION }.value)
         assertEquals(2, sketcher.open.ids?.size)
         assertEquals(SketchState.FREE, sketcher.open.scene?.curves?.first()?.state, "Nothing of it conflicts")
+    }
+
+    /** A rectangle from the origin whose right side is asked to be level too. */
+    private fun conflicted(): Uuid {
+        draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(20.0, 10.0)))
+        sketcher.take(null)
+        val right = shapes.first { shape -> (shape.figure as Figure.Segment).let { it.start.x == 20 * MM && it.end.x == 20 * MM } }
+        sketcher.open.picks.take(listOf(SketchPick.Curve(right.id)))
+        sketcher.open.holding.hold(Hold.LEVEL)
+        return right.id
+    }
+
+    @Test
+    fun aConstraintThatCannotHoldIsPutOnAndAskedAbout() {
+        val right = conflicted()
+        val against = assertNotNull(sketcher.open.holding.against)
+        assertTrue(against.any { it.kind == Constraint.Kind.VERTICAL && it.members.single().id == right }, "$against")
+        assertTrue(against.none { it.kind == Constraint.Kind.COINCIDENT }, "Corners are no constraints that are told of")
+        assertEquals(SketchState.CONFLICT, sketcher.open.scene?.curves?.first { it.id == right }?.state)
+        sketcher.open.holding.settle(isKept = false)
+        assertNull(sketcher.open.holding.against)
+        assertTrue(sketcher.open.scene?.conflicts.orEmpty().isEmpty())
+    }
+
+    @Test
+    fun aConflictCanBeKeptOrSettledForTheNewOne() {
+        val right = conflicted()
+        sketcher.open.holding.accept()
+        assertNull(sketcher.open.holding.against)
+        assertTrue(sketcher.open.scene?.conflicts.orEmpty().isNotEmpty())
+        sketcher.open.picks.take(listOf(SketchPick.Curve(right)))
+        sketcher.open.holding.hold(Hold.LEVEL)
+        sketcher.open.holding.settle(isKept = true)
+        val about = paper.board.all<Constraint>().filter { tie -> tie.members.size == 1 && tie.members.single().id == right }
+        assertEquals(setOf(Constraint.Kind.HORIZONTAL), about.mapTo(HashSet()) { it.kind })
+    }
+
+    @Test
+    fun constraintsAreNamedByWhatTheyHold() {
+        draw(SketchKind.LINE, listOf(mm(5.0, 0.0), mm(25.0, 0.0)))
+        val names = SketchNames(assertNotNull(sketcher.open.scene))
+        assertEquals(listOf("1. Line 20 mm level"), names.told.map(names::numbered))
+        val origin = paper.board.origin
+        assertEquals("Point at 5, 2.5 mm", names.point(Point(origin.x + 5 * MM, origin.y - 5 * MM / 2)))
+        assertEquals("Origin", names.point(origin))
     }
 }

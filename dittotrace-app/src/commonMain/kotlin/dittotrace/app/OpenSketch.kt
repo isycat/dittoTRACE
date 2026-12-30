@@ -9,7 +9,6 @@ import dittotrace.board.Board
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Kind
-import dittotrace.board.constraints.AddConstraint
 import dittotrace.board.edited
 import dittotrace.board.editing.DeleteItems
 import dittotrace.geometry.Point
@@ -130,11 +129,8 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
         if (curves.isEmpty()) isConstruction = !isConstruction else ground.keep("Construction", board.withConstruction(curves), curves)
     }
 
-    /** What the constraints [ids] are about. */
-    fun heldBy(ids: Set<Uuid>): Set<Constraint.Member> = scene?.ties?.filter { it.id in ids }?.flatMapTo(HashSet()) { it.members }.orEmpty()
-
-    /** Gives the size [key] the [value] in millimetres or degrees, which it then keeps. */
-    fun answer(key: SizeKey, value: Double) {
+    /** Gives the size [key] the [value] in millimetres or degrees, which it then keeps, with the [sum] that it comes of. */
+    fun answer(key: SizeKey, value: Double, sum: String? = null) {
         asked = null
         val board = ground.board ?: return
         val old = board.all<Constraint>().find { it.id == key.tie }
@@ -146,10 +142,9 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
                 Constraint(Uuid.random(), kind, listOf(Constraint.Member(shape.id)), value * FlatEye.BOARD_UNITS)
             }
             else -> return
-        }
+        }.withSum(sum)
         val before = if (old == null) board else board.edited { remove(board.handles.getValue(old.id)) }
-        val made = before.changedJoined(new.members.mapTo(HashSet()) { it.id }, AddConstraint(new)::applyTo)
-        if (made is Outcome.Done) ground.keep("Change size", made.design, emptySet()) else ground.refuse(NO_SUCH_SIZE)
+        ground.keep("Change size", before.holding(listOf(new)), emptySet())
     }
 
     /** What of it is at [at]: a point before a curve, and a region last. While a constraint waits, only what that takes. */
@@ -157,11 +152,11 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
         val reach = SKETCH_REACH * ground.pixel
         return if (holding.arming == null) scene?.run { at(at, reach) ?: regionAt(at) } else holding.under(at, reach)
     }
-
-    private companion object {
-        const val NO_SUCH_SIZE = "What holds it doesn't let it be that long"
-    }
 }
 
 /** Whether something can still go somewhere. */
 internal val ScenePoint.state: SketchState get() = if (ways.isEmpty()) SketchState.DEFINED else SketchState.FREE
+
+/** What the constraints [ids] are about. */
+internal fun OpenSketch.heldBy(ids: Set<Uuid>): Set<Constraint.Member> =
+    scene?.ties?.filter { it.id in ids }?.flatMapTo(HashSet()) { it.members }.orEmpty()

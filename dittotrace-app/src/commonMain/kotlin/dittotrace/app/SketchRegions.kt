@@ -57,6 +57,10 @@ private class RegionLines(shapes: List<BoardShape>) {
         val high = minOf(from.y, to.y)
         val low = maxOf(from.y, to.y)
         val cuts = ArrayList<Point>()
+        private val ends = setOf(from, to)
+
+        /** Whether an end of it is one of the [other]'s. */
+        fun meets(other: Piece): Boolean = other.from in ends || other.to in ends
 
         fun corners(): List<Point> = (listOf(from, to) + cuts).distinct()
             .sortedBy { (it.x - from.x).toDouble() * (to.x - from.x) + (it.y - from.y).toDouble() * (to.y - from.y) }
@@ -120,7 +124,7 @@ private class RegionLines(shapes: List<BoardShape>) {
     }
 
     private fun crossing(one: Piece, other: Piece): Point? {
-        if (one.from == other.from || one.from == other.to || one.to == other.from || one.to == other.to) return null
+        if (one.meets(other)) return null
         val (wide, high) = (one.to.x - one.from.x).toDouble() to (one.to.y - one.from.y).toDouble()
         val (wideOther, highOther) = (other.to.x - other.from.x).toDouble() to (other.to.y - other.from.y).toDouble()
         val turn = wide * highOther - high * wideOther

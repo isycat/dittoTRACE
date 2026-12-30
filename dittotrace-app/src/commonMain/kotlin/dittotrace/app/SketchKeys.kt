@@ -38,11 +38,7 @@ internal fun sketchKeys(tools: String, sketcher: Sketcher, isDrawing: () -> Bool
         context = SKETCH_KEYS,
         defaults = listOf(KeyChord(KeyCodes.D)),
         enabled = { isDrawing() && sketcher.open.ids != null },
-        run = {
-            if (sketcher.kind != null) take(null)
-            sketcher.open.asked = null
-            sketcher.open.holding.hold(Hold.DIMENSION)
-        },
+        run = { sketcher.hold(Hold.DIMENSION, take) },
     ) + KeyAction(
         id = "$tools.sketch.construction",
         title = "Construction",

@@ -74,7 +74,7 @@ internal class Sketcher(private val ground: SketchGround) {
         private set
 
     /** The sizes that were typed for the place that is next, in nanometres or degrees. */
-    var typed: Typed by mutableStateOf(emptyMap())
+    var typed: Typed by mutableStateOf(Typed())
         private set
 
     /** Counts what was pressed, so that the fields for the sizes begin anew. */
@@ -95,7 +95,7 @@ internal class Sketcher(private val ground: SketchGround) {
 
     /** Where the pointer is, or null before it is over the view. */
     var pointer: Point? by mutableStateOf(null)
-    private var kept: Typed = emptyMap()
+    private var kept: Typed = Typed()
 
     /** Where the last press was, before it was caught by anything. */
     private var pressed: Point? = null
@@ -172,21 +172,21 @@ internal class Sketcher(private val ground: SketchGround) {
     }
 
     private fun forget() {
-        typed = emptyMap()
-        kept = emptyMap()
+        typed = Typed()
+        kept = Typed()
         step++
     }
 
-    /** Takes [value], in millimetres or degrees, for the size at [index]. */
-    fun type(index: Int, value: Double) {
+    /** Takes [value], in millimetres or degrees, for the size at [index], and keeps the [sum] that it comes of. */
+    fun type(index: Int, value: Double, sum: String? = null) {
         val size = sizes.getOrNull(index) ?: return
-        typed = typed + (index to if (size.isAngle) value else value * FlatEye.BOARD_UNITS)
+        typed = typed.with(index, if (size.isAngle) value else value * FlatEye.BOARD_UNITS, sum)
     }
 
-    /** Takes [values], in millimetres or degrees, for the sizes by their places, and lets the others follow the pointer. */
-    fun typeAll(values: Map<Int, Double>) {
-        typed = emptyMap()
-        for ((index, value) in values) type(index, value)
+    /** Takes [values], in millimetres or degrees, for the sizes by their places, with the [sums] that they come of, and lets the others follow the pointer. */
+    fun typeAll(values: Map<Int, Double>, sums: Map<Int, String> = emptyMap()) {
+        typed = Typed()
+        for ((index, value) in values) type(index, value, sums[index])
     }
 
     /** What of the open sketch the pointer is on, while nothing is pulled. */
@@ -247,9 +247,15 @@ internal class Sketcher(private val ground: SketchGround) {
 
     /** How long a slot is and how large an arc is typed before it is drawn, and holds once it is. */
     private fun keepTyped(kind: SketchKind) {
-        val first = typed[0].takeIf { kind == SketchKind.SLOT || kind == SketchKind.ARC }
+        val first = if (kind == SketchKind.SLOT) {
+            typed.only(0, LENGTH_OF_SLOT)
+        } else if (kind == SketchKind.ARC) {
+            typed.only(0)
+        } else {
+            Typed()
+        }
         forget()
-        first?.let { kept = mapOf((if (kind == SketchKind.SLOT) LENGTH_OF_SLOT else 0) to it) }
+        kept = first
     }
 
     private fun draw(kind: SketchKind) {
@@ -261,7 +267,7 @@ internal class Sketcher(private val ground: SketchGround) {
             places = all.dropLast(1)
             return ground.refuse(kind.whyNot)
         }
-        val sizes = kept + if (kind == SketchKind.TANGENT_ARC || kind == SketchKind.SLOT) typed.filterKeys { it == 0 } else typed
+        val sizes = kept.and(if (kind == SketchKind.TANGENT_ARC || kind == SketchKind.SLOT) typed.only(0) else typed)
         val made = board.withSketched(kind, shapes, all, sizes)
         places = emptyList()
         forget()
@@ -285,7 +291,7 @@ internal class Sketcher(private val ground: SketchGround) {
     private fun placed(at: Point): Caught {
         val from = places.lastOrNull()
         val free = caught(at, from?.at.takeIf { stroke?.isLevelled == true })
-        if (from == null || typed.isEmpty()) return free
+        if (from == null || typed.isEmpty) return free
         return Caught(stroke?.sized(free.at, typed) ?: free.at, isFree = false)
     }
 

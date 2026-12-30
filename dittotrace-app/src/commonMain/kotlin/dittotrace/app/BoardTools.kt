@@ -76,10 +76,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     /** How near the pointer has to come to something, in the units of the board. */
     private val reach: Int get() = document.sight.reach
 
-    val keyActions: List<KeyAction> = sketchKeys(TOOLS, sketcher, { document.side.showsBoard && isSketching }) { kind ->
-        // The key of the tool in the hand puts that away.
-        SKETCHED.find { it.sketch == kind && it != put?.kind }?.let(::take) ?: putAway()
-    } + listOf(
+    val keyActions: List<KeyAction> = sketchKeys(TOOLS, sketcher, { document.side.showsBoard && isSketching }, ::takeSketched) + listOf(
         action("route", "Route a track", "Starts a track with the next press", KeyCodes.X) { routeFromPointer() },
         action("pair", "Pair of tracks", "Routes the two nets of a pair side by side", KeyCodes.X, shift = true) {
             takeRoute(RouteWay.PAIR)
@@ -141,7 +138,12 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         document.sheetTools.take(SheetKind.PART)
     }
 
-    fun bar(): List<List<Tool>> = listOf(
+    /** Takes the tool that draws [kind]. The key and the button of the tool in the hand put that away. */
+    private fun takeSketched(kind: SketchKind?) = SKETCHED.find { it.sketch == kind && it != put?.kind }?.let(::take) ?: putAway()
+
+    fun bar(): List<List<Tool>> = if (isInSketch) sketchBar(sketcher, ::takeSketched) else boardBar()
+
+    private fun boardBar(): List<List<Tool>> = listOf(
         listOf(
             Tool("Select", TraceIcons.Select, on = isFree || job?.asks != null) { putAway() },
             Tool(

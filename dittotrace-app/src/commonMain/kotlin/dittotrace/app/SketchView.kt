@@ -1,13 +1,17 @@
 package dittotrace.app
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,6 +20,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -30,6 +35,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoColors
 import com.isycat.compose.ditto.Elevation
 import com.isycat.compose.ditto.Field
@@ -82,8 +88,8 @@ private class Lit(picks: List<SketchPick>, private val held: Set<Constraint.Memb
 
     fun has(point: ScenePoint) = point.members.any { it in points || it in held }
 
-    /** Whether it is about that point itself or the curve of it, so that its ways are shown. */
-    fun shows(point: ScenePoint) = point.members.any { it in points || it.id in curves }
+    /** Whether it is about that point itself, so that its ways are shown; those of a curve's ends are not. */
+    fun shows(point: ScenePoint) = point.members.any { it in points }
 }
 
 /** The open sketch of [sketcher] on the view of [eye], and what is drawn into it now, as dittoCAD shows its sketches. */
@@ -99,11 +105,11 @@ internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, panels: Pa
         val picks = open.picks.all
         val picked = Lit(
             picks,
-            open.heldBy(picks.filterIsInstance<SketchPick.Tie>().mapTo(HashSet()) { it.id }),
+            scene?.heldBy(picks.filterIsInstance<SketchPick.Tie>().mapTo(HashSet()) { it.id }).orEmpty(),
         )
         val pointed = Lit(
             listOfNotNull(hovered),
-            open.heldBy(setOfNotNull(open.pointedTie)),
+            scene?.heldBy(setOfNotNull(open.pointedTie)).orEmpty(),
         )
         Canvas(Modifier.fillMaxSize().clipToBounds()) {
             if (scene != null) drawScene(scene, view, picked, pointed)
@@ -113,6 +119,7 @@ internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, panels: Pa
         if (scene != null) Signs(scene, open, view)
         val room = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         SizesOnView(sketcher, view, panels.covered.map { it.translate(-corner) } + remember(room) { around(room) })
+        SketchConflictCard(open, Modifier.align(Alignment.TopCenter).padding(top = CONFLICT_TOP))
     }
 }
 
@@ -132,12 +139,8 @@ private fun DrawScope.drawScene(scene: SketchScene, view: OnView, picked: Lit, p
     }
     sketchPoint(view.at(origin), colors, SketchState.DEFINED, picked.hasOrigin, pointed.hasOrigin)
     for (point in scene.points) sketchPoint(view.at(point.at), colors, point.state, picked.has(point), pointed.has(point))
-    for (point in scene.points) {
-        if (picked.shows(point) ||
-            pointed.shows(point)
-        ) {
-            for (way in point.ways) sketchWay(view.at(point.at), view.way(way.x to way.y), colors)
-        }
+    for (point in scene.points.filter { picked.shows(it) || pointed.shows(it) }) {
+        for (way in point.ways) sketchWay(view.at(point.at), view.way(way.x to way.y), colors)
     }
 }
 
@@ -255,8 +258,8 @@ private fun SizesOnView(sketcher: Sketcher, view: OnView, covered: List<Rect>) {
             DrawnField(typing, active, home)
         } else if (size != null) {
             key(opened) {
-                AskedField(size, { open.asked = null }) { value ->
-                    if (asked == null) open.answer(checkNotNull(size.key), value) else sketcher.measure.answer(value)
+                AskedField(size, { open.asked = null }) { value, sum ->
+                    if (asked == null) open.answer(checkNotNull(size.key), value, sum) else sketcher.measure.answer(value)
                 }
             }
         }
@@ -272,17 +275,24 @@ private fun askedSize(asked: Dimension): SceneSize {
 
 /** The field for a size that is there. */
 @Composable
-private fun AskedField(size: SceneSize, onLeave: () -> Unit, onSet: (Double) -> Unit) = OnModelField(
-    size.value,
-    onSet,
-    size.word,
-    Modifier.onPreviewKeyEvent { it.isEscape.also { isEscape -> if (isEscape) onLeave() } },
-    if (size.isAngle) Measure.Degrees else Measure.Millimetres,
-    decimals = SIZE_DECIMALS,
-    word = size.word,
-    width = FIELD_WIDTH,
-    focused = true,
-)
+private fun AskedField(size: SceneSize, onLeave: () -> Unit, onSet: (Double, String?) -> Unit) {
+    val unit = if (size.isAngle) Measure.Degrees else Measure.Millimetres
+    // The field says the sum first, and then what that comes to.
+    var sum = size.sum
+    OnModelField(
+        size.value,
+        { onSet(it, sum) },
+        size.word,
+        Modifier.onPreviewKeyEvent { it.isEscape.also { isEscape -> if (isEscape) onLeave() } },
+        unit,
+        decimals = SIZE_DECIMALS,
+        sum = size.sum,
+        onSum = { typed -> sum = typed?.let { keptSum(it, unit) } },
+        word = size.word,
+        width = FIELD_WIDTH,
+        focused = true,
+    )
+}
 
 /** The field for the size [active] of what is drawn now, on the view itself. */
 @Composable
@@ -297,9 +307,10 @@ private fun DrawnField(typing: SizeTyping, active: Int, home: FocusRequester) {
             if (typing.active == null) home.requestFocus()
         },
         "Size",
-        Modifier.width(FIELD_WIDTH).outerShadow(Elevation.Panel, shape).focusRequester(focus).onPreviewKeyEvent { event ->
-            typing.commanded(event).also { if (it && typing.active == null) home.requestFocus() }
-        },
+        Modifier.outerShadow(Elevation.Panel, shape).background(Ditto.colors.surfaceLowest, shape)
+            .widthIn(min = Ditto.sizes.control).width(IntrinsicSize.Max).focusRequester(focus).onPreviewKeyEvent { event ->
+                typing.commanded(event).also { if (it && typing.active == null) home.requestFocus() }
+            },
         error = "This size can't be used".takeIf { typing.isWrong },
         live = true,
         selection = { TextRange(it.length) },
