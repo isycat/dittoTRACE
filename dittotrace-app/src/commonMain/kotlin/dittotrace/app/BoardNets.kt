@@ -2,6 +2,7 @@ package dittotrace.app
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -31,54 +32,105 @@ private enum class NetsShown { UNROUTED, ALL }
  * as far as that says what is [left].
  */
 @Composable
-internal fun BoardNets(open: OpenBoard, left: StillToRoute?, choice: BoardChoice, menu: () -> List<MenuEntry>) {
+internal fun BoardNets(document: DesignDocument, open: OpenBoard, left: StillToRoute?, menu: () -> List<MenuEntry>) {
+    val choice = document.tools.choice
     var shown by remember { mutableStateOf(NetsShown.UNROUTED) }
     var search by remember { mutableStateOf("") }
-    var unfolded by remember { mutableStateOf(emptySet<String>()) }
+    var unfolded by remember { mutableStateOf(emptySet<NetRow>()) }
     // The last list stays until the next one is there, so that nothing flickers while a track is kept.
     val list by produceState<NetList?>(null, open) { value = withContext(Dispatchers.Default) { open.nets } }
     PanelChoice(listOf(Choice(NetsShown.UNROUTED, "Unrouted"), Choice(NetsShown.ALL, "All")), shown, { shown = it })
     SearchField(search, { search = it }, "Filter nets")
     val known = list?.nets ?: return LoadingMark()
     val nets = remember(known, left) { left?.netsOf(open) ?: known }
-    val rows = remember(nets, shown, search, unfolded) { netRows(nets, shown == NetsShown.UNROUTED, search.trim(), unfolded) }
+    val groups = remember(nets, document.project, document.board) {
+        NetGroups.of(RulesEdits(document).classes, nets.map { it.name }).filter { !it.group.isDefault }
+    }
+    val rows = remember(nets, groups, shown, search, unfolded) {
+        netRows(nets, shown == NetsShown.UNROUTED, search.trim(), unfolded, groups)
+    }
     if (rows.isEmpty()) {
         EmptyState(if (search.isBlank() && shown == NetsShown.UNROUTED) "Every net is routed" else "No net found")
     } else {
-        Box(Modifier.escapeLeaves(choice.nets.isNotEmpty()) { choice.nets = emptySet() }) {
-            Tree(
-                items = rows,
-                chosen = rows.map {
-                    it.key
-                }.filterTo(HashSet()) { row -> nets.of(row).let { it.isNotEmpty() && choice.nets.containsAll(it) } },
-                onChoose = { chosen ->
-                    choice.choose(emptySet())
-                    choice.nets = chosen.flatMapTo(HashSet()) { nets.of(it) }
-                },
-                onOpen = { row, isOpen -> if (row is NetRow.Group) unfolded = if (isOpen) unfolded + row.name else unfolded - row.name },
-                ordered = false,
-                menu = { row ->
-                    val pressed = nets.of(row)
-                    if (!choice.nets.containsAll(pressed)) choice.nets = pressed.toSet()
-                    menu()
-                },
-                letters = false,
-            )
-        }
+        val names = remember(nets, choice.nets) { nets.filter { it.net in choice.nets }.mapTo(HashSet()) { it.name } }
+        NetTree(
+            rows,
+            NetPicks(names, names, { nets.of(it, groups) }) { chosen ->
+                choice.choose(emptySet())
+                choice.nets = nets.filter { it.name in chosen }.mapTo(HashSet()) { it.net }
+            },
+            { row, isOpen -> unfolded = if (isOpen) unfolded + row else unfolded - row },
+            document.tools.grouping,
+            menu,
+        )
     }
 }
 
-/** The numbers of the nets that [row] stands for. */
-private fun List<NetState>.of(row: NetRow): List<Int> = when (row) {
-    is NetRow.One -> listOf(row.net)
-    is NetRow.Group -> filter { it.connections > 0 && Alike.groupOfNet(it.name) == row.name }.map { it.net }
+/**
+ * Which nets are [lit] in a list of them, and which of these were [chosen] in it. [of] names the nets that a row stands for, and
+ * [choose] chooses others.
+ */
+internal class NetPicks(val lit: Set<String>, val chosen: Set<String>, val of: (NetRow) -> Set<String>, val choose: (Set<String>) -> Unit)
+
+/** The [rows] of a list of nets. A right press chooses its row, unless it is already, and then opens the [menu]. */
+@Composable
+internal fun NetTree(
+    rows: List<TreeItem<NetRow>>,
+    picks: NetPicks,
+    onOpen: (NetRow, Boolean) -> Unit,
+    grouping: NetGrouping,
+    menu: () -> List<MenuEntry>,
+) {
+    val lit = rows.map { it.key }.filterTo(HashSet()) { row -> picks.of(row).let { it.isNotEmpty() && picks.lit.containsAll(it) } }
+    // The row of a name is another one, so it comes once the keyboard is back with the list.
+    var named by remember { mutableStateOf<Pair<NetRow.OfRules, String>?>(null) }
+    LaunchedEffect(named) {
+        val (row, name) = named ?: return@LaunchedEffect
+        named = null
+        grouping.rename(row.name, name)
+        if (rows.any { it.key == row && it.open == true }) onOpen(NetRow.OfRules(name.trim()), true)
+    }
+    Box(Modifier.escapeLeaves(picks.lit.isNotEmpty()) { picks.choose(emptySet()) }) {
+        Tree(
+            items = rows,
+            chosen = lit,
+            onChoose = { keys -> picks.choose(keys.flatMapTo(HashSet()) { picks.of(it) }) },
+            onOpen = onOpen,
+            // Only groups of the rules have a name to type.
+            onRename = { row: NetRow, name: String ->
+                if (row is NetRow.OfRules) named = row to name
+            }.takeIf { lit.any { it is NetRow.OfRules } },
+            ordered = false,
+            menu = { row ->
+                val pressed = picks.of(row)
+                if (!picks.chosen.containsAll(pressed)) picks.choose(pressed)
+                menu()
+            },
+            letters = false,
+        )
+    }
 }
 
-/** A row of the nets: a group by its name, or a net by its number. */
+/** The names of the nets that [row] stands for, where [groups] are those of the rules. */
+private fun List<NetState>.of(row: NetRow, groups: List<NetGroup>): Set<String> = when (row) {
+    is NetRow.One -> setOf(row.name)
+    is NetRow.OfRules -> filter { it.connections > 0 }.mapTo(HashSet()) { it.name }.also { it.retainAll(groups.netsOf(row)) }
+    is NetRow.Group -> {
+        val grouped = groups.flatMapTo(HashSet()) { it.nets }
+        filter { it.connections > 0 && it.name !in grouped && Alike.groupOfNet(it.name) == row.name }.mapTo(HashSet()) { it.name }
+    }
+}
+
+/** The nets of the group that [row] stands for. */
+internal fun List<NetGroup>.netsOf(row: NetRow.OfRules): Set<String> = find { it.group.name == row.name }?.nets.orEmpty().toSet()
+
+/** A row of the nets: a group of the rules, one of names that are alike, or a net, each by its name. */
 internal sealed interface NetRow {
+    data class OfRules(val name: String) : NetRow
+
     data class Group(val name: String) : NetRow
 
-    data class One(val net: Int) : NetRow
+    data class One(val name: String) : NetRow
 }
 
 /**
@@ -86,13 +138,23 @@ internal sealed interface NetRow {
  * their end are in a group, which shows them where it is one of the [unfolded] or something is searched for. Those with a name of
  * their own come first. Pins that go nowhere are only there while their own pads are still to be joined.
  */
-internal fun netRows(nets: List<NetState>, toRoute: Boolean, search: String, unfolded: Set<String> = emptySet()): List<TreeItem<NetRow>> {
+internal fun netRows(
+    nets: List<NetState>,
+    toRoute: Boolean,
+    search: String,
+    unfolded: Set<NetRow> = emptySet(),
+    groups: List<NetGroup> = emptyList(),
+): List<TreeItem<NetRow>> {
     val shown = nets
-        .filter { it.connections > 0 && (if (toRoute) !it.isWhole else !it.isOfOnePin) && it.name.contains(search, ignoreCase = true) }
+        .filter { it.connections > 0 && if (toRoute) !it.isWhole else !it.isOfOnePin }
         .sortedWith(compareBy<NetState> { isGeneratedNetName(it.shortName) }.thenComparator { a, b -> compareNatural(a.name, b.name) })
+    val grouped = groups.flatMapTo(HashSet()) { it.nets }
+    val free = shown.filter { it.name !in grouped && it.name.contains(search, ignoreCase = true) }
+
+    fun inWords(members: List<NetState>) = if (toRoute) lines(members.sumOf { it.missing }) else many(members.size, "net")
 
     fun row(net: NetState, level: Int) = TreeItem<NetRow>(
-        NetRow.One(net.net),
+        NetRow.One(net.name),
         net.name.removePrefix("/"),
         level,
         detail = if (toRoute) {
@@ -104,13 +166,44 @@ internal fun netRows(nets: List<NetState>, toRoute: Boolean, search: String, unf
         },
         icon = TraceIcons.Tracks,
     )
-    return shown.groupBy { Alike.groupOfNet(it.name) }.flatMap { (name, members) ->
-        if (members.size == 1) return@flatMap listOf(row(members.single(), 0))
-        val isOpen = name in unfolded || search.isNotEmpty()
-        val detail = if (toRoute) lines(members.sumOf { it.missing }) else "${members.size} nets"
-        val title = name.removePrefix("/").trimEnd('_', '-')
-        val group = TreeItem<NetRow>(NetRow.Group(name), title, detail = detail, open = isOpen, icon = TraceIcons.Net)
-        listOf(group) + if (isOpen) members.map { row(it, 1) } else emptyList()
+
+    return groupRows(shown, { it.name }, NetsSought(groups, search, unfolded), ::inWords, ::row) +
+        free.groupBy { Alike.groupOfNet(it.name) }.flatMap { (name, members) ->
+            if (members.size == 1) return@flatMap listOf(row(members.single(), 0))
+            val key = NetRow.Group(name)
+            val isOpen = key in unfolded || search.isNotEmpty()
+            val title = name.removePrefix("/").trimEnd('_', '-')
+            listOf(TreeItem<NetRow>(key, title, detail = inWords(members), open = isOpen, icon = TraceIcons.Net)) +
+                if (isOpen) members.map { row(it, 1) } else emptyList()
+        }
+}
+
+/** Which rows of a list of nets are wanted: the [groups] of the rules, what is searched for, and what is [unfolded]. */
+internal class NetsSought(val groups: List<NetGroup>, val search: String, val unfolded: Set<NetRow>)
+
+/**
+ * The rows for the groups of the rules, each with those of [nets] that are in it, or with those of them that have what is [sought] in their names
+ * where its own has not. One without any is left out.
+ */
+internal fun <N> groupRows(
+    nets: List<N>,
+    name: (N) -> String,
+    sought: NetsSought,
+    inWords: (List<N>) -> String,
+    row: (N, Int) -> TreeItem<NetRow>,
+): List<TreeItem<NetRow>> {
+    val groupOf = HashMap<String, String>()
+    for (of in sought.groups) of.nets.associateWithTo(groupOf) { of.group.name }
+    val members = nets.groupBy { groupOf[name(it)] }
+    val search = sought.search
+    return sought.groups.flatMap { of ->
+        val all = members[of.group.name].orEmpty()
+        val found = if (of.title.contains(search, ignoreCase = true)) all else all.filter { name(it).contains(search, ignoreCase = true) }
+        if (found.isEmpty()) return@flatMap emptyList()
+        val key = NetRow.OfRules(of.group.name)
+        val isOpen = key in sought.unfolded || search.isNotEmpty()
+        listOf(TreeItem<NetRow>(key, of.title, detail = inWords(found), open = isOpen, color = of.group.ink)) +
+            if (isOpen) found.map { row(it, 1) } else emptyList()
     }
 }
 

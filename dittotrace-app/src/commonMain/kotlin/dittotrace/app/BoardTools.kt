@@ -70,6 +70,14 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     private var way: RouteWay by mutableStateOf(RouteWay.SINGLE)
     private var lastPut: Set<PutKind> by mutableStateOf(emptySet())
 
+    /** What is done with the nets that are chosen by their names. */
+    val grouping = NetGrouping(
+        document,
+        document::board,
+        { document.openBoard?.nets?.nets.orEmpty().filter { it.connections > 0 }.map { it.name } },
+        { document.openBoard?.view?.board?.nets?.let { nets -> choice.nets.mapTo(HashSet(), nets::name) }.orEmpty() },
+    ) { choice.refusal = it }
+
     /** Where the bar of the tools is. */
     val place = document.places.bar("board")
 
@@ -129,6 +137,18 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             document.openChosenFootprint()
         },
         edit("net", "Choose the whole net", "Chooses all tracks of the net that is chosen", KeyCodes.U) { trackEdits.chooseNets() },
+        action("nets.group", "Group nets", GROUPS, KeyCodes.G, { isFree && choice.nets.isNotEmpty() }, ctrl = true) {
+            grouping.group()
+        },
+        action(
+            "nets.ungroup",
+            "Ungroup nets",
+            UNGROUPS,
+            KeyCodes.G,
+            { isFree && choice.nets.isNotEmpty() },
+            shift = true,
+            ctrl = true,
+        ) { grouping.ungroup() },
     ) + copying.keys { id, (title, explains), key, enabled, run -> action(id, title, explains, key, enabled, ctrl = true, run = run) }
 
     /** A part begins on the schematic, and then waits there to be placed. */

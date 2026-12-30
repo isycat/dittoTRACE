@@ -34,7 +34,6 @@ import com.isycat.compose.ditto.MenuLine
 import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.SearchField
-import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
@@ -136,7 +135,7 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         }) {
             Sheets(document.title, open, tools, place, problems)
         },
-        PanelSpec(NETS, "Nets", onRename = null) { Nets(open, document.sheets) },
+        PanelSpec(NETS, "Nets", onRename = null) { Nets(open, document) },
     ) + listOfNotNull(problemList(open, problems, document) { scope.launch { problems.look(open) } })
     val right = chosenPanel(open, part, document)
     val adds = tools.pen?.kind == SheetKind.PART
@@ -308,24 +307,46 @@ private fun DrawScope.drawWay(pen: SheetPen, eye: FlatEye, accent: Color) {
     places.lastOrNull()?.let { drawCircle(accent, 4.dp.toPx(), it) }
 }
 
+/** The nets of the schematic. Lines that are chosen on the sheet light theirs. */
 @Composable
-private fun Nets(open: OpenSchematic, sights: SheetSights) {
+private fun Nets(open: OpenSchematic, document: DesignDocument) {
+    val sights = document.sheets
     var search by remember { mutableStateOf("") }
+    var unfolded by remember { mutableStateOf(emptySet<NetRow>()) }
     SearchField(search, { search = it }, "Find a net")
-    val found = remember(open, search) { open.netNames.filter { it.contains(search.trim(), ignoreCase = true) } }
-    val path = sights.shown?.view?.path
-    val items = path?.let { sights[it].chosen }.orEmpty()
-    val chosen = remember(open, path, items) {
-        val symbols = path?.let { open.parts[it] }.orEmpty().mapTo(HashSet()) { it.key.item }
-        if (path == null) emptySet() else items.filter { it !in symbols }.flatMapTo(HashSet()) { open.netsOf(path, it) }
+    val groups = remember(open, document.project) {
+        NetGroups.of(RulesEdits(document, null).classes, open.netNames).filter { !it.group.isDefault }
     }
-    Tree(
-        items = found.map { TreeItem(it, it.removePrefix("/")) },
-        chosen = chosen,
-        onChoose = { sights.chooseNets(open, it) },
-        ordered = false,
-        letters = false,
+    val rows = remember(open, groups, search, unfolded) { netRows(open.netNames, search.trim(), unfolded, groups) }
+    val path = sights.shown?.view?.path
+    val sight = path?.let { sights[it] }
+    val items = sight?.chosen.orEmpty()
+    val byName = sight?.nets.orEmpty()
+    val chosen = remember(open, path, items, byName) {
+        val symbols = path?.let { open.parts[it] }.orEmpty().mapTo(HashSet()) { it.key.item }
+        when {
+            path == null || byName.isNotEmpty() -> byName
+            else -> items.filter { it !in symbols }.flatMapTo(HashSet()) { open.netsOf(path, it) }
+        }
+    }
+    val picks = NetPicks(chosen, byName, { row -> if (row is NetRow.OfRules) groups.netsOf(row) else setOf((row as NetRow.One).name) }) {
+        sights.chooseNets(open, it)
+    }
+    NetTree(
+        rows,
+        picks,
+        { row, isOpen -> unfolded = if (isOpen) unfolded + row else unfolded - row },
+        document.sheetTools.grouping,
+        document.sheetTools::onNets,
     )
+}
+
+/** The rows for the nets with these [names]: first the [groups] of the rules, then the nets in none of them, with [search] in their names. */
+internal fun netRows(names: List<String>, search: String, unfolded: Set<NetRow>, groups: List<NetGroup>): List<TreeItem<NetRow>> {
+    fun row(name: String, level: Int) = TreeItem<NetRow>(NetRow.One(name), name.removePrefix("/"), level)
+    val grouped = groups.flatMapTo(HashSet()) { it.nets }
+    return groupRows(names, { it }, NetsSought(groups, search, unfolded), { many(it.size, "net") }, ::row) +
+        names.filter { it !in grouped && it.contains(search, ignoreCase = true) }.map { row(it, 0) }
 }
 
 /** Keeps the status text clear of the panels. */

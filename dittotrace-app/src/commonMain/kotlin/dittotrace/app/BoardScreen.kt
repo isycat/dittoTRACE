@@ -171,9 +171,9 @@ private fun listPanels(document: DesignDocument, open: OpenBoard) = listOf(
         IconButton(PartIcons.AutoTrace, "Auto trace all of these", { document.tools.jobs.auto(isOfChosen = false) })
     }) {
         BoardNets(
+            document,
             document.boardShown(open),
             (document.tools.job as? AutoJob)?.left,
-            document.tools.choice,
             document.tools.menus::onNets,
         )
     },

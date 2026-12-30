@@ -1,9 +1,9 @@
 package dittotrace.app
 
 import androidx.compose.ui.geometry.Offset
-import dittotrace.app.sketch.SketchConstraintKind
+import com.isycat.compose.ditto.SketchConstraintKind
+import com.isycat.compose.ditto.SketchState
 import dittotrace.app.sketch.SketchSize
-import dittotrace.app.sketch.SketchState
 import dittotrace.board.Board
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint

@@ -2,10 +2,11 @@ package dittotrace.app
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -13,18 +14,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.isycat.compose.ditto.Badge
+import androidx.compose.ui.unit.sp
 import com.isycat.compose.ditto.Button
 import com.isycat.compose.ditto.ColourField
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
-import com.isycat.compose.ditto.Field
 import com.isycat.compose.ditto.ItemList
 import com.isycat.compose.ditto.ListItem
+import com.isycat.compose.ditto.LocalLabelColumn
 import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.Paint
 import com.isycat.compose.ditto.PropertyRow
@@ -34,6 +37,7 @@ import com.isycat.compose.ditto.SettingsAside
 import com.isycat.compose.ditto.SettingsPage
 import com.isycat.compose.ditto.SettingsSection
 import com.isycat.compose.ditto.SwitchRow
+import com.isycat.compose.ditto.TagField
 import com.isycat.compose.ditto.Text
 import dittotrace.nets.NetClass
 import dittotrace.nets.NetClassFinder
@@ -82,10 +86,13 @@ internal class NetGroup(val group: NetClass, val sizes: NetClass, val nets: List
 }
 
 internal object NetGroups {
+    /** Of the groups that a net is in, the first of these is the one that it goes by. */
+    val order: Comparator<NetClass> = compareBy({ it.priority }, { it.name })
+
     fun of(classes: NetClasses, nets: List<String>): List<NetGroup> {
         val finder = NetClassFinder(classes)
         val names = nets.filter { it.isNotEmpty() }
-        val own = classes.classes.values.sortedWith(compareBy({ it.priority }, { it.name }))
+        val own = classes.classes.values.sortedWith(order)
         return (listOf(classes.default) + own).map { group ->
             NetGroup(group, group.orElse(classes.default), names.filter { net -> finder[net].classes.first().name == group.name })
         }
@@ -178,7 +185,7 @@ private fun Sizes(of: NetGroup) = Row(horizontalArrangement = Arrangement.spaced
 
 private fun inMillimetres(length: Int?): String = length?.let { "${it / FlatEye.BOARD_UNITS}".removeSuffix(".0") } ?: "–"
 
-private val NetClass.ink: Color
+internal val NetClass.ink: Color
     get() = boardColor.takeIf { it.alpha > 0 }?.let { Color(it.red.toFloat(), it.green.toFloat(), it.blue.toFloat()) } ?: NO_INK
 
 @Composable
@@ -192,60 +199,93 @@ private fun GroupSettings(design: DesignDocument, edits: RulesEdits, of: NetGrou
                 set(group.copy(boardColor = KernelColor(it.red.toDouble(), it.green.toDouble(), it.blue.toDouble())))
             }, "Colour", Modifier.weight(1f))
         }
-        PropertyRow("Track") { RuleLength("Track", sizes.trackWidth, null) { set(group.copy(trackWidth = it)) } }
         PropertyRow("Clearance") { RuleLength("Clearance", sizes.clearance, null, least = 0) { set(group.copy(clearance = it)) } }
-        LengthsRow(
-            "Via",
-            SIZE_AND_DRILL,
-            length(sizes.viaDiameter) { set(group.copy(viaDiameter = it)) },
-            length(sizes.viaDrill) { set(group.copy(viaDrill = it)) },
-        )
-        LengthsRow(
-            "Laser via",
-            SIZE_AND_DRILL,
-            length(sizes.microviaDiameter) { set(group.copy(microviaDiameter = it)) },
-            length(sizes.microviaDrill) { set(group.copy(microviaDrill = it)) },
-        )
-        LengthsRow(
-            "Buried via",
-            SIZE_AND_DRILL,
-            length(sizes.buriedViaDiameter ?: sizes.viaDiameter) { set(group.copy(buriedViaDiameter = it)) },
-            length(sizes.buriedViaDrill ?: sizes.viaDrill) { set(group.copy(buriedViaDrill = it)) },
-        )
-        SwitchRow("Narrow at small pads", sizes.narrowsAtPads ?: design.wishes[Wishes.Wish.NARROW], {
-            set(group.copy(narrowsAtPads = it))
-        })
     }
-    Section("Pair") {
-        PropertyRow("Track") { RuleLength("Track of a pair", sizes.pairWidth, null) { set(group.copy(pairWidth = it)) } }
-        PropertyRow("Gap") { RuleLength("Gap of a pair", sizes.pairGap, null) { set(group.copy(pairGap = it)) } }
+    Section("Tracks") {
+        PropertyRows {
+            ColumnNames("Width", "Gap")
+            TwoLengths("Track", { RuleLength("Track Width", sizes.trackWidth, null) { set(group.copy(trackWidth = it)) } })
+            TwoLengths(
+                "Pair",
+                { RuleLength("Pair Width", sizes.pairWidth, null) { set(group.copy(pairWidth = it)) } },
+                { RuleLength("Pair Gap", sizes.pairGap, null) { set(group.copy(pairGap = it)) } },
+            )
+            SwitchRow("Narrow at small pads", sizes.narrowsAtPads ?: design.wishes[Wishes.Wish.NARROW], {
+                set(group.copy(narrowsAtPads = it))
+            })
+        }
     }
+    Section("Vias") { GroupVias(of, ::set) }
     if (group.isDefault) return
     Section("Nets") { GroupNets(edits, of) }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GroupNets(edits: RulesEdits, of: NetGroup) {
+private fun GroupVias(of: NetGroup, set: (NetClass) -> Unit) = PropertyRows {
     val group = of.group
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        of.nets.take(MOST_CHIPS).forEach { Badge(it.removePrefix("/")) }
+    val sizes = of.sizes
+    ColumnNames("Size", "Drill")
+    TwoLengths(
+        "Via",
+        { RuleLength("Via Size", sizes.viaDiameter, null) { set(group.copy(viaDiameter = it)) } },
+        { RuleLength("Via Drill", sizes.viaDrill, null) { set(group.copy(viaDrill = it)) } },
+    )
+    TwoLengths(
+        "Laser via",
+        { RuleLength("Laser via Size", sizes.microviaDiameter, null) { set(group.copy(microviaDiameter = it)) } },
+        { RuleLength("Laser via Drill", sizes.microviaDrill, null) { set(group.copy(microviaDrill = it)) } },
+    )
+    TwoLengths(
+        "Buried via",
+        { RuleLength("Buried via Size", sizes.buriedViaDiameter ?: sizes.viaDiameter, null) { set(group.copy(buriedViaDiameter = it)) } },
+        { RuleLength("Buried via Drill", sizes.buriedViaDrill ?: sizes.viaDrill, null) { set(group.copy(buriedViaDrill = it)) } },
+    )
+}
+
+/** Names the two columns of the rows below, over the text of their fields. */
+@Composable
+private fun ColumnNames(first: String, second: String) =
+    Row(Modifier.fillMaxWidth().height(NAMES_HIGH), verticalAlignment = Alignment.CenterVertically) {
+        if (!Ditto.touch) Spacer(Modifier.width(LocalLabelColumn.current?.width ?: Ditto.sizes.label))
+        Row(Modifier.weight(1f), Arrangement.spacedBy(BETWEEN_FIELDS)) {
+            val style = Ditto.type.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold)
+            listOf(first, second).forEach {
+                Text(it, Modifier.weight(1f).padding(start = Ditto.sizes.fieldPadding), style, Ditto.colors.onSurfaceVariant)
+            }
+        }
     }
-    PropertyRows {
-        PropertyRow("Names like") {
-            val patterns = edits.classes.patterns.filter { it.className == group.name }.joinToString { it.pattern }
-            Field(patterns, { typed ->
-                val new = typed.split(',').map { it.trim() }.filter { it.isNotEmpty() }.map { NetPattern(it, group.name) }
-                edits.change(
-                    "Change ${of.title}",
-                    edits.classes.run {
-                        copy(
-                            patterns =
-                            this.patterns.filter { it.className != group.name } + new,
-                        )
-                    },
-                )
-            }, "Names like", Modifier.weight(1f))
+
+/** A row of two fields that are equally wide. Where there is no [second], its place stays empty. */
+@Composable
+private fun TwoLengths(
+    name: String,
+    first: @Composable RowScope.() -> Unit,
+    second: @Composable RowScope.() -> Unit = { Spacer(Modifier.weight(1f)) },
+) = PropertyRow(name) {
+    Row(Modifier.weight(1f), Arrangement.spacedBy(BETWEEN_FIELDS)) {
+        first()
+        second()
+    }
+}
+
+@Composable
+private fun GroupNets(edits: RulesEdits, of: NetGroup) = PropertyRows {
+    val group = of.group
+    PropertyRow("Names like", wraps = true) {
+        TagField(edits.classes.patterns.filter { it.className == group.name }.map { it.pattern }, { patterns ->
+            val others = edits.classes.patterns.filter { it.className != group.name }
+            edits.change("Change ${of.title}", edits.classes.copy(patterns = others + patterns.map { NetPattern(it, group.name) }))
+        }, "Names like", Modifier.weight(1f))
+    }
+    if (of.nets.isNotEmpty()) {
+        PropertyRow("Contains", wraps = true) {
+            Text(
+                of.nets.take(MOST_NAMES).joinToString {
+                    it.removePrefix("/")
+                },
+                Modifier.weight(1f).padding(vertical = BESIDE_NAME),
+                lines = Int.MAX_VALUE,
+            )
         }
     }
 }
@@ -254,4 +294,9 @@ private val NO_INK = Color(0xFF7E7C96)
 private val NETS_WIDE = 130.dp
 private val TRACK_WIDE = 70.dp
 private val VIA_WIDE = 110.dp
-private const val MOST_CHIPS = 60
+private val NAMES_HIGH = 16.dp
+private val BETWEEN_FIELDS = 4.dp
+
+/** Brings the first line of a text level with the name of its row. */
+private val BESIDE_NAME = 7.dp
+private const val MOST_NAMES = 60

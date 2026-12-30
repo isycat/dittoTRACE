@@ -1,7 +1,7 @@
 package dittotrace.app
 
-import dittotrace.app.sketch.SketchConstraintKind
-import dittotrace.app.sketch.SketchState
+import com.isycat.compose.ditto.SketchConstraintKind
+import com.isycat.compose.ditto.SketchState
 import dittotrace.board.Board
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint

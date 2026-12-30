@@ -146,6 +146,9 @@ internal class SheetSights {
     /** Tells the nets of the design, as they were read last. */
     var nets: OpenSchematic? = null
 
+    /** The names of the nets that were chosen in a list, on the sheet in the view. */
+    val netsChosen: Set<String> get() = shown?.view?.path?.let { this[it].nets }.orEmpty()
+
     /** The names of the nets that the item [handle] of the sheet in the view is on. */
     fun netsOf(handle: Int): Set<String> = shown?.view?.path?.let { nets?.netsOf(it, handle) }.orEmpty()
 
@@ -172,6 +175,16 @@ internal class SheetSight : FlatSight() {
     var chosen: Set<Int> by mutableStateOf(emptySet())
         private set
 
+    /** The names of the nets that were chosen in a list, until something is chosen on the sheet itself. */
+    var nets: Set<String> by mutableStateOf(emptySet())
+        private set
+
+    /** Chooses the [nets] by their names, with the [items] that are drawn of them. */
+    fun chooseNets(nets: Set<String>, items: Set<Int>) {
+        choose(items, emptyList())
+        this.nets = nets
+    }
+
     /** The part that is chosen, or null where that is none or something else. */
     var part: PartKey? by mutableStateOf(null)
         private set
@@ -184,6 +197,7 @@ internal class SheetSight : FlatSight() {
     fun choose(items: Set<Int>, parts: List<SheetPart>) {
         val found = items.singleOrNull()?.let { item -> parts.find { it.key.item == item } }
         chosen = items
+        nets = emptySet()
         part = found?.key
         chosenPart = found?.reference
     }
