@@ -203,7 +203,15 @@ class LeftoverTest {
         compared()
         assertTrue("/PA1" in netsWithTracks())
         // Once something else was done, there is no edit that brought it.
-        design.changePart(design.project.loadSchematic()!!.keyOf(board.all<Footprint>().first { it.reference == "R1" }.origin.path)!!, "Value", texts = mapOf("Value" to "47k"))
+        design.changePart(
+            design.project.loadSchematic()!!.keyOf(
+                board.all<Footprint>().first {
+                    it.reference == "R1"
+                }.origin.path,
+            )!!,
+            "Value",
+            texts = mapOf("Value" to "47k"),
+        )
         compared()
         assertEquals(listOf("Later", "Join them"), LeftoverAnswers(design.leftovers).to(questions).map { it.text })
     }

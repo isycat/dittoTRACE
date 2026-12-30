@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 import dittotrace.board.sync.Answer as Reply
 
 /** Asks what becomes of things on the boards of [document] that a change of the schematic left there or broke. */
-internal class LeftoverQuestions(private val document: DesignDocument) {
+internal class LeftoverQuestions(val document: DesignDocument) {
     /** All that waits for an answer. */
     val all: List<Leftover> get() = leftoversOf(document.project.head.boards, document.inStep.steps)
 
@@ -110,11 +110,6 @@ internal class LeftoverQuestions(private val document: DesignDocument) {
     fun canUndo(these: List<Leftover>): Boolean =
         document.lastEdit.let { last -> last != null && these.all { arrived[it.key]?.edit === last } }
 
-    fun undo(these: List<Leftover>) {
-        putOff(these)
-        document.undo.undo()
-    }
-
     /** Asks about [one], and shows where it is. */
     fun pick(one: Leftover?) {
         picked = one?.key
@@ -122,44 +117,12 @@ internal class LeftoverQuestions(private val document: DesignDocument) {
         placeOf(one)?.let(document.sight::lookAt)
     }
 
-    /** Where [one] is, on its board, which is in the view from now on. */
-    fun placeOf(one: Leftover): Point? {
-        if (one.board.file != document.board?.file) document.show(one.board, onlySeen = true)
-        val open = document.openBoard?.takeIf { it.board.file == one.board.file } ?: return null
-        return one.on(open).firstOrNull()?.let { open.view.boxOf(it).center }
-    }
-
-    /** What stands out on [open] while it is asked about. */
-    fun litOn(open: OpenBoard): Set<Int> = asked.filter { it.board.file == open.board.file }.flatMapTo(HashSet()) { it.on(open) }
-
     /** Whether [one] is not asked about for now. */
     fun isPutOff(one: Leftover): Boolean = one.key in putOff
 
     fun putOff(these: List<Leftover>) {
         picked = null
         putOff = putOff + these.map { it.key }
-    }
-
-    /** Leaves the copper and parts as they are for now. A net whose name is used by another gets a free one, so that this can have its own. */
-    fun keep(these: List<Leftover>) {
-        putOff(these)
-        val inUse = these.filter { (it.question as? Question.CopperLeft)?.isNameUsed == true }
-        if (inUse.isNotEmpty()) say("Keep ${listed(inUse.mapNotNull { it.net?.removePrefix("/") })}", inUse, isPutOff = true) { Reply.IsAnother }
-    }
-
-    /** Does what [reply] says to each of [these], as one step called [name], with what it needs to be [made] for it. */
-    fun say(
-        name: String,
-        these: List<Leftover>,
-        made: (Leftover) -> Set<ChangeId> = { emptySet() },
-        isPutOff: Boolean = false,
-        reply: (Leftover) -> Reply?,
-    ) {
-        val said = these.groupBy { it.board }.mapValues { (_, ofBoard) ->
-            val answers = ofBoard.mapNotNull { one -> reply(one)?.let { one.question.id to it } }
-            Said(answers.toMap(), ofBoard.flatMapTo(HashSet(), made))
-        }
-        give(name, said.entries.associate { (board, of) -> board.file to of.answers }, isPutOff) { it.followed(said) }
     }
 
     fun give(
@@ -194,17 +157,58 @@ internal class LeftoverQuestions(private val document: DesignDocument) {
             given = null
         }
     }
+}
 
-    /** Puts what is left of a net on [net]. */
-    fun putOn(these: List<Leftover>, net: String) = say("Put on ${net.removePrefix("/")}", these, {
-        if (it.question is Question.AreaOnSeveral) it.question.holds else emptySet()
-    }) { Reply.IsNet(net) }
+/** Takes back the edit that brought [these]. */
+internal fun LeftoverQuestions.undo(these: List<Leftover>) {
+    putOff(these)
+    document.undo.undo()
+}
 
-    /** Opens a panel to choose which of [nets] [these] go on, or of all in the schematic. */
-    fun choose(these: List<Leftover>, nets: List<String> = these.first().step.nets) {
-        document.tools.putAway()
-        document.tools.jobs.now = OtherNetJob(document, these, nets)
+/** Where [one] is, on its board, which is in the view from now on. */
+internal fun LeftoverQuestions.placeOf(one: Leftover): Point? {
+    if (one.board.file != document.board?.file) document.show(one.board, onlySeen = true)
+    val open = document.openBoard?.takeIf { it.board.file == one.board.file } ?: return null
+    return one.on(open).firstOrNull()?.let { open.view.boxOf(it).center }
+}
+
+/** What stands out on [open] while it is asked about. */
+internal fun LeftoverQuestions.litOn(open: OpenBoard): Set<Int> =
+    asked.filter { it.board.file == open.board.file }.flatMapTo(HashSet()) { it.on(open) }
+
+/** Leaves the copper and parts as they are for now. A net whose name is used by another gets a free one, so that this can have its own. */
+internal fun LeftoverQuestions.keep(these: List<Leftover>) {
+    putOff(these)
+    val inUse = these.filter { (it.question as? Question.CopperLeft)?.isNameUsed == true }
+    if (inUse.isEmpty()) return
+    val names = listed(inUse.mapNotNull { it.net?.removePrefix("/") })
+    say("Keep $names", inUse, isPutOff = true) { Reply.IsAnother }
+}
+
+/** Does what [reply] says to each of [these], as one step called [name], with what it needs to be [made] for it. */
+internal fun LeftoverQuestions.say(
+    name: String,
+    these: List<Leftover>,
+    made: (Leftover) -> Set<ChangeId> = { emptySet() },
+    isPutOff: Boolean = false,
+    reply: (Leftover) -> Reply?,
+) {
+    val said = these.groupBy { it.board }.mapValues { (_, ofBoard) ->
+        val answers = ofBoard.mapNotNull { one -> reply(one)?.let { one.question.id to it } }
+        Said(answers.toMap(), ofBoard.flatMapTo(HashSet(), made))
     }
+    give(name, said.entries.associate { (board, of) -> board.file to of.answers }, isPutOff) { it.followed(said) }
+}
+
+/** Puts what is left of a net on [net]. */
+internal fun LeftoverQuestions.putOn(these: List<Leftover>, net: String) = say("Put on ${net.removePrefix("/")}", these, {
+    if (it.question is Question.AreaOnSeveral) it.question.holds else emptySet()
+}) { Reply.IsNet(net) }
+
+/** Opens a panel to choose which of [nets] [these] go on, or of all in the schematic. */
+internal fun LeftoverQuestions.choose(these: List<Leftover>, nets: List<String> = these.first().step.nets) {
+    document.tools.putAway()
+    document.tools.jobs.now = OtherNetJob(document, these, nets)
 }
 
 /** The entry that puts the copper of [one] on another net, where that is a net that is gone. */
@@ -251,7 +255,9 @@ internal class LeftoverAnswers(private val leftovers: LeftoverQuestions) {
             )
             LeftoverCase.MERGED -> listOf(
                 if (leftovers.canUndo(these)) Answer("Undo") { leftovers.undo(these) } else later,
-                Answer("Join them") { leftovers.say("Join $names and ${these.first().into?.removePrefix("/")}", these, made = { it.question.holds }) { null } },
+                Answer("Join them") {
+                    leftovers.say("Join $names and ${these.first().into?.removePrefix("/")}", these, made = { it.question.holds }) { null }
+                },
             )
             LeftoverCase.FOOTPRINT -> listOf(
                 keep,

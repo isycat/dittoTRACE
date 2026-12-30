@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -20,7 +19,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -92,12 +90,9 @@ private class Lit(picks: List<SketchPick>, private val held: Set<Constraint.Memb
     fun shows(point: ScenePoint) = point.members.any { it in points }
 }
 
-/**
- * The open sketch of [sketcher] on the view of [eye], and what is drawn into it now, as dittoCAD shows its sketches. What it asks
- * stands there while that [isAsked].
- */
+/** The open sketch of [sketcher] on the view of [eye], and what is drawn into it now, as dittoCAD shows its sketches. */
 @Composable
-internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, panels: PanelPlaces, isAsked: Boolean = true) {
+internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, panels: PanelPlaces) {
     if (eye == null) return
     val open = sketcher.open
     val scene = open.scene
@@ -122,7 +117,6 @@ internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, panels: Pa
         if (scene != null) Signs(scene, open, view)
         val room = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         SizesOnView(sketcher, view, panels.covered.map { it.translate(-corner) } + remember(room) { around(room) })
-        SketchConflictCard(open, isAsked, Modifier.align(Alignment.TopCenter).padding(top = CONFLICT_TOP).underNotices())
     }
 }
 

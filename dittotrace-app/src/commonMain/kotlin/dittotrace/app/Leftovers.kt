@@ -118,7 +118,7 @@ internal class Leftover(val board: ProjectBoard, val step: BoardStep, val questi
             if (found != null && only == null) {
                 board.items.forEach { handle, item ->
                     val isCopper = item is Track || item is Via || item is Zone
-                    if (isCopper && (item as NetItem).net == found) add(handle)
+                    if (isCopper && item.net == found) add(handle)
                 }
             }
         }

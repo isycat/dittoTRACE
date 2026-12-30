@@ -149,7 +149,7 @@ private fun merged(all: List<Leftover>): Asked {
 
 /** "13.9 mm of track and 1 via go". */
 private fun Copper.going(): String {
-    val isOne = tracks > 0 && vias + areas == 0 || tracks == 0 && vias + areas == 1
+    val isOne = if (tracks > 0) vias + areas == 0 else vias + areas == 1
     return listed(parts()) + if (isOne) " goes" else " go"
 }
 

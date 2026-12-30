@@ -117,7 +117,13 @@ internal class StepWords(private val before: Board, private val update: BoardUpd
             part.pads.filter { it.net == net }.mapTo(now) { after.netAt(it.number, update.board) }
         }
         // A pin that is joined to nothing now has a net of its own only by name.
-        return if (now.count { it != null && !it.startsWith(OPEN) } > 1) "New, split from ${name.shortNet}" else "Another name for the same net"
+        return if (now.count { it != null && !it.startsWith(OPEN) } >
+            1
+        ) {
+            "New, split from ${name.shortNet}"
+        } else {
+            "Another name for the same net"
+        }
     }
 
     /** What stays behind of the tracks to [part], as an end of a sentence. */

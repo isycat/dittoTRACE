@@ -15,11 +15,8 @@ import com.isycat.compose.ditto.ScrollColumn
 import com.isycat.compose.ditto.SearchField
 
 /** Asks which of [nets] what [these] are about goes on. */
-internal class OtherNetJob(
-    private val document: DesignDocument,
-    private val these: List<Leftover>,
-    private val nets: List<String>,
-) : BoardJob {
+internal class OtherNetJob(private val document: DesignDocument, private val these: List<Leftover>, private val nets: List<String>) :
+    BoardJob {
     private var chosen: String? by mutableStateOf(null)
     private var search: String by mutableStateOf("")
     override val shown: OpenBoard? get() = null

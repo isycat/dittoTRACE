@@ -26,14 +26,13 @@ import com.isycat.compose.ditto.floating
 
 /**
  * Asks about the constraint that was just put on the sketch of [open], where it can't hold together with others, as dittoCAD does. It has the
- * keyboard as long as it [isAsked], and Enter and Escape give its first and last answer.
+ * keyboard as long as it stands, and Enter and Escape give its first and last answer.
  */
 @Composable
-internal fun SketchConflictCard(open: OpenSketch, isAsked: Boolean, modifier: Modifier) {
+internal fun SketchConflictCard(open: OpenSketch, modifier: Modifier = Modifier) {
     val holding = open.holding
     val against = holding.against ?: return
     val names = open.scene?.let(::SketchNames) ?: return
-    if (!isAsked) return
     val keys = remember { FocusRequester() }
     LaunchedEffect(against) { keys.requestFocus() }
     val answers = Modifier.onKeyEvent { event ->
@@ -63,5 +62,5 @@ internal fun SketchConflictCard(open: OpenSketch, isAsked: Boolean, modifier: Mo
 
 private val CARD_WIDTH = 320.dp
 
-/** How far below the top of the view it stands. */
+/** How far below the top of the footprint it stands. */
 internal val CONFLICT_TOP = 64.dp
