@@ -118,6 +118,20 @@ class LeftoverTest {
         assertTrue(design.leftovers.all.none(design.leftovers::isPutOff))
     }
 
+    @Test
+    fun tracksOfANetThatIsGoneGoOnAnotherNet() = runTest {
+        compared()
+        edit("Remove names") { item -> item.takeIf { (it as? Label)?.content?.text != "PA1" } }
+        assertEquals("Remove the tracks of PA1?", askedOf(questions).title)
+        design.leftovers.putOn(design.leftovers.all, "/PA2")
+        design.leftovers.work()
+        assertTrue("/PA1" !in netsWithTracks())
+        assertTrue(design.leftovers.all.all { it.case == LeftoverCase.PIN_MOVED })
+        design.undo.undo()
+        compared()
+        assertTrue("/PA1" in netsWithTracks())
+    }
+
     /** One of the names stands at a wire with more on it, so that one net takes a pin of the other and its name. */
     @Test
     fun aNetWhosePinsPartIsNotSaidToBeGone() {
