@@ -17,6 +17,9 @@ import dittotrace.model.Uuid
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** What was typed for something drawn, by the place of its field, in nanometres or degrees. */
+internal typealias Typed = Map<Int, Double>
+
 /** The new [shapes] that [kind] drew by [places], put on this board and tied to what those places are on. */
 internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, places: List<Caught>, typed: Typed): Board {
     val ties = SketchTies(kind, shapes, places, typed).all().filter { tie ->
@@ -29,10 +32,8 @@ internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, plac
         shapes.forEach { add(it) }
         ties.forEach { add(it) }
     }
-    if (kind == SketchKind.LINE) {
-        return typed[1]?.takeIf { it.mod(HALF_CIRCLE) != 0.0 }?.let { drawn.turned(shapes.single(), it, typed.sum(1)) }
-            ?: drawn.levelled(shapes.single())
-    }
+    // A line is as slanted as was typed, though that be little.
+    if (kind == SketchKind.LINE) return if ((typed[1] ?: 0.0).mod(HALF_CIRCLE) != 0.0) drawn else drawn.levelled(shapes.single())
     val rectangle = shapes.singleOrNull()?.takeIf { it.figure is Figure.Rectangle } ?: return drawn
     val held = setOfNotNull(
         ShapeTie.WIDTH.takeIf { 0 in typed },
@@ -40,21 +41,6 @@ internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, plac
         ShapeTie.MIDDLE.takeIf { kind == SketchKind.MIDDLE_RECTANGLE },
     )
     return drawn.withTies(rectangle, held)
-}
-
-/** This board with the new [line] held at [degrees] from a level construction line that begins with it, as dittoCAD holds a typed angle. */
-private fun Board.turned(line: BoardShape, degrees: Double, sum: String?): Board {
-    val figure = line.figure as Figure.Segment
-    val end = Point((figure.start.x + figure.start.distance(figure.end)).roundToInt(), figure.start.y)
-    val level = line.copy(id = Uuid.random(), graphic = line.graphic.copy(figure = Figure.Segment(figure.start, end))).asConstruction(true)
-    val angle = Kind.ANGULAR_DIMENSION.on(listOf(level, line))
-    return edited {
-        add(level)
-        add(Constraint(Uuid.random(), Kind.COINCIDENT, listOf(level, line).map { Constraint.Member(it.id, Anchor.START) }))
-        add(Constraint(Uuid.random(), Kind.HORIZONTAL, listOf(Constraint.Member(level.id))))
-        // What was typed, and not what the ends come to on their places.
-        angle?.let { add(it.copy(value = abs((degrees + HALF_CIRCLE).mod(2 * HALF_CIRCLE) - HALF_CIRCLE)).withSum(sum)) }
-    }
 }
 
 private const val HALF_CIRCLE = 180.0
@@ -91,10 +77,8 @@ private class SketchTies(
             SketchKind.TANGENT_ARC -> tangent()
             SketchKind.CIRCLE -> round()
             SketchKind.SLOT -> slot()
-            SketchKind.RECTANGLE -> rectangle()
-            SketchKind.MIDDLE_RECTANGLE -> joinEnds(shapes)
+            SketchKind.RECTANGLE, SketchKind.MIDDLE_RECTANGLE -> joinEnds(shapes)
             SketchKind.AREA, SketchKind.DIMENSION -> Unit
-            SketchKind.TRIM, SketchKind.FILLET, SketchKind.CHAMFER, SketchKind.OFFSET -> Unit
         }
         return found
     }
@@ -103,7 +87,7 @@ private class SketchTies(
 
     /** Holds [members] at what was typed at [index], if anything was. */
     private fun size(index: Int, kind: Kind, vararg members: Constraint.Member) {
-        typed[index]?.let { keep(Constraint(Uuid.random(), kind, members.toList(), it).withSum(typed.sum(index))) }
+        typed[index]?.let { keep(Constraint(Uuid.random(), kind, members.toList(), it)) }
     }
 
     private fun keep(new: Constraint) {
@@ -115,7 +99,7 @@ private class SketchTies(
         joinEnds(shapes)
         val figure = shape.figure as Figure.Segment
         if (figure.start.y == figure.end.y) tie(Kind.HORIZONTAL, Constraint.Member(shape.id))
-        if (1 !in typed && figure.start.x == figure.end.x) tie(Kind.VERTICAL, Constraint.Member(shape.id))
+        if (figure.start.x == figure.end.x) tie(Kind.VERTICAL, Constraint.Member(shape.id))
         size(0, Kind.FIXED_LENGTH, Constraint.Member(shape.id))
     }
 
@@ -142,24 +126,6 @@ private class SketchTies(
         joinEnds(shapes)
         places.first().on?.let { tie(Kind.TANGENT, Constraint.Member(it.id), Constraint.Member(shape.id)) }
     }
-
-    /** Four lines that hold together, two of them level and two upright. */
-    private fun rectangle() {
-        joinEnds(shapes)
-        fun end(side: Int, anchor: Anchor) = Constraint.Member(shapes[side].id, anchor)
-        for (side in shapes.indices) {
-            tie(Kind.COINCIDENT, end(side, Anchor.END), end((side + 1) % shapes.size, Anchor.START))
-            tie(if (side % 2 == 0) Kind.HORIZONTAL else Kind.VERTICAL, Constraint.Member(shapes[side].id))
-        }
-        for (side in 0..1) {
-            val shown = if (typed.size > 1) shapes.indexOf(outermost(side)) else side
-            size(side, Kind.FIXED_LENGTH, end(shown, Anchor.START), end(shown, Anchor.END))
-        }
-    }
-
-    /** The lower of a rectangle's level sides, or the right one of its upright sides: typed both, its sizes are theirs. */
-    private fun outermost(side: Int): BoardShape = listOf(shapes[side], shapes[side + 2])
-        .maxBy { shape -> (shape.figure as Figure.Segment).start.let { if (side == 0) it.y else it.x } }
 
     private fun slot() {
         val (left, right, near, far) = shapes.takeIf { it.size == PARTS_OF_SLOT } ?: return

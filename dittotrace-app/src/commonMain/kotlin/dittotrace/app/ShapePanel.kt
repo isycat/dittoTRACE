@@ -77,6 +77,19 @@ internal class ShapeEdits(private val document: DesignDocument) {
         if (made is Outcome.Done) choice.keep("Change size", made.design) else choice.refusal = "What holds it doesn't let it be that long"
     }
 
+    /** Makes the drawn lines that are chosen construction lines, or back. Whether only such are chosen. */
+    fun toggleConstruction(): Boolean {
+        val board = board ?: return false
+        val shapes = choice.items.map { board.items.find(it) as? BoardShape ?: return false }
+        if (shapes.isEmpty()) return false
+        if (shapes.any { it.isLocked }) {
+            choice.refusal = "This is locked"
+        } else {
+            choice.keep("Construction", board.withConstruction(shapes.mapTo(HashSet()) { it.id }))
+        }
+        return true
+    }
+
     fun move(layer: Layer) = change("Change layer") { it.copy(layer = layer) }
 
     fun draw(width: Int) = change("Change line") { it.copy(graphic = it.graphic.copy(stroke = it.graphic.stroke.copy(width = width))) }
@@ -96,16 +109,6 @@ internal class ShapeEdits(private val document: DesignDocument) {
         change("Cut out of the board") {
             if (isCut) it.copy(layer = Layer.EDGE_CUTS, graphic = it.graphic.copy(fill = Fill.NONE)) else it.copy(layer = Layer.DRAWINGS)
         }
-    }
-
-    /** The lengths that stand on the drawing beside the chosen shape, each with its place: over it and right of it. */
-    fun labels(): List<Pair<Point, String>> {
-        if (document.tools.sketcher.puller.pull != null) return emptyList()
-        val box = (shape?.figure as? Figure.Rectangle)?.box ?: return emptyList()
-        return listOf(
-            Point(box.center.x, box.top) to shortMillimetres(box.width.toInt()),
-            Point(box.right, box.center.y) to shortMillimetres(box.height.toInt()),
-        )
     }
 }
 
@@ -129,10 +132,10 @@ private const val MIDDLE = "middle"
 /** The corners that the lengths of a rectangle are between, by their numbers. */
 private val SIDES = mapOf(ShapeTie.WIDTH to (0 to 1), ShapeTie.HEIGHT to (1 to 2))
 
-private fun BoardShape.corners(tie: ShapeTie): List<Constraint.Member> =
+internal fun BoardShape.corners(tie: ShapeTie): List<Constraint.Member> =
     SIDES.getValue(tie).toList().map { Constraint.Member(id, Constraint.Anchor.VERTEX, it) }
 
-private fun Constraint.holds(shape: BoardShape, tie: ShapeTie) =
+internal fun Constraint.holds(shape: BoardShape, tie: ShapeTie) =
     kind == Constraint.Kind.FIXED_LENGTH && members.size == 2 && members.toSet() == shape.corners(tie).toSet()
 
 internal fun Board.tiesOf(shape: BoardShape): Set<ShapeTie> {

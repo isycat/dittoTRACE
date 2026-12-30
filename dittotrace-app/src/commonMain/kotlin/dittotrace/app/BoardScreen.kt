@@ -127,7 +127,6 @@ private fun Asked(document: DesignDocument, modifier: Modifier) =
     Column(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
         val asks = document.tools.job?.asks
         when (document.questions.now) {
-            QuestionQueue.Sketch -> SketchConflictCard(document.tools.sketcher.open)
             is NetTouch -> TouchQuestion(document, Modifier)
             QuestionQueue.Footprints -> FootprintAsked(document, Modifier)
             is LeftoverQuestions.Waiting -> LeftoverQuestion(document, Modifier)

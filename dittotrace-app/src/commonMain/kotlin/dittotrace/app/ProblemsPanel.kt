@@ -119,11 +119,6 @@ internal fun BoxScope.OnTheBoard(document: DesignDocument) {
     if (job == null) {
         ProblemMark(document)
         SketchOnView(document.tools.sketcher, eye, document.panelsShown)
-        if (document.tools.sketcher.open.ids ==
-            null
-        ) {
-            for ((at, text) in document.tools.shapes.labels()) LabelAt(at, eye, text, ViewLabelKind.Name, 20.dp)
-        }
         return
     }
     if (job is SwapJob) for ((at, text) in job.labels()) LabelAt(at, eye, text, ViewLabelKind.Name)

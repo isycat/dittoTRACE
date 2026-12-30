@@ -16,6 +16,7 @@ import dittotrace.model.Uuid
 import dittotrace.painting.FlatEye
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -30,9 +31,8 @@ class SketchSceneTest {
 
     /** A rectangle of 30 by 20 mm whose lines are held together, two of them level and two upright, with [more] constraints. */
     private fun rectangle(more: (List<BoardShape>) -> List<Constraint> = { emptyList() }): SketchScene {
-        val lines = SketchKind.RECTANGLE.figures(listOf(mm(0, 0), mm(30, 20))).map(::shape)
-        val places = listOf(mm(0, 0), mm(30, 20)).map { Caught(it) }
-        val board = Board().withSketched(SketchKind.RECTANGLE, lines, places, Typed()).edited { more(lines).forEach { add(it) } }
+        val (box, lines) = rectangleOf(mm(30, 20)) { it.map(::shape) }
+        val board = box.edited { more(lines).forEach { add(it) } }
         return SketchScene(board, lines.mapTo(LinkedHashSet()) { it.id })
     }
 
@@ -87,46 +87,41 @@ class SketchSceneTest {
         assertEquals(listOf("39.4496", "30", "0.5", "-90"), listOf(39.44961, 30.0, 0.5, -90.0).map(::lengthWords))
     }
 
-    private fun regions(vararg figures: Figure) = regionsOf(figures.map(::shape))
-
-    private fun line(ax: Int, ay: Int, bx: Int, by: Int) = Figure.Segment(mm(ax, ay), mm(bx, by))
-
-    private fun box(ax: Int, ay: Int, bx: Int, by: Int) = SketchKind.RECTANGLE.figures(listOf(mm(ax, ay), mm(bx, by))).toTypedArray()
-
     @Test
-    fun aClosedOutlineIsOneRegionAndAnOpenOneNone() {
-        assertEquals(1, regions(*box(0, 0, 30, 20)).size)
-        assertEquals(0, regions(line(0, 0, 30, 0), line(30, 0, 30, 20), line(30, 20, 0, 20)).size)
+    fun aRectangleSaysItsWidthAndItsHeightOutsideOfItself() {
+        val box = shape(Figure.Rectangle(mm(0, 0), mm(30, 20)))
+        fun sizes(board: Board) = SketchScene(board, setOf(box.id)).sizes()
+        val board = Board().edited { add(box) }
+        assertEquals(listOf("Width" to 30.0, "Height" to 20.0), sizes(board).map { it.word to it.value })
+        val wider = assertNotNull(board.answered(assertNotNull(sizes(board)[0].key), 40.0))
+        assertEquals(setOf("Width" to 40.0, "Height" to 20.0), sizes(wider).map { it.word to it.value }.toSet(), "Each only once")
+        assertEquals(setOf(ShapeTie.WIDTH), wider.tiesOf(wider.all<BoardShape>().single()))
     }
 
     @Test
-    fun aCircleInARectangleIsAHoleInItAndARegion() {
-        val found = regions(*box(0, 0, 30, 20), Figure.Circle(mm(10, 10), mm(15, 10)))
-        assertEquals(2, found.size)
-        assertEquals(1, found.single { it.holds(mm(25, 15)) }.loops.size - 1)
-        assertEquals(1, found.single { it.holds(mm(10, 10)) }.loops.size)
-        assertEquals(0, found.count { it.holds(mm(40, 10)) })
+    fun allOffsetsOfOneOutlineKeepOneSize() {
+        val (outer, sides) = rectangleOf(mm(30, 20)) { it.map(::shape) }
+        val inner = listOf(mm(5, 5), mm(25, 5), mm(25, 15), mm(5, 15)).let { at -> at.indices.map { shape(Figure.Segment(at[it], at[(it + 1) % 4])) } }
+        val board = outer.edited {
+            inner.forEach { add(it) }
+            for (side in inner.indices) {
+                val next = inner[(side + 1) % 4]
+                val joint = listOf(Constraint.Member(inner[side].id, Constraint.Anchor.END), Constraint.Member(next.id, Constraint.Anchor.START))
+                add(Constraint(Uuid.random(), Constraint.Kind.COINCIDENT, joint))
+                val pair = listOf(inner[side], sides[side]).map { Constraint.Member(it.id) }
+                add(Constraint(Uuid.random(), Constraint.Kind.OFFSET, pair, 5.0 * MM))
+            }
+            add(fixed(sides[0]))
+            add(length(sides[0], 30))
+            add(length(sides[1], 20))
+        }
+        val scene = SketchScene(board, (sides + inner).mapTo(LinkedHashSet()) { it.id })
+        val offset = scene.sizes().single { it.word == "Offset" }
+        val made = assertNotNull(board.answered(assertNotNull(offset.key), 3.0))
+        val after = SketchScene(made, scene.ids)
+        assertEquals(emptySet(), after.conflicts)
+        assertEquals(3.0, after.sizes().single { it.word == "Offset" }.value, 0.001)
+        assertEquals(mm(3, 3), (after.shape(inner[0].id)?.figure as Figure.Segment).start)
     }
 
-    @Test
-    fun curvesThatCrossCutEachOther() {
-        val found = regions(Figure.Circle(mm(0, 0), mm(10, 0)), line(-20, 1, 20, 1), line(1, -20, 1, 20))
-        assertEquals(4, found.size)
-        assertEquals(4, found.map { it.name }.toSet().size)
-        assertEquals(1, found.count { it.holds(mm(5, 5)) })
-    }
-
-    @Test
-    fun anEndOnACurveCutsIt() {
-        val onCircle = Point((10 * MM * 0.6).toInt(), (10 * MM * 0.8).toInt())
-        assertEquals(3, regions(*box(0, 0, 30, 20), line(10, 0, 10, 20), line(10, 10, 30, 10)).size)
-        assertEquals(2, regions(Figure.Circle(mm(0, 0), mm(10, 0)), Figure.Segment(onCircle, mm(-10, 0))).size)
-    }
-
-    @Test
-    fun aRegionKeepsItsNameWhenItsCurvesMove() {
-        val sides = box(0, 0, 30, 20).map(::shape)
-        val moved = sides.map { it.copy(graphic = Graphic(it.figure.moved(mm(3, 4)))) }
-        assertEquals(regionsOf(sides).single().name, regionsOf(moved).single().name)
-    }
 }

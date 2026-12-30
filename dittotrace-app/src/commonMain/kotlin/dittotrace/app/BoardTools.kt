@@ -84,8 +84,12 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     /** How near the pointer has to come to something, in the units of the board. */
     private val reach: Int get() = document.sight.reach
 
-    val keyActions: List<KeyAction> = sketchKeys(TOOLS, sketcher, { document.side.showsBoard && isSketching }, ::takeSketched) + listOf(
-        action("route", "Route a track", "Starts a track with the next press", KeyCodes.X) { routeFromPointer() },
+    val keyActions: List<KeyAction> = sketchKeys(TOOLS, { document.side.showsBoard && isSketching }) { kind ->
+        SKETCHED.find { it.sketch == kind }?.let(::take)
+    } + listOf(
+        action("route", "Route a track", "Starts a track with the next press, or makes chosen lines construction lines and back", KeyCodes.X) {
+            if (!isFree || !shapes.toggleConstruction()) routeFromPointer()
+        },
         action("pair", "Pair of tracks", "Routes the two nets of a pair side by side", KeyCodes.X, shift = true) {
             takeRoute(RouteWay.PAIR)
         },
@@ -117,15 +121,14 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             job?.asks == null && isUnderWay
         }) { stop() },
         action("delete", "Delete", "Takes what is chosen off the board", KeyCodes.DELETE, {
-            isFree && if (isInSketch) sketcher.open.picks.all.isNotEmpty() else pointing.hasAim
+            isFree && pointing.hasAim
         }) {
-            if (isInSketch) return@action sketcher.open.delete()
             pointing.aim()
             edits.delete()
             pointing.leave()
         },
         action("drag", "Drag", "Moves what is chosen with the pointer until the next press", KeyCodes.D, {
-            isFree && !isInSketch && pointing.hasAim && document.side == DesignDocument.Side.BOARD
+            isFree && pointing.hasAim && document.side == DesignDocument.Side.BOARD
         }) {
             pointing.aim()
             choice.takeInHand()
@@ -158,12 +161,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         document.sheetTools.take(SheetKind.PART)
     }
 
-    /** Takes the tool that draws [kind]. The key and the button of the tool in the hand put that away. */
-    private fun takeSketched(kind: SketchKind?) = SKETCHED.find { it.sketch == kind && it != put?.kind }?.let(::take) ?: putAway()
-
-    fun bar(): List<List<Tool>> = if (isInSketch) sketchBar(sketcher, ::takeSketched) else boardBar()
-
-    private fun boardBar(): List<List<Tool>> = listOf(
+    fun bar(): List<List<Tool>> = listOf(
         listOf(
             Tool("Select", TraceIcons.Select, on = isFree || job?.asks != null) { putAway() },
             Tool(
@@ -218,14 +216,11 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         return Tool(name, shown.icon, keys = shown.keys, on = family.any { it.on }, family = family, onPick = shown.onPick)
     }
 
-    /** Whether a sketch is open, so that only what is of it is chosen and changed. */
-    private val isInSketch: Boolean get() = sketcher.open.ids != null
-
     /** Whether a press chooses things of the board. */
-    private val isChoosing: Boolean get() = isFree && !isInSketch && !choice.isInHand
+    private val isChoosing: Boolean get() = isFree && !choice.isInHand
 
-    /** Whether something is drawn, or measured to be kept, or a sketch is open. */
-    private val isSketching: Boolean get() = put?.kind in SKETCHED || isInSketch
+    /** Whether something is drawn, or measured to be kept. */
+    private val isSketching: Boolean get() = put?.kind in SKETCHED
 
     /** Whether no tool but Select is in the hand. */
     val isFree: Boolean get() = route == null && measure == null && put == null && !isBusy
@@ -236,7 +231,6 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     /** Takes the tool that puts something new of [kind] on the board. */
     fun take(kind: PutKind) {
         if (kind.sketch == null || sketcher.goesInto != kind.sketch) putAway()
-        if (kind.sketch == null) sketcher.open.close()
         val family = FAMILIES.find { kind in it }.orEmpty()
         lastPut = lastPut - family.toSet() + kind
         put = PutTool(kind)
@@ -262,7 +256,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     /** Whether there is anything to step back from. */
     private val isUnderWay: Boolean
         get() = route != null || measure != null || put != null || choice.items.isNotEmpty() || choice.frame != null ||
-            document.problems.chosen != null || asksGap || sketcher.measure.asked != null || sketcher.open.ids != null
+            document.problems.chosen != null || asksGap || sketcher.measure.asked != null
 
     /** One step back: from what is under way, then from the tool, then from what is chosen. */
     private fun stop() {
@@ -270,15 +264,13 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         val measuring = measure
         val putting = put
         when {
-            sketcher.stepBack() -> Unit
+            sketcher.drop() -> Unit
             measuring != null -> if (!measuring.drop()) measure = null
-            isInSketch && sketcher.open.letGo() -> Unit
             putting != null -> putAway()
             tool != null -> if (!tool.drop()) route = null
             choice.putBack() -> Unit
             asksGap && choice.items.isEmpty() -> asksGap = false
             choice.items.isNotEmpty() || choice.nets.isNotEmpty() -> choice.choose(emptySet())
-            sketcher.open.ids != null -> sketcher.open.close()
             else -> document.problems.choose(null)
         }
     }
@@ -288,7 +280,6 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         if (route?.way == way) return
         val chosen = open.placed(choice.items)
         putAway()
-        sketcher.open.close()
         this.way = way
         route = RouteTool(open.rules, way, chosen, choice.nets).also {
             it.change(routing)
@@ -333,7 +324,6 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     /** What a right press at [at] opens. */
     override fun menu(at: Point): List<MenuEntry> = when {
         choice.isInHand -> toolMenu(::keysOf, true, choice::letGo, choice::putBack)
-        isInSketch -> sketchMenu(sketcher, keysOf("delete"), ::takeSketched)
         !isFree -> toolMenu(::keysOf, canFinish, ::finish, ::putAway)
         choice.pointAt(at, reach) -> menus.onChosen()
         else -> copying.onNothing(::keysOf)
@@ -343,7 +333,6 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     fun takeMeasure() {
         putAway()
-        sketcher.open.close()
         measure = MeasureTool()
     }
 
@@ -358,6 +347,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     override fun press(at: Point, how: Pressing) {
         val (tool, measuring, putting) = Triple(route, measure, put)
+        sketcher.shown.asked = null
         when {
             isBusy -> Unit
             choice.isInHand -> choice.letGo()
@@ -365,8 +355,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             sketcher.kind != null -> sketcher.press(at)
             putting != null -> putNew(putting, listOf(near(at, document.sight.snaps.evenGrid)))
             tool != null -> route(tool, at)
-            isInSketch -> sketcher.open.press(at, how)
-            how.isDouble && opensJoined(at) -> Unit
+            how.isDouble && choosesJoined(at) -> Unit
             // A third thing begins a new pair.
             !asksLength(at) -> choice.press(at, reach, how.adds || (asksGap && choice.items.size == 1), how.next, how.isDouble)
         }
@@ -394,7 +383,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         route?.move(at, reach)
         choice.pointer = at
         if (choice.isInHand) choice.carry(at)
-        if (!isInSketch) pointing.move(at, reach)
+        pointing.move(at, reach)
     }
 
     override fun leave() = pointing.leave()
@@ -407,7 +396,6 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     override fun lift(at: Point): Boolean {
         pointing.leave()
-        if (isFree && isInSketch) return document.board?.isLocked != true && sketcher.open.lift(at)
         if (isFree && !choice.isInHand && !lifts(at)) choice.lift(at, reach)
         return isFree || sketcher.bends(at) || jobs.lift(at)
     }
@@ -425,15 +413,13 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         return true
     }
 
-    /** Opens the drawing at [at] as a sketch: the shape there and all that is joined to it. Whether there is one. */
-    private fun opensJoined(at: Point): Boolean {
+    /** Chooses all lines that are joined to the one at [at]. Whether there are any. */
+    private fun choosesJoined(at: Point): Boolean {
         val board = document.openBoard?.view?.board ?: return false
         val shape = choice.picker.at(at, reach).firstOrNull()?.let(board.items::find) as? BoardShape ?: return false
         val all = shape.joined(board.all<BoardShape>())
-        sketcher.open.open(all)
-        choice.choose(emptySet())
-        pointing.leave()
-        return true
+        if (all.size > 1) choice.choose(all.mapTo(HashSet()) { board.handles.getValue(it) })
+        return all.size > 1
     }
 
     /** Asks for the length of the dimension at [at], where that is the one that is chosen already. */
@@ -457,7 +443,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     override fun letGo(how: Pressing) {
         if (sketcher.isDragging) {
-            sketcher.letGo(how.adds)
+            sketcher.letGo()
         } else if (!jobs.letGo()) {
             choice.letGo(how.adds)
         }
@@ -472,7 +458,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     /** A key for what is chosen, while nothing else is under way. */
     private fun edit(id: String, title: String, explains: String, key: Int, run: () -> Unit) =
-        action(id, title, explains, key, { isFree && !isInSketch && pointing.hasAim }) {
+        action(id, title, explains, key, { isFree && pointing.hasAim }) {
             pointing.aim()
             run()
         }
@@ -501,8 +487,8 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     )
 
     private companion object {
-        /** What is drawn as in a sketch, and has its keys. */
-        val SKETCHED = PutKind.DRAWN + PutKind.DIMENSION + PutKind.RESHAPING
+        /** What has the keys of the tools that draw. */
+        val SKETCHED = PutKind.DRAWN + PutKind.DIMENSION
         val VIAS = listOf(PutKind.VIA, PutKind.LASER_VIA, PutKind.VIA_STACK, PutKind.STITCHES)
         val AREAS = listOf(PutKind.COPPER, PutKind.KEEP_OUT)
 

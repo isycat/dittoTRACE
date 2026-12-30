@@ -8,7 +8,7 @@ import dittotrace.drawing.LineStyle
 import dittotrace.model.Layer
 import dittotrace.model.Uuid
 
-/** Whether this only helps to draw, as a construction curve of dittoCAD: it encloses nothing and is no part of what is made. */
+/** Whether this only helps to draw, as a construction line does: it is no part of what is made. */
 internal val BoardShape.isConstruction: Boolean get() = CONSTRUCTION in properties
 
 /**

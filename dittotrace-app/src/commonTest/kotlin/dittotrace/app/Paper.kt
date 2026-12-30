@@ -7,6 +7,8 @@ import dittotrace.board.Board
 import dittotrace.board.BoardItem
 import dittotrace.board.BoardSetup
 import dittotrace.board.BoardShape
+import dittotrace.board.Constraint
+import dittotrace.board.edited
 import dittotrace.drawing.Figure
 import dittotrace.drawing.Graphic
 import dittotrace.drawing.Stroke
@@ -33,6 +35,7 @@ internal class Paper : SketchGround {
 
     override fun keep(name: String, board: Board, chosen: Set<Uuid>) {
         this.board = board
+        this.chosen = chosen
         steps += name
     }
 
@@ -40,11 +43,7 @@ internal class Paper : SketchGround {
         area = corners
     }
 
-    override var chosen: Set<Uuid> = emptySet()
-
-    override fun choose(ids: Set<Uuid>) {
-        chosen = ids
-    }
+    override var chosen: Set<Uuid> by mutableStateOf(emptySet())
 
     override fun refuse(why: String) {
         refusal = why
@@ -53,6 +52,23 @@ internal class Paper : SketchGround {
     override fun putAway() {
         isPutAway = true
     }
+}
+
+/** The rectangle from the origin to [to] as four [lines] that hold together, two level and two upright, as boards have it since it was drawn so. */
+internal fun rectangleOf(to: Point, lines: (List<Figure>) -> List<BoardShape>): Pair<Board, List<BoardShape>> {
+    val corners = listOf(Point.ZERO, Point(to.x, 0), to, Point(0, to.y))
+    val sides = lines(corners.indices.map { Figure.Segment(corners[it], corners[(it + 1) % corners.size]) })
+    fun end(side: Int, anchor: Constraint.Anchor) = Constraint.Member(sides[side % sides.size].id, anchor)
+    val board = Board().edited {
+        sides.forEach { add(it) }
+        for (side in sides.indices) {
+            val joint = listOf(end(side, Constraint.Anchor.END), end(side + 1, Constraint.Anchor.START))
+            val kind = if (side % 2 == 0) Constraint.Kind.HORIZONTAL else Constraint.Kind.VERTICAL
+            add(Constraint(Uuid.random(), Constraint.Kind.COINCIDENT, joint))
+            add(Constraint(Uuid.random(), kind, listOf(Constraint.Member(sides[side].id))))
+        }
+    }
+    return board to sides
 }
 
 private const val MM = 1_000_000

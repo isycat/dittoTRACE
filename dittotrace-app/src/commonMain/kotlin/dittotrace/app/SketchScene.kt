@@ -15,16 +15,16 @@ import dittotrace.geometry.Point
 import dittotrace.model.Uuid
 import dittotrace.solver.Way
 
-/** A curve of an open sketch along [path]. */
+/** A curve of what is drawn along [path]. */
 internal class SceneCurve(val id: Uuid, val path: List<Point>, val state: SketchState, val isConstruction: Boolean)
 
-/** A point of an open sketch, which all of [members] are, and the [ways] in which it can still go. */
+/** A point of what is drawn, which all of [members] are, and the [ways] in which it can still go. */
 internal class ScenePoint(val at: Point, val members: Set<Constraint.Member>, val ways: List<Way>)
 
 /** The sign of the constraint [tie] at one of the things that it holds. */
 internal class SceneMark(val tie: Constraint, val kind: SketchConstraintKind, val at: Point, val isConflict: Boolean)
 
-/** What an open sketch shows: the shapes [ids] of [board], with all their points, constraints and sizes. */
+/** What is drawn, as it shows: the shapes [ids] of [board], with all their points, constraints and sizes. */
 internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
     val shapes: List<BoardShape> = ids.mapNotNull { id -> board.handles[id]?.let(board.items::find) as? BoardShape }
     val ties: List<Constraint> = board.all<Constraint>().filter { tie -> tie.members.isNotEmpty() && tie.members.any { it.id in ids } }
@@ -54,9 +54,6 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
         placesOf(tie).map { SceneMark(tie, kind, it, tie.id in conflicts) }
     }
 
-    /** What its curves enclose. */
-    val regions: List<SketchRegion> by lazy { regionsOf(shapes.filter { !it.isConstruction }) }
-
     /** The middle of all points, the origin among them, which sizes stand away from. */
     val middle: Point = (points.map { it.at } + board.origin).let { all ->
         Point((all.sumOf { it.x.toLong() } / all.size).toInt(), (all.sumOf { it.y.toLong() } / all.size).toInt())
@@ -70,7 +67,7 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
     fun heldBy(ties: Set<Uuid>): Set<Constraint.Member> = this.ties.filter { it.id in ties }.flatMapTo(HashSet()) { it.members }
 
     /** The sign of [tie]. Ends that are together are one point and have none, but the centre of something round is a point of its own. */
-    fun signOf(tie: Constraint): SketchConstraintKind? {
+    private fun signOf(tie: Constraint): SketchConstraintKind? {
         val isAtOrigin = tie.members.any { it.id == Constraint.ORIGIN }
         if (tie.kind == Kind.COINCIDENT && isAtOrigin) return SketchConstraintKind.COINCIDENT
         val centres = tie.members.count { it.anchor == Constraint.Anchor.CENTER }
@@ -82,9 +79,6 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
             else -> SketchConstraintKind.CONCENTRIC
         }
     }
-
-    /** Whether [tie] is one of its own, and not what makes one point of several ends. */
-    fun isTold(tie: Constraint): Boolean = tie.kind.hasLength || tie.kind.hasAngle || signOf(tie) != null
 
     fun placeOf(member: Constraint.Member): Point? =
         if (member.id == Constraint.ORIGIN) board.origin else points.find { member in it.members }?.at
@@ -114,7 +108,7 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
 
 private val ScenePoint.isMiddle: Boolean get() = members.all { it.anchor == Constraint.Anchor.CENTER }
 
-/** The point that drill and placement files count from, where the axes of a sketch cross. */
+/** The point that drill and placement files count from, where its axes cross. */
 internal val Board.origin: Point get() = setup.origin
 
 /** The centre of a circle or an arc. */

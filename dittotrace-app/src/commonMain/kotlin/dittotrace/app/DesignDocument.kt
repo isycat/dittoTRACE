@@ -102,11 +102,7 @@ class DesignDocument(
     /** Whether a dialog about the design is open. */
     internal val hasDialog: Boolean get() = exporting != null || printing != null || newDirectory != null || leftBehind != null
 
-    /** Whether nothing is being dragged, drawn, sketched or asked for in a panel, so that the boards can be compared and changed. */
-    internal val isAtRest: Boolean
-        get() = tools.sketcher.open.ids == null && isFree
-
-    /** The same, but a sketch can be open while nothing is drawn in it. */
+    /** Whether nothing is being dragged, drawn or asked for in a panel, so that the boards can be compared and changed. */
     internal val isFree: Boolean
         get() = tools.job == null && tools.route == null && tools.put == null && !tools.sketcher.isBusy &&
             !tools.choice.isInHand && tools.choice.carrying == null &&

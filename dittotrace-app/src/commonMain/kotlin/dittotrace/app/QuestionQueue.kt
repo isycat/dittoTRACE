@@ -28,7 +28,6 @@ internal class QuestionQueue(private val document: DesignDocument) {
         get() = when (document.side) {
             DesignDocument.Side.SCHEMATIC -> listOfNotNull(document.sheetJoins.asked)
             DesignDocument.Side.BOARD -> listOfNotNull(
-                Sketch.takeIf { document.tools.sketcher.open.holding.against != null },
                 document.boardJoins.asked,
                 Footprints.takeIf { document.footprintQuestion.asked != null },
             )
@@ -65,9 +64,6 @@ internal class QuestionQueue(private val document: DesignDocument) {
             }
         }
     }
-
-    /** Stands for the constraint that can't hold in the sketch that is open. */
-    object Sketch
 
     /** Stands for the parts without footprints, which are asked about in an order of their own. */
     object Footprints

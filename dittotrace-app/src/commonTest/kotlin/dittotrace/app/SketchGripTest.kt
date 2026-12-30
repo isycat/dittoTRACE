@@ -80,11 +80,12 @@ class SketchGripTest {
 
     @Test
     fun aSideThatIsHeldLevelAndUprightWithALengthIsAConflictAndNoCrash() {
-        val lines = SketchKind.RECTANGLE.figures(listOf(mm(0, 0), mm(30, 20))).map {
-            BoardShape(Uuid.random(), Graphic(it), Layer.EDGE_CUTS)
+        val (box, lines) = rectangleOf(mm(30, 20)) { sides -> sides.map { BoardShape(Uuid.random(), Graphic(it), Layer.EDGE_CUTS) } }
+        val board = box.edited {
+            for ((side, long) in listOf(0 to 30.0, 1 to 20.0)) {
+                add(Constraint(Uuid.random(), Constraint.Kind.FIXED_LENGTH, listOf(Constraint.Member(lines[side].id)), long * MM))
+            }
         }
-        val typed = Typed().with(0, 30.0 * MM, null).with(1, 20.0 * MM, null)
-        val board = Board().withSketched(SketchKind.RECTANGLE, lines, listOf(mm(0, 0), mm(30, 20)).map { Caught(it) }, typed)
         val upright = Constraint(Uuid.random(), Constraint.Kind.VERTICAL, listOf(Constraint.Member(lines[0].id)))
         val scene = SketchScene(board.holding(listOf(upright)), lines.mapTo(LinkedHashSet()) { it.id })
         assertTrue(upright.id in scene.conflicts)

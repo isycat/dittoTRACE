@@ -75,13 +75,7 @@ internal class SizeTyping(private val sketcher: Sketcher) {
         texts = texts + parts.mapIndexed { index, part -> now + index to part }
         active = now + parts.lastIndex
         if (texts.values.all { it.isEmpty() }) return drop()
-        val values = texts.mapNotNull { (index, text) -> valueOf(index, text)?.let { index to it } }.toMap()
-        sketcher.typeAll(
-            values,
-            values.keys.mapNotNull { index ->
-                keptSum(texts.getValue(index), unitOf(index))?.let { index to it }
-            }.toMap(),
-        )
+        sketcher.typeAll(texts.mapNotNull { (index, text) -> valueOf(index, text)?.let { index to it } }.toMap())
     }
 
     /** With nothing left to take away, the field goes back to the size before, or closes. */

@@ -24,10 +24,6 @@ internal enum class PutKind(val title: String, private val symbol: () -> ImageVe
     ARC_THROUGH("Arc from 3 points", { DittoIcons.Curve }, SketchKind.ARC_THROUGH),
     TANGENT_ARC("Tangent arc", { DittoIcons.Curve }, SketchKind.TANGENT_ARC),
     SLOT("Slot", { ToolIcons.Slot }, SketchKind.SLOT),
-    TRIM("Trim", { ToolIcons.Trim }, SketchKind.TRIM),
-    FILLET("Fillet", { SketchToolIcons.Fillet }, SketchKind.FILLET),
-    CHAMFER("Chamfer", { SketchToolIcons.Chamfer }, SketchKind.CHAMFER),
-    OFFSET("Offset", { SketchToolIcons.Offset }, SketchKind.OFFSET),
     TEXT("Text", { ToolIcons.Text }),
     BARCODE("Barcode", { ToolIcons.Barcode }),
     HOLE("Hole", { ToolIcons.Hole }),
@@ -40,9 +36,6 @@ internal enum class PutKind(val title: String, private val symbol: () -> ImageVe
     companion object {
         /** What the tool Draw is held for. */
         val DRAWN = listOf(DRAWING, RECTANGLE, MIDDLE_RECTANGLE, CIRCLE, ARC, ARC_THROUGH, TANGENT_ARC, SLOT)
-
-        /** What changes a sketch that is open. */
-        val RESHAPING = listOf(TRIM, FILLET, CHAMFER, OFFSET)
     }
 }
 

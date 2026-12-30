@@ -94,7 +94,7 @@ internal class NewThings(
             PutKind.HOLE -> with(hole(at))
             PutKind.HOLE_TABLE -> table(GeneratedTable.Holes(hasTotals = false), at)
             PutKind.LAYER_TABLE -> table(GeneratedTable.Stack, at)
-            PutKind.DIMENSION, in PutKind.RESHAPING, in PutKind.DRAWN -> error("This is sketched")
+            PutKind.DIMENSION, in PutKind.DRAWN -> error("This is sketched")
             else -> error("Nothing puts $kind")
         }
     }

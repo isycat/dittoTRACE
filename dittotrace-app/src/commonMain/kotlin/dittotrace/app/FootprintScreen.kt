@@ -49,7 +49,6 @@ internal fun BoxScope.FootprintScreen(document: PartDocument) {
     ViewStatus(Fact(facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
     PanelArea(document.footprintPanels, panelsOf(document), margins = marginsOf(document))
     ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
-    SketchConflictCard(tools.sketcher.open, Modifier.align(Alignment.TopCenter).padding(top = CONFLICT_TOP).underNotices())
 }
 
 private fun panelsOf(document: PartDocument): List<PanelSpec> {
@@ -83,9 +82,8 @@ private fun FootprintTools.chosenInWords(): String? {
 @Composable
 private fun FlatFootprint(tools: FootprintTools) {
     val drawing = tools.drawing
-    val sketched = tools.sketcher.open.ids.orEmpty()
-    val triangles = remember(drawing, tools.chosen, tools.showing, sketched) {
-        drawing.triangles(tools.chosen, tools.showing, sketched)
+    val triangles = remember(drawing, tools.chosen, tools.showing) {
+        drawing.triangles(tools.chosen, tools.showing)
     }
     val shown = tools.shown
     val spans = remember(shown, tools.hasDistances) { if (tools.hasDistances) shown.spans() else emptyList() }

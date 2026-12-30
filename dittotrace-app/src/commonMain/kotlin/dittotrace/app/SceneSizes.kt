@@ -1,6 +1,7 @@
 package dittotrace.app
 
 import dittotrace.app.sketch.SketchSize
+import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Kind
 import dittotrace.board.constraints.gapBetween
@@ -13,16 +14,15 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.hypot
 
-/** Which size of a sketch it is: that of the constraint [tie], or what the shape [measured] measures without one. */
-internal data class SizeKey(val tie: Uuid?, val measured: Uuid?)
+/** Which size it is: that of the constraint [tie], or what the shape [measured] measures without one, on that [side]. */
+internal data class SizeKey(val tie: Uuid?, val measured: Uuid?, val side: ShapeTie? = null)
 
-/** A size of an open sketch, in millimetres or degrees, the [sum] that was typed for it, and [on] the view how it is drawn there. */
+/** A size of what is drawn, in millimetres or degrees, and [on] the view how it is drawn there. */
 internal class SceneSize(
     val key: SizeKey?,
     val value: Double,
     val word: String,
     val isAngle: Boolean = false,
-    val sum: String? = null,
     val on: (OnView) -> SketchSize,
 )
 
@@ -38,7 +38,20 @@ internal fun SketchScene.sizes(): List<SceneSize> {
     }
     return held.map { it.second } +
         lengths.mapNotNull { line -> (line.figure as Figure.Segment).let { length(SizeKey(null, line.id), it.start, it.end) } } +
-        measured.mapNotNull { shape -> radius(SizeKey(null, shape.id), shape.figure) }
+        measured.mapNotNull { shape -> radius(SizeKey(null, shape.id), shape.figure) } +
+        shapes.flatMap(::sidesOf)
+}
+
+/** The width and the height of a rectangle, as far as nothing holds them. */
+private fun SketchScene.sidesOf(shape: BoardShape): List<SceneSize> = listOf(ShapeTie.WIDTH, ShapeTie.HEIGHT)
+    .filter { side -> shape.figure is Figure.Rectangle && ties.none { it.holds(shape, side) } }
+    .mapNotNull { side -> side(SizeKey(null, shape.id, side), shape, side) }
+
+/** The size of a [side] of the rectangle [shape], outside of it: the width over it, the height right of it. */
+private fun SketchScene.side(key: SizeKey, shape: BoardShape, side: ShapeTie): SceneSize? {
+    val (a, b) = shape.corners(side).map { placeOf(it) ?: return null }
+    val isWidth = side == ShapeTie.WIDTH
+    return length(key, a, b, if (isWidth) ABOVE else RIGHT, if (isWidth) "Width" else "Height")
 }
 
 /** The curves that [tie] gives a size. */
@@ -68,8 +81,13 @@ private fun SketchScene.endsOf(tie: Constraint): Pair<Point, Point>? {
 
 private fun SketchScene.sizeOf(tie: Constraint): SceneSize? {
     val key = SizeKey(tie.id, null)
+    val rectangle = shapes.firstNotNullOfOrNull { shape ->
+        listOf(ShapeTie.WIDTH, ShapeTie.HEIGHT).find { shape.figure is Figure.Rectangle && tie.holds(shape, it) }?.let { shape to it }
+    }
     return when (tie.kind) {
-        Kind.FIXED_LENGTH -> if (tie.isGap) {
+        Kind.FIXED_LENGTH -> if (rectangle != null) {
+            side(key, rectangle.first, rectangle.second)
+        } else if (tie.isGap) {
             gap(key, tie)
         } else {
             endsOf(tie)?.let { (a, b) ->
@@ -87,15 +105,14 @@ private fun SketchScene.sizeOf(tie: Constraint): SceneSize? {
                     } else {
                         null
                     },
-                    sum = tie.sum,
                 )
             }
         }
-        Kind.HORIZONTAL_DISTANCE -> endsOf(tie)?.let { (a, b) -> length(key, a, Point(b.x, a.y), BELOW, "Across", tie.sum) }
-        Kind.VERTICAL_DISTANCE -> endsOf(tie)?.let { (a, b) -> length(key, a, Point(a.x, b.y), LEFT, "Up", tie.sum) }
+        Kind.HORIZONTAL_DISTANCE -> endsOf(tie)?.let { (a, b) -> length(key, a, Point(b.x, a.y), BELOW, "Across") }
+        Kind.VERTICAL_DISTANCE -> endsOf(tie)?.let { (a, b) -> length(key, a, Point(a.x, b.y), LEFT, "Up") }
         // One size for all that were drawn together, from the curve itself to its copy.
         Kind.OFFSET -> if (board.offsetsWith(tie).first().id == tie.id) gap(key, tie, "Offset", tie.members.reversed()) else null
-        Kind.FIXED_RADIUS -> tie.members.firstNotNullOfOrNull { shape(it.id) }?.let { radius(key, it.figure, tie.sum) }
+        Kind.FIXED_RADIUS -> tie.members.firstNotNullOfOrNull { shape(it.id) }?.let { radius(key, it.figure) }
         Kind.ANGULAR_DIMENSION -> angle(key, tie)
         else -> null
     }
@@ -108,7 +125,7 @@ private fun SketchScene.gap(
     word: String = "Distance",
     members: List<Constraint.Member> = tie.members,
 ): SceneSize? = board.gapBetween(members[0], members[1])?.let { (a, b) ->
-    length(key, a.rounded(), b.rounded(), word = word, sum = tie.sum)
+    length(key, a.rounded(), b.rounded(), word = word)
 }
 
 private fun SketchScene.length(
@@ -117,24 +134,23 @@ private fun SketchScene.length(
     b: Point,
     beside: Pair<Double, Double>? = null,
     word: String = "Length",
-    sum: String? = null,
 ): SceneSize? {
     if (a == b) return null
     val long = a.distance(b) / FlatEye.BOARD_UNITS
     val (x, y) = (b.y - a.y).toDouble() to (a.x - b.x).toDouble()
     val isOutward = x * (a.x - middle.x) + y * (a.y - middle.y) >= 0
     val side = beside ?: if (isOutward) x to y else -x to -y
-    val words = lengthWords(long).after(sum)
-    return SceneSize(key, long, word, sum = sum) { SketchSize.Span(it.at(a), it.at(b), it.way(side), words, key) }
+    val words = lengthWords(long)
+    return SceneSize(key, long, word) { SketchSize.Span(it.at(a), it.at(b), it.way(side), words, key) }
 }
 
-private fun radius(key: SizeKey, figure: Figure, sum: String? = null): SceneSize? {
+private fun radius(key: SizeKey, figure: Figure): SceneSize? {
     val centre = figure.middle ?: return null
     val round = figure.roundness / FlatEye.BOARD_UNITS
     val reach = figure.roundness * HALF_ROOT
     val rim = Point((centre.x + reach).toInt(), (centre.y - reach).toInt())
-    val words = "R " + lengthWords(round).after(sum)
-    return SceneSize(key, round, "Radius", sum = sum) { SketchSize.Radius(it.at(centre), it.at(rim), words, key) }
+    val words = "R " + lengthWords(round)
+    return SceneSize(key, round, "Radius") { SketchSize.Radius(it.at(centre), it.at(rim), words, key) }
 }
 
 /** The radius of a circle or an arc, in the board's units. */
@@ -157,8 +173,8 @@ private fun SketchScene.angle(key: SizeKey, tie: Constraint): SceneSize? {
     val arc = (0..ARC_STEPS).map { vertex.along(from + turn * it / ARC_STEPS, reach) }
     val degrees = abs(turn) * HALF_TURN / PI
     val arms = listOf(from, from + turn).map { vertex.along(it, reach * ARM_REACH) }
-    val words = angleWords(degrees).after(tie.sum)
-    return SceneSize(key, degrees, "Angle", isAngle = true, sum = tie.sum) { view ->
+    val words = angleWords(degrees)
+    return SceneSize(key, degrees, "Angle", isAngle = true) { view ->
         SketchSize.Angle(view.at(vertex), arc.map(view::at), arms.map(view::at), words, key)
     }
 }
@@ -178,9 +194,6 @@ internal fun Point.along(angle: Double, length: Double): Point =
 /** A length on the drawing: in millimetres without saying so, with four places at most. */
 internal fun lengthWords(millimetres: Double): String = placesOf(millimetres)
 
-/** This size as it is written after the [sum] that it comes of, if it was typed as one. */
-private fun String.after(sum: String?): String = if (sum == null) this else "$sum = $this"
-
 internal fun angleWords(degrees: Double): String = placesOf(degrees) + "\u00b0"
 
 private fun placesOf(value: Double): String {
@@ -192,6 +205,8 @@ private fun placesOf(value: Double): String {
 
 private val BELOW = 0.0 to 1.0
 private val LEFT = -1.0 to 0.0
+private val ABOVE = 0.0 to -1.0
+private val RIGHT = 1.0 to 0.0
 private const val PLACES = 10_000L
 private const val FOUR = 4
 

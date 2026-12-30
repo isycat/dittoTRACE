@@ -140,11 +140,11 @@ internal class InStep(private val document: DesignDocument) {
         document.shelf.Kept()
         val project = document.project
         val libraries = document.shelf.all
-        val isAtRest = document.isAtRest
-        LaunchedEffect(project, libraries, isAtRest, document.leftovers.agreed) {
+        val isFree = document.isFree
+        LaunchedEffect(project, libraries, isFree, document.leftovers.agreed) {
             delay(PAUSE)
             look()
-            if (isAtRest) follow(project)
+            if (isFree) follow(project)
         }
     }
 
