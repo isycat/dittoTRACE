@@ -16,6 +16,7 @@ import dittotrace.files.netClasses
 import dittotrace.files.toJson
 import dittotrace.nets.NetClasses
 import dittotrace.painting.FlatEye
+import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
 import dittotrace.project.boardSettings
 import dittotrace.project.withBoard
@@ -36,13 +37,15 @@ internal class RulesEdits(val design: DesignDocument, private val of: ProjectBoa
 
     val classes: NetClasses by lazy { netClasses(settings[NET_SETTINGS] as? Json.Object ?: Json.Object(emptyMap())) }
 
-    fun change(name: String, changed: Json.Object) {
+    /** Puts [changed] in the place of the settings, and does what is [also] a part of that step. */
+    fun change(name: String, changed: Json.Object, also: (Project) -> Project = { it }) {
         if (changed == settings || isRefused()) return
         val project = design.project
-        design.change(name, of?.let { project.withBoardSettings(it, changed) } ?: project.withSettings(changed))
+        design.change(name, also(of?.let { project.withBoardSettings(it, changed) } ?: project.withSettings(changed)))
     }
 
-    fun change(name: String, changed: NetClasses) = change(name, settings.with(NET_SETTINGS, changed.toJson()))
+    fun change(name: String, changed: NetClasses, also: (Project) -> Project = { it }) =
+        change(name, settings.with(NET_SETTINGS, changed.toJson()), also)
 
     /** Puts [changed] in the place of the board. The copper of its areas follows once it is shown. */
     fun change(name: String, changed: Board) {

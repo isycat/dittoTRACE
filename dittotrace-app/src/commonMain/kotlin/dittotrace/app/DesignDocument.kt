@@ -88,8 +88,14 @@ class DesignDocument(
     /** Whether the boards are not to follow the schematic until something else is done. */
     internal val isLeftBehind: Boolean get() = project === leftBehindOnPurpose
 
-    /** Puts [changed] in the place of the project, as one step that can be undone by that [name]. */
-    internal fun change(name: String, changed: Project) = undo.perform(DesignEdit(name, project, changed, last))
+    private val labelClasses = LabelClasses()
+
+    /**
+     * Puts [changed] in the place of the project, as one step that can be undone by that [name]. The classes that labels give to nets
+     * are a part of that step.
+     */
+    internal fun change(name: String, changed: Project) =
+        undo.perform(DesignEdit(name, project, labelClasses.after(project, changed), last))
 
     /** Has the boards as [followed] says. That belongs to the edit it follows from, and is a step of its own where there was none. */
     internal fun follow(followed: Project) {
@@ -127,7 +133,9 @@ class DesignDocument(
     internal fun change(name: String, worked: OpenBoard) {
         if (board?.isLocked == true) return tools.choice.refuseLocked()
         change(name, worked.project)
-        openBoard = worked.also(boardsBefore::keep)
+        openBoard = worked
+        // Where labels changed the classes of nets, the board is read again under its new rules.
+        if (project === worked.project) boardsBefore.keep(worked)
     }
 
     /** Adds the first board, whose outline is drawn before anything else. */
