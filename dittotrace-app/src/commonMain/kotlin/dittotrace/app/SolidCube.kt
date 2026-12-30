@@ -23,6 +23,7 @@ import com.isycat.compose.ditto.CubePlace
 import com.isycat.compose.ditto.Edge
 import com.isycat.compose.ditto.Upright
 import com.isycat.compose.ditto.ViewCube
+import com.isycat.compose.ditto.ViewCubeSize
 
 /**
  * The cube that shows and turns the way the board of [document] is looked at in space, and the eye, while that view is the large one. A
@@ -86,7 +87,10 @@ private fun DesignDocument.edges(place: CubePlace, beside: Dp, added: Dp): Paddi
     return when (place) {
         CubePlace.TopLeft -> PaddingValues(start = EDGE + added, top = BELOW_MENUS)
         CubePlace.Top -> PaddingValues(top = BELOW_MENUS)
-        CubePlace.TopRight -> PaddingValues(end = EDGE + added, top = if (barRoom.covers(EDGE * 2 + CUBE + beside)) BELOW_MENUS else EDGE)
+        CubePlace.TopRight -> PaddingValues(
+            end = EDGE + added,
+            top = if (barRoom.covers(EDGE * 2 + ViewCubeSize + beside)) BELOW_MENUS else EDGE,
+        )
         CubePlace.BottomLeft -> PaddingValues(start = EDGE + added, bottom = OVER_EYE)
         CubePlace.Bottom -> PaddingValues(bottom = TOOLS_HIGH + EDGE)
         CubePlace.BottomRight -> PaddingValues(end = EDGE + maxOf(small, added), bottom = OVER_EYE)
@@ -96,16 +100,14 @@ private fun DesignDocument.edges(place: CubePlace, beside: Dp, added: Dp): Paddi
 /** How far into the [view] the panels go that a cube at [place] would stand beside. */
 private fun DesignDocument.panelsBefore(place: CubePlace, view: Rect, density: Density): Dp = with(density) {
     val side = place.side ?: return 0.dp
-    val reach = (EDGE + OVER_EYE + CUBE).toPx()
+    val reach = (EDGE + OVER_EYE + ViewCubeSize).toPx()
     val near = solidPanels.covered.filter { if (place.isLow) it.bottom > view.bottom - reach else it.top < view.top + reach }
     val deep = near.map { if (side == Edge.Left) it.right - view.left else view.right - it.left }
     deep.filter { it < view.width / 2 }.maxOrNull()?.toDp() ?: 0.dp
 }
 
+/** From the cube to what is beside it. The letters of its axes reach up to 7 out of its box as it turns. */
 private val EDGE = 10.dp
-
-/** How large the shared cube is. */
-private val CUBE = 84.dp
 
 /** From the foot of the view to the eye. */
 private val EYE_EDGE = 8.dp

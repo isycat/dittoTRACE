@@ -124,7 +124,8 @@ dependencies {
 
 /**
  * dittoTRACE as the one file that ships, [file], for the packer's [system]: what [link] made, with all that it reads. As it first runs it
- * unpacks that into `apps` beside itself, since Windows loads no library from within a file. [launcher] is the program's file in there.
+ * unpacks that into `apps` in the app's own directory in the person's home, since Windows loads no library from within a file.
+ * [launcher] is the program's file in there.
  */
 fun registerSingleFile(name: String, system: String, link: String, output: String, launcher: String, file: String) {
     val directory = tasks.register<Sync>("${name}Files") {
@@ -150,6 +151,7 @@ fun registerSingleFile(name: String, system: String, link: String, output: Strin
         outputs.file(single)
         args("single-file", layout.buildDirectory.dir("single/$system-${output.substringAfter('/')}").get().asFile.path)
         args(single.get().asFile.path, "--launcher", launcher, "--product", "dittotrace", "--system", system, "--icon", icon.asFile.path)
+        args("--home", ".dittotrace")
     }
 }
 

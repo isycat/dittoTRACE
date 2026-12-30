@@ -1,11 +1,14 @@
 package dittotrace.app
 
 import androidx.compose.runtime.snapshots.Snapshot
+import com.isycat.compose.ditto.MenuItem
 import dittotrace.board.Board
 import dittotrace.board.Footprint
 import dittotrace.board.FootprintField
 import dittotrace.geometry.Point
+import dittotrace.project.withCopy
 import dittotrace.project.withSchematic
+import dittotrace.project.withoutBoard
 import dittotrace.schematic.SymbolOrientation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -206,6 +209,27 @@ class InStepTest {
         assertEquals("There is a board rev b", document.nameProblem("rev b"))
         document.undo.undo()
         assertEquals(first.name, document.board?.name)
+    }
+
+    @Test
+    fun aBoardThatIsNotInTheViewCanBeLockedAndRemoved() {
+        val first = assertNotNull(document.board)
+        document.change("Add", document.project.withCopy(first, "Lite"))
+        fun lite() = document.project.head.boards.last()
+        fun entry(at: Int): MenuItem {
+            val entries = document.menuOf(lite(), {}) { document.change("Remove", document.project.withoutBoard(assertNotNull(it))) }
+            return entries[at] as MenuItem
+        }
+        assertEquals(listOf("Rename", "Lock as made", "Remove"), (0..2).map { entry(it).text })
+        entry(1).onClick()
+        assertTrue(lite().isLocked)
+        assertTrue(document.board?.isLocked == false)
+        assertEquals("Unlock", entry(1).text)
+        entry(1).onClick()
+        assertTrue(!lite().isLocked)
+        entry(2).onClick()
+        assertEquals(first.file, document.project.head.boards.single().file)
+        assertEquals(first.file, document.board?.file)
     }
 
     @Test

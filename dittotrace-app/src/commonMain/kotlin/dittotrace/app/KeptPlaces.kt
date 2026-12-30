@@ -33,10 +33,12 @@ internal class KeptPlaces(private val store: Preferences? = null) {
     /** The bar called [name], where it stood last. */
     fun bar(name: String) = BarPlace(store?.read(FILE + name + BAR))
 
-    /** The cube of the view called [name], where it stood last, or else at the top right. */
+    /** The cube of the view called [name], where it stood last, or else where the shared one starts. */
     fun cube(name: String): CubeSpot {
         val kept = store?.read(FILE + name + CUBE)
-        return CubeSpot(CubePlace.entries.find { it.name == kept } ?: CubePlace.TopRight) { store?.write(FILE + name + CUBE, it.name) }
+        val keep = { place: CubePlace -> store?.write(FILE + name + CUBE, place.name) ?: Unit }
+        val place = CubePlace.entries.find { it.name == kept } ?: return CubeSpot(onPlace = keep)
+        return CubeSpot(place, keep)
     }
 
     /** Writes down where the [bar] called [name] is, each time it was moved. */
