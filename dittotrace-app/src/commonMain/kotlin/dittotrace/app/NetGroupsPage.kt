@@ -275,7 +275,7 @@ private fun GroupNets(edits: RulesEdits, of: NetGroup) = PropertyRows {
         TagField(edits.classes.patterns.filter { it.className == group.name }.map { it.pattern }, { patterns ->
             val others = edits.classes.patterns.filter { it.className != group.name }
             edits.change("Change ${of.title}", edits.classes.copy(patterns = others + patterns.map { NetPattern(it, group.name) }))
-        }, "Names like", Modifier.weight(1f))
+        }, "Names like", Modifier.weight(1f), placeholder = "Add a pattern")
     }
     if (of.nets.isNotEmpty()) {
         PropertyRow("Contains", wraps = true) {

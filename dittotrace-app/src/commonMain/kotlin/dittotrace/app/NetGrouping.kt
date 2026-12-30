@@ -101,7 +101,7 @@ internal class NetGrouping(
  * nets that there are.
  */
 internal fun NetClasses.grouped(nets: Set<String>, all: Collection<String>): NetClasses {
-    val left = copy(patterns = patterns.filter { pattern -> nets.none(pattern::isJust) })
+    val left = copy(patterns = patterns.filter { pattern -> pattern.net !in nets })
     val finder = NetClassFinder(left)
     val rivals = nets.mapTo(HashSet()) { finder[it].classes.first().name }
     val name = freeName()
@@ -132,29 +132,13 @@ internal fun NetClasses.leftBy(nets: Map<String, String>, all: Collection<String
     }.distinct(),
 )
 
-/** Whether this is there for the net called [name] alone. */
-private fun NetPattern.isJust(name: String): Boolean = pattern == withoutMeaning(name) || (pattern == name && name.none { it in WILDCARDS })
-
 /** The pattern that only the net called [name] is like, of [all]. It is the name itself wherever that will do. */
 private fun justNamed(name: String, all: Collection<String>): String {
     val plain = NetPattern(name, "")
-    val isEnough = name.none { it in WILDCARDS } && all.none { it != name && plain.matches(it) }
-    return if (isEnough) name else withoutMeaning(name)
-}
-
-/** The regular expression for just [name]. */
-private fun withoutMeaning(name: String): String = buildString {
-    for (letter in name) {
-        if (letter in MEANT) append('\\')
-        append(letter)
-    }
+    val isEnough = plain.net == name && all.none { it != name && plain.matches(it) }
+    return if (isEnough) name else NetPattern.justNaming(name)
 }
 
 /** What the keys for it do. */
 internal const val GROUPS = "Makes a net group of the chosen nets"
 internal const val UNGROUPS = "Takes the chosen nets out of their group, or a whole group apart"
-
-private const val WILDCARDS = "*?"
-
-/** What means something in a regular expression. */
-private const val MEANT = ".*+?^\${}()|[]\\"
