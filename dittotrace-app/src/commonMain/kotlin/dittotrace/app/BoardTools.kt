@@ -333,7 +333,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     /** What a right press at [at] opens. */
     override fun menu(at: Point): List<MenuEntry> = when {
         choice.isInHand -> toolMenu(::keysOf, true, choice::letGo, choice::putBack)
-        isInSketch -> sketchMenu(sketcher.open, keysOf("delete"))
+        isInSketch -> sketchMenu(sketcher, keysOf("delete"))
         !isFree -> toolMenu(::keysOf, canFinish, ::finish, ::putAway)
         choice.pointAt(at, reach) -> menus.onChosen()
         else -> copying.onNothing(::keysOf)
@@ -502,7 +502,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     private companion object {
         /** What is drawn as in a sketch, and has its keys. */
-        val SKETCHED = PutKind.DRAWN + PutKind.DIMENSION + PutKind.TRIM
+        val SKETCHED = PutKind.DRAWN + PutKind.DIMENSION + PutKind.RESHAPING
         val VIAS = listOf(PutKind.VIA, PutKind.LASER_VIA, PutKind.VIA_STACK, PutKind.STITCHES)
         val AREAS = listOf(PutKind.COPPER, PutKind.KEEP_OUT)
 

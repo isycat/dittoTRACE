@@ -158,8 +158,10 @@ class DesignDocument(
 
     /** Whether something else is asked or told over the board. */
     internal val isAsking: Boolean
-        get() = listOf(boardJoins.asked, footprintQuestion.asked).any { it != null } || leftovers.asked.isNotEmpty() ||
-            filling.isTelling || problems.work.isTelling
+        get() {
+            val asked = listOf(tools.sketcher.open.holding.against, boardJoins.asked, footprintQuestion.asked)
+            return asked.any { it != null } || leftovers.asked.isNotEmpty() || filling.isTelling || problems.work.isTelling
+        }
 
     /** What parts can be taken from. */
     internal val shelf = PartShelf(this)

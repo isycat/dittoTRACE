@@ -20,9 +20,15 @@ import dittotrace.painting.FlatEye
 internal class OpenSketch(private val ground: SketchGround, private val puller: SketchPuller, private val trim: SketchTrimmer) {
     private var opened: Set<Uuid>? by mutableStateOf(null)
 
+    /** The size of what was made in it last, while that waits to be typed. */
+    val made = SketchMade(ground)
+
+    /** The board with what is tried on it now. */
+    private val shown: Board? get() = trim.trial ?: made.trial ?: ground.board
+
     /** The shapes of it, or null while none is open. */
     val ids: Set<Uuid>? by derivedStateOf {
-        val board = trim.trial ?: ground.board
+        val board = shown
         opened?.filterTo(LinkedHashSet()) { board?.handles?.containsKey(it) == true }
     }
 
@@ -31,7 +37,7 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
         val board = puller.pull?.let { pull ->
             puller.pulled
             pull.now
-        } ?: trim.trial ?: ground.board
+        } ?: shown
         ids?.let { ids -> board?.let { SketchScene(it, ids) } }
     }
 
@@ -51,6 +57,9 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
 
     /** Lists what can still move in it, and holds that. */
     val defining = SketchDefining(ground) { ids }
+
+    /** Draws what is picked again. */
+    val copying = SketchCopying(ground, this)
 
     /** Puts constraints on it. */
     val holding = SketchHolding(ground, picks) { scene }
@@ -86,6 +95,7 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
 
     /** A press at [at] with nothing in the hand. The second of two picks all that is connected, and on nothing it finishes the sketch. */
     fun press(at: Point, how: Pressing) {
+        made.settle()
         if (holding.arming != null) return holding.press(at, SKETCH_REACH * ground.pixel)
         val one = under(at)
         asked = null
@@ -98,6 +108,7 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
 
     /** Begins to pull what is at [at], or else a frame. Whether either began. */
     fun lift(at: Point): Boolean {
+        made.settle()
         val scene = scene.takeIf { holding.arming == null } ?: return false
         val one = under(at)
         if (one != null && one !is SketchPick.Region) return puller.grab(scene, one, at)

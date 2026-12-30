@@ -14,6 +14,7 @@ private enum class SketchKey(val kind: SketchKind?, val title: String, val chord
     ARC(SketchKind.ARC, "Arc", KeyChord(KeyCodes.A)),
     TANGENT_ARC(SketchKind.TANGENT_ARC, "Tangent arc", KeyChord(KeyCodes.A, shift = true)),
     TRIM(SketchKind.TRIM, "Trim", KeyChord(KeyCodes.T)),
+    FILLET(SketchKind.FILLET, "Fillet", KeyChord(KeyCodes.T, shift = true)),
 }
 
 /**

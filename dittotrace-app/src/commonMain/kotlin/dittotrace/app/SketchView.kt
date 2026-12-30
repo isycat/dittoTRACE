@@ -119,7 +119,7 @@ internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, panels: Pa
         if (scene != null) Signs(scene, open, view)
         val room = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         SizesOnView(sketcher, view, panels.covered.map { it.translate(-corner) } + remember(room) { around(room) })
-        SketchConflictCard(open, Modifier.align(Alignment.TopCenter).padding(top = CONFLICT_TOP))
+        SketchConflictCard(open, Modifier.align(Alignment.TopCenter).padding(top = CONFLICT_TOP).underNotices())
     }
 }
 
@@ -235,19 +235,25 @@ private fun Signs(scene: SketchScene, open: OpenSketch, view: OnView) = SketchMa
 private fun SizesOnView(sketcher: Sketcher, view: OnView, covered: List<Rect>) {
     val open = sketcher.open
     val home = remember { FocusRequester() }
-    val typing = remember(sketcher.step) { SizeTyping(sketcher) }
+    val typing = remember(sketcher.step, open.made.tie) { SizeTyping(sketcher) }
     val asked = sketcher.measure.askedNow
     val drawn = sketcher.sizes.withIndex().filter { (index, size) -> !size.isAngle || typing.has(index) }
-    val there = open.sizes + listOfNotNull(asked?.let(::askedSize))
-    if (sketcher.kind != null) {
+    // The size of what was just made stands as any other until it is typed.
+    val isTyped = open.made.tie == null || typing.active != null
+    val there =
+        open.sizes.filter { !isTyped || it.key?.tie == null || it.key.tie != open.made.tie } + listOfNotNull(asked?.let(::askedSize))
+    if (sketcher.kind != null || open.made.tie != null) {
         Box(Modifier.size(1.dp).focusRequester(home).onKeyEvent(typing::keyed).focusable())
-        LaunchedEffect(sketcher.step, drawn.isEmpty()) { if (drawn.isNotEmpty()) home.requestFocus() }
+        LaunchedEffect(sketcher.step, open.made.tie, drawn.isEmpty()) { if (drawn.isNotEmpty()) home.requestFocus() }
     }
     val active = typing.active
     val opened = asked?.let { SizeKey(it.id, null) } ?: open.asked
     SketchSizes(
-        there.map { it.on(view) } + drawn.map { it.value.on(view) },
-        SketchSizeActions(onOpen = { open.asked = it as SizeKey }).takeIf { sketcher.kind == null && open.holding.arming == null },
+        there.map { it.on(view) } + drawn.filter { isTyped }.map { it.value.on(view) },
+        SketchSizeActions(onOpen = {
+            open.made.settle()
+            open.asked = it as SizeKey
+        }).takeIf { sketcher.kind == null && open.holding.arming == null },
         covered,
         open = opened,
         typed = drawn.indexOfFirst { it.index == active }.takeIf { it >= 0 }?.plus(there.size),
