@@ -50,6 +50,7 @@ import dittotrace.app.sketch.sketchBox
 import dittotrace.app.sketch.sketchCurve
 import dittotrace.app.sketch.sketchPoint
 import dittotrace.app.sketch.sketchPreview
+import dittotrace.app.sketch.sketchRegion
 import dittotrace.app.sketch.sketchSnap
 import dittotrace.app.sketch.sketchWay
 import dittotrace.board.BoardShape
@@ -74,6 +75,7 @@ internal class OnView(private val eye: FlatEye, private val centre: Offset) {
 private class Lit(picks: List<SketchPick>, private val held: Set<Constraint.Member>) {
     private val curves = picks.filterIsInstance<SketchPick.Curve>().mapTo(HashSet()) { it.id }
     private val points = picks.filterIsInstance<SketchPick.End>().mapTo(HashSet()) { it.member }
+    val regions = picks.filterIsInstance<SketchPick.Region>().mapTo(HashSet()) { it.name }
     val hasOrigin = picks.any { it == SketchPick.Origin }
 
     fun has(curve: Uuid) = curve in curves || held.any { it.id == curve && it.anchor == Constraint.Anchor.WHOLE }
@@ -119,8 +121,14 @@ private fun DrawScope.drawScene(scene: SketchScene, view: OnView, picked: Lit, p
     val origin = scene.board.origin
     sketchAxis(view.at(origin.moved(-AXIS, 0)), view.at(origin.moved(AXIS, 0)), colors)
     sketchAxis(view.at(origin.moved(0, -AXIS)), view.at(origin.moved(0, AXIS)), colors)
+    if (picked.regions.isNotEmpty() || pointed.regions.isNotEmpty()) {
+        for (region in scene.regions) {
+            val isPicked = region.name in picked.regions
+            if (isPicked || region.name in pointed.regions) sketchRegion(region.loops.map { it.map(view::at) }, colors, isPicked)
+        }
+    }
     for (curve in scene.curves) {
-        sketchCurve(curve.path.map(view::at), colors, curve.state, picked.has(curve.id), pointed.has(curve.id))
+        sketchCurve(curve.path.map(view::at), colors, curve.state, picked.has(curve.id), pointed.has(curve.id), curve.isConstruction)
     }
     sketchPoint(view.at(origin), colors, SketchState.DEFINED, picked.hasOrigin, pointed.hasOrigin)
     for (point in scene.points) sketchPoint(view.at(point.at), colors, point.state, picked.has(point), pointed.has(point))
@@ -148,6 +156,7 @@ private fun DrawScope.drawDrawn(sketcher: Sketcher, view: OnView) {
     if (corners.size > 1) line(corners)
     if (corners.size > 2) line(listOf(corners.last(), corners.first()), ghost = true)
     sketcher.dimension?.let { drawDimension(it, view, colors) }
+    sketcher.trimming?.let { sketchCurve(it.path.map(view::at), colors, SketchState.CONFLICT, hovered = true) }
     val next = sketcher.next ?: return
     val on = when (next.by) {
         CaughtBy.END, CaughtBy.CENTRE, CaughtBy.ORIGIN -> SketchSnap.POINT

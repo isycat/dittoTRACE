@@ -59,6 +59,9 @@ internal object ToolIcons {
     /** Draws a rectangle from its middle. */
     val MiddleRectangle: ImageVector by lazy { DittoIcons.symbol(RECTANGLE_PATH + DOT_PATH) }
 
+    /** Takes a piece of a curve away, the sign of dittoCAD's trim. */
+    val Trim: ImageVector by lazy { DittoIcons.symbol(TRIM_PATH) }
+
     /** Draws a slot. */
     val Slot: ImageVector by lazy { DittoIcons.symbol(SLOT_PATH) }
 
@@ -165,4 +168,9 @@ internal object ToolIcons {
     private const val SLOT_PATH =
         "M280-280q-83 0-141.5-58.5T80-480q0-83 58.5-141.5T280-680h400q83 0 141.5 58.5T880-480q0 83-58.5 141.5T680-280H280Z" +
             "m0-60h400q58 0 99-41t41-99q0-58-41-99t-99-41H280q-58 0-99 41t-41 99q0 58 41 99t99 41Z"
+
+    private const val TRIM_PATH =
+        "M880 -840H280c-27.6 0 -49.2 14 -63.6 35.2L0 -480l216.4 324.4c14.4 21.2 36 35.6 63.6 35.6h600c44 0 80 -36 " +
+            "80 -80V-760c0 -44 -36 -80 -80 -80zm0 640H282.8L96 -480l186.4 -280H880v560zm-463.6 -80L560 -423.6 703.6 -2" +
+            "80 760 -336.4 616.4 -480 760 -623.6 703.6 -680 560 -536.4 416.4 -680 360 -623.6 503.6 -480 360 -336.4z"
 }

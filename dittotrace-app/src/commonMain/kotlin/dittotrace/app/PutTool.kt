@@ -24,6 +24,7 @@ internal enum class PutKind(val title: String, private val symbol: () -> ImageVe
     ARC_THROUGH("Arc from 3 points", { DittoIcons.Curve }, SketchKind.ARC_THROUGH),
     TANGENT_ARC("Tangent arc", { DittoIcons.Curve }, SketchKind.TANGENT_ARC),
     SLOT("Slot", { ToolIcons.Slot }, SketchKind.SLOT),
+    TRIM("Trim", { ToolIcons.Trim }, SketchKind.TRIM),
     TEXT("Text", { ToolIcons.Text }),
     BARCODE("Barcode", { ToolIcons.Barcode }),
     HOLE("Hole", { ToolIcons.Hole }),

@@ -42,6 +42,9 @@ internal enum class SketchKind(val places: Int?) {
 
     /** What is measured, and where that is written. */
     DIMENSION(THREE),
+
+    /** Draws nothing, but takes pieces of curves away. */
+    TRIM(0),
 }
 
 /**
@@ -69,7 +72,7 @@ internal fun SketchKind.figures(places: List<Point>, way: Double = 0.0): List<Fi
         SketchKind.MIDDLE_RECTANGLE -> listOfNotNull(rectangle(Point(2 * from.x - to.x, 2 * from.y - to.y), to))
         SketchKind.CIRCLE -> listOf(Figure.Circle(from, to))
         SketchKind.SLOT -> if (places.size == 2) listOf(Figure.Segment(from, to)) else slot(from, places[1], to)
-        SketchKind.AREA, SketchKind.DIMENSION -> emptyList()
+        SketchKind.AREA, SketchKind.DIMENSION, SketchKind.TRIM -> emptyList()
     }
 }
 

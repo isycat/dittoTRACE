@@ -7,12 +7,15 @@ import dittotrace.board.Constraint.Anchor
 import dittotrace.board.Constraint.Kind
 import dittotrace.board.constraints.AddConstraint
 import dittotrace.board.constraints.anchorPoints
+import dittotrace.board.constraints.on
 import dittotrace.board.constraints.repeats
 import dittotrace.board.edited
 import dittotrace.drawing.Figure
+import dittotrace.geometry.Point
 import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** What was typed for something drawn, by the place of its field, in nanometres or degrees. */
 internal typealias Typed = Map<Int, Double>
@@ -29,7 +32,10 @@ internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, plac
         shapes.forEach { add(it) }
         ties.forEach { add(it) }
     }
-    if (kind == SketchKind.LINE) return drawn.levelled(shapes.single())
+    if (kind == SketchKind.LINE) {
+        return typed[1]?.takeIf { it.mod(HALF_CIRCLE) != 0.0 }?.let { drawn.turned(shapes.single(), it) }
+            ?: drawn.levelled(shapes.single())
+    }
     val rectangle = shapes.singleOrNull()?.takeIf { it.figure is Figure.Rectangle } ?: return drawn
     val held = setOfNotNull(
         ShapeTie.WIDTH.takeIf { 0 in typed },
@@ -38,6 +44,23 @@ internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, plac
     )
     return drawn.withTies(rectangle, held)
 }
+
+/** This board with the new [line] held at [degrees] from a level construction line that begins with it, as dittoCAD holds a typed angle. */
+private fun Board.turned(line: BoardShape, degrees: Double): Board {
+    val figure = line.figure as Figure.Segment
+    val end = Point((figure.start.x + figure.start.distance(figure.end)).roundToInt(), figure.start.y)
+    val level = line.copy(id = Uuid.random(), graphic = line.graphic.copy(figure = Figure.Segment(figure.start, end))).asConstruction(true)
+    val angle = Kind.ANGULAR_DIMENSION.on(listOf(level, line))
+    return edited {
+        add(level)
+        add(Constraint(Uuid.random(), Kind.COINCIDENT, listOf(level, line).map { Constraint.Member(it.id, Anchor.START) }))
+        add(Constraint(Uuid.random(), Kind.HORIZONTAL, listOf(Constraint.Member(level.id))))
+        // What was typed, and not what the ends come to on their places.
+        angle?.let { add(it.copy(value = abs((degrees + HALF_CIRCLE).mod(2 * HALF_CIRCLE) - HALF_CIRCLE))) }
+    }
+}
+
+private const val HALF_CIRCLE = 180.0
 
 /** This board with the new [line] held level or upright where it is nearly so, though its ends were caught, if what they are on allows it. */
 private fun Board.levelled(line: BoardShape): Board {
@@ -73,7 +96,7 @@ private class SketchTies(
             SketchKind.SLOT -> slot()
             SketchKind.RECTANGLE -> rectangle()
             SketchKind.MIDDLE_RECTANGLE -> joinEnds(shapes)
-            SketchKind.AREA, SketchKind.DIMENSION -> Unit
+            SketchKind.AREA, SketchKind.DIMENSION, SketchKind.TRIM -> Unit
         }
         return found
     }
@@ -88,7 +111,7 @@ private class SketchTies(
         joinEnds(shapes)
         val figure = shape.figure as Figure.Segment
         if (figure.start.y == figure.end.y) tie(Kind.HORIZONTAL, Constraint.Member(shape.id))
-        if (figure.start.x == figure.end.x) tie(Kind.VERTICAL, Constraint.Member(shape.id))
+        if (1 !in typed && figure.start.x == figure.end.x) tie(Kind.VERTICAL, Constraint.Member(shape.id))
         typed[0]?.let { tie(Kind.FIXED_LENGTH, Constraint.Member(shape.id), value = it) }
     }
 

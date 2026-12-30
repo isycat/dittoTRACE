@@ -13,6 +13,7 @@ private enum class SketchKey(val kind: SketchKind?, val title: String, val chord
     CIRCLE(SketchKind.CIRCLE, "Circle", KeyChord(KeyCodes.C)),
     ARC(SketchKind.ARC, "Arc", KeyChord(KeyCodes.A)),
     TANGENT_ARC(SketchKind.TANGENT_ARC, "Tangent arc", KeyChord(KeyCodes.A, shift = true)),
+    TRIM(SketchKind.TRIM, "Trim", KeyChord(KeyCodes.T)),
 }
 
 /**
@@ -42,6 +43,14 @@ internal fun sketchKeys(tools: String, sketcher: Sketcher, isDrawing: () -> Bool
             sketcher.open.asked = null
             sketcher.open.holding.hold(Hold.DIMENSION)
         },
+    ) + KeyAction(
+        id = "$tools.sketch.construction",
+        title = "Construction",
+        explains = "Makes what you pick or draw in the sketch construction lines, or back",
+        context = SKETCH_KEYS,
+        defaults = listOf(KeyChord(KeyCodes.X)),
+        enabled = { isDrawing() && sketcher.open.ids != null },
+        run = { sketcher.open.toggleConstruction() },
     )
 
 /** The key that changes to the tool for [kind], as a menu writes it; none unless something [isDrawn], as only then it does. */

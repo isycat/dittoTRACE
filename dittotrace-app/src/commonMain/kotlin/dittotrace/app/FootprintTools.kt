@@ -47,6 +47,7 @@ internal enum class FootprintPen(
     ARC_THROUGH("Arc from 3 points", { DittoIcons.Curve }, SketchKind.ARC_THROUGH),
     TANGENT_ARC("Tangent arc", { DittoIcons.Curve }, SketchKind.TANGENT_ARC),
     SLOT("Slot", { ToolIcons.Slot }, SketchKind.SLOT),
+    TRIM("Trim", { ToolIcons.Trim }, SketchKind.TRIM),
     TEXT("Text", { SymbolIcons.Words }),
     MEASURE("Measure", { DittoIcons.Straighten }),
     ;
@@ -121,7 +122,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
 
     val keyActions: List<KeyAction> = sketchKeys(TOOLS, sketcher, { sketcher.kind != null || isInSketch }) { kind ->
         // The key of the tool in the hand puts that away.
-        FootprintPen.DRAWN.find { it.sketch == kind && it != pen }?.let(::take) ?: putAway()
+        (FootprintPen.DRAWN + FootprintPen.TRIM).find { it.sketch == kind && it != pen }?.let(::take) ?: putAway()
     } + listOf(
         action("pad", "Add a pad", "Puts a pad where you press", KeyCodes.P) { take(FootprintPen.PAD) },
         action("hole", "Add a hole", "Puts a hole without copper where you press", KeyCodes.H) { take(FootprintPen.HOLE) },
@@ -291,6 +292,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     }
 
     override fun menu(at: Point): List<MenuEntry> {
+        if (isInSketch) return sketchMenu(sketcher.open, keysOf("delete"))
         if (pen != null) return toolMenu(::keysOf, sketcher.canFinish, sketcher::finish, ::putAway)
         val hit = hits(at).firstOrNull() ?: return copying.onNothing(::keysOf)
         if (hit !in chosen) chosen = setOf(hit)

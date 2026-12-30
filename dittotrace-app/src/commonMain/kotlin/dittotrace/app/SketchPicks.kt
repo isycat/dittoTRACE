@@ -17,6 +17,9 @@ internal sealed interface SketchPick {
 
     data class Tie(val id: Uuid) : SketchPick
 
+    /** The area named [name] that curves close in. */
+    data class Region(val name: RegionName) : SketchPick
+
     /** The place where the axes cross. */
     data object Origin : SketchPick
 }
@@ -104,6 +107,8 @@ internal fun SketchScene.at(at: Point, reach: Double): SketchPick? {
     return curveAt(at, reach)
 }
 
+internal fun SketchScene.regionAt(at: Point): SketchPick? = regions.find { it.holds(at) }?.let { SketchPick.Region(it.name) }
+
 internal fun SketchScene.curveAt(at: Point, reach: Double): SketchPick? =
     shapes.mapNotNull { shape -> shape.figure.nearest(at)?.let { shape.id to it.distance(at) } }
         .minByOrNull { it.second }?.takeIf { it.second <= reach }?.let { SketchPick.Curve(it.first) }
@@ -113,7 +118,7 @@ internal fun SketchScene.connected(pick: SketchPick): List<SketchPick> {
     val found = when (pick) {
         is SketchPick.End -> pointOf(pick)?.let { setOf(it) }.orEmpty()
         is SketchPick.Curve -> pointsOf(pick.id).toSet()
-        is SketchPick.Tie, SketchPick.Origin -> return listOf(pick)
+        is SketchPick.Tie, is SketchPick.Region, SketchPick.Origin -> return listOf(pick)
     }.toMutableSet()
     val curves = HashSet<Uuid>()
     var next: Collection<ScenePoint> = found.toList()
@@ -132,7 +137,7 @@ private val ScenePoint.pick: SketchPick get() = SketchPick.End(members.first())
 internal fun SketchScene.pullOf(pick: SketchPick, from: Point): SketchPull? = when (pick) {
     is SketchPick.End -> pointOf(pick)?.takeIf { it.ways.isNotEmpty() }?.let(::pointPull)
     is SketchPick.Curve -> shape(pick.id)?.takeIf { shape -> !shape.isLocked && canMove(shape.id) }?.let { curvePull(it, from) }
-    is SketchPick.Tie, SketchPick.Origin -> null
+    is SketchPick.Tie, is SketchPick.Region, SketchPick.Origin -> null
 }
 
 private fun SketchScene.canMove(id: Uuid) = id in rounds || pointsOf(id).any { it.ways.isNotEmpty() }

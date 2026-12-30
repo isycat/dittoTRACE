@@ -84,8 +84,11 @@ internal class Sketcher(private val ground: SketchGround) {
     /** Pulls what is drawn already. */
     val puller = SketchPuller(ground)
 
+    /** Takes pieces of curves away. */
+    val trim = SketchTrimmer(ground) { open }
+
     /** What is open as a sketch, which takes in what is drawn. */
-    val open = OpenSketch(ground, puller)
+    val open: OpenSketch = OpenSketch(ground, puller, trim)
 
     /** Puts dimensions down, and asks how long they are. */
     val measure = SketchMeasure(ground)
@@ -105,7 +108,13 @@ internal class Sketcher(private val ground: SketchGround) {
     }
 
     /** Where the next place is, by the pointer and what was typed. */
-    val next: Caught? by derivedStateOf { if (kind == null) puller.to else pointer?.let(::placed) }
+    val next: Caught? by derivedStateOf {
+        when (kind) {
+            null -> puller.to
+            SketchKind.TRIM -> null
+            else -> pointer?.let(::placed)
+        }
+    }
 
     /** What is drawn so far, with the pointer as its last place. */
     val figures: List<Figure> by derivedStateOf {
@@ -159,7 +168,7 @@ internal class Sketcher(private val ground: SketchGround) {
         if (isBending) kind = SketchKind.LINE
         isBending = false
         forget()
-        return had
+        return trim.drop() || had
     }
 
     private fun forget() {
@@ -180,9 +189,14 @@ internal class Sketcher(private val ground: SketchGround) {
         for ((index, value) in values) type(index, value)
     }
 
-    /** What of the open sketch the pointer is on, while no tool is in the hand and nothing is pulled. */
+    /** What of the open sketch the pointer is on, while nothing is pulled. */
     val pointed: SketchPick? by derivedStateOf {
-        pointer?.takeIf { kind == null && !isDragging }?.let { open.under(it) }
+        pointer?.takeIf { kind != SketchKind.AREA && kind != SketchKind.DIMENSION && !isDragging }?.let { open.under(it) }
+    }
+
+    /** The piece that a press with the tool that trims takes away. */
+    val trimming: TrimPiece? by derivedStateOf {
+        pointer?.takeIf { kind == SketchKind.TRIM && !isDragging }?.let(trim::at)
     }
 
     /** Places the next one as it was typed. */
@@ -192,6 +206,7 @@ internal class Sketcher(private val ground: SketchGround) {
 
     fun press(at: Point) {
         pointer = at
+        if (kind == SketchKind.TRIM) return if (trim.press(at)) ground.putAway() else Unit
         // After an undo, what the next line goes on from may be gone.
         if (places.any { it.on != null && ground.board?.handles?.containsKey(it.on.id) == false }) drop()
         val isAgain = kind == SketchKind.AREA && isBegun && pressed?.let { it.distance(at) <= AGAIN * ground.pixel } == true
@@ -240,17 +255,18 @@ internal class Sketcher(private val ground: SketchGround) {
     private fun draw(kind: SketchKind) {
         val board = ground.board ?: return
         val all = places
-        val shapes = figuresBy(kind, all).map(ground::shapeOf)
+        val shapes = figuresBy(kind, all).map { ground.shapeOf(it).asConstruction(open.isConstruction) }
         val isWhole = (kind != SketchKind.SLOT || shapes.size > 2) && (!kind.isArc || shapes.all { it.figure is Figure.Arc })
         if (shapes.isEmpty() || !isWhole) {
             places = all.dropLast(1)
             return ground.refuse(kind.whyNot)
         }
-        val sizes = kept + if (kind in GOING_ON || kind == SketchKind.SLOT) typed.filterKeys { it == 0 } else typed
+        val sizes = kept + if (kind == SketchKind.TANGENT_ARC || kind == SketchKind.SLOT) typed.filterKeys { it == 0 } else typed
         val made = board.withSketched(kind, shapes, all, sizes)
         places = emptyList()
         forget()
-        open.add(shapes.mapTo(HashSet()) { it.id })
+        // With them comes the level line that a typed angle is held from.
+        open.add(made.all<BoardShape>().filter { it.id !in board.handles }.mapTo(HashSet()) { it.id })
         ground.keep(kind.step, made, emptySet())
         // Lines and tangent arcs go on until one ends on something that is drawn.
         if (kind in GOING_ON && all.last().by == CaughtBy.NOTHING) {
@@ -290,8 +306,12 @@ internal class Sketcher(private val ground: SketchGround) {
         next?.takeIf { kind == SketchKind.DIMENSION && places.size >= 2 }?.let { measure.dimension(places, it.at) }
     }
 
-    /** Where a press goes on from the last line with an arc, if it is dragged: at the end of that line. Whether it is there. */
+    /**
+     * Where a press goes on from the last line with an arc, if it is dragged: at the end of that line; or where it begins to trim all that
+     * it is dragged over. Whether it does either.
+     */
     fun bends(at: Point): Boolean {
+        if (kind == SketchKind.TRIM) return trim.begin(at)
         val end =
             places.lastOrNull()?.takeIf { kind == SketchKind.LINE && it.at.distance(at) <= SKETCH_REACH * ground.pixel } ?: return false
         if (ground.board?.wayOutOf(end) == null) return false
@@ -316,10 +336,11 @@ internal class Sketcher(private val ground: SketchGround) {
     }
 
     /** Whether something is dragged: a part of what is drawn, or an arc. */
-    val isDragging: Boolean get() = puller.pull != null || open.picks.frame != null || isBending
+    val isDragging: Boolean get() = trim.isUnderWay || puller.pull != null || open.picks.frame != null || isBending
 
     fun carry(to: Point) {
         when {
+            trim.isUnderWay -> trim.sweep(to)
             isBending -> pointer = to
             open.picks.frame != null -> open.picks.stretch(to)
             else -> puller.carry(to) { caught(it) }
@@ -328,7 +349,9 @@ internal class Sketcher(private val ground: SketchGround) {
 
     /** Lets go of what is dragged. What a frame takes then [adds] to what is picked, or else takes its place. */
     fun letGo(adds: Boolean = false) {
-        if (isBending) {
+        if (trim.isUnderWay) {
+            if (trim.letGo()) ground.putAway()
+        } else if (isBending) {
             pointer?.let(::bend)
         } else if (open.picks.frame != null) {
             open.picks.end(adds)
@@ -374,4 +397,5 @@ private val SketchKind.step: String
         SketchKind.SLOT -> "Slot"
         SketchKind.AREA -> "Area"
         SketchKind.DIMENSION -> "Dimension"
+        SketchKind.TRIM -> "Trim"
     }
