@@ -170,7 +170,7 @@ internal class SheetChoice(private val document: DesignDocument) {
         refusal = null
         val before = document.project.loadSchematic()
         if (schematic === before) return emptySet()
-        document.change(name, document.project.withSchematic(before?.let(schematic::withGroupsKeptFrom) ?: schematic))
+        document.change(name, document.project.withSchematic(before?.let(schematic::withNetsKeptFrom) ?: schematic))
         val last = sheet
         val now = document.project.loadSchematic()?.let { last?.with(it) }
         sights.trial = now

@@ -121,7 +121,7 @@ internal class InStep(private val document: DesignDocument) {
 
     companion object {
         /** A board loses what the schematic doesn't have any more, where that is chosen. */
-        val MATCH = BoardUpdateOptions(removesUnusedFootprints = true)
+        val MATCH = BoardUpdateOptions(removesUnusedFootprints = true, overridesBoard = true)
 
         /** How long after an edit the boards are compared, so that work goes on undisturbed. */
         private const val PAUSE = 800L

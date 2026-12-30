@@ -114,7 +114,7 @@ internal fun OpenBoard.updated(
 }
 
 /** The only thing that comes to a board with a block is what is new on its sheet. */
-private val ONLY_NEW = BoardUpdateOptions(exchangesFootprints = false, updatesFields = false)
+private val ONLY_NEW = BoardUpdateOptions(exchangesFootprints = false, updatesFields = false, overridesBoard = true)
 
 internal fun factsOf(board: Board) = BoardFacts(BoardView(BoardTexts(board, ComputerClock)))
 

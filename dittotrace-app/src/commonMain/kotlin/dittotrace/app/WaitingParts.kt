@@ -130,7 +130,7 @@ internal class WaitingParts(private val document: DesignDocument) {
     }
 
     private companion object {
-        val ONLY_NEW = BoardUpdateOptions(exchangesFootprints = false, updatesFields = false)
+        val ONLY_NEW = BoardUpdateOptions(exchangesFootprints = false, updatesFields = false, overridesBoard = true)
     }
 }
 
