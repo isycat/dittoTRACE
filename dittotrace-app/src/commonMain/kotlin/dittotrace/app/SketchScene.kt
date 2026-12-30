@@ -68,6 +68,9 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
 
     fun shape(id: Uuid): BoardShape? = shapes.find { it.id == id }
 
+    /** What the constraints [ties] are about. */
+    fun heldBy(ties: Set<Uuid>): Set<Constraint.Member> = this.ties.filter { it.id in ties }.flatMapTo(HashSet()) { it.members }
+
     /** The sign of [tie]. Ends that are together are one point and have none, but the centre of something round is a point of its own. */
     fun signOf(tie: Constraint): SketchConstraintKind? {
         val centres = tie.members.count { it.anchor == Constraint.Anchor.CENTER }
