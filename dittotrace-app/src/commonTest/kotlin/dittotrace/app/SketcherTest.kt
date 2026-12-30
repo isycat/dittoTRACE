@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dittotrace.board.Board
 import dittotrace.board.BoardItem
+import dittotrace.board.BoardSetup
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Kind
@@ -26,7 +27,7 @@ import kotlin.test.assertTrue
 
 class SketcherTest {
     private class Paper : SketchGround {
-        override var board by mutableStateOf(Board())
+        override var board by mutableStateOf(Board(setup = BoardSetup(origin = Point(-500 * MM, 0))))
         val steps = ArrayList<String>()
         var area: List<Point>? = null
         var refusal: String? = null
@@ -49,6 +50,8 @@ class SketcherTest {
         override fun take(corners: List<Point>) {
             area = corners
         }
+
+        override val chosen: Set<Uuid> get() = emptySet()
 
         override fun refuse(why: String) {
             refusal = why
@@ -80,6 +83,12 @@ class SketcherTest {
     }
 
     private fun assertNear(wanted: Point, found: Point) = assertTrue(wanted.distance(found) < 2_000, "$found is not at $wanted")
+
+    /** The left, top, right and bottom of what lines there are, in millimetres. */
+    private fun sides(): List<Double> {
+        val ends = shapes.mapNotNull { it.figure as? Figure.Segment }.flatMap { listOf(it.start, it.end) }
+        return listOf(ends.minOf { it.x }, ends.minOf { it.y }, ends.maxOf { it.x }, ends.maxOf { it.y }).map { it.toDouble() / MM }
+    }
 
     /** A rectangle of four lines, each drawn a little askew. */
     private fun fourLines() = draw(
@@ -150,12 +159,20 @@ class SketcherTest {
         sketcher.pointer = mm(-20.0, 10.0)
         sketcher.type(0, 30.0)
         sketcher.press(mm(-20.0, 10.0))
-        val shape = shapes.single()
-        assertEquals(mm(-30.0, 0.0) to mm(0.0, 10.0), (shape.figure as Figure.Rectangle).run { start to end })
-        assertEquals(setOf(ShapeTie.WIDTH), paper.board.tiesOf(shape))
-        pull(mm(-15.0, 10.0), mm(-15.0, 18.0))
-        val box = (shapes.single().figure as Figure.Rectangle).box
-        assertEquals(30L * MM to 18L * MM, box.width.toLong() to box.height.toLong())
+        assertEquals(listOf(-30.0, 0.0, 0.0, 10.0), sides())
+        assertEquals(
+            listOf(4, 2, 2, 1),
+            listOf(Kind.COINCIDENT, Kind.HORIZONTAL, Kind.VERTICAL, Kind.FIXED_LENGTH).map { kind ->
+                ties.count {
+                    it ==
+                        kind
+                }
+            },
+        )
+        pull(mm(-15.0, 10.0), mm(-15.0, 18.0), shapes[2])
+        val (left, top, right, bottom) = sides()
+        assertEquals(30.0, right - left, 0.01)
+        assertEquals(18.0, bottom - top, 0.01)
     }
 
     @Test
@@ -180,7 +197,7 @@ class SketcherTest {
     fun aSlotIsAsLongAndWideAsTyped() {
         sketcher.take(SketchKind.SLOT)
         sketcher.press(mm(0.0, 0.0))
-        sketcher.pointer = mm(8.0, 0.1)
+        sketcher.pointer = mm(8.0, 0.0)
         sketcher.type(0, 10.0)
         sketcher.apply()
         sketcher.pointer = mm(5.0, 1.0)
@@ -232,8 +249,8 @@ class SketcherTest {
     @Test
     fun whatIsLockedIsNotPulled() {
         draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(30.0, 20.0)))
-        val shape = shapes.single()
-        paper.board = paper.board.edited { set(paper.board.handles.getValue(shape.id), shape.copy(isLocked = true)) }
+        val shape = shapes.first()
+        paper.board = paper.board.edited { shapes.forEach { set(paper.board.handles.getValue(it.id), it.copy(isLocked = true)) } }
         sketcher.take(null)
         assertTrue(!sketcher.puller.lift(mm(0.0, 0.0), shapes, setOf(shape.id)))
     }
@@ -304,8 +321,8 @@ class SketcherTest {
     @Test
     fun aSideIsPulledAnywhereAndACircleByItsEdge() {
         draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(30.0, 20.0)))
-        pull(mm(30.3, 4.0), mm(34.3, 9.0))
-        assertEquals(mm(34.0, 20.0), (shapes.single().figure as Figure.Rectangle).end)
+        pull(mm(30.3, 4.0), mm(34.3, 4.0), shapes[1])
+        assertEquals(34.0, sides()[2], 0.01)
         draw(SketchKind.CIRCLE, listOf(mm(60.0, 0.0), mm(65.0, 0.0)))
         pull(mm(60.0, 5.0), mm(60.0, 8.0))
         val circle = shapes.map { it.figure }.filterIsInstance<Figure.Circle>().single()

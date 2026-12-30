@@ -206,6 +206,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     /** Takes the tool that puts something new of [kind] on the board. */
     fun take(kind: PutKind) {
         if (kind.sketch == null || sketcher.goesInto != kind.sketch) putAway()
+        if (kind.sketch == null) sketcher.open.close()
         val family = FAMILIES.find { kind in it }.orEmpty()
         lastPut = lastPut - family.toSet() + kind
         put = PutTool(kind)
@@ -231,7 +232,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     /** Whether there is anything to step back from. */
     private val isUnderWay: Boolean
         get() = route != null || measure != null || put != null || choice.items.isNotEmpty() || choice.frame != null ||
-            document.problems.chosen != null || asksGap || sketcher.measure.asked != null
+            document.problems.chosen != null || asksGap || sketcher.measure.asked != null || sketcher.open.ids != null
 
     /** One step back: from what is under way, then from the tool, then from what is chosen. */
     private fun stop() {
@@ -245,7 +246,9 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             tool != null -> if (!tool.drop()) route = null
             choice.putBack() -> Unit
             asksGap && choice.items.isEmpty() -> asksGap = false
+            sketcher.open.forget() -> Unit
             choice.items.isNotEmpty() || choice.nets.isNotEmpty() -> choice.choose(emptySet())
+            sketcher.open.ids != null -> sketcher.open.close()
             else -> document.problems.choose(null)
         }
     }
@@ -255,6 +258,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         if (route?.way == way) return
         val chosen = open.placed(choice.items)
         putAway()
+        sketcher.open.close()
         this.way = way
         route = RouteTool(open.rules, way, chosen, choice.nets).also {
             it.change(routing)
@@ -308,6 +312,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     fun takeMeasure() {
         putAway()
+        sketcher.open.close()
         measure = MeasureTool()
     }
 
@@ -329,10 +334,17 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             sketcher.kind != null -> sketcher.press(at)
             putting != null -> putNew(putting, listOf(near(at, document.sight.snaps.evenGrid)))
             tool != null -> route(tool, at)
-            how.isDouble && choosesJoined(at) -> Unit
+            how.isDouble && opensJoined(at) -> Unit
             // A third thing begins a new pair.
-            !asksLength(at) -> choice.press(at, reach, how.adds || (asksGap && choice.items.size == 1), how.next, how.isDouble)
+            !asksLength(at) -> pressFree(at, how)
         }
+    }
+
+    /** Chooses what is at [at]. A press on something else than the open sketch leaves that, as a double press on nothing does. */
+    private fun pressFree(at: Point, how: Pressing) {
+        val isElsewhere = sketcher.open.under(at) == null && (how.isDouble || choice.picker.at(at, reach).isNotEmpty())
+        if (isElsewhere) sketcher.open.close() else sketcher.open.forget()
+        choice.press(at, reach, how.adds || (asksGap && choice.items.size == 1), how.next, how.isDouble)
     }
 
     /** Takes the net under a press at [at] for several tracks, or else goes on with the track. */
@@ -389,13 +401,14 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         return true
     }
 
-    /** Chooses all lines that are joined to the one at [at]. Whether there are any. */
-    private fun choosesJoined(at: Point): Boolean {
+    /** Opens the drawing at [at] as a sketch: the shape there and all that is joined to it. Whether there is one. */
+    private fun opensJoined(at: Point): Boolean {
         val board = document.openBoard?.view?.board ?: return false
         val shape = choice.picker.at(at, reach).firstOrNull()?.let(board.items::find) as? BoardShape ?: return false
         val all = shape.joined(board.all<BoardShape>())
-        if (all.size > 1) choice.choose(all.mapTo(HashSet()) { board.handles.getValue(it) })
-        return all.size > 1
+        sketcher.open.open(all)
+        choice.choose(emptySet())
+        return true
     }
 
     /** Asks for the length of the dimension at [at], where that is the one that is chosen already. */

@@ -71,7 +71,8 @@ private class SketchTies(
             SketchKind.TANGENT_ARC -> tangent()
             SketchKind.CIRCLE -> round(typed[0])
             SketchKind.SLOT -> slot()
-            SketchKind.RECTANGLE, SketchKind.MIDDLE_RECTANGLE -> joinEnds(shapes)
+            SketchKind.RECTANGLE -> rectangle()
+            SketchKind.MIDDLE_RECTANGLE -> joinEnds(shapes)
             SketchKind.AREA, SketchKind.DIMENSION -> Unit
         }
         return found
@@ -115,6 +116,24 @@ private class SketchTies(
         places.first().on?.let { tie(Kind.TANGENT, Constraint.Member(it.id), Constraint.Member(shape.id)) }
     }
 
+    /** Four lines that hold together, two of them level and two upright. */
+    private fun rectangle() {
+        joinEnds(shapes)
+        fun end(side: Int, anchor: Anchor) = Constraint.Member(shapes[side].id, anchor)
+        for (side in shapes.indices) {
+            tie(Kind.COINCIDENT, end(side, Anchor.END), end((side + 1) % shapes.size, Anchor.START))
+            tie(if (side % 2 == 0) Kind.HORIZONTAL else Kind.VERTICAL, Constraint.Member(shapes[side].id))
+        }
+        for (side in 0..1) {
+            val shown = if (typed.size > 1) shapes.indexOf(outermost(side)) else side
+            typed[side]?.let { tie(Kind.FIXED_LENGTH, end(shown, Anchor.START), end(shown, Anchor.END), value = it) }
+        }
+    }
+
+    /** The lower of a rectangle's level sides, or the right one of its upright sides: typed both, its sizes are theirs. */
+    private fun outermost(side: Int): BoardShape = listOf(shapes[side], shapes[side + 2])
+        .maxBy { shape -> (shape.figure as Figure.Segment).start.let { if (side == 0) it.y else it.x } }
+
     private fun slot() {
         val (left, right, near, far) = shapes.takeIf { it.size == PARTS_OF_SLOT } ?: return
         joinEnds(listOf(near, far))
@@ -137,6 +156,8 @@ private class SketchTies(
         for (shape in shapes) {
             for (own in shape.anchorPoints()) {
                 val place = places.find { it.at == own.at } ?: continue
+                // What is put on the origin is held there.
+                if (place.by == CaughtBy.ORIGIN) tie(Kind.FIXED_POSITION, own.of(shape))
                 place.tieFor(own.of(shape))?.let { (kind, on) -> tie(kind, own.of(shape), on) }
             }
         }
@@ -153,7 +174,7 @@ internal fun Caught.tieFor(own: Constraint.Member): Pair<Kind, Constraint.Member
         CaughtBy.END, CaughtBy.CENTRE -> Kind.COINCIDENT to on
         CaughtBy.MIDDLE -> Kind.MIDPOINT to on
         CaughtBy.EDGE -> Kind.POINT_ON_LINE to on
-        CaughtBy.NOTHING -> null
+        CaughtBy.ORIGIN, CaughtBy.NOTHING -> null
     }
 }
 

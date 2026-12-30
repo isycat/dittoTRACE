@@ -18,7 +18,7 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /** What the pointer comes to while something is drawn or pulled. */
-internal enum class CaughtBy { END, MIDDLE, CENTRE, EDGE, NOTHING }
+internal enum class CaughtBy { END, MIDDLE, CENTRE, EDGE, ORIGIN, NOTHING }
 
 /** A place that something drawn goes to: [on] what of the board it lies, and what it is level or upright with. */
 internal data class Caught(
@@ -34,7 +34,8 @@ internal data class Caught(
 /** Finds the ends, middles, centres and edges of the drawn shapes on [board], but for those [except] some, which are [seen]. */
 internal class SketchCatch(private val board: Board, private val except: Set<Uuid> = emptySet(), seen: (BoardItem) -> Boolean) {
     private val shapes: List<BoardShape> = board.all<BoardShape>().filter { it.id !in except && seen(it) }
-    private val places: List<Caught> = shapes.flatMap { shape -> shape.anchorPoints().map { it.caught(shape) } + shape.middles() }
+    private val places: List<Caught> = shapes.flatMap { shape -> shape.anchorPoints().map { it.caught(shape) } + shape.middles() } +
+        Caught(board.origin, CaughtBy.ORIGIN)
 
     /** What is at most [reach] from [at]: places before edges, and of each the nearest. */
     fun near(at: Point, reach: Double): Caught? = place(at, reach) ?: edge(at, reach)?.second

@@ -1,20 +1,28 @@
 package dittotrace.app
 
+import dittotrace.app.sketch.SketchSize
 import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** A number that shows while something is drawn, and can be typed: the [value] is in millimetres or degrees. It stands off [at], away from [clearOf]. */
-internal data class SketchSize(val name: String, val value: Double, val at: Point, val clearOf: Point, val isAngle: Boolean = false)
+/**
+ * A size of what is drawn now, [on] the view how it is drawn there. The [value] is in millimetres or degrees. It [isTyped] where the next
+ * place can be told by it.
+ */
+internal class DrawnSize(
+    val name: String,
+    val value: Double,
+    val isAngle: Boolean = false,
+    val isTyped: Boolean = true,
+    val on: (OnView) -> SketchSize,
+)
 
-/** The sizes of what [kind] draws that has [places] already, in lines that began at [chain]. */
-internal class SketchStroke(private val kind: SketchKind, private val places: List<Point>, private val chain: Point?) {
-    /** Whether the next place is where a line from the last one ends, which can be level or upright. */
-    val isLevelled: Boolean get() = isLine || (kind == SketchKind.SLOT && places.size == 1)
-
-    private val isLine: Boolean get() = kind == SketchKind.LINE || kind == SketchKind.AREA
+/** The sizes of what [kind] draws that has [places] already. */
+internal class SketchStroke(private val kind: SketchKind, private val places: List<Point>) {
+    /** Whether the next place comes level with the last one, or straight over it. A line stays where it is drawn, and is levelled after. */
+    val isLevelled: Boolean get() = kind == SketchKind.AREA
 
     /** [aim], moved to where the sizes that were [typed] put it; null where they can't. */
     fun sized(aim: Point, typed: Typed): Point? {
@@ -59,43 +67,66 @@ internal class SketchStroke(private val kind: SketchKind, private val places: Li
     private fun off(at: Point): Double = offLine(places.first(), places.last(), at)
 
     /** The sizes that show while the next place is at [to], where the drawn thing is [figure]. */
-    fun sizes(to: Point, figure: Figure?): List<SketchSize> {
+    fun sizes(to: Point, figure: Figure?): List<DrawnSize> {
         val from = places.lastOrNull() ?: return emptyList()
         val isFirst = places.size == 1
-        val radius = length("Radius", from.distance(to), to, from)
-        val long = length("Length", from.distance(to), from.halfwayTo(to), besideLine(from, to))
         return when (kind) {
-            SketchKind.DIMENSION, SketchKind.TANGENT_ARC -> emptyList()
-            SketchKind.LINE, SketchKind.AREA -> listOf(long, SketchSize("Angle", from.degreesTo(to), to, from, isAngle = true))
-            SketchKind.RECTANGLE, SketchKind.MIDDLE_RECTANGLE -> ofBox(figure as? Figure.Rectangle, to)
-            SketchKind.CIRCLE -> listOf(radius)
-            SketchKind.ARC -> if (isFirst) listOf(radius) else emptyList()
-            SketchKind.ARC_THROUGH -> listOf(
-                if (isFirst) long else length("Radius", (figure as? Figure.Arc)?.radius?.toDouble() ?: 0.0, to, middle),
-            )
-            SketchKind.SLOT -> listOf(if (isFirst) long else length("Width", 2 * abs(off(to)), to, middle))
+            SketchKind.DIMENSION -> emptyList()
+            SketchKind.TANGENT_ARC -> listOf(length("Length", from, to, isTyped = false))
+            SketchKind.LINE, SketchKind.AREA -> listOf(length("Length", from, to), turn(from, to))
+            SketchKind.RECTANGLE -> sides(from, to)
+            SketchKind.MIDDLE_RECTANGLE -> sides(Point(2 * from.x - to.x, 2 * from.y - to.y), to)
+            SketchKind.CIRCLE -> listOf(radius(from, to))
+            SketchKind.ARC -> listOf(if (isFirst) radius(from, to) else radius(places.first(), from, isTyped = false))
+            SketchKind.ARC_THROUGH -> if (isFirst) emptyList() else listOf(radius((figure as? Figure.Arc)?.center ?: to, to))
+            SketchKind.SLOT -> listOf(if (isFirst) length("Length", from, to) else across(to))
         }
     }
 
-    /** Halfway between the first two places. */
-    private val middle: Point get() = places.first().halfwayTo(places.last())
+    private fun length(name: String, from: Point, to: Point, side: Pair<Double, Double>? = null, isTyped: Boolean = true): DrawnSize {
+        val long = from.distance(to) / FlatEye.BOARD_UNITS
+        return DrawnSize(name, long, isTyped = isTyped) { SketchSize.Span(it.at(from), it.at(to), side?.let(it::way), lengthWords(long)) }
+    }
 
-    private fun length(name: String, length: Double, at: Point, clearOf: Point) =
-        SketchSize(name, length / FlatEye.BOARD_UNITS, at, clearOf)
+    private fun radius(centre: Point, to: Point, isTyped: Boolean = true): DrawnSize {
+        val long = centre.distance(to) / FlatEye.BOARD_UNITS
+        return DrawnSize("Radius", long, isTyped = isTyped) { SketchSize.Radius(it.at(centre), it.at(to), "R ${lengthWords(long)}") }
+    }
 
-    private fun ofBox(rectangle: Figure.Rectangle?, to: Point): List<SketchSize> {
-        val box = rectangle?.box ?: return listOf(length("Width", 0.0, to, to), length("Height", 0.0, to, to))
+    /** How a line lies, from the level to it. */
+    private fun turn(from: Point, to: Point): DrawnSize {
+        val degrees = from.degreesTo(to)
+        val reach = from.distance(to) / 2
+        val arc = (0..TURN_STEPS).map { from.at(degrees * it / TURN_STEPS, reach) }
+        return DrawnSize("Angle", degrees, isAngle = true) { view ->
+            SketchSize.Angle(
+                view.at(from),
+                arc.map(view::at),
+                listOf(0.0, degrees).map {
+                    view.at(from.at(it, reach * ARM_REACH))
+                },
+                angleWords(degrees),
+            )
+        }
+    }
+
+    /** The width and the height of a rectangle from [corner] to [to], each outside of it. */
+    private fun sides(corner: Point, to: Point): List<DrawnSize> {
+        val turn = Point(to.x, corner.y)
         return listOf(
-            length("Width", box.width.toDouble(), Point(box.center.x, box.top), box.center),
-            length("Height", box.height.toDouble(), Point(box.right, box.center.y), box.center),
+            length("Width", corner, turn, 0.0 to if (corner.y <= to.y) -1.0 else 1.0),
+            length("Height", turn, to, (if (to.x >= corner.x) 1.0 else -1.0) to 0.0),
         )
     }
 
-    /** A place beside the middle of a line, on the side where the lines before it are, or else below it. */
-    private fun besideLine(from: Point, to: Point): Point {
-        val middle = from.halfwayTo(to)
-        val one = middle.besides(from, to, FlatEye.BOARD_UNITS.toDouble())
-        val side = chain?.let { offLine(from, to, it) } ?: 0.0
-        return if (if (side == 0.0) one.y >= middle.y else side > 0) one else middle.besides(from, to, -FlatEye.BOARD_UNITS.toDouble())
+    /** The width of a slot, square across it through [to]. */
+    private fun across(to: Point): DrawnSize {
+        val off = off(to)
+        val foot = to.besides(places.first(), places.last(), -off)
+        return length("Width", foot.besides(places.first(), places.last(), -off), to)
+    }
+
+    private companion object {
+        const val TURN_STEPS = 32
     }
 }

@@ -45,6 +45,9 @@ internal interface SketchGround {
     /** Takes the corners around an area. */
     fun take(corners: List<Point>)
 
+    /** What of the drawn shapes is chosen. */
+    val chosen: Set<Uuid>
+
     fun refuse(why: String)
 
     /** Puts the tool away, as what it drew is finished. */
@@ -75,6 +78,9 @@ internal class Sketcher(private val ground: SketchGround) {
     /** Pulls what is drawn already. */
     val puller = SketchPuller(ground)
 
+    /** What is open as a sketch, which takes in what is drawn. */
+    val open = OpenSketch(ground, puller)
+
     /** Puts dimensions down, and asks how long they are. */
     val measure = SketchMeasure(ground)
 
@@ -84,9 +90,6 @@ internal class Sketcher(private val ground: SketchGround) {
 
     /** Where the last press was, before it was caught by anything. */
     private var pressed: Point? = null
-
-    /** Where the lines that go on from each other began. */
-    private var chain: Point? = null
 
     private val catch: SketchCatch? by derivedStateOf {
         val pull = puller.pull
@@ -115,9 +118,11 @@ internal class Sketcher(private val ground: SketchGround) {
     val corners: List<Point> get() = if (kind == SketchKind.AREA) (places + listOfNotNull(next)).map { it.at } else emptyList()
 
     /** The sizes of what is drawn now, each to be typed. */
-    val sizes: List<SketchSize> by derivedStateOf {
+    val sizes: List<DrawnSize> by derivedStateOf {
         next?.let { stroke?.sizes(it.at, figures.singleOrNull()) }.orEmpty()
     }
+
+    val chosenNow: Set<Uuid> get() = ground.chosen
 
     /** Whether something is begun. */
     val isBegun: Boolean get() = places.isNotEmpty()
@@ -130,8 +135,8 @@ internal class Sketcher(private val ground: SketchGround) {
         val end = places.lastOrNull()?.takeIf { kind != null && goesInto == kind }
         drop()
         this.kind = kind
+        if (kind != null && kind != SketchKind.AREA) open.open(emptySet())
         places = listOfNotNull(end)
-        chain = end?.at
         pointer = null
     }
 
@@ -144,7 +149,6 @@ internal class Sketcher(private val ground: SketchGround) {
         val hadPull = puller.drop()
         val had = measure.drop() || hadPull || isBegun
         places = emptyList()
-        chain = null
         if (isBending) kind = SketchKind.LINE
         isBending = false
         forget()
@@ -157,17 +161,21 @@ internal class Sketcher(private val ground: SketchGround) {
         step++
     }
 
-    /** Lets the sizes that were typed follow the pointer again. */
-    fun untype() {
-        measure.drop()
-        typed = emptyMap()
-        step++
-    }
-
     /** Takes [value], in millimetres or degrees, for the size at [index]. */
     fun type(index: Int, value: Double) {
         val size = sizes.getOrNull(index) ?: return
         typed = typed + (index to if (size.isAngle) value else value * FlatEye.BOARD_UNITS)
+    }
+
+    /** Takes [values], in millimetres or degrees, for the sizes by their places, and lets the others follow the pointer. */
+    fun typeAll(values: Map<Int, Double>) {
+        typed = emptyMap()
+        for ((index, value) in values) type(index, value)
+    }
+
+    /** What of the open sketch the pointer is on, while no tool is in the hand and nothing is pulled: a point's names, or a curve. */
+    val pointed: Any? by derivedStateOf {
+        pointer?.takeIf { kind == null && !isDragging }?.let { open.under(it) }
     }
 
     /** Places the next one as it was typed. */
@@ -209,7 +217,6 @@ internal class Sketcher(private val ground: SketchGround) {
                 ground.refuse("A tangent arc starts at the end of one line or arc")
             kind == SketchKind.AREA && places.size >= LEAST_CORNERS && to.at == places.first().at -> finish()
             else -> {
-                if (places.isEmpty()) chain = to.at
                 places = places + to
                 if (places.size < (kind.places ?: if (kind == SketchKind.LINE) 2 else Int.MAX_VALUE)) keepTyped(kind) else draw(kind)
             }
@@ -232,24 +239,23 @@ internal class Sketcher(private val ground: SketchGround) {
             places = all.dropLast(1)
             return ground.refuse(kind.whyNot)
         }
-        val sizes = kept + if (goesOn(kind) || kind == SketchKind.SLOT) typed.filterKeys { it == 0 } else typed
+        val sizes = kept + if (kind in GOING_ON || kind == SketchKind.SLOT) typed.filterKeys { it == 0 } else typed
         val made = board.withSketched(kind, shapes, all, sizes)
-        val from = chain
         places = emptyList()
         forget()
-        ground.keep(kind.step, made, if (goesOn(kind)) emptySet() else shapes.mapTo(HashSet()) { it.id })
+        open.add(shapes.mapTo(HashSet()) { it.id })
+        ground.keep(kind.step, made, emptySet())
         // Lines and tangent arcs go on until one ends on something that is drawn.
-        if (goesOn(kind) && all.last().by == CaughtBy.NOTHING) {
-            chain = from
+        if (kind in GOING_ON && all.last().by == CaughtBy.NOTHING) {
             val shape = shapes.single()
             val end = shape.anchorPoints().filter { it.anchor != Constraint.Anchor.CENTER }.minBy { it.at.distance(all.last().at) }
             places = listOf(Caught(end.at, CaughtBy.END, end.of(shape)))
         }
-        if (!goesOn(kind)) ground.putAway()
+        if (kind !in GOING_ON) ground.putAway()
     }
 
     /** What is drawn as far as its sizes go. */
-    private val stroke: SketchStroke? get() = kind?.let { SketchStroke(it, places.map { place -> place.at }, chain) }
+    private val stroke: SketchStroke? get() = kind?.let { SketchStroke(it, places.map { place -> place.at }) }
 
     /** Where the place at [at] goes, by what is there, by the places before it and by what was typed. */
     private fun placed(at: Point): Caught {
@@ -258,8 +264,6 @@ internal class Sketcher(private val ground: SketchGround) {
         if (from == null || typed.isEmpty()) return free
         return Caught(stroke?.sized(free.at, typed) ?: free.at, isFree = false)
     }
-
-    private fun goesOn(kind: SketchKind) = kind in GOING_ON
 
     /** What is there at [at], or a place level with or straight over [line]. */
     private fun caught(at: Point, line: Point? = null): Caught {
