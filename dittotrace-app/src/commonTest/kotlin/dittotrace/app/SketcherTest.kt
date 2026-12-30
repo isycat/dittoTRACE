@@ -3,7 +3,7 @@ package dittotrace.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import dittotrace.app.sketch.SketchState
+import com.isycat.compose.ditto.SketchState
 import dittotrace.board.Board
 import dittotrace.board.BoardItem
 import dittotrace.board.BoardSetup

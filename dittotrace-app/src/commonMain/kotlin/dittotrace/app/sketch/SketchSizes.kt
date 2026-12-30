@@ -1,4 +1,4 @@
-// Until compose-lib-ditto has it: a copy, to be changed there alone.
+// A copy until compose-lib-ditto's own draws a size's unit smaller than its number: change nothing else here.
 @file:Suppress("CyclomaticComplexMethod", "LongMethod", "ReturnCount")
 
 package dittotrace.app.sketch

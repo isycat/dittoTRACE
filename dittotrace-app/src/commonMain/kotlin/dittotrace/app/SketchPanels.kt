@@ -21,9 +21,9 @@ import com.isycat.compose.ditto.NumberField
 import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.ReadValue
+import com.isycat.compose.ditto.SketchState
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Text
-import dittotrace.app.sketch.SketchState
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Kind
