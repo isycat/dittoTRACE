@@ -36,7 +36,16 @@ internal fun sketchBar(sketcher: Sketcher, take: (SketchKind?) -> Unit): List<Li
             Tool(way, tool.icon(), sketchKeyOf(kind, isDrawn = true), sketcher.kind == kind) { take(kind) }
         }
         val first = family.first()
-        Tool(tool.title, tool.icon(), first.keys, family.any { it.on }, family = family.takeIf { it.size > 1 }.orEmpty(), onPick = first.onPick)
+        Tool(
+            tool.title,
+            tool.icon(),
+            first.keys,
+            family.any {
+                it.on
+            },
+            family = family.takeIf { it.size > 1 }.orEmpty(),
+            onPick = first.onPick,
+        )
     }
     val constraints = Hold.entries.map { hold ->
         val keys = if (hold == Hold.DIMENSION) listOf("D") else emptyList()

@@ -1,14 +1,17 @@
 package dittotrace.app
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +35,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoColors
 import com.isycat.compose.ditto.Elevation
 import com.isycat.compose.ditto.Field
@@ -84,8 +88,8 @@ private class Lit(picks: List<SketchPick>, private val held: Set<Constraint.Memb
 
     fun has(point: ScenePoint) = point.members.any { it in points || it in held }
 
-    /** Whether it is about that point itself or the curve of it, so that its ways are shown. */
-    fun shows(point: ScenePoint) = point.members.any { it in points || it.id in curves }
+    /** Whether it is about that point itself, so that its ways are shown; those of a curve's ends are not. */
+    fun shows(point: ScenePoint) = point.members.any { it in points }
 }
 
 /** The open sketch of [sketcher] on the view of [eye], and what is drawn into it now, as dittoCAD shows its sketches. */
@@ -135,12 +139,8 @@ private fun DrawScope.drawScene(scene: SketchScene, view: OnView, picked: Lit, p
     }
     sketchPoint(view.at(origin), colors, SketchState.DEFINED, picked.hasOrigin, pointed.hasOrigin)
     for (point in scene.points) sketchPoint(view.at(point.at), colors, point.state, picked.has(point), pointed.has(point))
-    for (point in scene.points) {
-        if (picked.shows(point) ||
-            pointed.shows(point)
-        ) {
-            for (way in point.ways) sketchWay(view.at(point.at), view.way(way.x to way.y), colors)
-        }
+    for (point in scene.points.filter { picked.shows(it) || pointed.shows(it) }) {
+        for (way in point.ways) sketchWay(view.at(point.at), view.way(way.x to way.y), colors)
     }
 }
 
@@ -307,9 +307,10 @@ private fun DrawnField(typing: SizeTyping, active: Int, home: FocusRequester) {
             if (typing.active == null) home.requestFocus()
         },
         "Size",
-        Modifier.width(FIELD_WIDTH).outerShadow(Elevation.Panel, shape).focusRequester(focus).onPreviewKeyEvent { event ->
-            typing.commanded(event).also { if (it && typing.active == null) home.requestFocus() }
-        },
+        Modifier.outerShadow(Elevation.Panel, shape).background(Ditto.colors.surfaceLowest, shape)
+            .widthIn(min = Ditto.sizes.control).width(IntrinsicSize.Max).focusRequester(focus).onPreviewKeyEvent { event ->
+                typing.commanded(event).also { if (it && typing.active == null) home.requestFocus() }
+            },
         error = "This size can't be used".takeIf { typing.isWrong },
         live = true,
         selection = { TextRange(it.length) },

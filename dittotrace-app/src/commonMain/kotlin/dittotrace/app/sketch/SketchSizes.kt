@@ -334,7 +334,7 @@ private class Style(val line: Color, val text: TextStyle, val measurer: TextMeas
         if (measured.isNotEmpty()) measured.keys.retainAll(labels)
     }
 
-    fun layout(label: String): TextLayoutResult = measured.getOrPut(label) { measurer.measure(label, text) }
+    fun layout(label: String): TextLayoutResult = measured.getOrPut(label) { measurer.measure(sizeWords(label), text) }
 
     fun size(label: String): IntSize = layout(label).size
 }

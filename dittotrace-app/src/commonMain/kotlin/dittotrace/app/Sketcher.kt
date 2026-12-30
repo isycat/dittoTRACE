@@ -247,7 +247,13 @@ internal class Sketcher(private val ground: SketchGround) {
 
     /** How long a slot is and how large an arc is typed before it is drawn, and holds once it is. */
     private fun keepTyped(kind: SketchKind) {
-        val first = if (kind == SketchKind.SLOT) typed.only(0, LENGTH_OF_SLOT) else if (kind == SketchKind.ARC) typed.only(0) else Typed()
+        val first = if (kind == SketchKind.SLOT) {
+            typed.only(0, LENGTH_OF_SLOT)
+        } else if (kind == SketchKind.ARC) {
+            typed.only(0)
+        } else {
+            Typed()
+        }
         forget()
         kept = first
     }

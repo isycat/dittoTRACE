@@ -98,8 +98,9 @@ private fun SketchScene.sizeOf(tie: Constraint): SceneSize? {
 }
 
 /** How far something is from a whole line or circle. */
-private fun SketchScene.gap(key: SizeKey, tie: Constraint): SceneSize? =
-    board.gapBetween(tie.members[0], tie.members[1])?.let { (a, b) -> length(key, a.rounded(), b.rounded(), word = "Distance", sum = tie.sum) }
+private fun SketchScene.gap(key: SizeKey, tie: Constraint): SceneSize? = board.gapBetween(tie.members[0], tie.members[1])?.let { (a, b) ->
+    length(key, a.rounded(), b.rounded(), word = "Distance", sum = tie.sum)
+}
 
 private fun SketchScene.length(
     key: SizeKey,

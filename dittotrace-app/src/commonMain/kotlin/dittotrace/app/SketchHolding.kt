@@ -81,6 +81,13 @@ internal class SketchHolding(private val ground: SketchGround, private val picks
         scene?.run { ties.filter { it.id in conflicts && it.id != added && isTold(it) } }
     }
 
+    /** Takes the constraint [id] off the sketch. */
+    fun remove(id: Uuid) {
+        val board = ground.board ?: return
+        picks.take(picks.all - SketchPick.Tie(id))
+        ground.keep("Delete", board.without(setOf(id)), emptySet())
+    }
+
     /** Leaves the conflict as it is. */
     fun accept() {
         added = null
@@ -100,7 +107,9 @@ internal class SketchHolding(private val ground: SketchGround, private val picks
 /** This board with [ties] on it, and what they are about moved to meet them, or where it can't be, left where it is. */
 internal fun Board.holding(ties: List<Constraint>): Board {
     val made = changedJoined(ties.flatMapTo(HashSet()) { tie -> tie.members.map { it.id } }) { held ->
-        ties.fold<_, Outcome<Board>>(Outcome.Done(held)) { so, tie -> if (so is Outcome.Done) AddConstraint(tie).applyTo(so.design) else so }
+        ties.fold<_, Outcome<Board>>(Outcome.Done(held)) { so, tie ->
+            if (so is Outcome.Done) AddConstraint(tie).applyTo(so.design) else so
+        }
     }
     val new = ties.mapTo(HashSet()) { it.id }
     // A line that would shrink to nothing is left as long as it was, which meets nothing.

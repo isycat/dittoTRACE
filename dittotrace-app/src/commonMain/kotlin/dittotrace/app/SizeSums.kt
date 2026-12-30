@@ -19,7 +19,16 @@ internal class Typed(private val values: Map<Int, Double> = emptyMap(), private 
 
     fun sum(index: Int): String? = sums[index]
 
-    fun with(index: Int, value: Double, sum: String?): Typed = Typed(values + (index to value), if (sum == null) sums - index else sums + (index to sum))
+    fun with(index: Int, value: Double, sum: String?): Typed = Typed(
+        values + (index to value),
+        if (sum ==
+            null
+        ) {
+            sums - index
+        } else {
+            sums + (index to sum)
+        },
+    )
 
     /** All of this and of [other]. */
     fun and(other: Typed): Typed = Typed(values + other.values, sums + other.sums)
@@ -49,8 +58,8 @@ internal val Constraint.sum: String?
 internal fun keptSum(text: String, unit: Measure): String? {
     val typed = text.trim()
     val term = TermReader(typed).whole() ?: return typed.takeIf { it.isNotEmpty() }
-    if (term is Term.Number && (term.unit.isEmpty() || unit.named(term.unit))) return null
-    if (term is Term.Minus && term.of is Term.Number && (term.of.unit.isEmpty() || unit.named(term.of.unit))) return null
+    val number = (if (term is Term.Minus) term.of else term) as? Term.Number
+    if (number != null && (number.unit.isEmpty() || unit.named(number.unit))) return null
     val written = term.takenIn(unit.symbol) ?: term.withUnits(unit.symbol)
     return if (written == term) typed else written.words()
 }
@@ -82,7 +91,15 @@ private fun Term.withUnits(unit: String): Term = when (this) {
     is Term.Minus -> Term.Minus(of.withUnits(unit))
     is Term.Two -> {
         val (a, b) = left.withUnits(unit) to right.withUnits(unit)
-        if (isSum) Term.Two(sign, if (b.isMeasured) a.bareIn(unit) else a, if (a.isMeasured) b.bareIn(unit) else b) else Term.Two(sign, a, b)
+        if (isSum) {
+            Term.Two(
+                sign,
+                if (b.isMeasured) a.bareIn(unit) else a,
+                if (a.isMeasured) b.bareIn(unit) else b,
+            )
+        } else {
+            Term.Two(sign, a, b)
+        }
     }
 }
 

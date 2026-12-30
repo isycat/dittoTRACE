@@ -122,22 +122,12 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
         }
     }
 
-    /** Takes the constraint [id] off it. */
-    fun remove(id: Uuid) {
-        val board = ground.board ?: return
-        picks.take(picks.all - SketchPick.Tie(id))
-        ground.keep("Delete", board.without(setOf(id)), emptySet())
-    }
-
     /** Makes the curves that are picked construction curves, or back; with none, all that is drawn from now on. */
     fun toggleConstruction() {
         val curves = picks.all.filterIsInstance<SketchPick.Curve>().mapTo(LinkedHashSet()) { it.id }
         val board = ground.board ?: return
         if (curves.isEmpty()) isConstruction = !isConstruction else ground.keep("Construction", board.withConstruction(curves), curves)
     }
-
-    /** What the constraints [ids] are about. */
-    fun heldBy(ids: Set<Uuid>): Set<Constraint.Member> = scene?.ties?.filter { it.id in ids }?.flatMapTo(HashSet()) { it.members }.orEmpty()
 
     /** Gives the size [key] the [value] in millimetres or degrees, which it then keeps, with the [sum] that it comes of. */
     fun answer(key: SizeKey, value: Double, sum: String? = null) {
@@ -166,3 +156,7 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
 
 /** Whether something can still go somewhere. */
 internal val ScenePoint.state: SketchState get() = if (ways.isEmpty()) SketchState.DEFINED else SketchState.FREE
+
+/** What the constraints [ids] are about. */
+internal fun OpenSketch.heldBy(ids: Set<Uuid>): Set<Constraint.Member> =
+    scene?.ties?.filter { it.id in ids }?.flatMapTo(HashSet()) { it.members }.orEmpty()

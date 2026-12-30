@@ -31,14 +31,14 @@ import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
 
-/** What is picked in the sketch of [open] and the constraints about that, as dittoCAD's panels have it. A curve by itself has [own] rows too. */
+/** What is picked in the sketch of [open] and the constraints about that, or else all of them, as dittoCAD's panels have it. A curve by itself has [own] rows too. */
 internal fun sketchPanels(open: OpenSketch, own: @Composable (BoardShape) -> Unit): List<PanelSpec> {
     val scene = open.scene ?: return emptyList()
-    val picked = open.picks.all.ifEmpty { return emptyList() }
+    val picked = open.picks.all
     val names = SketchNames(scene)
-    val about = names.told.filter { it.isAbout(picked, scene) }
+    val about = if (picked.isEmpty()) names.told else names.told.filter { it.isAbout(picked, scene) }
     return listOfNotNull(
-        PanelSpec(PICKED, names.title(picked), onRename = null) { Picks(open, scene, names, picked, own) },
+        PanelSpec(PICKED, names.title(picked), onRename = null) { Picks(open, scene, names, picked, own) }.takeIf { picked.isNotEmpty() },
         PanelSpec(
             CONSTRAINTS,
             "Constraints",
@@ -67,27 +67,32 @@ private fun SketchNames.title(picked: List<SketchPick>): String {
 }
 
 @Composable
-private fun Picks(open: OpenSketch, scene: SketchScene, names: SketchNames, picked: List<SketchPick>, own: @Composable (BoardShape) -> Unit) =
-    Rows {
-        if (picked.any { it !is SketchPick.Region && it != SketchPick.Origin }) {
-            ActionRow(listOf(Action("Delete", DittoIcons.Delete, ButtonKind.Delete) { open.delete() }))
-        }
-        val curves = picked.mapNotNull { pick -> (pick as? SketchPick.Curve)?.let { scene.shape(it.id) } }
-        if (curves.isNotEmpty()) SwitchRow("Construction", curves.all { it.isConstruction }, { open.toggleConstruction() })
-        val regions = scene.regions.filter { SketchPick.Region(it.name) in picked }
-        val alone = picked.singleOrNull()
-        when {
-            regions.isNotEmpty() && regions.size == picked.size -> Unit
-            alone != null -> OnePick(open, scene, alone, own)
-            else -> ItemList(
-                picked.filter { it !is SketchPick.Tie && it !is SketchPick.Region }.map { pick ->
-                    ListItem(pick, names.one(pick), settings = { OnePick(open, scene, pick, null) }, open = true)
-                },
-                picked = null,
-                onPick = {},
-            )
-        }
+private fun Picks(
+    open: OpenSketch,
+    scene: SketchScene,
+    names: SketchNames,
+    picked: List<SketchPick>,
+    own: @Composable (BoardShape) -> Unit,
+) = Rows {
+    if (picked.any { it !is SketchPick.Region && it != SketchPick.Origin }) {
+        ActionRow(listOf(Action("Delete", DittoIcons.Delete, ButtonKind.Delete) { open.delete() }))
     }
+    val curves = picked.mapNotNull { pick -> (pick as? SketchPick.Curve)?.let { scene.shape(it.id) } }
+    if (curves.isNotEmpty()) SwitchRow("Construction", curves.all { it.isConstruction }, { open.toggleConstruction() })
+    val regions = scene.regions.filter { SketchPick.Region(it.name) in picked }
+    val alone = picked.singleOrNull()
+    when {
+        regions.isNotEmpty() && regions.size == picked.size -> Unit
+        alone != null -> OnePick(open, scene, alone, own)
+        else -> ItemList(
+            picked.filter { it !is SketchPick.Tie && it !is SketchPick.Region }.map { pick ->
+                ListItem(pick, names.one(pick), settings = { OnePick(open, scene, pick, null) }, open = true)
+            },
+            picked = null,
+            onPick = {},
+        )
+    }
+}
 
 private fun SketchNames.one(pick: SketchPick): String = when (pick) {
     is SketchPick.End -> scene.pointOf(pick)?.let { point(it.at) } ?: "Point"
@@ -131,7 +136,9 @@ private fun OfCurve(open: OpenSketch, scene: SketchScene, shape: BoardShape) {
     val key = SizeKey(held?.id, shape.id.takeIf { held == null })
     when (val figure = shape.figure) {
         is Figure.Segment -> {
-            SizeRow("Length", figure.start.distance(figure.end) / FlatEye.BOARD_UNITS, held?.sum) { value, sum -> open.answer(key, value, sum) }
+            SizeRow("Length", figure.start.distance(figure.end) / FlatEye.BOARD_UNITS, held?.sum) { value, sum ->
+                open.answer(key, value, sum)
+            }
             Read("Angle", angleWords(figure.start.degreesTo(figure.end)))
             Read("Start", at(figure.start))
             Read("End", at(figure.end))
@@ -155,7 +162,12 @@ private fun OfCurve(open: OpenSketch, scene: SketchScene, shape: BoardShape) {
 private fun Constraints(open: OpenSketch, scene: SketchScene, names: SketchNames, about: List<Constraint>) = ItemList(
     about.map { tie ->
         val size = tie.value?.takeIf { tie.kind.hasLength || tie.kind.hasAngle }
-        val word = if (tie.isGap) "Distance" else Hold.entries.find { it.sign != null && it.sign == scene.signOf(tie) }?.title ?: tie.kind.words
+        val word = if (tie.isGap) {
+            "Distance"
+        } else {
+            Hold.entries.find { it.sign != null && it.sign == scene.signOf(tie) }?.title
+                ?: tie.kind.words
+        }
         ListItem(
             tie.id,
             word,
@@ -176,7 +188,7 @@ private fun Constraints(open: OpenSketch, scene: SketchScene, names: SketchNames
                 IconButton(
                     DittoIcons.Delete,
                     "Remove constraint ${names.told.indexOf(tie) + 1}",
-                    { open.remove(tie.id) },
+                    { open.holding.remove(tie.id) },
                     size = IconSize.Small,
                 )
             },
@@ -233,6 +245,9 @@ private val Figure.Arc.turn: Double
 
 private const val PICKED = "sketch.picked"
 private const val CONSTRAINTS = "sketch.constraints"
+
+/** The panels of an open sketch, from the top down. */
+internal val SKETCH_PANELS = listOf(PICKED, CONSTRAINTS)
 private const val WHOLE = 360.0
 private const val DEGREE = kotlin.math.PI / 180
 private const val PLACES = 4
