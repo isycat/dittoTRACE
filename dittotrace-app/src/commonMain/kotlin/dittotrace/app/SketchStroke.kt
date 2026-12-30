@@ -1,6 +1,6 @@
 package dittotrace.app
 
-import dittotrace.app.sketch.SketchSize
+import com.isycat.compose.ditto.SketchSize
 import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
