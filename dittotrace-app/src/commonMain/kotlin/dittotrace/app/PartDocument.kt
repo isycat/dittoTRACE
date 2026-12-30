@@ -233,5 +233,7 @@ internal class PartDocument(
 
     override fun close() {
         design.parts -= this
+        // The window remembers the steps of the document it showed last, and with them the design.
+        undo.clear()
     }
 }
