@@ -93,6 +93,9 @@ internal class Sketcher(private val ground: SketchGround) {
     /** What is open as a sketch, which takes in what is drawn. */
     val open: OpenSketch = OpenSketch(ground, puller, trim)
 
+    /** Whether something is drawn or pulled just now. */
+    val isBusy: Boolean get() = places.isNotEmpty() || puller.pull != null || open.picks.frame != null
+
     /** Puts dimensions down, and asks how long they are. */
     val measure = SketchMeasure(ground)
 

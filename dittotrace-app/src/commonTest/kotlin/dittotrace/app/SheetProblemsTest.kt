@@ -107,7 +107,7 @@ class SheetProblemsTest {
         val joins = document.sheetJoins
         joins.look(assertNotNull(joins.drag))
         assertEquals(setOf("GND", "+3V3"), joins.joined?.nets?.toSet())
-        joins.putBack()
+        joins.takeBack()
         assertNull(joins.joined)
         val symbols = look().schematic.run { fileAt(hierarchy.places.first())!! }.items.items.filterIsInstance<Symbol>()
         assertEquals(1, symbols.count { it.at == at(4, 4) })

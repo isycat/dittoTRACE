@@ -82,6 +82,9 @@ class DesignDocument(
     /** The project as it was before boards followed it in a step of their own that was undone. They are left as they are then. */
     private var leftBehindOnPurpose: Project? = null
 
+    /** Stands for the edit that made the project what it is. What boards follow it with is a part of it. */
+    internal val lastEdit: Any? get() = last
+
     /** Whether the boards are not to follow the schematic until something else is done. */
     internal val isLeftBehind: Boolean get() = project === leftBehindOnPurpose
 
@@ -96,14 +99,22 @@ class DesignDocument(
         board = board?.let { followed.head.board(it.file) }
     }
 
+    /** Whether a dialog about the design is open. */
+    internal val hasDialog: Boolean get() = exporting != null || printing != null || newDirectory != null || leftBehind != null
+
     /** Whether nothing is being dragged, drawn, sketched or asked for in a panel, so that the boards can be compared and changed. */
     internal val isAtRest: Boolean
-        get() = tools.job == null && tools.route == null && tools.put == null && tools.sketcher.open.ids == null &&
+        get() = tools.sketcher.open.ids == null && isFree
+
+    /** The same, but a sketch can be open while nothing is drawn in it. */
+    internal val isFree: Boolean
+        get() = tools.job == null && tools.route == null && tools.put == null && !tools.sketcher.isBusy &&
             !tools.choice.isInHand && tools.choice.carrying == null &&
             sheetTools.pen == null && sheetTools.choice.carried == null
 
-    /** Has [board] in the view from now on. */
-    internal fun show(board: ProjectBoard) {
+    /** Has [board] in the view from now on. What was put off about it is asked again then, unless it is [onlySeen] for a question. */
+    internal fun show(board: ProjectBoard, onlySeen: Boolean = false) {
+        if (!onlySeen) leftovers.opened(board)
         if (board.file == this.board?.file) return
         tools.putAway()
         tools.jobs.drop()
@@ -158,10 +169,7 @@ class DesignDocument(
 
     /** Whether something else is asked or told over the board. */
     internal val isAsking: Boolean
-        get() {
-            val asked = listOf(tools.sketcher.open.holding.against, boardJoins.asked, footprintQuestion.asked)
-            return asked.any { it != null } || leftovers.asked.isNotEmpty() || filling.isTelling || problems.work.isTelling
-        }
+        get() = questions.isAsking || filling.isTelling || problems.work.isTelling
 
     /** What parts can be taken from. */
     internal val shelf = PartShelf(this)
@@ -173,6 +181,7 @@ class DesignDocument(
     internal val footprintQuestion = FootprintQuestion(this)
     internal val inStep = InStep(this)
     internal val leftovers = LeftoverQuestions(this)
+    internal val questions = QuestionQueue(this)
     internal val drawings = Drawings(this)
     internal val variants = Variants(this)
     internal val boardPanels =
@@ -272,6 +281,7 @@ class DesignDocument(
             val wide = maxWidth
             inStep.KeptUp()
             leftovers.Worked()
+            questions.KeptUp()
             KeepPlaces()
             leftBehind?.let { left -> LaunchedEffect(left) { left.tell(this@DesignDocument) } }
             newDirectory?.let { SaveAsProject(it) }

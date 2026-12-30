@@ -9,15 +9,14 @@ import androidx.compose.ui.Modifier
 import com.isycat.compose.ditto.Answer
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Prompt
-import dittotrace.project.Project
 import dittotrace.schematic.Schematic
 import dittotrace.schematic.connectivity.NetForecast
 import dittotrace.schematic.connectivity.NetJoin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A drag of [what], which was [on] some nets, that made the second of [states] of the first, as the [project] has it. */
-internal class NetDrag(val what: String, val on: Set<String>, val states: Pair<Schematic, Schematic>, val project: Project)
+/** A drag of [what], which was [on] some nets, that made the second of [states] of the first by the [edit]. */
+internal class NetDrag(val what: String, val on: Set<String>, val states: Pair<Schematic, Schematic>, val edit: Any?)
 
 /** Asks about nets that a drag on the sheet made one. */
 internal class SheetJoins(private val document: DesignDocument) {
@@ -30,6 +29,9 @@ internal class SheetJoins(private val document: DesignDocument) {
     var joined: NetJoin? by mutableStateOf(null)
         private set
 
+    /** The last drag, where it joined something that waits for an answer. */
+    val asked: NetDrag? get() = drag?.takeIf { joined != null }
+
     /** Asks about what [edit] joins, which puts the chosen things elsewhere. */
     fun watch(edit: () -> Unit) {
         if (!document.wishes[Wishes.Wish.ASKS_TO_JOIN]) return edit()
@@ -40,7 +42,7 @@ internal class SheetJoins(private val document: DesignDocument) {
         val then = document.project.loadSchematic()
         if (before == null || then == null || before === then) return
         val what = document.sheets.shown?.nameOf(items.singleOrNull()) ?: "What you moved"
-        drag = NetDrag(what, on, before to then, document.project)
+        drag = NetDrag(what, on, before to then, document.lastEdit)
     }
 
     /** Finds out what [drag] joined. */
@@ -49,15 +51,20 @@ internal class SheetJoins(private val document: DesignDocument) {
         joined = withContext(Dispatchers.Default) { forecast.joins(drag.states.first, drag.states.second).firstOrNull() }
     }
 
-    /** Leaves the nets as they are. */
+    /** Leaves the nets joined. That is said for the boards too. */
     fun join() {
+        joined?.nets?.let(document.leftovers::agree)
+        leave()
+    }
+
+    fun leave() {
         drag = null
         joined = null
     }
 
-    fun putBack() {
-        if (drag?.project === document.project) document.undo.undo()
-        join()
+    fun takeBack() {
+        if (drag?.edit === document.lastEdit) document.undo.undo()
+        leave()
     }
 }
 
@@ -67,11 +74,12 @@ internal fun JoinQuestion(document: DesignDocument, modifier: Modifier) {
     val joins = document.sheetJoins
     val drag = joins.drag ?: return
     LaunchedEffect(drag) { joins.look(drag) }
-    LaunchedEffect(document.project) { if (document.project !== drag.project) joins.join() }
+    LaunchedEffect(document.project) { if (document.lastEdit !== drag.edit) joins.leave() }
+    if (document.questions.now !== drag) return
     val nets = joins.joined?.nets?.sortedBy { it !in drag.on }?.map { it.removePrefix("/") } ?: return
     Prompt(
         "Join ${nets.dropLast(1).joinToString(", ")} and ${nets.last()}?",
-        listOf(Answer("Put it back", onClick = joins::putBack), Answer("Join them", onClick = joins::join)),
+        listOf(Answer("Undo", onClick = joins::takeBack), Answer("Join them", onClick = joins::join)),
         modifier,
         about = "${drag.what} now touches a wire of ${nets.last()}",
         icon = DittoIcons.Warning,

@@ -12,6 +12,8 @@ import dittotrace.board.sync.PadOfNet
 import dittotrace.board.sync.Question
 import dittotrace.board.sync.QuestionId
 import dittotrace.board.sync.changeOf
+import dittotrace.model.NATURAL_ORDER
+import dittotrace.model.Uuid
 import dittotrace.project.ProjectBoard
 
 /** What a person can be asked about a board that follows its schematic, in the order in which it is asked. */
@@ -21,6 +23,7 @@ internal enum class LeftoverCase {
     SPLIT,
     BOTH_CHANGED,
     TAKEN_OFF,
+    MERGED,
     FOOTPRINT,
     GONE,
     PIN_MOVED,
@@ -53,6 +56,7 @@ internal class Leftover(val board: ProjectBoard, val step: BoardStep, val questi
         is Question.TakenOff -> LeftoverCase.TAKEN_OFF
         is Question.OtherFootprint -> LeftoverCase.FOOTPRINT
         is Question.Joined -> LeftoverCase.PIN_MOVED
+        is Question.Merged -> LeftoverCase.MERGED
     }
 
     /** The net whose copper it is about, as the board calls it, or null where it is about something else. */
@@ -61,6 +65,15 @@ internal class Leftover(val board: ProjectBoard, val step: BoardStep, val questi
         is Question.Split -> question.net
         is Question.SameName -> question.net
         is Question.OwnName -> question.net
+        is Question.AreaOnSeveral -> question.net
+        is Question.Merged -> question.net
+        else -> null
+    }
+
+    /** What alone it is about of the copper of its net, or null where that is all of it. */
+    private val only: Set<Uuid>? = when (question) {
+        is Question.Split -> question.loose.toSet()
+        is Question.AreaOnSeveral -> setOf(question.area)
         else -> null
     }
 
@@ -75,12 +88,12 @@ internal class Leftover(val board: ProjectBoard, val step: BoardStep, val questi
         step.content.all<Footprint>().find { "${it.id}" == id }
     }
 
-    /** What there is of the copper of its net. */
+    /** How much copper it is about. */
     val copper: Copper by lazy {
         val found = net?.let(step.content.nets::find) ?: return@lazy Copper()
         var copper = Copper()
         step.content.items.forEach { _, item ->
-            if (item is NetItem && item.net == found) {
+            if (item is NetItem && item.net == found && only?.contains(item.id) != false) {
                 copper += when (item) {
                     is Track -> Copper(length = item.length, tracks = 1)
                     is Via -> Copper(vias = 1)
@@ -98,15 +111,14 @@ internal class Leftover(val board: ProjectBoard, val step: BoardStep, val questi
         val found = net?.let(board.nets::find)
         val ids = when (question) {
             is Question.Joined -> question.piece.toSet()
-            is Question.AreaOnSeveral -> setOf(question.area)
-            else -> setOfNotNull(part?.id)
+            else -> only ?: setOfNotNull(part?.id)
         }
         return buildSet {
             ids.mapNotNullTo(this) { board.handles[it] }
-            if (found != null) {
+            if (found != null && only == null) {
                 board.items.forEach { handle, item ->
                     val isCopper = item is Track || item is Via || item is Zone
-                    if (isCopper && (item as NetItem).net == found) add(handle)
+                    if (isCopper && item.net == found) add(handle)
                 }
             }
         }
@@ -134,22 +146,33 @@ internal fun leftoversOf(boards: List<ProjectBoard>, steps: Map<String, BoardSte
     // Whether a part is the same settles what becomes of its nets.
     val settled = all.filter { it.case == LeftoverCase.DRAWN_AGAIN }
         .flatMapTo(HashSet()) { one -> one.part?.pads.orEmpty().map { step.content.nets.name(it.net) } }
-    all.filter { it.question !is Question.CopperLeft || it.net !in settled }
-}.sortedBy { it.case }
+    all.filter { (it.question !is Question.CopperLeft && it.question !is Question.SameName) || it.net !in settled }
+}.sortedWith(compareBy<Leftover> { it.case }.thenBy { it.net != null }.thenBy(NATURAL_ORDER) { it.name })
 
-/** Those of [all] that one question is about: all of the first case, but one split net at a time, as each has other answers. */
+/**
+ * Those of [all] that one question is about: all of the first case, but one split net at a time, as each has other answers, and one net
+ * that others join. The same net can be split on several boards.
+ */
 internal fun askedFirst(all: List<Leftover>): List<Leftover> {
     val case = all.minOfOrNull { it.case } ?: return emptyList()
     val alike = all.filter { it.case == case }
-    return if (case == LeftoverCase.SPLIT) alike.take(1) else alike
+    val first = alike.first()
+    return when (case) {
+        LeftoverCase.SPLIT -> alike.filter { it.net == first.net && it.question.netsToBe() == first.question.netsToBe() }
+        LeftoverCase.MERGED -> alike.filter { it.into == first.into }
+        else -> alike
+    }
 }
+
+/** The net that others join. */
+internal val Leftover.into: String? get() = (question as? Question.Merged)?.into
 
 /** The nets that a split one can be, the likely one first: that of most pads, and else the one that kept the name. */
 internal fun Question.netsToBe(): List<String> = when (this) {
     is Question.AreaOnSeveral -> nets.sortedWith(
         compareByDescending<String> { net -> pads.count { it.net == net } }.thenByDescending { it == this.net },
     )
-    is Question.Split -> successors.sortedByDescending { it == net }
+    is Question.Split -> successors
     else -> emptyList()
 }
 

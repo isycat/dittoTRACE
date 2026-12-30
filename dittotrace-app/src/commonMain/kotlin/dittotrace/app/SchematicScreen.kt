@@ -168,16 +168,20 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
 @Composable
 private fun LeftoversAsked(document: DesignDocument, modifier: Modifier) {
     val small = document.small
-    if (document.leftovers.asked.isNotEmpty()) {
+    val first = document.leftovers.asked.firstOrNull()
+    if (first != null) {
         DisposableEffect(document) {
             val before = small.isOpen to small.place.tab
+            val board = document.board
             small.place.tab = DesignDocument.Side.BOARD.ordinal
             small.isOpen = true
             onDispose {
                 small.isOpen = before.first
                 small.place.tab = before.second
+                document.project.head.boards.find { it.file == board?.file }?.let { document.show(it, onlySeen = true) }
             }
         }
+        LaunchedEffect(first.key, document.openBoard?.board?.file) { document.leftovers.placeOf(first)?.let(small.board::lookAt) }
     }
     LeftoverQuestion(document, modifier)
 }

@@ -109,9 +109,9 @@ internal class StepJob(private val document: DesignDocument) : BoardJob {
         wishes = wishes.copy(off = if (on) wishes.off - row.title else wishes.off + row.title)
     }
 
-    /** Every board that is behind follows, but nothing is taken off one unasked. */
+    /** Every board that is behind follows, but nothing is taken off one unasked, and no nets become one. */
     private fun toBoardsAtFirst(steps: Map<String, BoardStep>): Wishes {
-        val off = steps.values.flatMap { it.rows }.filter { it.takesOff }.mapTo(HashSet()) { it.title }
+        val off = steps.values.flatMap { it.rows }.filter { it.takesOff || it.joins }.mapTo(HashSet()) { it.title }
         return Wishes(isToBoards = true, steps.filterValues { it.rows.isNotEmpty() }.keys, off)
     }
 

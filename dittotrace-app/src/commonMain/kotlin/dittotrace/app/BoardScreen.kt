@@ -119,20 +119,21 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
 }
 
 /**
- * What is asked and told over the panels, where a narrow window has no room beside them. One question at a time, first what one is doing
- * now; that of a sketch stands in the view itself. What is told waits until nothing is asked.
+ * What is asked and told over the panels, where a narrow window has no room beside them. One question at a time, in the order in which they
+ * came up; that of a sketch stands in the view itself. What is told waits until nothing is asked.
  */
 @Composable
 private fun Asked(document: DesignDocument, modifier: Modifier) =
     Column(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
         val asks = document.tools.job?.asks
-        when {
-            document.tools.sketcher.open.holding.against != null -> SketchConflictCard(document.tools.sketcher.open)
-            asks != null -> Prompt(asks.text, asks.answers, about = asks.about, icon = asks.icon)
-            document.boardJoins.asked != null -> TouchQuestion(document, Modifier)
-            document.footprintQuestion.asked != null -> FootprintAsked(document, Modifier)
-            document.leftovers.asked.isNotEmpty() -> LeftoverQuestion(document, Modifier)
-            else -> {
+        when (document.questions.now) {
+            QuestionQueue.Sketch -> SketchConflictCard(document.tools.sketcher.open)
+            is NetTouch -> TouchQuestion(document, Modifier)
+            QuestionQueue.Footprints -> FootprintAsked(document, Modifier)
+            is LeftoverQuestions.Waiting -> LeftoverQuestion(document, Modifier)
+            else -> if (asks != null) {
+                Prompt(asks.text, asks.answers, about = asks.about, icon = asks.icon)
+            } else {
                 WorkTold(document, Modifier)
                 document.inStep.Told(Modifier)
             }

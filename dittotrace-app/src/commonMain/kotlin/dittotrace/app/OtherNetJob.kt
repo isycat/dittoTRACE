@@ -14,13 +14,14 @@ import com.isycat.compose.ditto.OneOffPanel
 import com.isycat.compose.ditto.ScrollColumn
 import com.isycat.compose.ditto.SearchField
 
-/** Asks which of [nets] what [one] is about goes on. */
-internal class OtherNetJob(private val document: DesignDocument, private val one: Leftover, private val nets: List<String>) : BoardJob {
+/** Asks which of [nets] what [these] are about goes on. */
+internal class OtherNetJob(private val document: DesignDocument, private val these: List<Leftover>, private val nets: List<String>) :
+    BoardJob {
     private var chosen: String? by mutableStateOf(null)
     private var search: String by mutableStateOf("")
     override val shown: OpenBoard? get() = null
     override val isOfDesign: Boolean get() = true
-    override val status: List<String> get() = listOf(rowOf(one, hasSeveral = false).second)
+    override val status: List<String> get() = listOf(rowOf(these.first(), hasSeveral = false).second)
 
     override suspend fun work() = Unit
 
@@ -28,7 +29,7 @@ internal class OtherNetJob(private val document: DesignDocument, private val one
 
     fun choose(net: String) {
         cancel()
-        document.leftovers.putOn(one, net)
+        document.leftovers.putOn(these, net)
     }
 
     @Composable

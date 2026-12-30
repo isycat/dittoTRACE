@@ -24,14 +24,22 @@ import dittotrace.project.withUpdates
 /** What a person says about one board: the [answers] to questions, and the changes that are to be [made] because of them. */
 internal class Said(val answers: Map<QuestionId, Answer> = emptyMap(), val made: Set<ChangeId> = emptySet())
 
-/** Has boards of a [project] follow its schematic, of which [source] is known, with footprints from [libraries]. */
-internal class Follower(val project: Project, private val source: NetlistSource, private val libraries: FootprintLibraries) {
+/**
+ * Has boards of a [project] follow its schematic, of which [source] is known, with footprints from [libraries]. What was said before and
+ * still counts is [settled], by the files of the boards.
+ */
+internal class Follower(
+    val project: Project,
+    private val source: NetlistSource,
+    private val libraries: FootprintLibraries,
+    private val settled: Map<String, Map<QuestionId, Answer>> = emptyMap(),
+) {
     /**
      * The project with all done to the boards that needs no question, and what was [said] of them. New parts wait to be placed, but for
      * those that were asked for: they come under the board.
      */
     fun followed(said: Map<ProjectBoard, Said>): Project {
-        val answers = said.mapValues { it.value.answers }
+        val answers = said.mapValues { (board, said) -> settled[board.file].orEmpty() + said.answers }
         // What the answers bring with them is only known once they are given.
         val all = project.updated(source, libraries, InStep.ASK, said.keys.toList(), answers)
         val made = all.mapValues { (board, update) -> update.unasked(partsOf(board)) + said.getValue(board).made }
@@ -42,7 +50,7 @@ internal class Follower(val project: Project, private val source: NetlistSource,
     }
 
     /** The same for [later], another state of the project. */
-    fun on(later: Project): Follower = Follower(later, sourceOf(checkNotNull(later.loadSchematic())), libraries)
+    fun on(later: Project): Follower = Follower(later, sourceOf(checkNotNull(later.loadSchematic())), libraries, settled)
 
     private fun partsOf(board: ProjectBoard): Set<String> = project.readBoard(board).all<Footprint>().mapTo(HashSet()) { "${it.id}" }
 

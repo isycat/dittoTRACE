@@ -21,6 +21,8 @@ internal data class StepRow(
     val label: String = title,
     /** Where that is, or null for what is not on the board yet. */
     val at: Point? = null,
+    /** Whether it makes one net of two, which is only done where it is asked for, too. */
+    val joins: Boolean = false,
 ) {
     /** Whether something goes away with it, which is only done where it is asked for. */
     val takesOff: Boolean get() = ids.any { it.kind == Kind.REMOVE_PART }
@@ -28,8 +30,8 @@ internal data class StepRow(
     val isNew: Boolean get() = ids.any { it.kind == Kind.ADD_PART }
 }
 
-/** Puts in words how a board differs from what [update] makes of it, which is how it is [before]. */
-internal class StepWords(private val before: Board, private val update: BoardUpdate) {
+/** Puts in words how a board differs from what [update] makes of it, which is how it is [before]. By [joining] nets become one. */
+internal class StepWords(private val before: Board, private val update: BoardUpdate, private val joining: Set<ChangeId>) {
     private val old = before.all<Footprint>().associateBy { "${it.id}" }
     private val new = update.board.all<Footprint>().associateBy { "${it.id}" }
 
@@ -100,7 +102,28 @@ internal class StepWords(private val before: Board, private val update: BoardUpd
     private fun netRow(change: SingleChange): StepRow {
         val ids = setOf(change.id)
         if (change.id.kind != Kind.NET || change.id.detail.isEmpty()) return StepRow(change.inWords, "", ids)
-        return StepRow("${change.id.of.shortNet} becomes ${change.id.detail.shortNet}", "Another name for the same net", ids)
+        if (change.id in joining) {
+            return StepRow("${change.id.of.shortNet} joins ${change.id.detail.shortNet}", "They have the same name now", ids, joins = true)
+        }
+        return StepRow("${change.id.of.shortNet} becomes ${change.id.detail.shortNet}", aboutNet(change.id.of), ids)
+    }
+
+    /** Why the net [name] is another one now. */
+    private fun aboutNet(name: String): String {
+        val net = before.nets.find(name)
+        val now = HashSet<String?>()
+        for ((id, part) in old) {
+            val after = new[id] ?: continue
+            part.pads.filter { it.net == net }.mapTo(now) { after.netAt(it.number, update.board) }
+        }
+        // A pin that is joined to nothing now has a net of its own only by name.
+        return if (now.count { it != null && !it.startsWith(OPEN) } >
+            1
+        ) {
+            "New, split from ${name.shortNet}"
+        } else {
+            "Another name for the same net"
+        }
     }
 
     /** What stays behind of the tracks to [part], as an end of a sentence. */
@@ -157,6 +180,9 @@ internal fun listed(names: List<String>): String = when {
 }
 
 private const val MOST_NAMES = 4
+
+/** How the net of a pin that is joined to nothing begins. */
+private const val OPEN = "unconnected-"
 
 /** A track that ends this close to the middle of a pad, in nanometres, goes to it. */
 private const val NEAR = 300_000
