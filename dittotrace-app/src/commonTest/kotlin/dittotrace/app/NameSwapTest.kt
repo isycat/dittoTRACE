@@ -115,6 +115,16 @@ class NameSwapTest {
         assertNull(choice.swap)
     }
 
+    @Test
+    fun aPressOnANameTakesItAndOneOnTheWireTheWire() {
+        val name = middle("SD0")
+        val reach = 2 * (at(4, 0).y - name.y)
+        assertEquals(handle("SD0"), choice.found(name, reach).first())
+        assertTrue(choice.found(name, reach).size > 1, "the wire is near")
+        val wire = choice.found(at(4, 0), reach).first()
+        assertTrue(document.sheets.shown!!.view.file.items[wire] is Line)
+    }
+
     private fun carry(name: String, over: String) {
         val to = middle(over)
         choice.choose(emptySet())

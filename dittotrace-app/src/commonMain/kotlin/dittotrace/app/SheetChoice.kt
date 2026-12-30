@@ -209,7 +209,9 @@ internal class SheetChoice(private val document: DesignDocument) {
         return new
     }
 
-    /** What is at [at], the smallest first, as a wire in front of the sheet symbol around it. */
-    fun found(at: Point, reach: Int): List<Int> =
-        sheet?.view?.run { hits(at, reach).sortedBy { item -> box(item).run { width.toLong() * height } } }.orEmpty()
+    /** What is at [at], as on a board: what is hit goes before what is only within [reach], and of each the smallest is first. */
+    fun found(at: Point, reach: Int): List<Int> = sheet?.view?.run {
+        val hit = hits(at).toSet()
+        hits(at, reach).sortedWith(compareBy({ it !in hit }, { item -> box(item).run { width * height } }))
+    }.orEmpty()
 }
