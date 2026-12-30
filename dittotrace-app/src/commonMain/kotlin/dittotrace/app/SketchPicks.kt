@@ -101,9 +101,12 @@ internal fun SketchScene.at(at: Point, reach: Double): SketchPick? {
     val point = points.minByOrNull { it.at.distance(at) }?.takeIf { it.at.distance(at) <= minOf(reach, origin) }
     if (point != null) return point.pick
     if (origin <= reach) return SketchPick.Origin
-    return shapes.mapNotNull { shape -> shape.figure.nearest(at)?.let { shape.id to it.distance(at) } }
-        .minByOrNull { it.second }?.takeIf { it.second <= reach }?.let { SketchPick.Curve(it.first) }
+    return curveAt(at, reach)
 }
+
+internal fun SketchScene.curveAt(at: Point, reach: Double): SketchPick? =
+    shapes.mapNotNull { shape -> shape.figure.nearest(at)?.let { shape.id to it.distance(at) } }
+        .minByOrNull { it.second }?.takeIf { it.second <= reach }?.let { SketchPick.Curve(it.first) }
 
 /** All that shares points with [pick], on and on: the curves and their points. */
 internal fun SketchScene.connected(pick: SketchPick): List<SketchPick> {

@@ -13,11 +13,13 @@ private enum class SketchKey(val kind: SketchKind?, val title: String, val chord
     CIRCLE(SketchKind.CIRCLE, "Circle", KeyChord(KeyCodes.C)),
     ARC(SketchKind.ARC, "Arc", KeyChord(KeyCodes.A)),
     TANGENT_ARC(SketchKind.TANGENT_ARC, "Tangent arc", KeyChord(KeyCodes.A, shift = true)),
-    DIMENSION(SketchKind.DIMENSION, "Dimension", KeyChord(KeyCodes.D)),
 }
 
-/** The keys of the tools that draw, which [take] one while [isDrawing], or none. They come before what else the same letters do. */
-internal fun sketchKeys(tools: String, isDrawing: () -> Boolean, take: (SketchKind?) -> Unit): List<KeyAction> =
+/**
+ * The keys of a sketch: those of the tools that draw, which [take] one while [isDrawing], or none, and those of the constraints for the
+ * sketch of [sketcher]. They come before what else the same letters do.
+ */
+internal fun sketchKeys(tools: String, sketcher: Sketcher, isDrawing: () -> Boolean, take: (SketchKind?) -> Unit): List<KeyAction> =
     SketchKey.entries.map { key ->
         KeyAction(
             id = "$tools.sketch.${key.name.lowercase()}",
@@ -28,7 +30,19 @@ internal fun sketchKeys(tools: String, isDrawing: () -> Boolean, take: (SketchKi
             enabled = isDrawing,
             run = { take(key.kind) },
         )
-    }
+    } + KeyAction(
+        id = "$tools.sketch.dimension",
+        title = Hold.DIMENSION.title,
+        explains = "Holds the size of what you pick in the sketch",
+        context = SKETCH_KEYS,
+        defaults = listOf(KeyChord(KeyCodes.D)),
+        enabled = { isDrawing() && sketcher.open.ids != null },
+        run = {
+            if (sketcher.kind != null) take(null)
+            sketcher.open.asked = null
+            sketcher.open.holding.hold(Hold.DIMENSION)
+        },
+    )
 
 /** The key that changes to the tool for [kind], as a menu writes it; none unless something [isDrawn], as only then it does. */
 internal fun sketchKeyOf(kind: SketchKind?, isDrawn: Boolean): List<String> =

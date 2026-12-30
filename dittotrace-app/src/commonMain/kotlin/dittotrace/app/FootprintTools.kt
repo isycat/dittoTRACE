@@ -119,7 +119,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     /** The one thing that is chosen, or null. */
     val one: BoardItem? get() = chosen.singleOrNull()?.let { id -> footprint.things.find { it.id == id } }
 
-    val keyActions: List<KeyAction> = sketchKeys(TOOLS, { sketcher.kind != null || isInSketch }) { kind ->
+    val keyActions: List<KeyAction> = sketchKeys(TOOLS, sketcher, { sketcher.kind != null || isInSketch }) { kind ->
         // The key of the tool in the hand puts that away.
         FootprintPen.DRAWN.find { it.sketch == kind && it != pen }?.let(::take) ?: putAway()
     } + listOf(

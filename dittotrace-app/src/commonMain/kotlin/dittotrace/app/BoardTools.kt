@@ -76,7 +76,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     /** How near the pointer has to come to something, in the units of the board. */
     private val reach: Int get() = document.sight.reach
 
-    val keyActions: List<KeyAction> = sketchKeys(TOOLS, { document.side.showsBoard && isSketching }) { kind ->
+    val keyActions: List<KeyAction> = sketchKeys(TOOLS, sketcher, { document.side.showsBoard && isSketching }) { kind ->
         // The key of the tool in the hand puts that away.
         SKETCHED.find { it.sketch == kind && it != put?.kind }?.let(::take) ?: putAway()
     } + listOf(
