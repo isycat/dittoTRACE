@@ -75,7 +75,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
                 if (table == null && choice.pad == null && sketched.isEmpty()) choice.lit(open) else emptySet()
         painting.triangles(sight.showing.copy(hasFace = moving == null), standsOut, gone)
     }
-    val areas = remember(open, choice.items, choice.pad) { open.edgesOf(choice) }
+    val areas = remember(open, choice.items, choice.pad, asked) { open.edgesOf(choice) + open.edgesOfAreas(asked) }
     val pads = remember(open, choice.nets) { open.padsOn(choice.nets) }
     val carried = remember(painting, sight.showing, whole) { painting.coloured(whole, sight.showing) }
     val links = open.linksShown(sight, choice, run?.left)
@@ -193,6 +193,10 @@ private fun OpenBoard.edgesOf(choice: BoardChoice): List<Polygon> {
     val layer = pad.layers.firstOrNull { it.isCopper } ?: return emptyList()
     return pad.edges(layer)
 }
+
+/** The edges of the areas among [handles]. */
+private fun OpenBoard.edgesOfAreas(handles: Set<Int>): List<Polygon> =
+    handles.mapNotNull { (view.board.items.find(it) as? Zone)?.outline }
 
 /** The edges of the pads of [nets], as those are chosen by themselves. None of very many nets, where they would only be in the way. */
 private fun OpenBoard.padsOn(nets: Set<Int>): List<Polygon> {

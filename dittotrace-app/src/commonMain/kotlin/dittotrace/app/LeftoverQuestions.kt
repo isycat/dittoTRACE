@@ -36,6 +36,9 @@ internal class LeftoverQuestions(val document: DesignDocument) {
     /** What was put off. It is asked again when its board is opened. */
     private var putOff: Set<Pair<String, QuestionId>> by mutableStateOf(emptySet())
 
+    /** The design as it was when each of those was last there: undoing what took one away does not ask about it again. */
+    private var lastPutOff: Map<Pair<String, QuestionId>, Project> = emptyMap()
+
     /** What was answered and is being done, with the name of the step that it is. */
     private var given: Given? by mutableStateOf(null)
 
@@ -92,8 +95,10 @@ internal class LeftoverQuestions(val document: DesignDocument) {
         val keys = all.map { it.key }
         val new = Arrived(document.lastEdit)
         arrived = keys.associateWith { arrived[it] ?: new }
-        // What is gone and comes up again is news.
-        putOff = putOff.intersect(keys.toSet())
+        // What is gone and comes up again is news, unless it comes with an undo.
+        val now = document.project
+        putOff = keys.filterTo(HashSet()) { it in putOff || lastPutOff[it] === now }
+        lastPutOff = lastPutOff + putOff.associateWith { now }
     }
 
     /** Hears that [nets] are to be one, as the last edit has made them. */
@@ -104,6 +109,7 @@ internal class LeftoverQuestions(val document: DesignDocument) {
     /** What was put off comes up again as its [board] is opened. */
     fun opened(board: ProjectBoard) {
         putOff = putOff.filterTo(HashSet()) { it.first != board.file }
+        lastPutOff = lastPutOff.filterKeys { it.first != board.file }
     }
 
     /** Whether the last edit is what brought [these], so that they are gone when it is undone. */

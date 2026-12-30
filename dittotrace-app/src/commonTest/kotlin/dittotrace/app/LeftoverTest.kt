@@ -103,6 +103,20 @@ class LeftoverTest {
         assertTrue(questions.isNotEmpty())
     }
 
+    @Test
+    fun whatWasPutOffIsNotAskedAboutAsAnUndoBringsItBack() {
+        compared()
+        swapOne("PA1", "PA2")
+        design.leftovers.putOff(design.leftovers.all)
+        swapOne("PA1", "PA2")
+        assertEquals(emptyList(), questions)
+        design.undo.undo()
+        compared()
+        assertTrue(questions.isNotEmpty() && design.leftovers.all.all(design.leftovers::isPutOff))
+        design.leftovers.opened(checkNotNull(design.board))
+        assertTrue(design.leftovers.all.none(design.leftovers::isPutOff))
+    }
+
     /** One of the names stands at a wire with more on it, so that one net takes a pin of the other and its name. */
     @Test
     fun aNetWhosePinsPartIsNotSaidToBeGone() {
