@@ -37,7 +37,7 @@ import dittotrace.model.Uuid
 
 /** How defined a sketch is, in dittoCAD's words. */
 internal fun SketchScene.freedomWords(): String = when {
-    conflicts.isNotEmpty() -> "Over-constrained: ${conflicts.size} constraints cannot all hold"
+    conflicts.isNotEmpty() -> "Over-constrained: ${told(conflicts).size} constraints cannot all hold"
     freedom == 0 -> "Fully defined"
     else -> "$freedom free"
 }
@@ -54,7 +54,7 @@ internal fun SketchScene.regionWords(): String = when {
 @Composable
 internal fun SketchState(open: OpenSketch, scene: SketchScene, names: SketchNames, isAlone: Boolean) {
     val free = scene.free
-    val troubled = scene.ties.filter { it.id in scene.conflicts.ifEmpty { scene.repeating } }
+    val troubled = scene.told(scene.conflicts.ifEmpty { scene.repeating })
     val hasConflict = scene.conflicts.isNotEmpty()
     val colour = when {
         hasConflict -> Ditto.colors.error
@@ -79,7 +79,11 @@ internal fun SketchState(open: OpenSketch, scene: SketchScene, names: SketchName
                     Box(Modifier.size(RING).border(2.dp, colour, CircleShape))
                     Column {
                         Text(scene.freedomWords(), style = Ditto.type.body)
-                        if (!hasConflict && scene.repeating.isNotEmpty()) Caption(repeatsWords(scene.repeating.size))
+                        if (!hasConflict &&
+                            scene.told(scene.repeating).isNotEmpty()
+                        ) {
+                            Caption(repeatsWords(scene.told(scene.repeating).size))
+                        }
                     }
                 }
                 when {

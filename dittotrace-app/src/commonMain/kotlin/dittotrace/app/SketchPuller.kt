@@ -52,7 +52,13 @@ internal class SketchPuller(private val ground: SketchGround) {
 
     /** Begins to pull [pick] of the open sketch [scene], pressed at [at]. Whether anything of it can move. */
     fun grab(scene: SketchScene, pick: SketchPick, at: Point): Boolean {
-        val new = scene.pullOf(pick, at) ?: return false
+        return begin(scene, scene.pullOf(pick, at) ?: return false, at)
+    }
+
+    /** Begins to pull all of [picks] of the open sketch [scene] together, pressed at [at]. Whether anything of them can move. */
+    fun grab(scene: SketchScene, picks: List<SketchPick>, at: Point): Boolean = begin(scene, scene.pullOf(picks, at) ?: return false, at)
+
+    private fun begin(scene: SketchScene, new: SketchPull, at: Point): Boolean {
         val old = scene.board.handles
         held = new.before.all<Constraint>().filter { it.id !in old }.map { it.id }
         pressed = at
