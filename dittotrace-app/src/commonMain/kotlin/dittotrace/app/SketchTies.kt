@@ -93,7 +93,7 @@ private class SketchTies(
             SketchKind.SLOT -> slot()
             SketchKind.RECTANGLE -> rectangle()
             SketchKind.MIDDLE_RECTANGLE -> joinEnds(shapes)
-            SketchKind.AREA, SketchKind.DIMENSION, SketchKind.TRIM -> Unit
+            SketchKind.AREA, SketchKind.DIMENSION, SketchKind.TRIM, SketchKind.FILLET, SketchKind.CHAMFER -> Unit
         }
         return found
     }

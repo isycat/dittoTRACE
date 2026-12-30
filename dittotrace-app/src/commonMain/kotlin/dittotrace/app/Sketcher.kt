@@ -45,7 +45,7 @@ internal interface SketchGround {
     /** Takes the corners around an area. */
     fun take(corners: List<Point>)
 
-    /** What of the drawn shapes is chosen. */
+    /** What of the drawn shapes is chosen, in the order in which that was done. */
     val chosen: Set<Uuid>
 
     /** Chooses the things [ids] and nothing else. */
@@ -111,7 +111,7 @@ internal class Sketcher(private val ground: SketchGround) {
     val next: Caught? by derivedStateOf {
         when (kind) {
             null -> puller.to
-            SketchKind.TRIM -> null
+            SketchKind.TRIM, SketchKind.FILLET, SketchKind.CHAMFER -> null
             else -> pointer?.let(::placed)
         }
     }
@@ -135,7 +135,7 @@ internal class Sketcher(private val ground: SketchGround) {
 
     /** The sizes of what is drawn now, each to be typed. */
     val sizes: List<DrawnSize> by derivedStateOf {
-        next?.let { stroke?.sizes(it.at, figures.singleOrNull()) }.orEmpty()
+        if (open.made.tie != null) open.made.sizes(open.scene) else next?.let { stroke?.sizes(it.at, figures.singleOrNull()) }.orEmpty()
     }
 
     /** Whether something is begun. */
@@ -168,7 +168,7 @@ internal class Sketcher(private val ground: SketchGround) {
         if (isBending) kind = SketchKind.LINE
         isBending = false
         forget()
-        return trim.drop() || had
+        return open.made.settle() || trim.drop() || had
     }
 
     private fun forget() {
@@ -187,6 +187,7 @@ internal class Sketcher(private val ground: SketchGround) {
     fun typeAll(values: Map<Int, Double>, sums: Map<Int, String> = emptyMap()) {
         typed = Typed()
         for ((index, value) in values) type(index, value, sums[index])
+        if (open.made.tie != null) open.made.type(typed)
     }
 
     /** What of the open sketch the pointer is on, while nothing is pulled. */
@@ -202,12 +203,12 @@ internal class Sketcher(private val ground: SketchGround) {
 
     /** Places the next one as it was typed. */
     fun apply() {
-        next?.let(::put)
+        if (!open.made.settle()) next?.let(::put)
     }
 
     fun press(at: Point) {
         pointer = at
-        if (kind == SketchKind.TRIM) return if (trim.press(at)) ground.putAway() else Unit
+        if (kind?.isReshaping == true) return reshape(at)
         // After an undo, what the next line goes on from may be gone.
         if (places.any { it.on != null && ground.board?.handles?.containsKey(it.on.id) == false }) drop()
         val isAgain = kind == SketchKind.AREA && isBegun && pressed?.let { it.distance(at) <= AGAIN * ground.pixel } == true
@@ -218,6 +219,22 @@ internal class Sketcher(private val ground: SketchGround) {
         } else if (places.lastOrNull()?.at != to.at) {
             put(to)
         }
+    }
+
+    /** A press at [at] with a tool that changes what is there. */
+    private fun reshape(at: Point) {
+        if (kind == SketchKind.TRIM) return if (trim.press(at)) ground.putAway() else Unit
+        val tool = kind ?: return
+        val isFillet = tool == SketchKind.FILLET
+        val corner = open.scene?.cornerAt(at, SKETCH_REACH * ground.pixel)
+            ?: return ground.refuse(
+                if (isFillet) "A fillet rounds a corner where two lines meet" else "A chamfer cuts a corner where two lines meet",
+            )
+        val made = corner.made(tool, corner.startingSize(tool)) ?: return
+        open.add(made.new)
+        ground.keep(tool.step, made.board, emptySet())
+        ground.putAway()
+        open.made.wait(made.size) { corner.made(tool, it)?.board }
     }
 
     /** Closes an area. */
@@ -405,4 +422,6 @@ private val SketchKind.step: String
         SketchKind.AREA -> "Area"
         SketchKind.DIMENSION -> "Dimension"
         SketchKind.TRIM -> "Trim"
+        SketchKind.FILLET -> "Fillet"
+        SketchKind.CHAMFER -> "Chamfer"
     }

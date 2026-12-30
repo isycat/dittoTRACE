@@ -48,6 +48,8 @@ internal enum class FootprintPen(
     TANGENT_ARC("Tangent arc", { DittoIcons.Curve }, SketchKind.TANGENT_ARC),
     SLOT("Slot", { ToolIcons.Slot }, SketchKind.SLOT),
     TRIM("Trim", { ToolIcons.Trim }, SketchKind.TRIM),
+    FILLET("Fillet", { SketchToolIcons.Fillet }, SketchKind.FILLET),
+    CHAMFER("Chamfer", { SketchToolIcons.Chamfer }, SketchKind.CHAMFER),
     TEXT("Text", { SymbolIcons.Words }),
     MEASURE("Measure", { DittoIcons.Straighten }),
     ;
@@ -57,6 +59,9 @@ internal enum class FootprintPen(
     companion object {
         /** Those that the tool Draw is held for. */
         val DRAWN = listOf(LINE, BOX, MIDDLE_BOX, CIRCLE, ARC, ARC_THROUGH, TANGENT_ARC, SLOT)
+
+        /** What changes a sketch that is open. */
+        val RESHAPING = listOf(TRIM, FILLET, CHAMFER)
     }
 }
 
@@ -140,7 +145,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
 
     /** Takes the tool that draws [kind]. The key and the button of the tool in the hand put that away. */
     private fun takeSketched(kind: SketchKind?) =
-        (FootprintPen.DRAWN + FootprintPen.TRIM).find { it.sketch == kind && it != pen }?.let(::take) ?: putAway()
+        (FootprintPen.DRAWN + FootprintPen.RESHAPING).find { it.sketch == kind && it != pen }?.let(::take) ?: putAway()
 
     fun bar(): List<List<Tool>> = if (isInSketch) sketchBar(sketcher, ::takeSketched) else footprintBar()
 
@@ -295,7 +300,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     }
 
     override fun menu(at: Point): List<MenuEntry> {
-        if (isInSketch) return sketchMenu(sketcher.open, keysOf("delete"))
+        if (isInSketch) return sketchMenu(sketcher, keysOf("delete"))
         if (pen != null) return toolMenu(::keysOf, sketcher.canFinish, sketcher::finish, ::putAway)
         val hit = hits(at).firstOrNull() ?: return copying.onNothing(::keysOf)
         if (hit !in chosen) chosen = setOf(hit)

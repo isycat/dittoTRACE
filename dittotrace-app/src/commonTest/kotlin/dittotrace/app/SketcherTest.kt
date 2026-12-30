@@ -620,6 +620,74 @@ class SketcherTest {
         assertEquals(setOf(Constraint.Kind.HORIZONTAL), about.mapTo(HashSet()) { it.kind })
     }
 
+    /** Picks the curves at [places], one after the other. */
+    private fun pickAll(places: List<Point>) = places.forEach { press(it, adds = true) }
+
+    private fun assertHolds() = assertEquals(emptySet(), assertNotNull(sketcher.open.scene).conflicts)
+
+    @Test
+    fun aMirrorCopiesWhatIsPickedAcrossTheLineThatIsPickedLast() {
+        draw(SketchKind.LINE, listOf(mm(0.0, 0.0), mm(0.0, 30.0)))
+        draw(SketchKind.LINE, listOf(mm(0.0, 10.0), mm(20.0, 15.0)))
+        draw(SketchKind.ARC, listOf(mm(30.0, 10.0), mm(30.0, 15.0), mm(35.0, 10.0)))
+        sketcher.take(null)
+        pickAll(listOf(mm(10.0, 12.5), mm(33.5355, 13.5355)))
+        assertNull(sketcher.open.copying.mirror, "The last one is no line")
+        press(mm(0.0, 25.0), adds = true)
+        sketcher.open.copying.mirror()
+        assertEquals(5, shapes.size)
+        val line = shapes.map { it.figure }.filterIsInstance<Figure.Segment>().single { it.end.x < 0 }
+        assertNear(mm(0.0, 10.0), line.start)
+        assertNear(mm(-20.0, 15.0), line.end)
+        val arc = shapes.map { it.figure }.filterIsInstance<Figure.Arc>().single { it.center.x < 0 }
+        assertNear(mm(-30.0, 10.0), arc.center)
+        assertNear(mm(-30.0, 15.0), arc.start)
+        assertNear(mm(-35.0, 10.0), arc.end)
+        assertHolds()
+        // The copy follows.
+        assertTrue(drag(mm(20.0, 15.0), mm(22.0, 18.0)))
+        val (axis, old, new) = shapes.map { it.figure }.filterIsInstance<Figure.Segment>()
+        assertNear(mm(22.0, 18.0), old.end)
+        assertNear(Point(2 * axis.start.x - old.end.x, old.end.y), new.end)
+    }
+
+    @Test
+    fun aFilletRoundsACornerAndWaitsForItsRadius() {
+        draw(SketchKind.LINE, listOf(mm(0.0, 0.0), mm(40.0, 0.0), mm(40.0, 20.0)))
+        draw(SketchKind.FILLET, listOf(mm(0.0, 0.0)))
+        assertNotNull(paper.refusal, "Only one line ends there")
+        draw(SketchKind.FILLET, listOf(mm(40.0, 0.0)))
+        fun arc() = shapes.map { it.figure }.filterIsInstance<Figure.Arc>().single()
+        assertEquals(5 * MM, arc().radius)
+        assertNear(mm(35.0, 5.0), arc().center)
+        assertEquals(1, ties.count { it == Kind.FIXED_RADIUS })
+        assertHolds()
+        val steps = paper.steps.size
+        sketcher.typeAll(mapOf(0 to 8.0))
+        assertEquals(5 * MM, arc().radius, "It is only tried")
+        sketcher.apply()
+        assertEquals(steps + 1, paper.steps.size)
+        assertTrue(abs(arc().radius - 8 * MM) < 2_000, shapes.joinToString { it.figure.toString() })
+        assertHolds()
+        assertEquals(emptyList(), sketcher.sizes)
+    }
+
+    @Test
+    fun aChamferCutsACornerOffAndKeepsItAsAPoint() {
+        draw(SketchKind.LINE, listOf(mm(0.0, 0.0), mm(40.0, 0.0), mm(40.0, 20.0)))
+        draw(SketchKind.CHAMFER, listOf(mm(40.0, 0.0)))
+        val lines = shapes.filter { !it.isConstruction }.map { it.figure as Figure.Segment }
+        assertEquals(3, lines.size)
+        assertTrue(lines.any { setOf(it.start, it.end) == setOf(mm(35.0, 0.0), mm(40.0, 5.0)) })
+        assertEquals(2, shapes.count { it.isConstruction })
+        assertHolds()
+        sketcher.typeAll(mapOf(0 to 10.0))
+        sketcher.apply()
+        assertHolds()
+        val cut = shapes.filter { !it.isConstruction }.map { it.figure as Figure.Segment }
+        assertTrue(cut.any { it.start.distance(mm(30.0, 0.0)) < 5_000 && it.end.distance(mm(40.0, 10.0)) < 5_000 }, "$cut")
+    }
+
     @Test
     fun constraintsAreNamedByWhatTheyHold() {
         draw(SketchKind.LINE, listOf(mm(5.0, 0.0), mm(25.0, 0.0)))

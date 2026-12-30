@@ -71,7 +71,7 @@ internal class SketchStroke(private val kind: SketchKind, private val places: Li
         val from = places.lastOrNull() ?: return emptyList()
         val isFirst = places.size == 1
         return when (kind) {
-            SketchKind.DIMENSION, SketchKind.TRIM -> emptyList()
+            SketchKind.DIMENSION, SketchKind.TRIM, SketchKind.FILLET, SketchKind.CHAMFER -> emptyList()
             SketchKind.TANGENT_ARC -> listOf(length("Length", from, to, isTyped = false))
             SketchKind.LINE, SketchKind.AREA -> listOf(length("Length", from, to), turn(from, to))
             SketchKind.RECTANGLE -> sides(from, to)

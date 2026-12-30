@@ -23,6 +23,7 @@ private enum class SketchTool(val title: String, val icon: () -> ImageVector, va
     ),
     SLOT("Slot", { SketchToolIcons.Slot }, SketchKind.SLOT to "Slot"),
     TRIM("Trim", { SketchToolIcons.Trim }, SketchKind.TRIM to "Trim"),
+    FILLET("Fillet or chamfer", { SketchToolIcons.Fillet }, SketchKind.FILLET to "Fillet", SketchKind.CHAMFER to "Chamfer"),
 }
 
 /**
@@ -33,7 +34,18 @@ internal fun sketchBar(sketcher: Sketcher, take: (SketchKind?) -> Unit): List<Li
     val open = sketcher.open
     val drawing = SketchTool.entries.map { tool ->
         val family = tool.ways.map { (kind, way) ->
-            Tool(way, tool.icon(), sketchKeyOf(kind, isDrawn = true), sketcher.kind == kind) { take(kind) }
+            Tool(
+                way,
+                if (kind ==
+                    SketchKind.CHAMFER
+                ) {
+                    SketchToolIcons.Chamfer
+                } else {
+                    tool.icon()
+                },
+                sketchKeyOf(kind, isDrawn = true),
+                sketcher.kind == kind,
+            ) { take(kind) }
         }
         val first = family.first()
         Tool(
@@ -52,11 +64,12 @@ internal fun sketchBar(sketcher: Sketcher, take: (SketchKind?) -> Unit): List<Li
         Tool(hold.title, hold.sign?.icon ?: SketchToolIcons.Dimension, keys, open.holding.arming == hold) { sketcher.hold(hold, take) }
     }
     val construction = Tool("Construction", SketchToolIcons.Construction, listOf("X"), open.isConstruction) { open.toggleConstruction() }
+    val mirror = Tool("Mirror", SketchToolIcons.Mirror, enabled = open.copying.mirror != null) { open.copying.mirror() }
     val finish = Tool("Finish", SketchToolIcons.Finish) {
         take(null)
         open.close()
     }
-    return listOf(drawing, constraints + construction, listOf(finish))
+    return listOf(drawing, constraints + construction + mirror, listOf(finish))
 }
 
 /** Puts [hold] on what is picked, or waits for that, with the tool in the hand put away by [take]. */

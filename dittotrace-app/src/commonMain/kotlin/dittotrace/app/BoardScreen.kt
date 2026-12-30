@@ -118,15 +118,24 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
     }
 }
 
-/** What is asked and told over the panels, where a narrow window has no room beside them. One below the other, as work can go on meanwhile. */
+/**
+ * What is asked and told over the panels, where a narrow window has no room beside them. One question at a time, first what one is doing
+ * now; that of a sketch stands in the view itself. What is told waits until nothing is asked.
+ */
 @Composable
 private fun Asked(document: DesignDocument, modifier: Modifier) =
     Column(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-        document.tools.job?.asks?.let { Prompt(it.text, it.answers, about = it.about, icon = it.icon) }
-        TouchQuestion(document, Modifier)
-        FootprintAsked(document, Modifier)
-        WorkTold(document, Modifier)
-        document.inStep.Told(Modifier)
+        val asks = document.tools.job?.asks
+        when {
+            document.tools.sketcher.open.holding.against != null -> Unit
+            asks != null -> Prompt(asks.text, asks.answers, about = asks.about, icon = asks.icon)
+            document.boardJoins.asked != null -> TouchQuestion(document, Modifier)
+            document.footprintQuestion.asked != null -> FootprintAsked(document, Modifier)
+            else -> {
+                WorkTold(document, Modifier)
+                document.inStep.Told(Modifier)
+            }
+        }
     }
 
 private fun gapPanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> = if (document.tools.asksGap) {
