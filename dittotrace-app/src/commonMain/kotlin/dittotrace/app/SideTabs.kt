@@ -83,10 +83,10 @@ internal fun DesignDocument.menuOf(
 ): List<MenuEntry> = listOf(
     MenuItem("Rename", DittoIcons.Edit) { onRename(board) },
     MenuItem(
-        if (board.isLocked) "Unlock" else "Lock as made",
+        if (board.isLocked) "Unlock" else "Lock board",
         DittoIcons.Lock,
         enabled = board.isLocked || project.isFilled(board),
-        why = "Open it first, so that its areas are filled",
+        why = "Copper areas not filled. Open board to fix",
     ) {
         val step = if (board.isLocked) "Unlock" else "Lock"
         change("$step the board ${board.name}", project.withChanged(board.copy(isLocked = !board.isLocked)))

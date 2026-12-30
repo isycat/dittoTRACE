@@ -220,7 +220,7 @@ class InStepTest {
             val entries = document.menuOf(lite(), {}) { document.change("Remove", document.project.withoutBoard(assertNotNull(it))) }
             return entries[at] as MenuItem
         }
-        assertEquals(listOf("Rename", "Lock as made", "Remove"), (0..2).map { entry(it).text })
+        assertEquals(listOf("Rename", "Lock board", "Remove"), (0..2).map { entry(it).text })
         entry(1).onClick()
         assertTrue(lite().isLocked)
         assertTrue(document.board?.isLocked == false)
