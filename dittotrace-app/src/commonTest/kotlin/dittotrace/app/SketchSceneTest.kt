@@ -32,7 +32,7 @@ class SketchSceneTest {
     private fun rectangle(more: (List<BoardShape>) -> List<Constraint> = { emptyList() }): SketchScene {
         val lines = SketchKind.RECTANGLE.figures(listOf(mm(0, 0), mm(30, 20))).map(::shape)
         val places = listOf(mm(0, 0), mm(30, 20)).map { Caught(it) }
-        val board = Board().withSketched(SketchKind.RECTANGLE, lines, places, emptyMap()).edited { more(lines).forEach { add(it) } }
+        val board = Board().withSketched(SketchKind.RECTANGLE, lines, places, Typed()).edited { more(lines).forEach { add(it) } }
         return SketchScene(board, lines.mapTo(LinkedHashSet()) { it.id })
     }
 

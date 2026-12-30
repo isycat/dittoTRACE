@@ -172,6 +172,9 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
             )
         },
     )
+    if (document.tools.sketcher.open.ids != null) {
+        return panels + sketchPanels(document.tools.sketcher.open) { ShapeInSketch(it, document) }
+    }
     val route = document.tools.route
     val gap = gapPanels(document, open)
     val part = document.tools.edits.part.takeIf { route == null && gap.isEmpty() && !document.tools.isBusy }

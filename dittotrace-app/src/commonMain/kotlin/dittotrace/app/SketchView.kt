@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,6 +17,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -113,6 +115,7 @@ internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, panels: Pa
         if (scene != null) Signs(scene, open, view)
         val room = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         SizesOnView(sketcher, view, panels.covered.map { it.translate(-corner) } + remember(room) { around(room) })
+        SketchConflictCard(open, Modifier.align(Alignment.TopCenter).padding(top = CONFLICT_TOP))
     }
 }
 
@@ -255,8 +258,8 @@ private fun SizesOnView(sketcher: Sketcher, view: OnView, covered: List<Rect>) {
             DrawnField(typing, active, home)
         } else if (size != null) {
             key(opened) {
-                AskedField(size, { open.asked = null }) { value ->
-                    if (asked == null) open.answer(checkNotNull(size.key), value) else sketcher.measure.answer(value)
+                AskedField(size, { open.asked = null }) { value, sum ->
+                    if (asked == null) open.answer(checkNotNull(size.key), value, sum) else sketcher.measure.answer(value)
                 }
             }
         }
@@ -272,17 +275,24 @@ private fun askedSize(asked: Dimension): SceneSize {
 
 /** The field for a size that is there. */
 @Composable
-private fun AskedField(size: SceneSize, onLeave: () -> Unit, onSet: (Double) -> Unit) = OnModelField(
-    size.value,
-    onSet,
-    size.word,
-    Modifier.onPreviewKeyEvent { it.isEscape.also { isEscape -> if (isEscape) onLeave() } },
-    if (size.isAngle) Measure.Degrees else Measure.Millimetres,
-    decimals = SIZE_DECIMALS,
-    word = size.word,
-    width = FIELD_WIDTH,
-    focused = true,
-)
+private fun AskedField(size: SceneSize, onLeave: () -> Unit, onSet: (Double, String?) -> Unit) {
+    val unit = if (size.isAngle) Measure.Degrees else Measure.Millimetres
+    // The field says the sum first, and then what that comes to.
+    var sum = size.sum
+    OnModelField(
+        size.value,
+        { onSet(it, sum) },
+        size.word,
+        Modifier.onPreviewKeyEvent { it.isEscape.also { isEscape -> if (isEscape) onLeave() } },
+        unit,
+        decimals = SIZE_DECIMALS,
+        sum = size.sum,
+        onSum = { typed -> sum = typed?.let { keptSum(it, unit) } },
+        word = size.word,
+        width = FIELD_WIDTH,
+        focused = true,
+    )
+}
 
 /** The field for the size [active] of what is drawn now, on the view itself. */
 @Composable

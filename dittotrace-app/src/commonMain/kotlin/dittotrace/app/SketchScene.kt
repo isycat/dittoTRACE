@@ -7,6 +7,7 @@ import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Kind
 import dittotrace.board.constraints.ConstraintDiagnoser
+import dittotrace.board.constraints.ConstraintDiagnosis
 import dittotrace.board.constraints.anchorPoints
 import dittotrace.board.constraints.motions
 import dittotrace.drawing.Figure
@@ -31,7 +32,11 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
 
     /** The circles and arcs whose radius can still change. */
     val rounds: Set<Uuid> get() = motions.rounds
-    private val conflicts: Set<Uuid> = if (ties.isEmpty()) emptySet() else ConstraintDiagnoser().diagnose(board).conflicting.toSet()
+    private val diagnosis = if (ties.isEmpty()) ConstraintDiagnosis() else ConstraintDiagnoser().diagnose(board)
+    val conflicts: Set<Uuid> = diagnosis.conflicting.toSet()
+
+    /** The constraints that say what the others say already. */
+    val repeating: Set<Uuid> = diagnosis.redundant.toSet() - conflicts
 
     val points: List<ScenePoint> = shapes.flatMap { shape -> shape.anchorPoints().map { it.at to it.of(shape) } }
         .groupBy({ it.first }, { it.second })
@@ -64,7 +69,7 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
     fun shape(id: Uuid): BoardShape? = shapes.find { it.id == id }
 
     /** The sign of [tie]. Ends that are together are one point and have none, but the centre of something round is a point of its own. */
-    private fun signOf(tie: Constraint): SketchConstraintKind? {
+    fun signOf(tie: Constraint): SketchConstraintKind? {
         val centres = tie.members.count { it.anchor == Constraint.Anchor.CENTER }
         val isOnOrigin = tie.kind == Kind.FIXED_POSITION && placesOf(tie).all { it == board.origin }
         if (tie.kind != Kind.COINCIDENT && !isOnOrigin) return tie.kind.sign
@@ -74,6 +79,9 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
             else -> SketchConstraintKind.CONCENTRIC
         }
     }
+
+    /** Whether [tie] is one of its own, and not what makes one point of several ends. */
+    fun isTold(tie: Constraint): Boolean = tie.kind.hasLength || tie.kind.hasAngle || signOf(tie) != null
 
     private fun placeOf(member: Constraint.Member): Point? = points.find { member in it.members }?.at
 

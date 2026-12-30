@@ -75,7 +75,8 @@ internal class SizeTyping(private val sketcher: Sketcher) {
         texts = texts + parts.mapIndexed { index, part -> now + index to part }
         active = now + parts.lastIndex
         if (texts.values.all { it.isEmpty() }) return drop()
-        sketcher.typeAll(texts.mapNotNull { (index, text) -> valueOf(index, text)?.let { index to it } }.toMap())
+        val values = texts.mapNotNull { (index, text) -> valueOf(index, text)?.let { index to it } }.toMap()
+        sketcher.typeAll(values, values.keys.mapNotNull { index -> keptSum(texts.getValue(index), unitOf(index))?.let { index to it } }.toMap())
     }
 
     /** With nothing left to take away, the field goes back to the size before, or closes. */
@@ -89,10 +90,13 @@ internal class SizeTyping(private val sketcher: Sketcher) {
 
     /** What [text] comes to for the size at [index], sums and units among it. A length is more than nothing. */
     private fun valueOf(index: Int, text: String): Double? {
-        val isAngle = sketcher.sizes.getOrNull(index)?.isAngle == true
-        val worked = SUMS.work(text, if (isAngle) Measure.Degrees else Measure.Millimetres) as? Worked.Value ?: return null
-        return worked.value.takeIf { isAngle || it > 0.0 }
+        val unit = unitOf(index)
+        val worked = SUMS.work(text, unit) as? Worked.Value ?: return null
+        return worked.value.takeIf { unit === Measure.Degrees || it > 0.0 }
     }
+
+    private fun unitOf(index: Int): Measure =
+        if (sketcher.sizes.getOrNull(index)?.isAngle == true) Measure.Degrees else Measure.Millimetres
 
     private companion object {
         val SUMS = Sums()

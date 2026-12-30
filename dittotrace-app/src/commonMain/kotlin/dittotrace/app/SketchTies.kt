@@ -17,9 +17,6 @@ import dittotrace.model.Uuid
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** What was typed for something drawn, by the place of its field, in nanometres or degrees. */
-internal typealias Typed = Map<Int, Double>
-
 /** The new [shapes] that [kind] drew by [places], put on this board and tied to what those places are on. */
 internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, places: List<Caught>, typed: Typed): Board {
     val ties = SketchTies(kind, shapes, places, typed).all().filter { tie ->
@@ -33,7 +30,7 @@ internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, plac
         ties.forEach { add(it) }
     }
     if (kind == SketchKind.LINE) {
-        return typed[1]?.takeIf { it.mod(HALF_CIRCLE) != 0.0 }?.let { drawn.turned(shapes.single(), it) }
+        return typed[1]?.takeIf { it.mod(HALF_CIRCLE) != 0.0 }?.let { drawn.turned(shapes.single(), it, typed.sum(1)) }
             ?: drawn.levelled(shapes.single())
     }
     val rectangle = shapes.singleOrNull()?.takeIf { it.figure is Figure.Rectangle } ?: return drawn
@@ -46,7 +43,7 @@ internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, plac
 }
 
 /** This board with the new [line] held at [degrees] from a level construction line that begins with it, as dittoCAD holds a typed angle. */
-private fun Board.turned(line: BoardShape, degrees: Double): Board {
+private fun Board.turned(line: BoardShape, degrees: Double, sum: String?): Board {
     val figure = line.figure as Figure.Segment
     val end = Point((figure.start.x + figure.start.distance(figure.end)).roundToInt(), figure.start.y)
     val level = line.copy(id = Uuid.random(), graphic = line.graphic.copy(figure = Figure.Segment(figure.start, end))).asConstruction(true)
@@ -56,7 +53,7 @@ private fun Board.turned(line: BoardShape, degrees: Double): Board {
         add(Constraint(Uuid.random(), Kind.COINCIDENT, listOf(level, line).map { Constraint.Member(it.id, Anchor.START) }))
         add(Constraint(Uuid.random(), Kind.HORIZONTAL, listOf(Constraint.Member(level.id))))
         // What was typed, and not what the ends come to on their places.
-        angle?.let { add(it.copy(value = abs((degrees + HALF_CIRCLE).mod(2 * HALF_CIRCLE) - HALF_CIRCLE))) }
+        angle?.let { add(it.copy(value = abs((degrees + HALF_CIRCLE).mod(2 * HALF_CIRCLE) - HALF_CIRCLE)).withSum(sum)) }
     }
 }
 
@@ -90,9 +87,9 @@ private class SketchTies(
         when (kind) {
             SketchKind.LINE -> line()
             SketchKind.ARC -> arc()
-            SketchKind.ARC_THROUGH -> round(typed[0])
+            SketchKind.ARC_THROUGH -> round()
             SketchKind.TANGENT_ARC -> tangent()
-            SketchKind.CIRCLE -> round(typed[0])
+            SketchKind.CIRCLE -> round()
             SketchKind.SLOT -> slot()
             SketchKind.RECTANGLE -> rectangle()
             SketchKind.MIDDLE_RECTANGLE -> joinEnds(shapes)
@@ -101,8 +98,14 @@ private class SketchTies(
         return found
     }
 
-    private fun tie(kind: Kind, vararg members: Constraint.Member, value: Double? = null) {
-        val new = Constraint(Uuid.random(), kind, members.toList(), value)
+    private fun tie(kind: Kind, vararg members: Constraint.Member) = keep(Constraint(Uuid.random(), kind, members.toList()))
+
+    /** Holds [members] at what was typed at [index], if anything was. */
+    private fun size(index: Int, kind: Kind, vararg members: Constraint.Member) {
+        typed[index]?.let { keep(Constraint(Uuid.random(), kind, members.toList(), it).withSum(typed.sum(index))) }
+    }
+
+    private fun keep(new: Constraint) {
         if (found.none(new::repeats)) found += new
     }
 
@@ -112,16 +115,16 @@ private class SketchTies(
         val figure = shape.figure as Figure.Segment
         if (figure.start.y == figure.end.y) tie(Kind.HORIZONTAL, Constraint.Member(shape.id))
         if (1 !in typed && figure.start.x == figure.end.x) tie(Kind.VERTICAL, Constraint.Member(shape.id))
-        typed[0]?.let { tie(Kind.FIXED_LENGTH, Constraint.Member(shape.id), value = it) }
+        size(0, Kind.FIXED_LENGTH, Constraint.Member(shape.id))
     }
 
-    private fun round(radius: Double?) {
+    private fun round() {
         val shape = shapes.single()
         joinEnds(shapes)
         // A place on the round itself, which is no end of it.
         val on = places.last().on?.takeIf { places.last().by == CaughtBy.END || places.last().by == CaughtBy.CENTRE }
         if (on != null) tie(Kind.POINT_ON_LINE, on, Constraint.Member(shape.id))
-        radius?.let { tie(Kind.FIXED_RADIUS, Constraint.Member(shape.id), value = it) }
+        size(0, Kind.FIXED_RADIUS, Constraint.Member(shape.id))
     }
 
     private fun arc() {
@@ -130,7 +133,7 @@ private class SketchTies(
         // A curve through three places has its centre a hair beside where it was put.
         val center = shape.anchorPoints().first { it.anchor == Anchor.CENTER }.of(shape)
         places.first().tieFor(center)?.let { (kind, on) -> tie(kind, center, on) }
-        typed[0]?.let { tie(Kind.FIXED_RADIUS, Constraint.Member(shape.id), value = it) }
+        size(0, Kind.FIXED_RADIUS, Constraint.Member(shape.id))
     }
 
     private fun tangent() {
@@ -149,7 +152,7 @@ private class SketchTies(
         }
         for (side in 0..1) {
             val shown = if (typed.size > 1) shapes.indexOf(outermost(side)) else side
-            typed[side]?.let { tie(Kind.FIXED_LENGTH, end(shown, Anchor.START), end(shown, Anchor.END), value = it) }
+            size(side, Kind.FIXED_LENGTH, end(shown, Anchor.START), end(shown, Anchor.END))
         }
     }
 
@@ -170,8 +173,8 @@ private class SketchTies(
         val line = left.figure as Figure.Segment
         if (line.start.y == line.end.y) tie(Kind.HORIZONTAL, Constraint.Member(left.id))
         if (line.start.x == line.end.x) tie(Kind.VERTICAL, Constraint.Member(left.id))
-        typed[LENGTH_OF_SLOT]?.let { tie(Kind.FIXED_LENGTH, Constraint.Member(left.id), value = it) }
-        typed[0]?.let { tie(Kind.FIXED_RADIUS, Constraint.Member(near.id), value = it / 2) }
+        size(LENGTH_OF_SLOT, Kind.FIXED_LENGTH, Constraint.Member(left.id))
+        typed[0]?.let { keep(Constraint(Uuid.random(), Kind.FIXED_RADIUS, listOf(Constraint.Member(near.id)), it / 2)) }
     }
 
     /** Ties the ends, corners and middles of [shapes] to what the places are on that they lie at. */
