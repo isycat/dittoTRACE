@@ -44,6 +44,15 @@ internal class SheetChoice(private val document: DesignDocument) {
     var carried: Point? by mutableStateOf(null)
         private set
 
+    /** The name that the carried one is over and would be swapped with, or null. */
+    var swap: NameSwap? by mutableStateOf(null)
+        private set
+
+    /** Where the pointer carries things. */
+    var pointer: Point by mutableStateOf(Point.ZERO)
+        private set
+    private var swaps: NameSwaps? = null
+
     /** Why the last edit was refused, or null where it was not. */
     var refusal: String? by mutableStateOf(null)
 
@@ -82,13 +91,27 @@ internal class SheetChoice(private val document: DesignDocument) {
         grip = chosen.flatMap(file::connectionPoints).minByOrNull { (it - at).run { dot(this) } } ?: SHEET_GRID.nearest(at)
         base = document.project.loadSchematic()
         carried = Point.ZERO
+        swaps = sheet?.let { NameSwaps.of(it, items) }
     }
 
     fun carry(to: Point) {
         if (frame != null) frame = from to to
         val base = base ?: return
+        val wasOver = swap
+        val over = swaps?.at(to)
+        swap = over
+        pointer = to
+        if (over == null) {
+            moveTo(to, base, again = wasOver != null)
+        } else if (over !== wasOver) {
+            sights.trial = over.sheet
+        }
+    }
+
+    /** Shows what is carried where the pointer brings it, also where it was there before if that is [again]. */
+    private fun moveTo(to: Point, base: Schematic, again: Boolean) {
         val way = SHEET_GRID.nearest(grip + (to - from)) - grip
-        if (way == carried) return
+        if (way == carried && !again) return
         carried = way
         val moved = (move(way)?.applyTo(base) as? Outcome.Done)?.design ?: return
         sights.trial = sights.read?.with(moved)
@@ -101,6 +124,7 @@ internal class SheetChoice(private val document: DesignDocument) {
     /** Lets go. A frame that was drawn to the right chooses what is inside, and one to the left all that it touches. */
     fun letGo(adds: Boolean = false) {
         val drawn = frame
+        val over = swap
         val way = carried?.takeIf { it != Point.ZERO }
         val command = way?.let(::move)
         putBack()
@@ -108,6 +132,8 @@ internal class SheetChoice(private val document: DesignDocument) {
             val (start, end) = drawn
             val inside = sheet?.view?.hits(Box.ofCorners(start, end), whole = end.x >= start.x)?.toSet().orEmpty()
             choose(if (adds) items + inside else inside)
+        } else if (over != null) {
+            over.command?.let { edit(over.title, it) }
         } else if (command != null) {
             document.sheetJoins.watch { edit("Move", command) }
         }
@@ -119,6 +145,8 @@ internal class SheetChoice(private val document: DesignDocument) {
         frame = null
         carried = null
         base = null
+        swaps = null
+        swap = null
         sights.trial = null
         return wasDragging
     }
