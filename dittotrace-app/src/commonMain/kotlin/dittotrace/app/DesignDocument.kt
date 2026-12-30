@@ -96,9 +96,10 @@ class DesignDocument(
         board = board?.let { followed.head.board(it.file) }
     }
 
-    /** Whether nothing is being dragged, drawn or asked for in a panel, so that the boards can be compared and changed. */
+    /** Whether nothing is being dragged, drawn, sketched or asked for in a panel, so that the boards can be compared and changed. */
     internal val isAtRest: Boolean
-        get() = tools.job == null && tools.route == null && tools.put == null && !tools.choice.isInHand && tools.choice.carrying == null &&
+        get() = tools.job == null && tools.route == null && tools.put == null && tools.sketcher.open.ids == null &&
+            !tools.choice.isInHand && tools.choice.carrying == null &&
             sheetTools.pen == null && sheetTools.choice.carried == null
 
     /** Has [board] in the view from now on. */
@@ -157,7 +158,7 @@ class DesignDocument(
 
     /** Whether something else is asked or told over the board. */
     internal val isAsking: Boolean
-        get() = listOf(boardJoins.asked, footprintQuestion.asked).any { it != null } || filling.isTelling || problems.work.isTelling
+        get() = listOf(boardJoins.asked, footprintQuestion.asked).any { it != null } || leftovers.asked.isNotEmpty() || filling.isTelling || problems.work.isTelling
 
     /** What parts can be taken from. */
     internal val shelf = PartShelf(this)

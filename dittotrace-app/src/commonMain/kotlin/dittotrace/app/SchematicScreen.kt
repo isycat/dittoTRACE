@@ -127,11 +127,7 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     sight.eye?.let { eye -> if (problem != null) ProblemMark(open, problem, eye) }
     ViewStatus(withProblems(problems, facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
     JoinQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = BELOW_BAR).underNotices())
-    if (document.sheetJoins.drag ==
-        null
-    ) {
-        LeftoversAsked(document, Modifier.align(Alignment.TopCenter).padding(top = BELOW_BAR).underNotices())
-    }
+    LeftoversAsked(document, Modifier.align(Alignment.TopCenter).padding(top = BELOW_BAR).underNotices())
     val scope = rememberCoroutineScope()
     val part = remember(open, sight.part) { sight.part?.let(open::part) }
     val panels = listOf(

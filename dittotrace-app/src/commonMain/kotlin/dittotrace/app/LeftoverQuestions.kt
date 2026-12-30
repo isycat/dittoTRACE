@@ -42,7 +42,9 @@ internal class LeftoverQuestions(private val document: DesignDocument) {
     /** Those that are asked about now, all in one question, or none. */
     val asked: List<Leftover>
         get() {
-            if (!document.isAtRest || given != null) return emptyList()
+            // What the person is doing now is asked about first, and one thing at a time.
+            val isOther = document.boardJoins.asked != null || document.footprintQuestion.asked != null || document.sheetJoins.drag != null
+            if (isOther || !document.isAtRest || given != null) return emptyList()
             val all = all
             all.find { it.key == picked }?.let { return listOf(it) }
             return if (OPENS_BY_ITSELF) askedFirst(all.filter { it.key !in putOff }) else emptyList()

@@ -125,8 +125,8 @@ private fun Asked(document: DesignDocument, modifier: Modifier) =
         document.tools.job?.asks?.let { Prompt(it.text, it.answers, about = it.about, icon = it.icon) }
         TouchQuestion(document, Modifier)
         FootprintAsked(document, Modifier)
-        if (document.footprintQuestion.asked == null && document.boardJoins.asked == null) LeftoverQuestion(document, Modifier)
-        WorkTold(document, Modifier)
+        LeftoverQuestion(document, Modifier)
+        if (document.leftovers.asked.isEmpty()) WorkTold(document, Modifier)
         document.inStep.Told(Modifier)
     }
 
