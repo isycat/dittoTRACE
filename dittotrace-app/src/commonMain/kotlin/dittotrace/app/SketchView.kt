@@ -112,7 +112,7 @@ internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, panels: Pa
             scene?.heldBy(setOfNotNull(open.pointedTie)).orEmpty(),
         )
         Canvas(Modifier.fillMaxSize().clipToBounds()) {
-            if (scene != null) drawScene(scene, view, picked, pointed)
+            if (scene != null) drawScene(scene, view, picked, pointed, showsAllWays = open.listsFreedom)
             drawDrawn(sketcher, view)
             open.picks.frame?.let { sketchBox(view.at(it.from), view.at(it.to), VIEW, it.isCrossing) }
         }
@@ -123,7 +123,7 @@ internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, panels: Pa
     }
 }
 
-private fun DrawScope.drawScene(scene: SketchScene, view: OnView, picked: Lit, pointed: Lit) {
+private fun DrawScope.drawScene(scene: SketchScene, view: OnView, picked: Lit, pointed: Lit, showsAllWays: Boolean) {
     val colors = VIEW
     val origin = scene.board.origin
     sketchAxis(view.at(origin.moved(-AXIS, 0)), view.at(origin.moved(AXIS, 0)), colors)
@@ -139,7 +139,7 @@ private fun DrawScope.drawScene(scene: SketchScene, view: OnView, picked: Lit, p
     }
     sketchPoint(view.at(origin), colors, SketchState.DEFINED, picked.hasOrigin, pointed.hasOrigin)
     for (point in scene.points) sketchPoint(view.at(point.at), colors, point.state, picked.has(point), pointed.has(point))
-    for (point in scene.points.filter { picked.shows(it) || pointed.shows(it) }) {
+    for (point in scene.points.filter { showsAllWays || picked.shows(it) || pointed.shows(it) }) {
         for (way in point.ways) sketchWay(view.at(point.at), view.way(way.x to way.y), colors)
     }
 }

@@ -107,6 +107,10 @@ internal fun SketchScene.at(at: Point, reach: Double): SketchPick? {
     return curveAt(at, reach)
 }
 
+/** What of this sketch can still move: its free points, and the curves that move with them. */
+internal val SketchScene.free: List<SketchPick>
+    get() = points.filter { it.ways.isNotEmpty() }.map { it.pick } + shapes.filter { canMove(it.id) }.map { SketchPick.Curve(it.id) }
+
 internal fun SketchScene.regionAt(at: Point): SketchPick? = regions.find { it.holds(at) }?.let { SketchPick.Region(it.name) }
 
 internal fun SketchScene.curveAt(at: Point, reach: Double): SketchPick? =
@@ -140,7 +144,7 @@ internal fun SketchScene.pullOf(pick: SketchPick, from: Point): SketchPull? = wh
     is SketchPick.Tie, is SketchPick.Region, SketchPick.Origin -> null
 }
 
-private fun SketchScene.canMove(id: Uuid) = id in rounds || pointsOf(id).any { it.ways.isNotEmpty() }
+internal fun SketchScene.canMove(id: Uuid) = id in rounds || pointsOf(id).any { it.ways.isNotEmpty() }
 
 private fun SketchScene.pointPull(point: ScenePoint): SketchPull? {
     val owners = point.members.mapNotNull { shape(it.id) }.distinctBy { it.id }

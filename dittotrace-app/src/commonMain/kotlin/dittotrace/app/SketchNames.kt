@@ -57,6 +57,8 @@ internal class SketchNames(val scene: SketchScene) {
             Kind.FIXED_LENGTH -> if (tie.members.size == 1) "Length $value of ${lower(first)}" else "$value from ${lower(first)} to $second"
             Kind.FIXED_RADIUS -> "Radius $value of ${lower(first)}"
             Kind.ANGULAR_DIMENSION -> "Angle $value from ${lower(first)} to $second"
+            Kind.HORIZONTAL_DISTANCE -> "$value across from ${lower(first)} to $second"
+            Kind.VERTICAL_DISTANCE -> "$value up from ${lower(first)} to $second"
             Kind.ARC_ANGLE -> "Angle $value of ${lower(first)}"
         }
     }
@@ -65,6 +67,7 @@ internal class SketchNames(val scene: SketchScene) {
     fun subject(tie: Constraint): String = tie.members.joinToString(transform = ::member)
 
     private fun member(member: Constraint.Member): String {
+        if (member.id == Constraint.ORIGIN) return "Origin"
         val point = if (member.anchor == Anchor.WHOLE) null else scene.points.find { member in it.members }
         return point?.let { point(it.at) } ?: scene.shape(member.id)?.let(::curve) ?: "Something beside the sketch"
     }

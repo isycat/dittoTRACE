@@ -32,6 +32,9 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
 
     /** The circles and arcs whose radius can still change. */
     val rounds: Set<Uuid> get() = motions.rounds
+
+    /** In how many ways it can still move. */
+    val freedom: Int get() = motions.freedom
     private val diagnosis = if (ties.isEmpty()) ConstraintDiagnosis() else ConstraintDiagnoser().diagnose(board)
     val conflicts: Set<Uuid> = diagnosis.conflicting.toSet()
 
@@ -73,6 +76,8 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
 
     /** The sign of [tie]. Ends that are together are one point and have none, but the centre of something round is a point of its own. */
     fun signOf(tie: Constraint): SketchConstraintKind? {
+        val isAtOrigin = tie.members.any { it.id == Constraint.ORIGIN }
+        if (tie.kind == Kind.COINCIDENT && isAtOrigin) return SketchConstraintKind.COINCIDENT
         val centres = tie.members.count { it.anchor == Constraint.Anchor.CENTER }
         val isOnOrigin = tie.kind == Kind.FIXED_POSITION && placesOf(tie).all { it == board.origin }
         if (tie.kind != Kind.COINCIDENT && !isOnOrigin) return tie.kind.sign
@@ -86,7 +91,8 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
     /** Whether [tie] is one of its own, and not what makes one point of several ends. */
     fun isTold(tie: Constraint): Boolean = tie.kind.hasLength || tie.kind.hasAngle || signOf(tie) != null
 
-    private fun placeOf(member: Constraint.Member): Point? = points.find { member in it.members }?.at
+    fun placeOf(member: Constraint.Member): Point? =
+        if (member.id == Constraint.ORIGIN) board.origin else points.find { member in it.members }?.at
 
     /** Where the signs of [tie] stand: at a point, where two curves touch, or on each of the curves. */
     private fun placesOf(tie: Constraint): List<Point> = when (tie.kind) {
@@ -139,6 +145,7 @@ private val Kind.sign: SketchConstraintKind?
         Kind.MIDPOINT -> SketchConstraintKind.MIDDLE
         Kind.FIXED_POSITION -> SketchConstraintKind.FIXED
         Kind.COINCIDENT, Kind.FIXED_LENGTH, Kind.FIXED_RADIUS, Kind.ANGULAR_DIMENSION, Kind.ARC_ANGLE -> null
+        Kind.HORIZONTAL_DISTANCE, Kind.VERTICAL_DISTANCE -> null
     }
 
 private const val QUARTER = 4

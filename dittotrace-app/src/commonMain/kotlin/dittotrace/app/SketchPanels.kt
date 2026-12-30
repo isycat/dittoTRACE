@@ -38,6 +38,7 @@ internal fun sketchPanels(open: OpenSketch, own: @Composable (BoardShape) -> Uni
     val names = SketchNames(scene)
     val about = if (picked.isEmpty()) names.told else names.told.filter { it.isAbout(picked, scene) }
     return listOfNotNull(
+        PanelSpec(SKETCH, "Sketch", onRename = null, icon = ToolIcons.Draw) { SketchState(open, scene, names, isAlone = picked.isEmpty()) },
         PanelSpec(PICKED, names.title(picked), onRename = null) { Picks(open, scene, names, picked, own) }.takeIf { picked.isNotEmpty() },
         PanelSpec(
             CONSTRAINTS,
@@ -94,7 +95,7 @@ private fun Picks(
     }
 }
 
-private fun SketchNames.one(pick: SketchPick): String = when (pick) {
+internal fun SketchNames.one(pick: SketchPick): String = when (pick) {
     is SketchPick.End -> scene.pointOf(pick)?.let { point(it.at) } ?: "Point"
     is SketchPick.Curve -> scene.shape(pick.id)?.let(::curve) ?: "Curve"
     is SketchPick.Tie -> scene.ties.find { it.id == pick.id }?.let(::constraint) ?: "Constraint"
@@ -128,8 +129,7 @@ private fun OfPoint(scene: SketchScene, at: Point, state: SketchState, curves: I
 
 @Composable
 private fun OfCurve(open: OpenSketch, scene: SketchScene, shape: BoardShape) {
-    val isFree = shape.id in scene.rounds || scene.pointsOf(shape.id).any { it.ways.isNotEmpty() }
-    Freedom(if (isFree) SketchState.FREE else SketchState.DEFINED)
+    Freedom(if (scene.canMove(shape.id)) SketchState.FREE else SketchState.DEFINED)
     fun at(point: Point) = scene.fromOrigin(point).let { (across, up) -> "${lengthWords(across)}, ${lengthWords(up)} mm" }
     val kind = if (shape.figure is Figure.Segment) Kind.FIXED_LENGTH else Kind.FIXED_RADIUS
     val held = scene.ties.find { tie -> tie.kind == kind && tie.members.size == 1 && tie.members[0].id == shape.id }
@@ -162,11 +162,11 @@ private fun OfCurve(open: OpenSketch, scene: SketchScene, shape: BoardShape) {
 private fun Constraints(open: OpenSketch, scene: SketchScene, names: SketchNames, about: List<Constraint>) = ItemList(
     about.map { tie ->
         val size = tie.value?.takeIf { tie.kind.hasLength || tie.kind.hasAngle }
-        val word = if (tie.isGap) {
-            "Distance"
-        } else {
-            Hold.entries.find { it.sign != null && it.sign == scene.signOf(tie) }?.title
-                ?: tie.kind.words
+        val word = when {
+            tie.isGap -> "Distance"
+            tie.kind == Kind.HORIZONTAL_DISTANCE -> "Across"
+            tie.kind == Kind.VERTICAL_DISTANCE -> "Up"
+            else -> Hold.entries.find { it.sign != null && it.sign == scene.signOf(tie) }?.title ?: tie.kind.words
         }
         ListItem(
             tie.id,
@@ -223,7 +223,7 @@ private fun RowScope.SizeField(name: String, value: Double, sum: String?, isAngl
 private fun Freedom(state: SketchState) = Caption(if (state == SketchState.FREE) "Free to move" else "Fully defined")
 
 @Composable
-private fun Caption(text: String) = Text(text, style = Ditto.type.small, color = Ditto.colors.onSurfaceVariant)
+internal fun Caption(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = Ditto.type.small, color = Ditto.colors.onSurfaceVariant)
 
 @Composable
 private fun Read(name: String, value: String) = PropertyRow(name) { ReadValue(value) }
@@ -243,11 +243,12 @@ private val Figure.Arc.turn: Double
         return if (through <= turn) turn else WHOLE - turn
     }
 
+private const val SKETCH = "sketch.itself"
 private const val PICKED = "sketch.picked"
 private const val CONSTRAINTS = "sketch.constraints"
 
 /** The panels of an open sketch, from the top down. */
-internal val SKETCH_PANELS = listOf(PICKED, CONSTRAINTS)
+internal val SKETCH_PANELS = listOf(SKETCH, PICKED, CONSTRAINTS)
 private const val WHOLE = 360.0
 private const val DEGREE = kotlin.math.PI / 180
 private const val PLACES = 4

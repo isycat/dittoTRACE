@@ -61,7 +61,7 @@ internal class SketchHolding(private val ground: SketchGround, private val picks
     fun under(at: Point, reach: Double): SketchPick? {
         val (hold, scene) = (arming ?: return null) to (scene() ?: return null)
         return listOfNotNull(scene.at(at, reach), scene.curveAt(at, reach))
-            .firstOrNull { it in picks.all || (it != SketchPick.Origin && hold.accepts(Picked(scene, picks.all + it))) }
+            .firstOrNull { it in picks.all || hold.accepts(Picked(scene, picks.all + it)) }
     }
 
     /** Puts [ties] on the board and lets go of what is picked. Where they can't hold, nothing moves and that is asked about. */
@@ -106,7 +106,7 @@ internal class SketchHolding(private val ground: SketchGround, private val picks
 
 /** This board with [ties] on it, and what they are about moved to meet them, or where it can't be, left where it is. */
 internal fun Board.holding(ties: List<Constraint>): Board {
-    val made = changedJoined(ties.flatMapTo(HashSet()) { tie -> tie.members.map { it.id } }) { held ->
+    val made = changedJoined(ties.flatMapTo(HashSet()) { tie -> tie.members.map { it.id } } - Constraint.ORIGIN) { held ->
         ties.fold<_, Outcome<Board>>(Outcome.Done(held)) { so, tie ->
             if (so is Outcome.Done) AddConstraint(tie).applyTo(so.design) else so
         }

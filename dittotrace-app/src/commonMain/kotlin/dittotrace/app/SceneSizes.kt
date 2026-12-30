@@ -62,7 +62,7 @@ private fun SketchScene.repeats(line: Uuid, other: Uuid): Boolean {
 private fun SketchScene.endsOf(tie: Constraint): Pair<Point, Point>? {
     val line = tie.members.singleOrNull()?.let { shape(it.id)?.figure as? Figure.Segment }
     if (line != null) return line.start to line.end
-    val ends = tie.members.mapNotNull { member -> points.find { member in it.members }?.at }
+    val ends = tie.members.mapNotNull(::placeOf)
     return if (ends.size == 2) ends[0] to ends[1] else null
 }
 
@@ -91,6 +91,8 @@ private fun SketchScene.sizeOf(tie: Constraint): SceneSize? {
                 )
             }
         }
+        Kind.HORIZONTAL_DISTANCE -> endsOf(tie)?.let { (a, b) -> length(key, a, Point(b.x, a.y), BELOW, "Across", tie.sum) }
+        Kind.VERTICAL_DISTANCE -> endsOf(tie)?.let { (a, b) -> length(key, a, Point(a.x, b.y), LEFT, "Up", tie.sum) }
         Kind.FIXED_RADIUS -> tie.members.firstNotNullOfOrNull { shape(it.id) }?.let { radius(key, it.figure, tie.sum) }
         Kind.ANGULAR_DIMENSION -> angle(key, tie)
         else -> null

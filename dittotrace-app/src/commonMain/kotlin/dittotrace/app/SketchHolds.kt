@@ -18,7 +18,13 @@ import kotlin.math.sin
 
 /** What is picked in a sketch, as points, lines, and circles and arcs. */
 internal class Picked(val scene: SketchScene, picks: List<SketchPick>) {
-    val points: List<ScenePoint> = picks.filterIsInstance<SketchPick.End>().mapNotNull(scene::pointOf)
+    val points: List<ScenePoint> = picks.mapNotNull { pick ->
+        when (pick) {
+            is SketchPick.End -> scene.pointOf(pick)
+            SketchPick.Origin -> ScenePoint(scene.board.origin, setOf(Member(Constraint.ORIGIN, Anchor.CENTER)), emptyList())
+            else -> null
+        }
+    }
     private val curves = picks.filterIsInstance<SketchPick.Curve>().mapNotNull { scene.shape(it.id) }
     val lines: List<BoardShape> = curves.filter { it.figure is Figure.Segment }
     val rounds: List<BoardShape> = curves.filter { it.figure.middle != null }
@@ -93,7 +99,9 @@ internal enum class Hold(val title: String, val sign: SketchConstraintKind?, pri
         override fun of(picked: Picked) = pointAnd(picked) { point, line -> tie(Kind.MIDPOINT, point, Member(line)) }
     },
     FIXED("Fixed", SketchConstraintKind.FIXED, Need(points = 1)) {
-        override fun of(picked: Picked) = listOf(tie(Kind.FIXED_POSITION, picked.points.single().own))
+        // The origin stays without it.
+        override fun of(picked: Picked) =
+            picked.points.map { it.own }.filter { it.id != Constraint.ORIGIN }.map { tie(Kind.FIXED_POSITION, it) }
     },
     DIMENSION(
         "Dimension",
