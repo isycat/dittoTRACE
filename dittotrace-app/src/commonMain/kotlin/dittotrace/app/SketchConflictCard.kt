@@ -16,7 +16,7 @@ import com.isycat.compose.ditto.floating
 
 /** Asks about the constraint that was just put on the sketch of [open], where it can't hold together with others, as dittoCAD does. */
 @Composable
-internal fun SketchConflictCard(open: OpenSketch, modifier: Modifier) {
+internal fun SketchConflictCard(open: OpenSketch, modifier: Modifier = Modifier) {
     val holding = open.holding
     val against = holding.against ?: return
     val names = open.scene?.let(::SketchNames) ?: return
@@ -38,5 +38,5 @@ internal fun SketchConflictCard(open: OpenSketch, modifier: Modifier) {
 
 private val CARD_WIDTH = 320.dp
 
-/** How far below the top of the view it stands. */
+/** How far below the top of the footprint it stands. */
 internal val CONFLICT_TOP = 64.dp

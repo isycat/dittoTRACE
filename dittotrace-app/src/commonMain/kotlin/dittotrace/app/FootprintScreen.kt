@@ -2,6 +2,7 @@ package dittotrace.app
 
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -48,6 +49,7 @@ internal fun BoxScope.FootprintScreen(document: PartDocument) {
     ViewStatus(Fact(facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
     PanelArea(document.footprintPanels, panelsOf(document), margins = marginsOf(document))
     ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
+    SketchConflictCard(tools.sketcher.open, Modifier.align(Alignment.TopCenter).padding(top = CONFLICT_TOP).underNotices())
 }
 
 private fun panelsOf(document: PartDocument): List<PanelSpec> {

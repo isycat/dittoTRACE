@@ -127,7 +127,7 @@ private fun Asked(document: DesignDocument, modifier: Modifier) =
     Column(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
         val asks = document.tools.job?.asks
         when {
-            document.tools.sketcher.open.holding.against != null -> Unit
+            document.tools.sketcher.open.holding.against != null -> SketchConflictCard(document.tools.sketcher.open)
             asks != null -> Prompt(asks.text, asks.answers, about = asks.about, icon = asks.icon)
             document.boardJoins.asked != null -> TouchQuestion(document, Modifier)
             document.footprintQuestion.asked != null -> FootprintAsked(document, Modifier)
