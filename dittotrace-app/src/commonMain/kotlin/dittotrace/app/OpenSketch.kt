@@ -130,9 +130,6 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
         if (curves.isEmpty()) isConstruction = !isConstruction else ground.keep("Construction", board.withConstruction(curves), curves)
     }
 
-    /** What the constraints [ids] are about. */
-    fun heldBy(ids: Set<Uuid>): Set<Constraint.Member> = scene?.ties?.filter { it.id in ids }?.flatMapTo(HashSet()) { it.members }.orEmpty()
-
     /** Gives the size [key] the [value] in millimetres or degrees, which it then keeps. */
     fun answer(key: SizeKey, value: Double) {
         asked = null

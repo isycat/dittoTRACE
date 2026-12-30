@@ -99,11 +99,11 @@ internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, panels: Pa
         val picks = open.picks.all
         val picked = Lit(
             picks,
-            open.heldBy(picks.filterIsInstance<SketchPick.Tie>().mapTo(HashSet()) { it.id }),
+            scene?.heldBy(picks.filterIsInstance<SketchPick.Tie>().mapTo(HashSet()) { it.id }).orEmpty(),
         )
         val pointed = Lit(
             listOfNotNull(hovered),
-            open.heldBy(setOfNotNull(open.pointedTie)),
+            scene?.heldBy(setOfNotNull(open.pointedTie)).orEmpty(),
         )
         Canvas(Modifier.fillMaxSize().clipToBounds()) {
             if (scene != null) drawScene(scene, view, picked, pointed)
