@@ -40,6 +40,7 @@ internal object SketchToolIcons {
                 "m0 16H7V3h14v14z",
         )
     }
+    val Flip by lazy { material("M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z") }
     val Mirror by lazy {
         material(
             "M15 21h2v-2h-2v2zm4-12h2V7h-2v2zM3 5v14c0 1.1.9 2 2 2h4v-2H5V5h4V3H5c-1.1 0-2 .9-2 2zm16-2v2h2c0-1.1-.9-2-2-2z" +

@@ -93,6 +93,8 @@ private fun SketchScene.sizeOf(tie: Constraint): SceneSize? {
         }
         Kind.HORIZONTAL_DISTANCE -> endsOf(tie)?.let { (a, b) -> length(key, a, Point(b.x, a.y), BELOW, "Across", tie.sum) }
         Kind.VERTICAL_DISTANCE -> endsOf(tie)?.let { (a, b) -> length(key, a, Point(a.x, b.y), LEFT, "Up", tie.sum) }
+        // One size for all that were drawn together, from the curve itself to its copy.
+        Kind.OFFSET -> if (board.offsetsWith(tie).first().id == tie.id) gap(key, tie, "Offset", tie.members.reversed()) else null
         Kind.FIXED_RADIUS -> tie.members.firstNotNullOfOrNull { shape(it.id) }?.let { radius(key, it.figure, tie.sum) }
         Kind.ANGULAR_DIMENSION -> angle(key, tie)
         else -> null
@@ -100,8 +102,13 @@ private fun SketchScene.sizeOf(tie: Constraint): SceneSize? {
 }
 
 /** How far something is from a whole line or circle. */
-private fun SketchScene.gap(key: SizeKey, tie: Constraint): SceneSize? = board.gapBetween(tie.members[0], tie.members[1])?.let { (a, b) ->
-    length(key, a.rounded(), b.rounded(), word = "Distance", sum = tie.sum)
+private fun SketchScene.gap(
+    key: SizeKey,
+    tie: Constraint,
+    word: String = "Distance",
+    members: List<Constraint.Member> = tie.members,
+): SceneSize? = board.gapBetween(members[0], members[1])?.let { (a, b) ->
+    length(key, a.rounded(), b.rounded(), word = word, sum = tie.sum)
 }
 
 private fun SketchScene.length(

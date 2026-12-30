@@ -140,7 +140,7 @@ internal class FootprintMenus(private val document: PartDocument, private val to
         const val NOTHING = "Nothing is chosen"
 
         /** What adds nothing, or only to a sketch that is open. */
-        val LEFT_OUT = setOf(FootprintPen.MEASURE, FootprintPen.FILLET, FootprintPen.CHAMFER)
+        val LEFT_OUT = setOf(FootprintPen.MEASURE, FootprintPen.FILLET, FootprintPen.CHAMFER, FootprintPen.OFFSET)
 
         /** The most faults that the menu lists. */
         const val MOST = 12

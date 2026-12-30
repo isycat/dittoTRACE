@@ -45,6 +45,10 @@ internal class BoardGround(private val document: DesignDocument) : SketchGround 
         document.tools.choice.refusal = why
     }
 
+    override fun forgive(why: String) {
+        if (document.tools.choice.refusal == why) document.tools.choice.refusal = null
+    }
+
     override fun putAway() = document.tools.putAway()
 }
 

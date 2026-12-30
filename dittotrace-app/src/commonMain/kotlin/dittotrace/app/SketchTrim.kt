@@ -187,7 +187,7 @@ internal sealed interface TrimRun {
 }
 
 /** Whether this arc goes from its start to its end as angles grow when x and y count. */
-private val Figure.Arc.isGrowing: Boolean
+internal val Figure.Arc.isGrowing: Boolean
     get() = center.angleTo(start).let { from -> (center.angleTo(mid) - from).mod(FULL_TURN) <= (center.angleTo(end) - from).mod(FULL_TURN) }
 
 /** The piece of the curve within [reach] of [at] that a trim there takes: up to where others cross it or a point lies on it. */

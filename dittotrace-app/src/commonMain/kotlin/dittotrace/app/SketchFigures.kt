@@ -51,6 +51,9 @@ internal enum class SketchKind(val places: Int?) {
 
     /** Cuts that corner off. */
     CHAMFER(0),
+
+    /** Draws the curve that is pressed again beside it, with all that is joined to it. */
+    OFFSET(0),
     ;
 
     /** Whether it takes no places, but changes what a press is on. */
@@ -82,7 +85,7 @@ internal fun SketchKind.figures(places: List<Point>, way: Double = 0.0): List<Fi
         SketchKind.MIDDLE_RECTANGLE -> listOfNotNull(rectangle(Point(2 * from.x - to.x, 2 * from.y - to.y), to))
         SketchKind.CIRCLE -> listOf(Figure.Circle(from, to))
         SketchKind.SLOT -> if (places.size == 2) listOf(Figure.Segment(from, to)) else slot(from, places[1], to)
-        SketchKind.AREA, SketchKind.DIMENSION, SketchKind.TRIM, SketchKind.FILLET, SketchKind.CHAMFER -> emptyList()
+        SketchKind.AREA, SketchKind.DIMENSION, SketchKind.TRIM, SketchKind.FILLET, SketchKind.CHAMFER, SketchKind.OFFSET -> emptyList()
     }
 }
 

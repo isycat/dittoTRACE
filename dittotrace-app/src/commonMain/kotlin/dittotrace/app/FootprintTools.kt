@@ -50,6 +50,7 @@ internal enum class FootprintPen(
     TRIM("Trim", { ToolIcons.Trim }, SketchKind.TRIM),
     FILLET("Fillet", { SketchToolIcons.Fillet }, SketchKind.FILLET),
     CHAMFER("Chamfer", { SketchToolIcons.Chamfer }, SketchKind.CHAMFER),
+    OFFSET("Offset", { SketchToolIcons.Offset }, SketchKind.OFFSET),
     TEXT("Text", { SymbolIcons.Words }),
     MEASURE("Measure", { DittoIcons.Straighten }),
     ;
@@ -61,7 +62,7 @@ internal enum class FootprintPen(
         val DRAWN = listOf(LINE, BOX, MIDDLE_BOX, CIRCLE, ARC, ARC_THROUGH, TANGENT_ARC, SLOT)
 
         /** What changes a sketch that is open. */
-        val RESHAPING = listOf(TRIM, FILLET, CHAMFER)
+        val RESHAPING = listOf(TRIM, FILLET, CHAMFER, OFFSET)
     }
 }
 
@@ -197,7 +198,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
         when {
             frame.drop() -> Unit
             carried != null -> carried = null
-            sketcher.drop() -> Unit
+            sketcher.stepBack() -> Unit
             measure.drop() -> Unit
             isInSketch && sketcher.open.letGo() -> Unit
             pen != null -> putAway()
@@ -300,7 +301,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     }
 
     override fun menu(at: Point): List<MenuEntry> {
-        if (isInSketch) return sketchMenu(sketcher, keysOf("delete"))
+        if (isInSketch) return sketchMenu(sketcher, keysOf("delete"), ::takeSketched)
         if (pen != null) return toolMenu(::keysOf, sketcher.canFinish, sketcher::finish, ::putAway)
         val hit = hits(at).firstOrNull() ?: return copying.onNothing(::keysOf)
         if (hit !in chosen) chosen = setOf(hit)
