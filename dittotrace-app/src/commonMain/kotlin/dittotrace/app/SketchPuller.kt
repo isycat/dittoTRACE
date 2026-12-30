@@ -7,8 +7,8 @@ import dittotrace.board.Board
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.drawing.Figure
-import dittotrace.handles.Handle
 import dittotrace.geometry.Point
+import dittotrace.handles.Handle
 import dittotrace.model.Uuid
 
 /** Pulls what is drawn on a [ground] into shape by its ends, corners and sides, or moves it with what is tied to it. */
@@ -59,7 +59,8 @@ internal class SketchPuller(private val ground: SketchGround) {
      */
     private fun grabs(board: Board, shapes: List<BoardShape>, hold: Pair<BoardShape, Handle>?, at: Point): Boolean {
         val shape = hold?.first ?: shapes.find { shape ->
-            !shape.isLocked && shape.figure is Figure.Segment && shape.figure.nearest(at)?.let { it.distance(at) <= SKETCH_REACH * ground.pixel } == true
+            !shape.isLocked && shape.figure is Figure.Segment &&
+                shape.figure.nearest(at)?.let { it.distance(at) <= SKETCH_REACH * ground.pixel } == true
         } ?: return false
         if (shape.figure !is Figure.Segment && shape.figure.middle == null) return false
         val scene = SketchScene(board, shape.joined(board.all<BoardShape>().toList()) + shape.id)

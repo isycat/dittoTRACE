@@ -1,21 +1,15 @@
 package dittotrace.app
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import dittotrace.board.Board
-import dittotrace.board.BoardItem
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Kind
 import dittotrace.board.Dimension
 import dittotrace.board.edited
 import dittotrace.drawing.Figure
-import dittotrace.drawing.Graphic
-import dittotrace.drawing.Stroke
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
-import dittotrace.model.Uuid
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals

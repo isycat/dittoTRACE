@@ -22,7 +22,7 @@ internal class DrawnScene(private val ground: SketchGround, private val puller: 
         when {
             board == null || kind == SketchKind.AREA || kind == SketchKind.DIMENSION -> null
             kind != null -> drawn.filterTo(LinkedHashSet()) { it in board.handles }.let { board.joinedTo(it) }
-            else -> ground.chosen.takeIf { it.isNotEmpty() }?.let { chosen -> board.joinedTo(chosen).takeIf { board.isOne(chosen, it) } }
+            else -> ground.chosen.let { chosen -> board.joinedTo(chosen.take(1)).takeIf { chosen.isNotEmpty() && it.containsAll(chosen) } }
         }
     }
 
@@ -69,7 +69,7 @@ internal class DrawnScene(private val ground: SketchGround, private val puller: 
 }
 
 /** All that is joined to any of [shapes], these among them. */
-private fun Board.joinedTo(shapes: Set<Uuid>): Set<Uuid> {
+private fun Board.joinedTo(shapes: Collection<Uuid>): Set<Uuid> {
     val found = LinkedHashSet<Uuid>()
     val all by lazy { all<BoardShape>().toList() }
     for (id in shapes) {
@@ -77,10 +77,6 @@ private fun Board.joinedTo(shapes: Set<Uuid>): Set<Uuid> {
     }
     return found
 }
-
-/** Whether [chosen] are only lines of one drawing, which has all of [joined]. */
-private fun Board.isOne(chosen: Set<Uuid>, joined: Set<Uuid>): Boolean =
-    joined.containsAll(chosen) && (chosen.size == 1 || joined == joinedTo(setOf(chosen.first())))
 
 /** Whether something can still go somewhere. */
 internal val ScenePoint.state: SketchState get() = if (ways.isEmpty()) SketchState.DEFINED else SketchState.FREE

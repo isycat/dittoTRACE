@@ -4,9 +4,9 @@ import dittotrace.board.Board
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Kind
+import dittotrace.board.constraints.AddConstraint
 import dittotrace.board.constraints.ConstraintDiagnoser
 import dittotrace.board.edited
-import dittotrace.board.constraints.AddConstraint
 import dittotrace.drawing.Figure
 import dittotrace.model.Outcome
 import dittotrace.model.Uuid

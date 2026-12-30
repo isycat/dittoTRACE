@@ -138,7 +138,11 @@ private fun DrawScope.drawDrawn(sketcher: Sketcher, view: OnView) {
     fun line(points: List<Point>, ghost: Boolean = false) = sketchPreview(points.map(view::at), colors, ghost)
     val shown = sketcher.shown.scene?.ids.orEmpty()
     for (shape in sketcher.puller.pulled.values) {
-        if (shape.id !in shown) sketchCurve(shape.figure.path().map(view::at), colors, SketchState.FREE, construction = shape.isConstruction)
+        if (shape.id !in
+            shown
+        ) {
+            sketchCurve(shape.figure.path().map(view::at), colors, SketchState.FREE, construction = shape.isConstruction)
+        }
     }
     sketcher.ghost?.let { ghost ->
         line(ghost.path(), ghost = true)

@@ -87,7 +87,12 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     val keyActions: List<KeyAction> = sketchKeys(TOOLS, { document.side.showsBoard && isSketching }) { kind ->
         SKETCHED.find { it.sketch == kind }?.let(::take)
     } + listOf(
-        action("route", "Route a track", "Starts a track with the next press, or makes chosen lines construction lines and back", KeyCodes.X) {
+        action(
+            "route",
+            "Route a track",
+            "Starts a track with the next press, or makes chosen lines construction lines and back",
+            KeyCodes.X,
+        ) {
             if (!isFree || !shapes.toggleConstruction()) routeFromPointer()
         },
         action("pair", "Pair of tracks", "Routes the two nets of a pair side by side", KeyCodes.X, shift = true) {

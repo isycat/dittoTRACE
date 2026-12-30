@@ -15,7 +15,7 @@ internal sealed interface SketchGrip {
 
 /** By what [picks] are moved; null for a single point, which shows its ways, and where nothing of them can move. */
 internal fun SketchScene.gripOf(picks: List<SketchPick>): SketchGrip? {
-        val single = picks.singleOrNull()
+    val single = picks.singleOrNull()
     if (single is SketchPick.End || picks.none(::canGo)) return null
     if (single is SketchPick.Curve) return curves.find { it.id == single.id }?.path?.let(::edgeGrip)
     val all = picks.flatMap { pick ->
@@ -51,7 +51,7 @@ private fun edgeGrip(path: List<Point>): SketchGrip? {
 
 /** What is pulled where all of [picks] go together, held at [from]; null where nothing of them can move. */
 internal fun SketchScene.pullOf(picks: List<SketchPick>, from: Point): SketchPull? {
-        if (picks.none(::canGo)) return null
+    if (picks.none(::canGo)) return null
     picks.singleOrNull()?.let { return pullOf(it, from) }
     val whole = picks.filterIsInstance<SketchPick.Curve>().mapTo(LinkedHashSet()) { it.id }
     val places = picks.filterIsInstance<SketchPick.End>().flatMapTo(LinkedHashSet()) { pointOf(it)?.members.orEmpty() }

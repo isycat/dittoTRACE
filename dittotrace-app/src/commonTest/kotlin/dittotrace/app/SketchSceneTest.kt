@@ -16,8 +16,8 @@ import dittotrace.model.Uuid
 import dittotrace.painting.FlatEye
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 private const val MM = 1_000_000
@@ -101,12 +101,25 @@ class SketchSceneTest {
     @Test
     fun allOffsetsOfOneOutlineKeepOneSize() {
         val (outer, sides) = rectangleOf(mm(30, 20)) { it.map(::shape) }
-        val inner = listOf(mm(5, 5), mm(25, 5), mm(25, 15), mm(5, 15)).let { at -> at.indices.map { shape(Figure.Segment(at[it], at[(it + 1) % 4])) } }
+        val inner = listOf(mm(5, 5), mm(25, 5), mm(25, 15), mm(5, 15)).let { at ->
+            at.indices.map {
+                shape(
+                    Figure.Segment(
+                        at[it],
+                        at[
+                            (it + 1) %
+                                4,
+                        ],
+                    ),
+                )
+            }
+        }
         val board = outer.edited {
             inner.forEach { add(it) }
             for (side in inner.indices) {
                 val next = inner[(side + 1) % 4]
-                val joint = listOf(Constraint.Member(inner[side].id, Constraint.Anchor.END), Constraint.Member(next.id, Constraint.Anchor.START))
+                val joint =
+                    listOf(Constraint.Member(inner[side].id, Constraint.Anchor.END), Constraint.Member(next.id, Constraint.Anchor.START))
                 add(Constraint(Uuid.random(), Constraint.Kind.COINCIDENT, joint))
                 val pair = listOf(inner[side], sides[side]).map { Constraint.Member(it.id) }
                 add(Constraint(Uuid.random(), Constraint.Kind.OFFSET, pair, 5.0 * MM))
@@ -123,5 +136,4 @@ class SketchSceneTest {
         assertEquals(3.0, after.sizes().single { it.word == "Offset" }.value, 0.001)
         assertEquals(mm(3, 3), (after.shape(inner[0].id)?.figure as Figure.Segment).start)
     }
-
 }

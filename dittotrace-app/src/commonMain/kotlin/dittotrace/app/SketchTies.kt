@@ -7,15 +7,12 @@ import dittotrace.board.Constraint.Anchor
 import dittotrace.board.Constraint.Kind
 import dittotrace.board.constraints.AddConstraint
 import dittotrace.board.constraints.anchorPoints
-import dittotrace.board.constraints.on
 import dittotrace.board.constraints.repeats
 import dittotrace.board.edited
 import dittotrace.drawing.Figure
-import dittotrace.geometry.Point
 import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /** What was typed for something drawn, by the place of its field, in nanometres or degrees. */
 internal typealias Typed = Map<Int, Double>

@@ -28,7 +28,7 @@ internal class SceneSize(
 
 /** Every size that this shows: its dimensions, and what each line, circle and arc measures that has none. */
 internal fun SketchScene.sizes(): List<SceneSize> {
-    val held = ties.mapNotNull { tie -> sizeOf(tie)?.let { tie to it } }
+    val held = ties.mapNotNull { tie -> (heldSideOf(tie) ?: sizeOf(tie))?.let { tie to it } }
     val sized = held.flatMapTo(HashSet()) { (tie, _) -> sizedBy(tie) }
     val lines = shapes.filter { it.figure is Figure.Segment }
     val measured = shapes.filter { it.id !in sized }
@@ -46,6 +46,12 @@ internal fun SketchScene.sizes(): List<SceneSize> {
 private fun SketchScene.sidesOf(shape: BoardShape): List<SceneSize> = listOf(ShapeTie.WIDTH, ShapeTie.HEIGHT)
     .filter { side -> shape.figure is Figure.Rectangle && ties.none { it.holds(shape, side) } }
     .mapNotNull { side -> side(SizeKey(null, shape.id, side), shape, side) }
+
+/** The side of a rectangle that [tie] holds, or null where it holds something else. */
+private fun SketchScene.heldSideOf(tie: Constraint): SceneSize? =
+    shapes.filter { it.figure is Figure.Rectangle }.firstNotNullOfOrNull { shape ->
+        listOf(ShapeTie.WIDTH, ShapeTie.HEIGHT).find { tie.holds(shape, it) }?.let { side(SizeKey(tie.id, null), shape, it) }
+    }
 
 /** The size of a [side] of the rectangle [shape], outside of it: the width over it, the height right of it. */
 private fun SketchScene.side(key: SizeKey, shape: BoardShape, side: ShapeTie): SceneSize? {
@@ -81,13 +87,8 @@ private fun SketchScene.endsOf(tie: Constraint): Pair<Point, Point>? {
 
 private fun SketchScene.sizeOf(tie: Constraint): SceneSize? {
     val key = SizeKey(tie.id, null)
-    val rectangle = shapes.firstNotNullOfOrNull { shape ->
-        listOf(ShapeTie.WIDTH, ShapeTie.HEIGHT).find { shape.figure is Figure.Rectangle && tie.holds(shape, it) }?.let { shape to it }
-    }
     return when (tie.kind) {
-        Kind.FIXED_LENGTH -> if (rectangle != null) {
-            side(key, rectangle.first, rectangle.second)
-        } else if (tie.isGap) {
+        Kind.FIXED_LENGTH -> if (tie.isGap) {
             gap(key, tie)
         } else {
             endsOf(tie)?.let { (a, b) ->

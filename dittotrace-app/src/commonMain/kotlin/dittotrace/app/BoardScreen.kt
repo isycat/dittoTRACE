@@ -168,8 +168,7 @@ private fun placePanel(part: Footprint, document: DesignDocument) = PanelSpec(PL
 }
 
 /** The panels over a board, but for that of a job. */
-private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> =
-    boardPanels(document, open, listPanels(document, open))
+private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> = boardPanels(document, open, listPanels(document, open))
 
 private fun listPanels(document: DesignDocument, open: OpenBoard) = listOf(
     PanelSpec(LAYERS, "Layers", onRename = null) { Layers(document.boardShown(open).view.board, document.sight) },
