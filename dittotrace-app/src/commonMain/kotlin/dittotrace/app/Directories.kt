@@ -21,4 +21,4 @@ internal expect fun fileToSaveAsked(): AskForFile?
 /** Asks which KiCad project becomes a new design, and opens that. */
 internal expect fun HostDocuments.askKicad()
 
-internal const val BRING_IN_TITLE = "Bring in from KiCad"
+internal const val BRING_IN_TITLE = "Import from KiCad"

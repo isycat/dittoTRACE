@@ -349,9 +349,9 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
     }
     val nets = document.tools.choice.nets
     fun said(items: Set<Int>) = document.drawings.chosen?.title
-        ?: nameOf(document, items).let { if (document.tools.areas.area != null) it else "$it chosen" }
+        ?: nameOf(document, items).let { if (document.tools.areas.area != null) it else "$it selected" }
     val chosen = when {
-        nets.isNotEmpty() -> "${netsInWords(document, nets)} chosen"
+        nets.isNotEmpty() -> "${netsInWords(document, nets)} selected"
         document.tools.choice.pad != null -> document.tools.choice.chosenPad?.name
         else -> document.tools.choice.items.takeIf { it.isNotEmpty() }?.let(::said)
     }

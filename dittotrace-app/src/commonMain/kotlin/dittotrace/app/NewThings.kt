@@ -170,12 +170,12 @@ internal class NewThings(
         } else {
             ViaStack(at, copper.first(), copper[2])
         }
-        return Put(open.rules.withViaStack(stack, newGenerator(ViaStack.TYPE, "Stack of vias"), netUnder(at)))
+        return Put(open.rules.withViaStack(stack, newGenerator(ViaStack.TYPE, "Stacked vias"), netUnder(at)))
     }
 
     private fun stitches(points: List<Point>): Put {
         val net = netOfArea(points)
-        if (net == Nets.NONE) return Put(null, "Choose something of the net to stitch first")
+        if (net == Nets.NONE) return Put(null, "Select something of the net to stitch first")
         val stitch = ViaStitch(Polyline(points, closed = true), board.nets.name(net))
         val made = open.rules.withViaStitch(stitch, newGenerator(ViaStitch.TYPE, "Stitches"))
         val hasMore = made.items.size > board.items.size + 1

@@ -227,7 +227,7 @@ internal fun BoardChoice.refuseLocked() {
     refusal = IS_LOCKED
 }
 
-internal const val IS_LOCKED = "This board is locked and stays as made"
+internal const val IS_LOCKED = "Board is locked"
 
 /** What [handles] name, each footprint as one. */
 internal fun OpenBoard.placed(handles: Set<Int>): List<PlacedItem> = handles.mapNotNull { view[ItemKey(it)] }

@@ -96,7 +96,7 @@ private fun ProblemPanel(problem: Violation, document: DesignDocument, open: Ope
             problem.items.distinct().take(2).forEachIndexed { i, key ->
                 PropertyRow(if (i == 0) "First" else "Second") {
                     Text(board.nameOf(key, ", "), Modifier.weight(1f))
-                    Button("Choose", { document.tools.choice.choose(setOf(key.handle)) }, kind = ButtonKind.Text)
+                    Button("Select", { document.tools.choice.choose(setOf(key.handle)) }, kind = ButtonKind.Text)
                 }
             }
             problems.fix?.let { fix ->

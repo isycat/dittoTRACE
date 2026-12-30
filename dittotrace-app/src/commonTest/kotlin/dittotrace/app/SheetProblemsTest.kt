@@ -29,7 +29,7 @@ class SheetProblemsTest {
         val problem = assertNotNull(find(Check.PIN_NOT_CONNECTED))
         val pin = look().schematic.involvedIn(problem).single()
         assertEquals("H1 pin 1, Lamp", pin.words)
-        assertEquals("Pin 1 goes nowhere", inPlace(problem, pin.pin))
+        assertEquals("Pin 1 not connected", inPlace(problem, pin.pin))
         problems.choose(problem)
         problems.markUnused()
         assertTrue(look().schematic.run { fileAt(hierarchy.places.first())!!.items.items.any { it is NoConnect } })

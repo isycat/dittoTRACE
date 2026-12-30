@@ -76,9 +76,9 @@ internal class SymbolTools(val document: PartDocument) : FlatHand {
         }) {
             stop()
         },
-        edit("delete", "Delete", "Takes what is chosen out of the symbol", KeyCodes.DELETE) { delete() },
-        edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { turn(SymbolOrientation.TURN_90, "Turn") },
-        edit("mirror", "Mirror", "Swaps left and right of what is chosen", KeyCodes.X) { turn(SymbolOrientation.MIRROR_Y, "Mirror") },
+        edit("delete", "Delete", "Takes what is selected out of the symbol", KeyCodes.DELETE) { delete() },
+        edit("turn", "Rotate", "Rotates what is selected by a quarter", KeyCodes.R) { turn(SymbolOrientation.TURN_90, "Rotate") },
+        edit("mirror", "Mirror", "Swaps left and right of what is selected", KeyCodes.X) { turn(SymbolOrientation.MIRROR_Y, "Mirror") },
     ) + copying.keys { id, (title, explains), key, enabled, run -> action(id, title, explains, key, enabled, ctrl = true, run = run) }
 
     fun bar(): List<List<Tool>> = listOf(

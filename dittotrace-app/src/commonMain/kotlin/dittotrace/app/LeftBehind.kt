@@ -41,7 +41,7 @@ internal class LeftBehind(
             design.tools.putAway()
             design.tools.jobs.now = LeftBehindJob(design, this)
         }
-        notice = Notice("${many(count, "thing")} did not come along from KiCad", inWords, Tone.Warning, actions = listOf(show))
+        notice = Notice("${many(count, "item")} could not be imported from KiCad", inWords, Tone.Warning, actions = listOf(show))
         design.context?.tell(notice, design)
     }
 

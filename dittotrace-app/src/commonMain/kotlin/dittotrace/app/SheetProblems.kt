@@ -155,7 +155,7 @@ private fun SchematicItem.kindInWords(): String = when (this) {
     is Label -> text
     is Sheet -> name
     is Line -> if (kind == Line.Kind.BUS) "Bus" else "Wire"
-    is BusEntry -> "Way into a bus"
+    is BusEntry -> "Bus entry"
     else -> "Mark"
 }
 
@@ -164,7 +164,7 @@ internal val Check.words: String get() = CHECK_WORDS[this] ?: title
 
 /** What stands at the place of [problem]. */
 internal fun inPlace(problem: Violation, pin: LibraryPin?): String =
-    if (problem.check == Check.PIN_NOT_CONNECTED && pin != null) "Pin ${pin.number} goes nowhere" else problem.check.words
+    if (problem.check == Check.PIN_NOT_CONNECTED && pin != null) "Pin ${pin.number} not connected" else problem.check.words
 
 private val CHECK_WORDS = mapOf(
     Check.DUPLICATE_SHEET_NAME to "Two sheets with one name",
@@ -179,9 +179,9 @@ private val CHECK_WORDS = mapOf(
     Check.NOTED_WARNING to "Warning on the sheet",
     Check.NOTED_ERROR to "Error on the sheet",
     Check.SHEET_PIN_MISMATCH to "Pin of a sheet without its name inside",
-    Check.NO_CONNECT_CONNECTED to "Marked as not connected, but is",
-    Check.NO_CONNECT_LOOSE to "Mark without a pin",
-    Check.LABEL_LOOSE to "Name on nothing",
+    Check.NO_CONNECT_CONNECTED to "Marked as not connected, but connected",
+    Check.NO_CONNECT_LOOSE to "No-connect mark without a pin",
+    Check.LABEL_LOOSE to "Name not connected",
     Check.LABEL_OF_ONE_PIN to "Name used once",
     Check.SIMILAR_LABELS to "Names nearly the same",
     Check.SIMILAR_POWER to "Power names nearly the same",
@@ -209,9 +209,9 @@ private val CHECK_WORDS = mapOf(
     Check.UNRESOLVED_VARIABLE to "Text asks for something unknown",
     Check.UNDEFINED_NET_CLASS to "Unknown net group",
     Check.SIMULATION_MODEL to "Simulation model",
-    Check.WIRES_LOOSE to "Wires on nothing",
+    Check.WIRES_LOOSE to "Wire not connected",
     Check.LIBRARY_SYMBOL_MISSING to "Symbol not in the library",
-    Check.LIBRARY_SYMBOL_DIFFERS to "Symbol newer in the library",
+    Check.LIBRARY_SYMBOL_DIFFERS to "Symbol differs from the library",
     Check.FOOTPRINT_MISSING to "Footprint not found",
     Check.FOOTPRINT_FILTERED to "Footprint may not fit",
     Check.NOT_NUMBERED to "Part without a number",

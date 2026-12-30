@@ -77,7 +77,7 @@ internal class NetGrouping(
         val (held, single) = parts.flatMap { of -> of.nets.filter { it in picked }.map { it to of.group.name } }
             .partition { (net, group) -> group in classes.labels[net].orEmpty() }
         val why = when {
-            touched.isEmpty() -> "Choose nets of a net group first"
+            touched.isEmpty() -> "Select nets of a net group first"
             whole.isNotEmpty() || single.isNotEmpty() -> null
             held.size == 1 -> "Its label in the schematic puts it in this group"
             else -> "Their labels in the schematic put them in this group"
@@ -140,5 +140,5 @@ private fun justNamed(name: String, all: Collection<String>): String {
 }
 
 /** What the keys for it do. */
-internal const val GROUPS = "Makes a net group of the chosen nets"
-internal const val UNGROUPS = "Takes the chosen nets out of their group, or a whole group apart"
+internal const val GROUPS = "Makes a net group of the selected nets"
+internal const val UNGROUPS = "Takes the selected nets out of their group, or a whole group apart"

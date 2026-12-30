@@ -134,11 +134,11 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
         action("drop", "Stop", "Drops what is under way, then puts the tool away", KeyCodes.ESCAPE, {
             pen != null || chosen.isNotEmpty() || sketcher.open.ids != null || frame.ends != null || sketcher.puller.pull != null
         }) { stop() },
-        action("delete", "Delete", "Takes what is chosen out of the footprint", KeyCodes.DELETE, {
+        action("delete", "Delete", "Takes what is selected out of the footprint", KeyCodes.DELETE, {
             pen == null && if (isInSketch) sketcher.open.picks.all.isNotEmpty() else chosen.isNotEmpty()
         }) { if (isInSketch) sketcher.open.delete() else delete() },
-        edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { turn() },
-        edit("mirror", "Mirror", "Swaps left and right of what is chosen", KeyCodes.X) { mirror() },
+        edit("turn", "Rotate", "Rotates what is selected by a quarter", KeyCodes.R) { turn() },
+        edit("mirror", "Mirror", "Swaps left and right of what is selected", KeyCodes.X) { mirror() },
     ) + copying.keys { id, (title, explains), key, enabled, run -> action(id, title, explains, key, enabled, ctrl = true, run = run) }
 
     /** Whether a sketch is open, so that only what is of it is chosen and changed. */
@@ -321,7 +321,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     /** The point of the grid in the middle of what is chosen, which that is turned about. */
     private fun middle(): Point = one?.let { NewInFootprint.anchorOf(it) } ?: near(footprint.boxOf(chosen).center)
 
-    fun turn() = middle().let { middle -> document.change("Turn", footprint.mapped(chosen) { it.rotated(middle, Angle.QUARTER) }) }
+    fun turn() = middle().let { middle -> document.change("Rotate", footprint.mapped(chosen) { it.rotated(middle, Angle.QUARTER) }) }
 
     fun mirror() {
         val middle = middle()

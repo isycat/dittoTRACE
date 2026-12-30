@@ -54,7 +54,7 @@ internal class SheetEdits(private val document: DesignDocument, private val choi
         PartDocument.open(document, symbol.asOn(part))
     }
 
-    fun turn() = turn("Turn", SymbolOrientation.TURN_90)
+    fun turn() = turn("Rotate", SymbolOrientation.TURN_90)
 
     /** Swaps left and right, or top and bottom. */
     fun mirror(isSideways: Boolean) = turn(

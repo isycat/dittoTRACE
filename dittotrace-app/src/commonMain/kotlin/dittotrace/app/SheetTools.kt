@@ -77,12 +77,12 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
         action("drop", "Stop", "Drops what is under way, then puts the tool away", KeyCodes.ESCAPE, {
             pen != null || choice.items.isNotEmpty() || choice.frame != null || replace.isOpen
         }) { stop() },
-        edit("delete", "Delete", "Takes what is chosen off the sheet", KeyCodes.DELETE) { edits.delete() },
-        action("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R, {
+        edit("delete", "Delete", "Takes what is selected off the sheet", KeyCodes.DELETE) { edits.delete() },
+        action("turn", "Rotate", "Rotates what is selected by a quarter", KeyCodes.R, {
             adder.hangs || (pen == null && choice.items.isNotEmpty())
         }) { if (adder.hangs) adder.turn() else edits.turn() },
-        edit("part.edit", EDIT_PART, "Opens the symbol of the chosen part in a tab of its own", KeyCodes.E) { edits.editPart() },
-        edit("lock", "Lock", "Keeps what is chosen where it is, or lets it go again", KeyCodes.L) { edits.lock(!edits.isLocked) },
+        edit("part.edit", EDIT_PART, "Opens the symbol of the selected part in a tab of its own", KeyCodes.E) { edits.editPart() },
+        edit("lock", "Lock", "Keeps what is selected where it is, or lets it go again", KeyCodes.L) { edits.lock(!edits.isLocked) },
         action("nets.group", "Group nets", GROUPS, KeyCodes.G, ::hasNets, ctrl = true) { grouping.group() },
         action("nets.ungroup", "Ungroup nets", UNGROUPS, KeyCodes.G, ::hasNets, shift = true, ctrl = true) { grouping.ungroup() },
     ) + copying.keys { id, (title, explains), key, enabled, run -> action(id, title, explains, key, enabled, ctrl = true, run = run) }

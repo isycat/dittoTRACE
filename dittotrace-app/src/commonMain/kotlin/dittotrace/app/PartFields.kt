@@ -73,7 +73,7 @@ private fun choices(ids: Collection<LibraryId>, chosen: String): List<Option<Str
 internal fun LibraryRow(part: ChosenPart, document: DesignDocument) = PropertyRow("Library") {
     val libraries = document.shelf.libraries
     val newer = remember(libraries, part) { document.newerSymbol(part) }
-    ReadValue(if (newer == null) part.symbol.library else "Newer there", Modifier.weight(1f))
+    ReadValue(if (newer == null) part.symbol.library else "Differs", Modifier.weight(1f))
     if (newer != null) {
         Button("Compare", { document.tools.jobs.now = SymbolJob(document, part, newer) }, kind = ButtonKind.Text)
     }

@@ -59,10 +59,10 @@ internal object Copies {
 internal fun <T> Copying.keys(
     action: (id: String, words: Pair<String, String>, key: Int, enabled: () -> Boolean, run: () -> Unit) -> T,
 ): List<T> = listOf(
-    action("copy", "Copy" to "Keeps a copy of what is chosen, to paste it", KeyCodes.C, ::canCopy, ::copy),
-    action("cut", "Cut" to "Takes what is chosen away, to paste it", KeyCodes.X, ::canCopy, ::cut),
+    action("copy", "Copy" to "Keeps a copy of what is selected, to paste it", KeyCodes.C, ::canCopy, ::copy),
+    action("cut", "Cut" to "Takes what is selected away, to paste it", KeyCodes.X, ::canCopy, ::cut),
     action("paste", "Paste" to "Puts what was copied where the pointer is", KeyCodes.V, ::canPaste, ::paste),
-    action("all", "Choose all" to "Chooses all there is", KeyCodes.A, { true }, ::chooseAll),
+    action("all", "Select all" to "Selects all there is", KeyCodes.A, { true }, ::chooseAll),
 )
 
 /** What a right press on something offers of this, for who wants buttons beside the keys. [keysOf] gives the keys of an action. */
@@ -81,7 +81,7 @@ internal fun Copying.onNothing(keysOf: (String) -> String): List<MenuEntry> = if
 } else {
     listOf(
         MenuItem("Paste", DittoIcons.ContentPaste, keysOf("paste"), enabled = canPaste, why = "Nothing was copied yet") { paste() },
-        MenuItem("Choose all", TraceIcons.Alike, keysOf("all")) { chooseAll() },
+        MenuItem("Select all", TraceIcons.Alike, keysOf("all")) { chooseAll() },
     )
 }
 

@@ -13,12 +13,12 @@ internal class Wishes(private val store: Preferences? = null) {
     /** One thing that is wanted or not, and what [explains] it. */
     enum class Wish(val section: String, val title: String, val explains: String) {
         PUSH("Routing", "Push tracks aside", "Tracks and vias in the way move over. Locked ones stay."),
-        TIDY("Routing", "Tidy loops", "A new way round takes out the old one"),
+        TIDY("Routing", "Tidy loops", "Removes the old track when a new one makes a loop"),
         NARROW("Routing", "Narrow at small pads", "A wide track gets thinner just before the pad"),
-        FRONT_FIRST("Choosing", "Clicks choose from the front layer first", "Click again for what lies beneath"),
-        AT_POINTER("Choosing", "Keys act on what is under the pointer", "Off, they act only on what you have chosen"),
-        TRACKS_STAY("Moving parts", "Tracks stay on", "On the board, tracks follow the part"),
-        WIRES_STAY("Moving parts", "Wires stay on", "In the schematic, wires follow and stay square"),
+        FRONT_FIRST("Selecting", "Clicks select from the front layer first", "Hold the click for a list of everything there"),
+        AT_POINTER("Selecting", "Keys act on what is under the pointer", "Off, they act only on what you have selected"),
+        TRACKS_STAY("Moving parts", "Tracks follow", "On the board, tracks follow the part"),
+        WIRES_STAY("Moving parts", "Wires follow", "In the schematic, wires follow and stay square"),
         ASKS_TO_JOIN("Moving parts", "Ask before joining two nets", "When a move makes them touch"),
     }
 

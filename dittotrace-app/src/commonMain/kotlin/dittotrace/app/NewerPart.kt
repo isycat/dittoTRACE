@@ -162,9 +162,9 @@ internal class NewerPart(
             val more = library.pads.size - old.pads.size
             val said = buildList {
                 if (more > 0) add("${counted(more, "pad")} added")
-                if (more < 0) add("${counted(-more, "pad")} taken out")
+                if (more < 0) add("${counted(-more, "pad")} removed")
                 for ((what, word) in PADS) differences.padsWith(what).takeIf { it > 0 }?.let { add("${counted(it, "pad")} $word") }
-                if (differences.any { it.what in DRAWINGS }) add("Drawn anew")
+                if (differences.any { it.what in DRAWINGS }) add("Redrawn")
                 if (isEmpty() && differences.isNotEmpty()) add(OTHER)
                 if (old.models.isEmpty() && library.models.isNotEmpty()) add(NEW_MODEL)
             }
@@ -185,7 +185,7 @@ internal class NewerPart(
             fun changed(word: String, isOther: (LibraryPin, LibraryPin) -> Boolean) =
                 said(both.filter { (a, b) -> isOther(a, b) }.map { it.second }, word)
             return said((now - before.keys).values.toList(), "added")
-                ?: said((before - now.keys).values.toList(), "taken out")
+                ?: said((before - now.keys).values.toList(), "removed")
                 ?: changed("renamed") { a, b -> a.name != b.name }
                 ?: changed("moved") { a, b -> a.at != b.at || a.direction != b.direction }
                 ?: changed("of another type") { a, b -> a.type != b.type }

@@ -29,7 +29,7 @@ internal class BoardJobs(private val document: DesignDocument, private val tools
     private val autos: List<Tool>
         get() = listOf(
             Tool("All nets", PartIcons.AutoTrace, keys = listOf(tools.keysOf("auto-all"))) { auto(isOfChosen = false) },
-            Tool("Chosen nets", TraceIcons.Net, keys = listOf(tools.keysOf("auto"))) { auto() },
+            Tool("Selected nets", TraceIcons.Net, keys = listOf(tools.keysOf("auto"))) { auto() },
             Tool("Inside an area", ToolIcons.Area) { auto(isOfChosen = false, isInArea = true) },
         )
 
@@ -48,7 +48,7 @@ internal class BoardJobs(private val document: DesignDocument, private val tools
         val open = document.openBoard ?: return
         val nets = tools.edits.nets.toList()
         tools.putAway()
-        if (nets.size < 2) tools.choice.refusal = "Choose two or more nets first" else now = LengthJob(document, open, nets)
+        if (nets.size < 2) tools.choice.refusal = "Select two or more nets first" else now = LengthJob(document, open, nets)
     }
 
     /** Opens the panel that swaps gates or pins of the chosen part, or else of the first that has some. */
@@ -103,7 +103,7 @@ internal class BoardJobs(private val document: DesignDocument, private val tools
     fun letGo(): Boolean = (from != null).also { from = null }
 
     companion object {
-        const val TWO_TRACKS = "Choose tracks of two or more nets first"
+        const val TWO_TRACKS = "Select tracks of two or more nets first"
     }
 }
 

@@ -88,7 +88,7 @@ internal fun problemPanel(open: OpenSchematic, problems: SheetProblems, problem:
             }
             PropertyRow(name) {
                 ReadValue(one.words, Modifier.weight(1f))
-                Button("Choose", { problems.chooseItem(one.id) })
+                Button("Select", { problems.chooseItem(one.id) })
             }
         }
         involved.singleOrNull()?.pin?.let { pin ->
@@ -97,7 +97,7 @@ internal fun problemPanel(open: OpenSchematic, problems: SheetProblems, problem:
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         Button("Allow this one", problems::allow)
-        if (problem.check == Check.PIN_NOT_CONNECTED) Button("Mark as unused", problems::markUnused)
+        if (problem.check == Check.PIN_NOT_CONNECTED) Button("Mark as not connected", problems::markUnused)
     }
 }
 
@@ -153,7 +153,7 @@ private val PinType.words: String get() = when (this) {
     PinType.TRI_STATE -> "Three states"
     PinType.PASSIVE -> "Passive"
     PinType.FREE -> "Free"
-    PinType.UNSPECIFIED -> "Not said"
+    PinType.UNSPECIFIED -> "Unspecified"
     PinType.POWER_INPUT -> "Power in"
     PinType.POWER_OUTPUT -> "Power out"
     PinType.OPEN_COLLECTOR -> "Open collector"
