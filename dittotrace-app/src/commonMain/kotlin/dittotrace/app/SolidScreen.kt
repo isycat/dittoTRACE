@@ -53,7 +53,7 @@ internal fun SolidScreen(document: DesignDocument, modifier: Modifier) {
         )
         val facts = listOfNotNull(
             tools.choice.refusal,
-            tools.choice.items.takeIf { it.isNotEmpty() }?.let { "${nameOf(document, it)} chosen" },
+            tools.choice.items.takeIf { it.isNotEmpty() }?.let { "${nameOf(document, it)} selected" },
             solid?.let(::sizeOf),
             "${open.view.board.layers.copperCount} layers",
         )

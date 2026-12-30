@@ -148,7 +148,7 @@ internal class SpreadJob(private val document: DesignDocument, private val open:
                 )
             }
         }
-        if (isApart) NoticeBar("They are so far apart already", tone = Tone.Quiet, inPanel = true)
+        if (isApart) NoticeBar("Already that far apart", tone = Tone.Quiet, inPanel = true)
         if (hasNoRoom) NoticeBar("No room to go so far apart", tone = Tone.Warning, inPanel = true)
     }
 

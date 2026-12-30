@@ -47,12 +47,12 @@ internal class SheetOrder(private val document: DesignDocument, private val choi
 
     val groups: Set<Int> get() = items.filterTo(HashSet()) { choice.find(it) is Group }
 
-    fun lineUp(alignment: Alignment) = edit("Line up") { AlignItems(it, items, alignment, seed = Uuid.random()) }
+    fun lineUp(alignment: Alignment) = edit("Align") { AlignItems(it, items, alignment, seed = Uuid.random()) }
 
-    fun bringToGrid() = edit("Bring onto the grid") { AlignToGrid(it, items, Grid(Point(PITCH, PITCH)), seed = Uuid.random()) }
+    fun bringToGrid() = edit("Align to grid") { AlignToGrid(it, items, Grid(Point(PITCH, PITCH)), seed = Uuid.random()) }
 
     /** Puts the middles of what is chosen at equal steps between the first and the last, as near as the grid allows. */
-    fun space(isAcross: Boolean) = edit("Space evenly") { path ->
+    fun space(isAcross: Boolean) = edit("Distribute") { path ->
         val view = open!!.view
         fun along(point: Point) = if (isAcross) point.x else point.y
         val middles = items.associateWith { along(view.box(it).center) }.entries.sortedBy { it.value }

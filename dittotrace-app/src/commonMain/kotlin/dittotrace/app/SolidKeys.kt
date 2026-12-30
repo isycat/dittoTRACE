@@ -11,7 +11,7 @@ import toolkit.appshell.keys.KeyContext
 
 /** The keys of the views in space of [document], which are those of ditto3D, and the entries of menus that do the same. */
 internal class SolidKeys(private val document: DesignDocument) {
-    private val frame = action("frame", "Reset view", "Shows all of what is chosen, or else of the board", KeyCodes.F, ::frame)
+    private val frame = action("frame", "Reset view", "Shows all of what is selected, or else of the board", KeyCodes.F, ::frame)
     private val front = side("front", "Front view", "Looks at the board from its front edge", KeyCodes.NUMPAD_1, Vec3.Z)
     private val right = side("right", "Right view", "Looks at the board from its right edge", KeyCodes.NUMPAD_3, Vec3.X)
     private val top = side("top", "Top view", "Looks straight down on the board", KeyCodes.NUMPAD_7, Vec3.Y)

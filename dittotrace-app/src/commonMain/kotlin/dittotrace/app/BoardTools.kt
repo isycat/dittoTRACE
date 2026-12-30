@@ -90,7 +90,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         action(
             "route",
             "Route a track",
-            "Starts a track with the next press, or makes chosen lines construction lines and back",
+            "Starts a track with the next press, or turns selected drawn lines into construction lines and back",
             KeyCodes.X,
         ) {
             if (!isFree || !shapes.toggleConstruction()) routeFromPointer()
@@ -98,7 +98,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         action("pair", "Pair of tracks", "Routes the two nets of a pair side by side", KeyCodes.X, shift = true) {
             takeRoute(RouteWay.PAIR)
         },
-        action("several", "Several at once", "Routes the nets of what is chosen together", KeyCodes.X, alt = true) {
+        action("several", "Several at once", "Routes the nets of what is selected together", KeyCodes.X, alt = true) {
             takeRoute(RouteWay.SEVERAL)
         },
         action("via", "Add a via", "Joins the sides of the board, at the end of the track that is routed or where you press", KeyCodes.V) {
@@ -114,7 +114,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         action("finish", "Finish this track", "Keeps the track up to its last corner", KeyCodes.F, {
             canFinish
         }, KeyCodes.ENTER) { finish() },
-        action("auto", "Auto trace", "Traces the chosen nets by itself", KeyCodes.T) {
+        action("auto", "Auto trace", "Traces the selected nets by itself", KeyCodes.T) {
             pointing.aim()
             jobs.auto()
         },
@@ -125,26 +125,26 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         action("drop", "Stop", "Drops the track under way, then puts the tool away", KeyCodes.ESCAPE, {
             job?.asks == null && isUnderWay
         }) { stop() },
-        action("delete", "Delete", "Takes what is chosen off the board", KeyCodes.DELETE, {
+        action("delete", "Delete", "Takes what is selected off the board", KeyCodes.DELETE, {
             isFree && pointing.hasAim
         }) {
             pointing.aim()
             edits.delete()
             pointing.leave()
         },
-        action("drag", "Drag", "Moves what is chosen with the pointer until the next press", KeyCodes.D, {
+        action("drag", "Drag", "Moves what is selected with the pointer until the next press", KeyCodes.D, {
             isFree && pointing.hasAim && document.side == DesignDocument.Side.BOARD
         }) {
             pointing.aim()
             choice.takeInHand()
         },
-        edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { edits.turn() },
-        edit("flip", "Turn to the back", "Brings what is chosen to the other side of the board", KeyCodes.B) { edits.flip() },
-        edit("lock", "Lock", "Keeps what is chosen where it is, or lets it go again", KeyCodes.L) { edits.lock(!edits.isLocked) },
-        edit("footprint.open", EDIT_PART, "Opens the footprint of the chosen part in a tab of its own", KeyCodes.E) {
+        edit("turn", "Rotate", "Rotates what is selected by a quarter", KeyCodes.R) { edits.turn() },
+        edit("flip", "Flip to the back", "Brings what is selected to the other side of the board", KeyCodes.B) { edits.flip() },
+        edit("lock", "Lock", "Keeps what is selected where it is, or lets it go again", KeyCodes.L) { edits.lock(!edits.isLocked) },
+        edit("footprint.open", EDIT_PART, "Opens the footprint of the selected part in a tab of its own", KeyCodes.E) {
             document.openChosenFootprint()
         },
-        edit("net", "Choose the whole net", "Chooses all tracks of the net that is chosen", KeyCodes.U) { trackEdits.chooseNets() },
+        edit("net", "Select the whole net", "Selects all tracks of the net that is selected", KeyCodes.U) { trackEdits.chooseNets() },
         action("nets.group", "Group nets", GROUPS, KeyCodes.G, { isFree && choice.nets.isNotEmpty() }, ctrl = true) {
             grouping.group()
         },

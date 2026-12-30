@@ -10,7 +10,7 @@ import toolkit.appshell.PreferencesPage
 internal fun wishesPage(wishes: Wishes): PreferencesPage = PreferencesPage.of(
     "Drawing and routing",
     TraceIcons.Tracks,
-    "How tracks are routed, things chosen and moved, and the grid drawn",
+    "How tracks are routed, things selected and moved, and the grid drawn",
 ) {
     Wishes.Wish.entries.groupBy { it.section }.map { (name, all) ->
         SettingsSection(

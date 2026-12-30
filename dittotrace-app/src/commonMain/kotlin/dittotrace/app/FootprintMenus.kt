@@ -35,7 +35,7 @@ internal class FootprintMenus(private val document: PartDocument, private val to
     fun view(): List<MenuEntry> = listOf(
         shows("Print", Layer.FRONT_SILK),
         shows("Outline of the part", Layer.FRONT_FABRICATION),
-        MenuItem("Room it needs", checked = tools.showing.hasCourtyards) {
+        MenuItem("Courtyard", checked = tools.showing.hasCourtyards) {
             tools.showing = tools.showing.copy(hasCourtyards = !tools.showing.hasCourtyards)
         },
         shows("Mask", Layer.FRONT_MASK),
@@ -75,19 +75,19 @@ internal class FootprintMenus(private val document: PartDocument, private val to
     private fun arrange(): List<MenuEntry> {
         val hasChosen = tools.chosen.isNotEmpty()
         return listOf(
-            MenuItem("Turn", TraceIcons.Turn, tools.keysOf("turn"), enabled = hasChosen, why = NOTHING) { tools.turn() },
+            MenuItem("Rotate", TraceIcons.Turn, tools.keysOf("turn"), enabled = hasChosen, why = NOTHING) { tools.turn() },
             MenuItem("Mirror", SheetIcons.Mirror, tools.keysOf("mirror"), enabled = hasChosen, why = NOTHING) { tools.mirror() },
         )
     }
 
     /** Chooses the rows that a pad is in, which are then changed as a whole. */
-    private fun choose() = MenuItem("Choose its rows", TraceIcons.Alike, enabled = tools.rows.around != null, why = "Choose a pad first") {
+    private fun choose() = MenuItem("Select its rows", TraceIcons.Alike, enabled = tools.rows.around != null, why = "Select a pad first") {
         tools.rows.choose()
     }
 
     /** Makes a row of one pad, whose number of pads then stands in the panel. */
     private fun beginRow() =
-        MenuItem("Make a row", DittoIcons.GridView, enabled = tools.rows.canBegin, why = "Choose one pad first", submenu = {
+        MenuItem("Make a row", DittoIcons.GridView, enabled = tools.rows.canBegin, why = "Select one pad first", submenu = {
             listOf(MenuItem("Across") { tools.rows.begin(isAcross = true) }, MenuItem("Down") { tools.rows.begin(isAcross = false) })
         })
 
@@ -137,7 +137,7 @@ internal class FootprintMenus(private val document: PartDocument, private val to
     }
 
     private companion object {
-        const val NOTHING = "Nothing is chosen"
+        const val NOTHING = "Nothing is selected"
 
         /** The most faults that the menu lists. */
         const val MOST = 12

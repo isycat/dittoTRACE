@@ -69,7 +69,7 @@ class NetGroupingTest {
         val grouping = NetGrouping(document, { document.board }, { listOf("/A", "/B", "/C") }, { chosen }) { why = it }
         fun groups() = RulesEdits(document, null).classes.let { classes -> classes.classes.keys to classes.patterns.map { it.pattern } }
         grouping.ungroup()
-        assertEquals("Choose nets of a net group first", why)
+        assertEquals("Select nets of a net group first", why)
         grouping.group()
         assertEquals(setOf("Group") to listOf("/A", "/B"), groups())
         assertEquals("They are a net group already", grouping.whyNotGroup)

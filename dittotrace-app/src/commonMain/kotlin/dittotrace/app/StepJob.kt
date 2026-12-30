@@ -82,7 +82,7 @@ internal class StepJob(private val document: DesignDocument) : BoardJob {
 
     /** What stands under the name of [board]. */
     fun about(board: ProjectBoard): String = when {
-        board.isLocked -> "Locked, stays as made"
+        board.isLocked -> "Locked"
         else -> when (val count = steps?.get(board.file)?.rows?.size) {
             null -> ""
             0 -> "In step"

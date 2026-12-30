@@ -105,7 +105,7 @@ internal fun PinRows(pins: List<LibraryPin>, tools: SymbolTools) = PropertyRows 
         )
     }
     PropertyRow("Points") {
-        PanelChoice(WAYS, same { it.direction }, { way -> if (way != null) set("Turn") { copy(direction = way) } })
+        PanelChoice(WAYS, same { it.direction }, { way -> if (way != null) set("Rotate") { copy(direction = way) } })
     }
     SwitchRow("Hidden", same { !it.isVisible }, { set("Hidden") { copy(isVisible = !it) } })
 }

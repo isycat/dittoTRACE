@@ -27,7 +27,7 @@ internal fun PlacePanel(part: Footprint, tools: BoardTools) = PropertyRows {
         PanelChoice(listOf(Choice(false, "Front"), Choice(true, "Back")), part.isOnBack, { if (it != part.isOnBack) edits.flip() })
     }
     PropertyRow("Tracks") {
-        PanelChoice(listOf(Choice(true, "Stay on"), Choice(false, "Let go")), choice.tracksFollow, { choice.tracksFollow = it })
+        PanelChoice(listOf(Choice(true, "Follow"), Choice(false, "Detach")), choice.tracksFollow, { choice.tracksFollow = it })
     }
     SwitchRow("Push tracks aside", tools.routing.pushes, { tools.togglePush() })
     SwitchRow("Locked", part.isLocked, { edits.lock(it) })

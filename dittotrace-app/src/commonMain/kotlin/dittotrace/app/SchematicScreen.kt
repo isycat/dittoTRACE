@@ -216,9 +216,9 @@ private fun chosenPanel(open: OpenSchematic, part: ChosenPart?, document: Design
 private fun chosenInWords(document: DesignDocument, sight: SheetSight): String? {
     val part = sight.chosenPart
     return when {
-        part != null -> if (document.board == null) "$part chosen" else "$part chosen, lit on the board too"
+        part != null -> if (document.board == null) "$part selected" else "$part selected, lit on the board too"
         sight.chosen.isEmpty() -> null
-        else -> if (sight.chosen.size == 1) "${document.sheetTools.names.said} chosen" else "${sight.chosen.size} things chosen"
+        else -> if (sight.chosen.size == 1) "${document.sheetTools.names.said} selected" else "${sight.chosen.size} things selected"
     }
 }
 

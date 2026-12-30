@@ -74,7 +74,7 @@ private fun FootprintTools.chosenInWords(): String? {
     return when {
         pad != null -> pad.inFootprint
         chosen.isEmpty() -> null
-        else -> if (chosen.size == 1) "1 thing chosen" else "${chosen.size} things chosen"
+        else -> if (chosen.size == 1) "1 thing selected" else "${chosen.size} things selected"
     }
 }
 

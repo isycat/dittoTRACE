@@ -30,4 +30,4 @@ internal class PartButtons(isAny: Boolean, onHide: () -> Unit, onIsolate: () -> 
 }
 
 private fun button(name: String, icon: ImageVector, isAny: Boolean, onPress: () -> Unit) =
-    Tool(name, icon, enabled = isAny, why = if (isAny) "" else "Choose something first", onPick = onPress)
+    Tool(name, icon, enabled = isAny, why = if (isAny) "" else "Select something first", onPick = onPress)

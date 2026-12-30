@@ -90,7 +90,7 @@ internal fun librariesPage(design: DesignDocument): SettingsPage {
             SettingsSection("Libraries", action = { Button("Add a library", finder::add, icon = DittoIcons.Add) }) {
                 Libraries(sight, libraries, finder)
             },
-            if (newer.isEmpty()) null else SettingsSection("Newer in the library") { NewerParts(design, newer) },
+            if (newer.isEmpty()) null else SettingsSection("Differs from the library") { NewerParts(design, newer) },
         ),
         aside = open?.let { library ->
             SettingsAside(library.name, { sight.open(null) }, actions = {
@@ -180,7 +180,7 @@ private fun PartLibrary.menu(finder: Finder): List<MenuEntry> = if (kind != Part
 } else {
     listOf(
         MenuItem("Read it again", DittoIcons.Refresh) { finder.shelf.look() },
-        MenuItem("Take it out", DittoIcons.Delete, deletes = true) { finder.shelf.remove(this) },
+        MenuItem("Remove", DittoIcons.Delete, deletes = true) { finder.shelf.remove(this) },
     )
 }
 

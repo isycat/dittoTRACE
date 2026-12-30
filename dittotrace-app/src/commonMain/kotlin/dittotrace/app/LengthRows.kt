@@ -39,9 +39,9 @@ internal fun LengthsRow(name: String, words: Pair<String, String>, first: Part, 
 
 /** A row for how far something is turned, or null where several things differ. The hand of the dial needs one angle to point at. */
 @Composable
-internal fun TurnRow(angle: Angle?, onSet: (Angle) -> Unit) = PropertyRow("Turn") {
-    if (angle != null) Dial(angle.degrees, { onSet(Angle(it)) }, "Turn")
-    NumberField(angle?.degrees, { onSet(Angle(it)) }, "Turn", Modifier.weight(1f), Measure.Degrees, placeholder = MIXED)
+internal fun TurnRow(angle: Angle?, onSet: (Angle) -> Unit) = PropertyRow("Rotate") {
+    if (angle != null) Dial(angle.degrees, { onSet(Angle(it)) }, "Rotate")
+    NumberField(angle?.degrees, { onSet(Angle(it)) }, "Rotate", Modifier.weight(1f), Measure.Degrees, placeholder = MIXED)
 }
 
 private fun placed(length: Int, onSet: (Int) -> Unit) =

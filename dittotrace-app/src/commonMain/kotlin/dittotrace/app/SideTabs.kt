@@ -139,7 +139,7 @@ private fun DesignDocument.rowOf(board: ProjectBoard, warning: Color, menu: () -
     val changes = inStep.countOf(board)
     val isBehind = !board.isLocked && changes != null && changes > 0
     val state = when {
-        board.isLocked -> "as made"
+        board.isLocked -> "locked"
         changes == null -> null
         isBehind -> many(changes, "change")
         else -> "in step"

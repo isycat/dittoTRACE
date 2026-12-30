@@ -18,7 +18,7 @@ internal class FrameKey(private val sight: () -> FlatSight?, private val chosen:
     val action = KeyAction(
         id = "dittotrace.flat.frame",
         title = "Reset view",
-        explains = "Shows all of what is chosen, or else all there is",
+        explains = "Shows all of what is selected, or else all there is",
         context = KeyContext("dittotrace.flat", "Flat view"),
         defaults = listOf(KeyChord(KeyCodes.F)),
         enabled = { sight()?.eye != null },

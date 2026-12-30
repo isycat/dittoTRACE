@@ -146,7 +146,7 @@ internal fun partsFound(state: HostDocuments): List<SearchResult> {
     val together = parts.filter { it.value.isNotEmpty() }.groupBy { plain(it.value) }.values.filter { it.size > 1 }.flatMap { all ->
         val value = all.first().value
         listOf(
-            SearchResult("Choose ${all.size} parts with value $value", "", SearchKind.COMMAND, ToolIcons.Area) { design.choose(all) },
+            SearchResult("Select ${all.size} parts with value $value", "", SearchKind.COMMAND, ToolIcons.Area) { design.choose(all) },
             SearchResult("Show $value in the parts table", many(all.size, "part"), SearchKind.COMMAND, PartIcons.Table, leads = false) {
                 design.partsTable.filter = value
                 design.showParts()

@@ -222,7 +222,7 @@ private val PASTES = LayerSet.of(Layer.FRONT_PASTE) + Layer.BACK_PASTE
 private val DRAWN_ON = linkedMapOf(
     Layer.FRONT_SILK to "Print",
     Layer.FRONT_FABRICATION to "Outline of the part",
-    Layer.FRONT_COURTYARD to "Room it needs",
+    Layer.FRONT_COURTYARD to "Courtyard",
     Layer.FRONT_COPPER to "Copper",
     Layer.FRONT_MASK to "Mask",
     Layer.FRONT_PASTE to "Paste",

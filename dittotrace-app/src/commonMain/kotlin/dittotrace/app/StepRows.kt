@@ -89,7 +89,7 @@ internal class StepWords(private val before: Board, private val update: BoardUpd
                 val netWas = was?.netAt(pin, from).orEmpty()
                 val netNow = now?.netAt(pin, to).orEmpty()
                 row(
-                    if (netNow.isEmpty()) "$name pin $pin is let go" else "$name pin $pin moves to $netNow",
+                    if (netNow.isEmpty()) "$name pin $pin is disconnected" else "$name pin $pin moves to $netNow",
                     if (netWas.isEmpty()) "Was not connected" else "Was on $netWas",
                     "$name, pin $pin",
                 )

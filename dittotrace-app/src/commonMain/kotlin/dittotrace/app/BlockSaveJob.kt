@@ -140,7 +140,7 @@ internal fun saveBlock(document: DesignDocument) = MenuItem(
     BlockSaveJob.TITLE,
     ToolIcons.Block,
     enabled = if (document.side == DesignDocument.Side.SCHEMATIC) document.sheetTools.hasPartChosen else document.hasPartChosen,
-    why = "Choose its parts first",
+    why = "Select its parts first",
 ) { document.startSavingBlock() }
 
 /** Whether a part is chosen, or a sheet with parts, and not only wires and symbols for power. */

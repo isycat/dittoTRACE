@@ -58,7 +58,7 @@ class CopyingTest {
         assertTrue(tools.menu(Point(5_000_000, 3_000_000)).isEmpty())
         ActionButtons.fill = BarFill.Clicky
         val menu = tools.menu(Point(5_000_000, 3_000_000)).filterIsInstance<MenuItem>()
-        assertEquals(listOf("Paste", "Choose all"), menu.map { it.text })
+        assertEquals(listOf("Paste", "Select all"), menu.map { it.text })
         menu.first().onClick()
         assertTrue(tools.choice.isInHand)
         tools.press(Point(0, 0), press)
