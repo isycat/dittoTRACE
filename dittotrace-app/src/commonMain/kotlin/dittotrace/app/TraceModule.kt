@@ -54,7 +54,7 @@ object DesignType : FileDocumentType {
         if (place == file && context.files.kind(file) == FileKind.DIRECTORY && !holdsDesign(context.files, file)) {
             null
         } else {
-            DesignDocument(place, readDesign(context.files, place), untitled = false, context)
+            DesignDocument(place, readDesign(context.files, place).withLabelsRead(), untitled = false, context)
         }
     }
 
@@ -68,7 +68,7 @@ object DesignType : FileDocumentType {
     )
 
     override suspend fun recover(context: DocumentContext, copy: FilePath, file: FilePath?): EditorDocument =
-        DesignDocument(file ?: copy.sibling(UNTITLED), readDesign(context.files, copy), untitled = true, context)
+        DesignDocument(file ?: copy.sibling(UNTITLED), readDesign(context.files, copy).withLabelsRead(), untitled = true, context)
 
     private const val UNTITLED = "Untitled"
 }
