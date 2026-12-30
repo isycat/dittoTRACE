@@ -12,9 +12,13 @@ import kotlin.native.runtime.NativeRuntimeApi
  */
 private const val LEAST_USE = 0.75
 
+/** Below so many bytes garbage is left alone: it would be collected all the time while a board is opened, which takes longer. */
+private const val LITTLE = 150L shl 20
+
 @OptIn(NativeRuntimeApi::class)
 fun main(args: Array<String>) {
     GC.targetHeapUtilization = LEAST_USE
+    GC.minHeapBytes = LITTLE
     Product.start(PRODUCT, COMPANY)
     runEditor(trace, args, traceModules(), icon = TraceProgram.mark)
 }
