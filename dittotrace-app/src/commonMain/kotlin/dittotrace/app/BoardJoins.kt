@@ -37,7 +37,7 @@ internal class BoardJoins(private val document: DesignDocument) {
         asked = null
     }
 
-    fun putBack() {
+    fun takeBack() {
         if (asked != null) document.undo.undo()
         leave()
     }
@@ -79,7 +79,7 @@ internal fun TouchQuestion(document: DesignDocument, modifier: Modifier) {
     val touch = joins.asked ?: return
     Prompt(
         "Join ${touch.own} and ${touch.other}?",
-        listOf(Answer("Put it back", onClick = joins::putBack), Answer("Join them", onClick = joins::leave)),
+        listOf(Answer("Undo", onClick = joins::takeBack), Answer("Join them", onClick = joins::leave)),
         modifier,
         about = "${touch.what} now touches ${touch.on} of ${touch.other}",
         icon = DittoIcons.Warning,

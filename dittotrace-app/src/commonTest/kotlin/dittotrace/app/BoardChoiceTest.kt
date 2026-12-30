@@ -73,7 +73,7 @@ class BoardChoiceTest {
         choice.letGo()
         assertEquals("A" to "B", document.boardJoins.asked?.run { own to this.other })
         assertTrue(left !in places)
-        document.boardJoins.putBack()
+        document.boardJoins.takeBack()
         assertEquals(null, document.boardJoins.asked)
         assertTrue(
             left in checkNotNull(OpenBoard.of(document.project, checkNotNull(document.board))).view.board.all<Footprint>().map {

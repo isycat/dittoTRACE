@@ -92,9 +92,12 @@ private class Lit(picks: List<SketchPick>, private val held: Set<Constraint.Memb
     fun shows(point: ScenePoint) = point.members.any { it in points }
 }
 
-/** The open sketch of [sketcher] on the view of [eye], and what is drawn into it now, as dittoCAD shows its sketches. */
+/**
+ * The open sketch of [sketcher] on the view of [eye], and what is drawn into it now, as dittoCAD shows its sketches. What it asks
+ * stands there while that [isAsked].
+ */
 @Composable
-internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, panels: PanelPlaces) {
+internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, panels: PanelPlaces, isAsked: Boolean = true) {
     if (eye == null) return
     val open = sketcher.open
     val scene = open.scene
@@ -119,7 +122,7 @@ internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, panels: Pa
         if (scene != null) Signs(scene, open, view)
         val room = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         SizesOnView(sketcher, view, panels.covered.map { it.translate(-corner) } + remember(room) { around(room) })
-        SketchConflictCard(open, Modifier.align(Alignment.TopCenter).padding(top = CONFLICT_TOP).underNotices())
+        SketchConflictCard(open, isAsked, Modifier.align(Alignment.TopCenter).padding(top = CONFLICT_TOP).underNotices())
     }
 }
 

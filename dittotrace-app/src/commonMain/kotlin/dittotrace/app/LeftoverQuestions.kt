@@ -3,6 +3,7 @@ package dittotrace.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -16,6 +17,7 @@ import com.isycat.compose.ditto.Prompt
 import dittotrace.board.sync.ChangeId
 import dittotrace.board.sync.Question
 import dittotrace.board.sync.QuestionId
+import dittotrace.geometry.Point
 import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
 import kotlinx.coroutines.Dispatchers
@@ -37,32 +39,101 @@ internal class LeftoverQuestions(private val document: DesignDocument) {
     /** What was answered and is being done, with the name of the step that it is. */
     private var given: Given? by mutableStateOf(null)
 
-    private class Given(val name: String, val of: Project, val make: (Follower) -> Project)
+    private class Given(
+        val name: String,
+        val of: Project,
+        val answers: Map<String, Map<QuestionId, Reply>>,
+        /** Whether what comes of it is put off as well. */
+        val isPutOff: Boolean,
+        val make: (Follower) -> Project,
+    )
+
+    /** What came up at once, by the [edit] that brought it, or for null as the design was opened. */
+    private class Arrived(val edit: Any?)
+
+    private var arrived: Map<Pair<String, QuestionId>, Arrived> by mutableStateOf(emptyMap())
+
+    /** The nets that a person has said are to be one, in the edit that has joined them. */
+    private var joined: Pair<Any?, Set<String>>? by mutableStateOf(null)
+    val agreed: Set<String> get() = joined?.takeIf { it.first === document.lastEdit }?.second.orEmpty()
+
+    /** Something of this that waits to be asked. */
+    sealed interface Waiting
+
+    /** What came up at once. */
+    private data class Together(val arrived: Arrived) : Waiting
+
+    /** The one whose row was pressed. */
+    data class Pressed(val key: Pair<String, QuestionId>) : Waiting
+
+    /** What there is to ask, in the order in which it came up. */
+    val waiting: List<Waiting>
+        get() {
+            val all = all
+            val pressed = all.find { it.key == picked }?.let { Pressed(it.key) }
+            return listOfNotNull(pressed) + all.filter(::isOpen).mapNotNull { arrived[it.key] }.distinct().map(::Together)
+        }
+
+    /** Whether the person does nothing that a question would be in the way of. */
+    val canAsk: Boolean get() = document.isFree && given == null
 
     /** Those that are asked about now, all in one question, or none. */
     val asked: List<Leftover>
-        get() {
-            // What the person is doing now is asked about first, and one thing at a time.
-            val isOther = document.boardJoins.asked != null || document.footprintQuestion.asked != null || document.sheetJoins.drag != null
-            if (isOther || !document.isAtRest || given != null) return emptyList()
-            val all = all
-            all.find { it.key == picked }?.let { return listOf(it) }
-            return if (OPENS_BY_ITSELF) askedFirst(all.filter { it.key !in putOff }) else emptyList()
+        get() = when (val now = document.questions.now) {
+            is Pressed -> all.filter { it.key == now.key }
+            is Together -> askedFirst(all.filter { isOpen(it) && arrived[it.key] === now.arrived })
+            else -> emptyList()
         }
+
+    private fun isOpen(one: Leftover) = !isPutOff(one) && !(one.question is Question.Merged && one.net in agreed)
+
+    /** Hears that the boards were compared. */
+    fun heard() {
+        val keys = all.map { it.key }
+        val new = Arrived(document.lastEdit)
+        arrived = keys.associateWith { arrived[it] ?: new }
+        // What is gone and comes up again is news.
+        putOff = putOff.intersect(keys.toSet())
+    }
+
+    /** Hears that [nets] are to be one, as the last edit has made them. */
+    fun agree(nets: List<String>) {
+        joined = document.lastEdit to nets.toSet()
+    }
+
+    /** What was put off comes up again as its [board] is opened. */
+    fun opened(board: ProjectBoard) {
+        putOff = putOff.filterTo(HashSet()) { it.first != board.file }
+    }
+
+    /** Whether the last edit is what brought [these], so that they are gone when it is undone. */
+    fun canUndo(these: List<Leftover>): Boolean =
+        document.lastEdit.let { last -> last != null && these.all { arrived[it.key]?.edit === last } }
+
+    fun undo(these: List<Leftover>) {
+        putOff(these)
+        document.undo.undo()
+    }
 
     /** Asks about [one], and shows where it is. */
     fun pick(one: Leftover?) {
         picked = one?.key
         if (one == null) return
-        if (one.board.file != document.board?.file) document.show(one.board)
-        val open = document.openBoard?.takeIf { it.board.file == one.board.file } ?: return
-        val place = one.on(open).firstOrNull()?.let { open.view.boxOf(it).center } ?: return
-        document.sight.lookAt(place)
-        document.small.board.lookAt(place)
+        placeOf(one)?.let(document.sight::lookAt)
+    }
+
+    /** Where [one] is, on its board, which is in the view from now on. */
+    fun placeOf(one: Leftover): Point? {
+        if (one.board.file != document.board?.file) document.show(one.board, onlySeen = true)
+        val open = document.openBoard?.takeIf { it.board.file == one.board.file } ?: return null
+        return one.on(open).firstOrNull()?.let { open.view.boxOf(it).center }
     }
 
     /** What stands out on [open] while it is asked about. */
     fun litOn(open: OpenBoard): Set<Int> = asked.filter { it.board.file == open.board.file }.flatMapTo(HashSet()) { it.on(open) }
+
+    /** Whether [one] is not asked about for now. */
+    fun isPutOff(one: Leftover): Boolean = one.key in putOff
 
     fun putOff(these: List<Leftover>) {
         picked = null
@@ -73,29 +144,37 @@ internal class LeftoverQuestions(private val document: DesignDocument) {
     fun keep(these: List<Leftover>) {
         putOff(these)
         val inUse = these.filter { (it.question as? Question.CopperLeft)?.isNameUsed == true }
-        if (inUse.isNotEmpty()) say("Keep ${listed(inUse.mapNotNull { it.net?.removePrefix("/") })}", inUse) { Reply.IsAnother }
+        if (inUse.isNotEmpty()) say("Keep ${listed(inUse.mapNotNull { it.net?.removePrefix("/") })}", inUse, isPutOff = true) { Reply.IsAnother }
     }
 
     /** Does what [reply] says to each of [these], as one step called [name], with what it needs to be [made] for it. */
-    fun say(name: String, these: List<Leftover>, made: (Leftover) -> Set<ChangeId> = { emptySet() }, reply: (Leftover) -> Reply?) {
+    fun say(
+        name: String,
+        these: List<Leftover>,
+        made: (Leftover) -> Set<ChangeId> = { emptySet() },
+        isPutOff: Boolean = false,
+        reply: (Leftover) -> Reply?,
+    ) {
         val said = these.groupBy { it.board }.mapValues { (_, ofBoard) ->
             val answers = ofBoard.mapNotNull { one -> reply(one)?.let { one.question.id to it } }
             Said(answers.toMap(), ofBoard.flatMapTo(HashSet(), made))
         }
-        give(name) { it.followed(said) }
+        give(name, said.entries.associate { (board, of) -> board.file to of.answers }, isPutOff) { it.followed(said) }
     }
 
-    fun give(name: String, make: (Follower) -> Project) {
+    fun give(
+        name: String,
+        answers: Map<String, Map<QuestionId, Reply>> = emptyMap(),
+        isPutOff: Boolean = false,
+        make: (Follower) -> Project,
+    ) {
         picked = null
-        given = Given(name, document.project, make)
+        given = Given(name, document.project, answers, isPutOff, make)
     }
 
     /** Works on what was answered. */
     @Composable
     fun Worked() {
-        val board = document.board?.file
-        // What was put off comes up again as its board is opened.
-        LaunchedEffect(board) { putOff = putOff.filterTo(HashSet()) { it.first != board } }
         val now = given ?: return
         LaunchedEffect(now) { work() }
     }
@@ -104,36 +183,33 @@ internal class LeftoverQuestions(private val document: DesignDocument) {
         val now = given ?: return
         try {
             val source = document.toPlace.source() ?: return
-            val made = withContext(Dispatchers.Default) { now.make(Follower(now.of, source, document.inStep.libraries())) }
-            if (document.project === now.of) document.change(now.name, made)
+            val made = withContext(Dispatchers.Default) { now.make(document.inStep.follower(now.of, source)) }
+            if (document.project !== now.of) return
+            val before = all.mapTo(HashSet()) { it.key }
+            document.change(now.name, made)
             document.inStep.look()
+            document.inStep.settle(now.of, now.answers)
+            if (now.isPutOff) putOff = putOff + all.map { it.key }.filter { it !in before }
         } finally {
             given = null
         }
     }
 
     /** Puts what is left of a net on [net]. */
-    fun putOn(one: Leftover, net: String) = say("Put on ${net.removePrefix("/")}", listOf(one), {
+    fun putOn(these: List<Leftover>, net: String) = say("Put on ${net.removePrefix("/")}", these, {
         if (it.question is Question.AreaOnSeveral) it.question.holds else emptySet()
     }) { Reply.IsNet(net) }
 
-    /** Opens a panel to choose which of [nets] [one] goes on, or of all in the schematic. */
-    fun choose(one: Leftover, nets: List<String> = one.step.nets) {
+    /** Opens a panel to choose which of [nets] [these] go on, or of all in the schematic. */
+    fun choose(these: List<Leftover>, nets: List<String> = these.first().step.nets) {
         document.tools.putAway()
-        document.tools.jobs.now = OtherNetJob(document, one, nets)
-    }
-    companion object {
-        /**
-         * Whether a question comes up without anybody pressing its row. It has to wait until the shared `Prompt` can leave the keyboard
-         * where it is: an Enter meant for something else would remove tracks.
-         */
-        const val OPENS_BY_ITSELF = false
+        document.tools.jobs.now = OtherNetJob(document, these, nets)
     }
 }
 
 /** The entry that puts the copper of [one] on another net, where that is a net that is gone. */
 internal fun LeftoverQuestions.menuOf(one: Leftover?): List<MenuEntry> = if (one?.question is Question.CopperLeft) {
-    listOf(MenuItem("Put on another net\u2026", TraceIcons.Tracks) { choose(one) })
+    listOf(MenuItem("Put on another net\u2026", TraceIcons.Tracks) { choose(listOf(one)) })
 } else {
     emptyList()
 }
@@ -165,13 +241,17 @@ internal class LeftoverAnswers(private val leftovers: LeftoverQuestions) {
                 Answer("Keep apart") { leftovers.say("Keep $names apart", these, reply = ::apart) },
                 Answer(if (isOne) "Same net" else "Same nets") { leftovers.say("Keep $names", these) { it.question.same() } },
             )
-            LeftoverCase.SPLIT -> toSplit(these.first(), later)
+            LeftoverCase.SPLIT -> toSplit(these, later)
             LeftoverCase.BOTH_CHANGED -> toBothChanged(these, names, later)
             LeftoverCase.TAKEN_OFF -> listOf(
                 Answer(if (isOne) "Put it back" else "Put them back") {
                     leftovers.say("Put $names back", these, made = ::partsToPutBack) { Reply.PutBack }
                 },
                 Answer(if (isOne) "Leave it off" else "Leave them off") { leftovers.say("Leave $names off", these) { Reply.LeaveOut } },
+            )
+            LeftoverCase.MERGED -> listOf(
+                if (leftovers.canUndo(these)) Answer("Undo") { leftovers.undo(these) } else later,
+                Answer("Join them") { leftovers.say("Join $names and ${these.first().into?.removePrefix("/")}", these, made = { it.question.holds }) { null } },
             )
             LeftoverCase.FOOTPRINT -> listOf(
                 keep,
@@ -180,12 +260,12 @@ internal class LeftoverAnswers(private val leftovers: LeftoverQuestions) {
         }
     }
 
-    private fun toSplit(one: Leftover, later: Answer): List<Answer> {
-        val nets = one.question.netsToBe()
-        fun isNet(net: String) = Answer(net.removePrefix("/")) { leftovers.putOn(one, net) }
+    private fun toSplit(these: List<Leftover>, later: Answer): List<Answer> {
+        val nets = these.first().question.netsToBe()
+        fun isNet(net: String) = Answer(net.removePrefix("/")) { leftovers.putOn(these, net) }
         val other = when (nets.size) {
             2 -> isNet(nets.last())
-            else -> Answer("Other net") { leftovers.choose(one, nets) }
+            else -> Answer("Other net") { leftovers.choose(these, nets) }
         }
         return listOf(later, other, isNet(nets.first()))
     }
@@ -211,8 +291,11 @@ internal class LeftoverAnswers(private val leftovers: LeftoverQuestions) {
 internal fun LeftoverQuestion(document: DesignDocument, modifier: Modifier) {
     val leftovers = document.leftovers
     val these = leftovers.asked.ifEmpty { return }
-    val words = askedOf(these, these.singleOrNull()?.let(document::placesOf) ?: 1)
-    Prompt(words.title, LeftoverAnswers(leftovers).to(these), modifier, about = words.about, icon = DittoIcons.Warning)
+    val words = askedOf(these, these.singleOrNull()?.let(document::placesOf) ?: 1, document.project.head.boards.size > 1)
+    // The next question takes the keyboard as this one did.
+    key(these.map { it.key }) {
+        Prompt(words.title, LeftoverAnswers(leftovers).to(these), modifier, about = words.about, icon = DittoIcons.Warning)
+    }
 }
 
 /** The rows of the list of problems. They are never folded, as each is there to be pressed. */
