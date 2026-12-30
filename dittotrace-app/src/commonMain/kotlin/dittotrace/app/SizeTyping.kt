@@ -13,6 +13,9 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
+import com.isycat.compose.ditto.Measure
+import com.isycat.compose.ditto.Sums
+import com.isycat.compose.ditto.Worked
 
 /** The sizes that are typed for what [sketcher] draws now, one after the other in one field that a digit opens. */
 internal class SizeTyping(private val sketcher: Sketcher) {
@@ -23,7 +26,7 @@ internal class SizeTyping(private val sketcher: Sketcher) {
         private set
 
     val text: String get() = texts[active].orEmpty()
-    val isWrong: Boolean get() = texts.values.any { it.isNotBlank() && valueOf(it) == null }
+    val isWrong: Boolean get() = texts.any { (index, text) -> text.isNotBlank() && valueOf(index, text) == null }
     private val count: Int get() = sketcher.sizes.count { it.isTyped }
 
     fun has(size: Int): Boolean = size == active || !texts[size].isNullOrBlank()
@@ -36,12 +39,17 @@ internal class SizeTyping(private val sketcher: Sketcher) {
         if (active != null) return commanded(event) || event.sign?.let { edit(text + it) } != null
         val sign = event.sign?.takeIf { it.isDigit() || it in ".(" }
         if (sign != null) {
-            active = 0
+            open()
             edit(sign.toString())
         } else if (event.key == Key.Tab) {
             active = if (event.isShiftPressed) count - 1 else 0
         }
         return active != null
+    }
+
+    /** Opens the field for the first size. */
+    fun open() {
+        active = 0
     }
 
     /** What a key does to the field but typing into it. Whether it did something. */
@@ -67,7 +75,7 @@ internal class SizeTyping(private val sketcher: Sketcher) {
         texts = texts + parts.mapIndexed { index, part -> now + index to part }
         active = now + parts.lastIndex
         if (texts.values.all { it.isEmpty() }) return drop()
-        sketcher.typeAll(texts.mapNotNull { (index, text) -> valueOf(text)?.let { index to it } }.toMap())
+        sketcher.typeAll(texts.mapNotNull { (index, text) -> valueOf(index, text)?.let { index to it } }.toMap())
     }
 
     /** With nothing left to take away, the field goes back to the size before, or closes. */
@@ -79,7 +87,16 @@ internal class SizeTyping(private val sketcher: Sketcher) {
         sketcher.typeAll(emptyMap())
     }
 
-    private fun valueOf(text: String): Double? = text.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it != 0.0 }
+    /** What [text] comes to for the size at [index], sums and units among it. A length is more than nothing. */
+    private fun valueOf(index: Int, text: String): Double? {
+        val isAngle = sketcher.sizes.getOrNull(index)?.isAngle == true
+        val worked = SUMS.work(text, if (isAngle) Measure.Degrees else Measure.Millimetres) as? Worked.Value ?: return null
+        return worked.value.takeIf { isAngle || it > 0.0 }
+    }
+
+    private companion object {
+        val SUMS = Sums()
+    }
 }
 
 /** Whether a key goes down by itself, or with Shift. */

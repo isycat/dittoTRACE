@@ -15,7 +15,7 @@ import dittotrace.model.Uuid
 import dittotrace.solver.Way
 
 /** A curve of an open sketch along [path]. */
-internal class SceneCurve(val id: Uuid, val path: List<Point>, val state: SketchState)
+internal class SceneCurve(val id: Uuid, val path: List<Point>, val state: SketchState, val isConstruction: Boolean)
 
 /** A point of an open sketch, which all of [members] are, and the [ways] in which it can still go. */
 internal class ScenePoint(val at: Point, val members: Set<Constraint.Member>, val ways: List<Way>)
@@ -43,13 +43,16 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
             shape.id in motions.rounds || pointsOf(shape.id).any { it.ways.isNotEmpty() } -> SketchState.FREE
             else -> SketchState.DEFINED
         }
-        SceneCurve(shape.id, shape.figure.path(), state)
+        SceneCurve(shape.id, shape.figure.path(), state, shape.isConstruction)
     }
 
     val marks: List<SceneMark> = ties.flatMap { tie ->
         val kind = signOf(tie) ?: return@flatMap emptyList()
         placesOf(tie).map { SceneMark(tie, kind, it, tie.id in conflicts) }
     }
+
+    /** What its curves enclose. */
+    val regions: List<SketchRegion> by lazy { regionsOf(shapes.filter { !it.isConstruction }) }
 
     /** The middle of all points, the origin among them, which sizes stand away from. */
     val middle: Point = (points.map { it.at } + board.origin).let { all ->

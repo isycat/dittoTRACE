@@ -18,12 +18,12 @@ import dittotrace.model.Uuid
 import dittotrace.painting.FlatEye
 
 /** The drawing on a [ground] that is open as a sketch, as one is in dittoCAD: which shapes it is, and what of it is pointed at and picked. */
-internal class OpenSketch(private val ground: SketchGround, private val puller: SketchPuller) {
+internal class OpenSketch(private val ground: SketchGround, private val puller: SketchPuller, private val trim: SketchTrimmer) {
     private var opened: Set<Uuid>? by mutableStateOf(null)
 
     /** The shapes of it, or null while none is open. */
     val ids: Set<Uuid>? by derivedStateOf {
-        val board = ground.board
+        val board = trim.trial ?: ground.board
         opened?.filterTo(LinkedHashSet()) { board?.handles?.containsKey(it) == true }
     }
 
@@ -32,7 +32,7 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
         val board = puller.pull?.let { pull ->
             puller.pulled
             pull.now
-        } ?: ground.board
+        } ?: trim.trial ?: ground.board
         ids?.let { ids -> board?.let { SketchScene(it, ids) } }
     }
 
@@ -46,12 +46,17 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
     /** The size whose field is open. */
     var asked: SizeKey? by mutableStateOf(null)
 
+    /** Whether what is drawn into it are construction curves. */
+    var isConstruction: Boolean by mutableStateOf(false)
+        private set
+
     /** Puts constraints on it. */
     val holding = SketchHolding(ground, picks) { scene }
 
     fun open(shapes: Set<Uuid>) {
         if (opened != null && shapes.isEmpty()) return
         opened = shapes
+        isConstruction = false
         letGo()
     }
 
@@ -92,7 +97,7 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
     fun lift(at: Point): Boolean {
         val scene = scene.takeIf { holding.arming == null } ?: return false
         val one = under(at)
-        if (one != null) return puller.grab(scene, one, at)
+        if (one != null && one !is SketchPick.Region) return puller.grab(scene, one, at)
         picks.begin(at)
         return true
     }
@@ -104,7 +109,7 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
             when (pick) {
                 is SketchPick.Curve -> listOf(pick.id)
                 is SketchPick.Tie -> listOf(pick.id)
-                SketchPick.Origin -> emptyList()
+                is SketchPick.Region, SketchPick.Origin -> emptyList()
                 is SketchPick.End -> scene?.pointOf(pick)?.members.orEmpty().map { it.id }
             }
         }
@@ -116,6 +121,13 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
                 ground.keep("Delete", made.design, emptySet())
             }
         }
+    }
+
+    /** Makes the curves that are picked construction curves, or back; with none, all that is drawn from now on. */
+    fun toggleConstruction() {
+        val curves = picks.all.filterIsInstance<SketchPick.Curve>().mapTo(LinkedHashSet()) { it.id }
+        val board = ground.board ?: return
+        if (curves.isEmpty()) isConstruction = !isConstruction else ground.keep("Construction", board.withConstruction(curves), curves)
     }
 
     /** What the constraints [ids] are about. */
@@ -140,10 +152,10 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
         if (made is Outcome.Done) ground.keep("Change size", made.design, emptySet()) else ground.refuse(NO_SUCH_SIZE)
     }
 
-    /** What of it is at [at]: a point before a curve. While a constraint waits, only what that takes. */
+    /** What of it is at [at]: a point before a curve, and a region last. While a constraint waits, only what that takes. */
     fun under(at: Point): SketchPick? {
         val reach = SKETCH_REACH * ground.pixel
-        return if (holding.arming == null) scene?.at(at, reach) else holding.under(at, reach)
+        return if (holding.arming == null) scene?.run { at(at, reach) ?: regionAt(at) } else holding.under(at, reach)
     }
 
     private companion object {

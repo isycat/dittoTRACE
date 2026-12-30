@@ -3,6 +3,7 @@ package dittotrace.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dittotrace.app.sketch.SketchState
 import dittotrace.board.Board
 import dittotrace.board.BoardItem
 import dittotrace.board.BoardSetup
@@ -18,6 +19,7 @@ import dittotrace.geometry.Point
 import dittotrace.model.Layer
 import dittotrace.model.Uuid
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -149,7 +151,7 @@ class SketcherTest {
         sketcher.type(1, 90.0)
         assertEquals(25.0, sketcher.sizes.first().value, 0.001)
         sketcher.apply()
-        val line = shapes.single().figure as Figure.Segment
+        val line = shapes.single { !it.isConstruction }.figure as Figure.Segment
         assertEquals(mm(0.0, -25.0), line.end, "Angles count against the clock, and down is more")
         assertTrue(Kind.FIXED_LENGTH in ties && Kind.VERTICAL in ties)
         assertTrue(sketcher.isBegun, "The next line goes on from there")
@@ -386,7 +388,7 @@ class SketcherTest {
         assertEquals(4, sketcher.open.picks.all.size)
         press(mm(0.0, 10.0), isDouble = true)
         assertEquals(8, sketcher.open.picks.all.size, "All that is connected")
-        press(mm(15.0, 10.0), isDouble = true)
+        press(mm(50.0, 10.0), isDouble = true)
         assertNull(sketcher.open.ids, "On nothing it is finished")
     }
 
@@ -469,5 +471,111 @@ class SketcherTest {
         assertEquals("Equal takes two lines, or two circles or arcs", paper.refusal)
         press(listOf(mm(30.0, 13.0)))
         assertEquals(shapes.mapNotNull { it.figure as? Figure.Circle }.map { it.radius / MM }, listOf(4, 4))
+    }
+
+    private fun trim(place: Point) {
+        sketcher.take(SketchKind.TRIM)
+        paper.isPutAway = false
+        sketcher.press(place)
+    }
+
+    private fun lengths() = shapes.map { it.figure as Figure.Segment }.map { (it.start.distance(it.end) / MM).roundToInt() }.sorted()
+
+    @Test
+    fun aTrimTakesThePieceBetweenTwoCrossings() {
+        draw(SketchKind.LINE, listOf(mm(0.0, 0.0), mm(40.0, 0.0)))
+        draw(SketchKind.LINE, listOf(mm(10.0, -10.0), mm(10.0, 10.0)))
+        draw(SketchKind.LINE, listOf(mm(30.0, -10.0), mm(30.0, 10.0)))
+        trim(mm(20.0, 0.2))
+        assertEquals(listOf(10, 10, 20, 20), lengths())
+        assertTrue(paper.isPutAway, "It is taken for one use")
+        assertEquals("Trim", paper.steps.last())
+        assertEquals(2, ties.count { it == Constraint.Kind.POINT_ON_LINE }, "The new ends stay on the lines that cut")
+        assertEquals(1, ties.count { it == Constraint.Kind.COLLINEAR })
+        assertEquals(4, ties.count { it == Constraint.Kind.HORIZONTAL || it == Constraint.Kind.VERTICAL })
+    }
+
+    @Test
+    fun aTrimAtACornerKeepsTheOthersJoined() {
+        draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(40.0, 20.0)))
+        draw(SketchKind.LINE, listOf(mm(30.0, -10.0), mm(30.0, 10.0)))
+        trim(mm(35.0, 0.0))
+        assertEquals(listOf(20, 20, 20, 30, 40), lengths())
+        assertEquals(3, ties.count { it == Constraint.Kind.COINCIDENT })
+        trim(mm(100.0, 0.0))
+        assertNotNull(paper.refusal)
+        assertTrue(!paper.isPutAway)
+    }
+
+    @Test
+    fun aTrimmedCircleIsAnArcAboutTheSameCentre() {
+        draw(SketchKind.CIRCLE, listOf(mm(0.0, 0.0), mm(10.0, 0.0)))
+        draw(SketchKind.LINE, listOf(mm(-20.0, 0.0), mm(20.0, 0.0)))
+        trim(mm(0.0, -10.0))
+        val arc = shapes.firstNotNullOf { it.figure as? Figure.Arc }
+        assertEquals(mm(0.0, 0.0), arc.center)
+        assertNear(mm(0.0, 10.0), arc.mid)
+        trim(mm(0.0, 10.0))
+        assertEquals(1, shapes.size, "Nothing cuts it but at its ends")
+    }
+
+    @Test
+    fun aDragTrimsAllThatItCrossesInOneStep() {
+        draw(SketchKind.LINE, listOf(mm(0.0, 0.0), mm(40.0, 0.0)))
+        draw(SketchKind.LINE, listOf(mm(0.0, 5.0), mm(40.0, 5.0)))
+        val before = paper.steps.size
+        sketcher.take(SketchKind.TRIM)
+        assertTrue(sketcher.bends(mm(20.0, -5.0)))
+        sketcher.carry(mm(20.0, 10.0))
+        assertEquals(2, shapes.size, "Nothing is kept before it is let go")
+        sketcher.letGo()
+        assertEquals(0, shapes.size)
+        assertEquals(before + 1, paper.steps.size)
+    }
+
+    @Test
+    fun aConstructionLineEnclosesNothingAndCanBeHadBack() {
+        draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(40.0, 20.0)))
+        sketcher.take(null)
+        val old = shapes.first()
+        assertEquals(1, sketcher.open.scene?.regions?.size)
+        sketcher.open.picks.take(listOf(SketchPick.Curve(old.id)))
+        sketcher.open.toggleConstruction()
+        assertEquals(0, sketcher.open.scene?.regions?.size)
+        assertEquals(Layer.COMMENTS, shapes.first { it.id == old.id }.layer)
+        sketcher.open.toggleConstruction()
+        assertEquals(old, shapes.first { it.id == old.id })
+        sketcher.open.picks.take(emptyList())
+        sketcher.open.toggleConstruction()
+        draw(SketchKind.CIRCLE, listOf(mm(20.0, 10.0), mm(25.0, 10.0)))
+        assertTrue(shapes.last().isConstruction)
+    }
+
+    @Test
+    fun aTypedSizeCanBeASum() {
+        sketcher.take(SketchKind.LINE)
+        sketcher.press(mm(0.0, 0.0))
+        sketcher.pointer = mm(10.0, 0.0)
+        val typing = SizeTyping(sketcher)
+        typing.open()
+        typing.edit("20+4")
+        assertEquals(24 * MM, sketcher.next?.at?.x)
+        typing.edit("1in/2")
+        assertEquals((12.7 * MM).toInt(), sketcher.next?.at?.x)
+        typing.edit("20+")
+        assertTrue(typing.isWrong)
+    }
+
+    @Test
+    fun aTypedAngleIsHeldFromALevelConstructionLine() {
+        sketcher.take(SketchKind.LINE)
+        sketcher.press(mm(0.0, 0.0))
+        sketcher.pointer = mm(10.0, -1.0)
+        sketcher.typeAll(mapOf(0 to 24.0, 1 to 15.0))
+        sketcher.apply()
+        assertEquals(1, shapes.count { it.isConstruction })
+        assertEquals(15.0, paper.board.all<Constraint>().single { it.kind == Constraint.Kind.ANGULAR_DIMENSION }.value)
+        assertEquals(2, sketcher.open.ids?.size)
+        assertEquals(SketchState.FREE, sketcher.open.scene?.curves?.first()?.state, "Nothing of it conflicts")
     }
 }

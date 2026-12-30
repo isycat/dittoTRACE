@@ -86,4 +86,47 @@ class SketchSceneTest {
     fun lengthsHaveFourPlacesAtMost() {
         assertEquals(listOf("39.4496", "30", "0.5", "-90"), listOf(39.44961, 30.0, 0.5, -90.0).map(::lengthWords))
     }
+
+    private fun regions(vararg figures: Figure) = regionsOf(figures.map(::shape))
+
+    private fun line(ax: Int, ay: Int, bx: Int, by: Int) = Figure.Segment(mm(ax, ay), mm(bx, by))
+
+    private fun box(ax: Int, ay: Int, bx: Int, by: Int) = SketchKind.RECTANGLE.figures(listOf(mm(ax, ay), mm(bx, by))).toTypedArray()
+
+    @Test
+    fun aClosedOutlineIsOneRegionAndAnOpenOneNone() {
+        assertEquals(1, regions(*box(0, 0, 30, 20)).size)
+        assertEquals(0, regions(line(0, 0, 30, 0), line(30, 0, 30, 20), line(30, 20, 0, 20)).size)
+    }
+
+    @Test
+    fun aCircleInARectangleIsAHoleInItAndARegion() {
+        val found = regions(*box(0, 0, 30, 20), Figure.Circle(mm(10, 10), mm(15, 10)))
+        assertEquals(2, found.size)
+        assertEquals(1, found.single { it.holds(mm(25, 15)) }.loops.size - 1)
+        assertEquals(1, found.single { it.holds(mm(10, 10)) }.loops.size)
+        assertEquals(0, found.count { it.holds(mm(40, 10)) })
+    }
+
+    @Test
+    fun curvesThatCrossCutEachOther() {
+        val found = regions(Figure.Circle(mm(0, 0), mm(10, 0)), line(-20, 1, 20, 1), line(1, -20, 1, 20))
+        assertEquals(4, found.size)
+        assertEquals(4, found.map { it.name }.toSet().size)
+        assertEquals(1, found.count { it.holds(mm(5, 5)) })
+    }
+
+    @Test
+    fun anEndOnACurveCutsIt() {
+        val onCircle = Point((10 * MM * 0.6).toInt(), (10 * MM * 0.8).toInt())
+        assertEquals(3, regions(*box(0, 0, 30, 20), line(10, 0, 10, 20), line(10, 10, 30, 10)).size)
+        assertEquals(2, regions(Figure.Circle(mm(0, 0), mm(10, 0)), Figure.Segment(onCircle, mm(-10, 0))).size)
+    }
+
+    @Test
+    fun aRegionKeepsItsNameWhenItsCurvesMove() {
+        val sides = box(0, 0, 30, 20).map(::shape)
+        val moved = sides.map { it.copy(graphic = Graphic(it.figure.moved(mm(3, 4)))) }
+        assertEquals(regionsOf(sides).single().name, regionsOf(moved).single().name)
+    }
 }
