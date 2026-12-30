@@ -45,18 +45,21 @@ internal fun LookForProblems(open: OpenSchematic, problems: SheetProblems, accep
 }
 
 /** The list of what is wrong, or null where nothing is. */
-internal fun problemList(open: OpenSchematic, problems: SheetProblems, again: () -> Unit): PanelSpec? {
-    val found = problems.found
-    if (!problems.isOn || found.isEmpty()) return null
+internal fun problemList(open: OpenSchematic, problems: SheetProblems, document: DesignDocument, again: () -> Unit): PanelSpec? {
+    val found = if (problems.isOn) problems.found else emptyList()
+    val waiting = document.leftovers.all.size
+    if (found.size + waiting == 0) return null
     return PanelSpec(
         PROBLEMS,
         "Problems",
         onRename = null,
         actions = {
-            CountBadge(found.size, asks = problems.errors > 0)
+            CountBadge(found.size + waiting, asks = problems.errors > 0)
             IconButton(DittoIcons.Refresh, "Check again", again)
         },
     ) {
+        LeftoverRows(document)
+        if (found.isEmpty()) return@PanelSpec
         val rows = remember(found, open) {
             found.map { one ->
                 ProblemRow(one.check.words, open.schematic.involvedIn(one).joinToString(", ") { it.words }, problems.isError(one))

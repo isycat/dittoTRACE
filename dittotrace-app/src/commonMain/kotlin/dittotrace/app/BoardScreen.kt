@@ -125,6 +125,7 @@ private fun Asked(document: DesignDocument, modifier: Modifier) =
         document.tools.job?.asks?.let { Prompt(it.text, it.answers, about = it.about, icon = it.icon) }
         TouchQuestion(document, Modifier)
         FootprintAsked(document, Modifier)
+        if (document.footprintQuestion.asked == null && document.boardJoins.asked == null) LeftoverQuestion(document, Modifier)
         WorkTold(document, Modifier)
         document.inStep.Told(Modifier)
     }
@@ -356,6 +357,8 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
         carried != null -> carried
         document.problems.isChecking -> listOf("Checking the board")
         chosen == null && pointed != null -> listOf("$pointed under the pointer")
+        chosen == null && document.leftovers.all.isNotEmpty() ->
+            listOf(many(document.leftovers.all.size + document.problems.all.size, "problem"))
         chosen == null && document.problems.all.isNotEmpty() -> listOfNotNull(document.problems.inWords())
         else -> restingFacts(document, layers, chosen)
     }

@@ -211,10 +211,10 @@ internal class StepJob(private val document: DesignDocument) : BoardJob {
     }
 }
 
-private fun BoardView.boxOf(handle: Int): Box = this[ItemKey(handle)]?.box ?: Box.EMPTY
+internal fun BoardView.boxOf(handle: Int): Box = this[ItemKey(handle)]?.box ?: Box.EMPTY
 
 /** This with the new [parts] in rows, all of them under what else is on it. */
-private fun Board.under(parts: List<Int>, boxOf: (Int) -> Box): Board {
+internal fun Board.under(parts: List<Int>, boxOf: (Int) -> Box): Board {
     val at = (items.find(parts.first()) as Footprint).at
     val rows = inRows(parts, at, boxOf)
 

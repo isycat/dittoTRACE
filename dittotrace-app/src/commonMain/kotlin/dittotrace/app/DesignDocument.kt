@@ -76,8 +76,30 @@ class DesignDocument(
 
     internal val boardsBefore = BoardsBefore()
 
+    /** The edit that made the project what it is, or null where it is as it was opened. */
+    private var last: DesignEdit? = null
+
+    /** The project as it was before boards followed it in a step of their own that was undone. They are left as they are then. */
+    private var leftBehindOnPurpose: Project? = null
+
+    /** Whether the boards are not to follow the schematic until something else is done. */
+    internal val isLeftBehind: Boolean get() = project === leftBehindOnPurpose
+
     /** Puts [changed] in the place of the project, as one step that can be undone by that [name]. */
-    internal fun change(name: String, changed: Project) = undo.perform(DesignEdit(name, project, changed))
+    internal fun change(name: String, changed: Project) = undo.perform(DesignEdit(name, project, changed, last))
+
+    /** Has the boards as [followed] says. That belongs to the edit it follows from, and is a step of its own where there was none. */
+    internal fun follow(followed: Project) {
+        val edit = last ?: return undo.perform(DesignEdit("Match the schematic", project, followed, null, isFollowing = true))
+        edit.after = followed
+        project = followed
+        board = board?.let { followed.head.board(it.file) }
+    }
+
+    /** Whether nothing is being dragged, drawn or asked for in a panel, so that the boards can be compared and changed. */
+    internal val isAtRest: Boolean
+        get() = tools.job == null && tools.route == null && tools.put == null && !tools.choice.isInHand && tools.choice.carrying == null &&
+            sheetTools.pen == null && sheetTools.choice.carried == null
 
     /** Has [board] in the view from now on. */
     internal fun show(board: ProjectBoard) {
@@ -108,6 +130,8 @@ class DesignDocument(
     internal fun take(read: OpenBoard, of: Project) {
         if (project !== of) return
         if (saved === project) saved = read.project
+        if (leftBehindOnPurpose === project) leftBehindOnPurpose = read.project
+        last?.takeIf { it.after === project }?.after = read.project
         project = read.project
         openBoard = read.also(boardsBefore::keep)
         tools.choice.keepIn(read.view.board)
@@ -144,6 +168,7 @@ class DesignDocument(
     internal val toPlace = WaitingParts(this)
     internal val footprintQuestion = FootprintQuestion(this)
     internal val inStep = InStep(this)
+    internal val leftovers = LeftoverQuestions(this)
     internal val drawings = Drawings(this)
     internal val variants = Variants(this)
     internal val boardPanels =
@@ -242,6 +267,7 @@ class DesignDocument(
         BoxWithConstraints(modifier.answers(this).focusable()) {
             val wide = maxWidth
             inStep.KeptUp()
+            leftovers.Worked()
             KeepPlaces()
             leftBehind?.let { left -> LaunchedEffect(left) { left.tell(this@DesignDocument) } }
             newDirectory?.let { SaveAsProject(it) }
@@ -269,10 +295,24 @@ class DesignDocument(
         }
     }
 
-    private inner class DesignEdit(override val name: String, private val before: Project, private val after: Project) : Edit {
-        override fun apply() = show(after)
+    private inner class DesignEdit(
+        override val name: String,
+        private val before: Project,
+        var after: Project,
+        private val previous: DesignEdit?,
+        private val isFollowing: Boolean = false,
+    ) : Edit {
+        override fun apply() {
+            show(after)
+            last = this
+        }
 
-        override fun revert() = show(before)
+        override fun revert() {
+            // The edit before can have become more since, as boards followed it.
+            show(previous?.after ?: before)
+            last = previous
+            if (isFollowing) leftBehindOnPurpose = project
+        }
 
         private fun show(state: Project) {
             tools.jobs.drop()

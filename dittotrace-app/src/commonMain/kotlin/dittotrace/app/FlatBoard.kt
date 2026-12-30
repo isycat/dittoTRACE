@@ -68,9 +68,10 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val moving = open.groundWhile(document.tools, gone, sight.showing)
     val table = document.drawings.table
     val signs = remember(open, hidden) { open.signs(hidden) }
-    val triangles = remember(painting, sight.showing, lit, choice.items, choice.pad, choice.nets, gone, moving != null) {
+    val asked = document.leftovers.litOn(open)
+    val triangles = remember(painting, sight.showing, lit, asked, choice.items, choice.pad, choice.nets, gone, moving != null) {
         val standsOut =
-            open.footprintsOf(lit?.onBoard.orEmpty()) +
+            asked + open.footprintsOf(lit?.onBoard.orEmpty()) +
                 if (table == null && choice.pad == null && sketched.isEmpty()) choice.lit(open) else emptySet()
         painting.triangles(sight.showing.copy(hasFace = moving == null), standsOut, gone)
     }
