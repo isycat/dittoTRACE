@@ -73,7 +73,7 @@ internal fun SheetSights.chooseNets(open: OpenSchematic, names: Set<String>) {
     val here = shown?.view?.path
     val sheet = (listOfNotNull(here) + places).distinct().firstOrNull { open.drawnOf(it, names).isNotEmpty() } ?: here ?: return
     path = sheet
-    this[sheet].choose(open.drawnOf(sheet, names), emptyList())
+    this[sheet].chooseNets(names, open.drawnOf(sheet, names))
 }
 
 /** The row at the top, under which all sheets are. */

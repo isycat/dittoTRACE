@@ -167,6 +167,7 @@ internal class BoardMenus(private val document: DesignDocument) {
             MenuItem("Match lengths", PartIcons.Lengths, enabled = count > 1, why = "Choose two or more nets first") {
                 tools.jobs.matchLengths()
             },
+        ) + tools.grouping.menu(tools.keysOf("nets.group"), tools.keysOf("nets.ungroup")) + listOf(
             MenuItem(if (count == 1) "Rules for this net" else "Rules for these nets", TraceIcons.Rules) {
                 document.showRules(RulesPage.NET_GROUPS)
             },

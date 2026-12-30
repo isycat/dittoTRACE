@@ -3,6 +3,7 @@ package dittotrace.app
 import dittotrace.board.Net
 import dittotrace.board.lengths.NetState
 import dittotrace.board.lengths.RouteLength
+import dittotrace.nets.NetClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -30,5 +31,30 @@ class NetRowsTest {
     fun itsPadsAreStillThereToRoute() {
         val nets = listOf(net("GND"), net("unconnected-(U1-GP1-Pad2)", missing = 1))
         assertEquals(listOf("unconnected-(U1-GP1-Pad2)"), names(nets, toRoute = true))
+    }
+
+    @Test
+    fun groupsOfTheRulesStandFirst() {
+        val nets = listOf(net("GND"), net("/SD0", missing = 1), net("/SD1"), net("A1"), net("A2"))
+        val groups =
+            listOf(
+                NetGroup(NetClass("Data"), NetClass("Data"), listOf("/SD0", "/SD1")),
+                NetGroup(NetClass("Empty"), NetClass("Empty"), emptyList()),
+            )
+        fun rows(toRoute: Boolean, vararg unfolded: NetRow) = netRows(nets, toRoute, "", unfolded.toSet(), groups).map {
+            it.name to
+                it.detail
+        }
+        assertEquals(listOf("Data" to "2 nets", "A" to "2 nets", "GND" to "0.0 mm"), rows(toRoute = false))
+        assertEquals(listOf("Data" to "1 line", "SD0" to "1 line"), rows(toRoute = true, NetRow.OfRules("Data")))
+    }
+
+    @Test
+    fun aGroupIsFoundByItsNameWithAllItsNets() {
+        val groups = listOf(NetGroup(NetClass("Data"), NetClass("Data"), listOf("/SD0", "/SD1")))
+        fun rows(search: String) = netRows(listOf("/SD0", "/SD1", "GND"), search, emptySet(), groups).map { it.name }
+        assertEquals(listOf("Data", "GND"), rows(""))
+        assertEquals(listOf("Data", "SD0", "SD1"), rows("dat"))
+        assertEquals(listOf("Data", "SD1"), rows("d1"))
     }
 }
