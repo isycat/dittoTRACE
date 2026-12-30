@@ -225,7 +225,7 @@ private fun chosenInWords(document: DesignDocument, sight: SheetSight): String? 
 
 /** A sheet seen straight on, with what is being drawn on it. */
 @Composable
-private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSight, takesTools: Boolean) {
+private fun BoxScope.FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSight, takesTools: Boolean) {
     val sight = document.sheets[sheet.view.path]
     val showing = document.sheets.showing
     val triangles = remember(sheet, sight.chosen, showing) {
@@ -246,6 +246,7 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
             }?.let { drawRing(at(it.at, eye), fault) }
             tools.replace.marksOn(sheet.view.path).forEach { (box, isLit) -> drawFound(box, isLit, eye, accent) }
             tools.adder.outline?.let { drawOutline(it, eye, accent) }
+            if (takesTools) drawSwap(tools.choice.swap, eye, accent)
             tools.choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
         grid = Grid(PITCH, document.wishes.gridOpacity),
@@ -256,6 +257,7 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
         // One begins on an empty sheet at its true size.
         if (takesTools && sheet.view.file.items.handles.asList().isEmpty()) eye.copy(scale = FlatEye.TRUE_SIZE / PERCENT) else eye
     }
+    if (takesTools) SwapLabel(tools.choice, eyes)
 }
 
 private const val PERCENT = 100

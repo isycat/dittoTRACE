@@ -105,6 +105,11 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
         return true
     }
 
+    /** By what all that is picked is moved together, or null while a constraint waits or a size is typed, and where nothing can move. */
+    val grip: SketchGrip? by derivedStateOf {
+        if (holding.arming != null || asked != null) null else scene?.gripOf(picks.all)
+    }
+
     /** Takes out what is picked, and with a point the curves that it is of. */
     fun delete() {
         val board = ground.board ?: return

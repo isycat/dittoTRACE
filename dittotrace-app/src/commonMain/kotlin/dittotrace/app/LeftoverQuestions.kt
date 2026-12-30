@@ -120,14 +120,6 @@ internal class LeftoverQuestions(private val document: DesignDocument) {
         document.tools.putAway()
         document.tools.jobs.now = OtherNetJob(document, one, nets)
     }
-
-    /** The entry that puts the copper of [one] on another net, where that is a net that is gone. */
-    fun menuOf(one: Leftover?): List<MenuEntry> = if (one?.question is Question.CopperLeft) {
-        listOf(MenuItem("Put on another net\u2026", TraceIcons.Tracks) { choose(one) })
-    } else {
-        emptyList()
-    }
-
     companion object {
         /**
          * Whether a question comes up without anybody pressing its row. It has to wait until the shared `Prompt` can leave the keyboard
@@ -135,6 +127,13 @@ internal class LeftoverQuestions(private val document: DesignDocument) {
          */
         const val OPENS_BY_ITSELF = false
     }
+}
+
+/** The entry that puts the copper of [one] on another net, where that is a net that is gone. */
+internal fun LeftoverQuestions.menuOf(one: Leftover?): List<MenuEntry> = if (one?.question is Question.CopperLeft) {
+    listOf(MenuItem("Put on another net\u2026", TraceIcons.Tracks) { choose(one) })
+} else {
+    emptyList()
 }
 
 /** The answers that a person can give, and what each does. */

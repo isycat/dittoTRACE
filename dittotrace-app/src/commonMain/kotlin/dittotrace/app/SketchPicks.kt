@@ -135,7 +135,7 @@ internal fun SketchScene.connected(pick: SketchPick): List<SketchPick> {
 
 internal fun SketchScene.pointOf(pick: SketchPick.End): ScenePoint? = points.find { pick.member in it.members }
 
-private val ScenePoint.pick: SketchPick get() = SketchPick.End(members.first())
+internal val ScenePoint.pick: SketchPick get() = SketchPick.End(members.first())
 
 /** What is pulled where [pick] is, held at [from]; null where nothing of it can move. */
 internal fun SketchScene.pullOf(pick: SketchPick, from: Point): SketchPull? = when (pick) {
@@ -159,5 +159,5 @@ private fun SketchScene.curvePull(shape: BoardShape, from: Point): SketchPull? {
     val joined = board.withEndsHeld(setOf(shape.id)).first
     val round = HandlePull.roundOf(shape)?.takeIf { shape.id in rounds }
     if (round != null) return HandlePull(joined, shape, round.id, shape.figure.nearest(from) ?: from)
-    return ShapesPull.of(joined, setOf(shape.id), from) ?: LoosePull(joined, shape, from)
+    return PlacesPull(joined, setOf(shape.id), emptySet(), from)
 }
