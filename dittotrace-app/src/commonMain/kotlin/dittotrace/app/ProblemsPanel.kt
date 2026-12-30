@@ -114,7 +114,7 @@ internal fun BoxScope.OnTheBoard(document: DesignDocument) {
     val eye = document.sight.eye ?: return
     if (job == null) {
         ProblemMark(document)
-        SketchOnView(document.tools.sketcher, eye, document.tools.sketcher.chosenNow, document.panelsShown)
+        SketchOnView(document.tools.sketcher, eye, document.panelsShown)
         if (document.tools.sketcher.open.ids ==
             null
         ) {

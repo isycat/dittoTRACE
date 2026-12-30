@@ -28,6 +28,9 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
     val shapes: List<BoardShape> = ids.mapNotNull { id -> board.handles[id]?.let(board.items::find) as? BoardShape }
     val ties: List<Constraint> = board.all<Constraint>().filter { tie -> tie.members.isNotEmpty() && tie.members.any { it.id in ids } }
     private val motions = board.motions(ids)
+
+    /** The circles and arcs whose radius can still change. */
+    val rounds: Set<Uuid> get() = motions.rounds
     private val conflicts: Set<Uuid> = if (ties.isEmpty()) emptySet() else ConstraintDiagnoser().diagnose(board).conflicting.toSet()
 
     val points: List<ScenePoint> = shapes.flatMap { shape -> shape.anchorPoints().map { it.at to it.of(shape) } }
@@ -44,9 +47,8 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
     }
 
     val marks: List<SceneMark> = ties.flatMap { tie ->
-        val kind = tie.kind.sign ?: return@flatMap emptyList()
-        // What is held on the origin has no sign, as it is the origin itself.
-        placesOf(tie).filter { tie.kind != Kind.FIXED_POSITION || it != board.origin }.map { SceneMark(tie, kind, it, tie.id in conflicts) }
+        val kind = signOf(tie) ?: return@flatMap emptyList()
+        placesOf(tie).map { SceneMark(tie, kind, it, tie.id in conflicts) }
     }
 
     /** The middle of all points, the origin among them, which sizes stand away from. */
@@ -58,11 +60,25 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
 
     fun shape(id: Uuid): BoardShape? = shapes.find { it.id == id }
 
+    /** The sign of [tie]. Ends that are together are one point and have none, but the centre of something round is a point of its own. */
+    private fun signOf(tie: Constraint): SketchConstraintKind? {
+        val centres = tie.members.count { it.anchor == Constraint.Anchor.CENTER }
+        val isOnOrigin = tie.kind == Kind.FIXED_POSITION && placesOf(tie).all { it == board.origin }
+        if (tie.kind != Kind.COINCIDENT && !isOnOrigin) return tie.kind.sign
+        return when (centres) {
+            0 -> null
+            1 -> SketchConstraintKind.COINCIDENT
+            else -> SketchConstraintKind.CONCENTRIC
+        }
+    }
+
     private fun placeOf(member: Constraint.Member): Point? = points.find { member in it.members }?.at
 
     /** Where the signs of [tie] stand: at a point, where two curves touch, or on each of the curves. */
     private fun placesOf(tie: Constraint): List<Point> = when (tie.kind) {
-        Kind.POINT_ON_LINE, Kind.MIDPOINT, Kind.FIXED_POSITION -> tie.members.firstNotNullOfOrNull(::placeOf).let(::listOfNotNull)
+        Kind.POINT_ON_LINE, Kind.MIDPOINT, Kind.FIXED_POSITION, Kind.COINCIDENT -> tie.members.firstNotNullOfOrNull(
+            ::placeOf,
+        ).let(::listOfNotNull)
         Kind.SYMMETRIC -> tie.members.mapNotNull(::placeOf).take(2)
         Kind.CONCENTRIC -> tie.members.firstNotNullOfOrNull { shape(it.id)?.figure?.middle }.let(::listOfNotNull)
         Kind.TANGENT -> listOfNotNull(touch(tie.members))

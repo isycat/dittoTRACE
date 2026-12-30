@@ -37,6 +37,7 @@ import com.isycat.compose.ditto.Measure
 import com.isycat.compose.ditto.OnModelField
 import com.isycat.compose.ditto.PanelPlaces
 import com.isycat.compose.ditto.outerShadow
+import dittotrace.app.sketch.SketchConstraintKind
 import dittotrace.app.sketch.SketchMark
 import dittotrace.app.sketch.SketchMarks
 import dittotrace.app.sketch.SketchSize
@@ -45,6 +46,7 @@ import dittotrace.app.sketch.SketchSizes
 import dittotrace.app.sketch.SketchSnap
 import dittotrace.app.sketch.SketchState
 import dittotrace.app.sketch.sketchAxis
+import dittotrace.app.sketch.sketchBox
 import dittotrace.app.sketch.sketchCurve
 import dittotrace.app.sketch.sketchPoint
 import dittotrace.app.sketch.sketchPreview
@@ -52,6 +54,7 @@ import dittotrace.app.sketch.sketchSnap
 import dittotrace.app.sketch.sketchWay
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
+import dittotrace.board.Constraint.Kind
 import dittotrace.board.Dimension
 import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
@@ -68,7 +71,11 @@ internal class OnView(private val eye: FlatEye, private val centre: Offset) {
 }
 
 /** What the pointer is on and what is picked of an open sketch, with all that the constraints among them hold. */
-private class Lit(private val curves: Set<Uuid>, private val points: Set<Constraint.Member>, private val held: Set<Constraint.Member>) {
+private class Lit(picks: List<SketchPick>, private val held: Set<Constraint.Member>) {
+    private val curves = picks.filterIsInstance<SketchPick.Curve>().mapTo(HashSet()) { it.id }
+    private val points = picks.filterIsInstance<SketchPick.End>().mapTo(HashSet()) { it.member }
+    val hasOrigin = picks.any { it == SketchPick.Origin }
+
     fun has(curve: Uuid) = curve in curves || held.any { it.id == curve && it.anchor == Constraint.Anchor.WHOLE }
 
     fun has(point: ScenePoint) = point.members.any { it in points || it in held }
@@ -79,7 +86,7 @@ private class Lit(private val curves: Set<Uuid>, private val points: Set<Constra
 
 /** The open sketch of [sketcher] on the view of [eye], and what is drawn into it now, as dittoCAD shows its sketches. */
 @Composable
-internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, chosen: Set<Uuid>, panels: PanelPlaces) {
+internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, panels: PanelPlaces) {
     if (eye == null) return
     val open = sketcher.open
     val scene = open.scene
@@ -87,20 +94,25 @@ internal fun BoxScope.SketchOnView(sketcher: Sketcher, eye: FlatEye?, chosen: Se
     BoxWithConstraints(Modifier.matchParentSize().onGloballyPositioned { corner = it.positionInWindow() }) {
         val view = OnView(eye, Offset(constraints.maxWidth / 2f, constraints.maxHeight / 2f))
         val hovered = sketcher.pointed
-        val picked = Lit(chosen, emptySet(), open.heldBy(open.tie))
-        val pointed = Lit(setOfNotNull(hovered as? Uuid), pointsOf(hovered), open.heldBy(open.pointedTie))
+        val picks = open.picks.all
+        val picked = Lit(
+            picks,
+            open.heldBy(picks.filterIsInstance<SketchPick.Tie>().mapTo(HashSet()) { it.id }),
+        )
+        val pointed = Lit(
+            listOfNotNull(hovered),
+            open.heldBy(setOfNotNull(open.pointedTie)),
+        )
         Canvas(Modifier.fillMaxSize().clipToBounds()) {
             if (scene != null) drawScene(scene, view, picked, pointed)
             drawDrawn(sketcher, view)
+            open.picks.frame?.let { sketchBox(view.at(it.from), view.at(it.to), VIEW, it.isCrossing) }
         }
         if (scene != null) Signs(scene, open, view)
         val room = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         SizesOnView(sketcher, view, panels.covered.map { it.translate(-corner) } + remember(room) { around(room) })
     }
 }
-
-@Suppress("UNCHECKED_CAST")
-private fun pointsOf(hovered: Any?): Set<Constraint.Member> = (hovered as? Set<Constraint.Member>).orEmpty()
 
 private fun DrawScope.drawScene(scene: SketchScene, view: OnView, picked: Lit, pointed: Lit) {
     val colors = VIEW
@@ -110,7 +122,7 @@ private fun DrawScope.drawScene(scene: SketchScene, view: OnView, picked: Lit, p
     for (curve in scene.curves) {
         sketchCurve(curve.path.map(view::at), colors, curve.state, picked.has(curve.id), pointed.has(curve.id))
     }
-    sketchPoint(view.at(origin), colors, SketchState.DEFINED)
+    sketchPoint(view.at(origin), colors, SketchState.DEFINED, picked.hasOrigin, pointed.hasOrigin)
     for (point in scene.points) sketchPoint(view.at(point.at), colors, point.state, picked.has(point), pointed.has(point))
     for (point in scene.points) {
         if (picked.shows(point) ||
@@ -180,7 +192,21 @@ private fun around(size: Size): List<Rect> = listOf(
 private fun Signs(scene: SketchScene, open: OpenSketch, view: OnView) = SketchMarks(
     scene.marks.map { mark ->
         val id = mark.tie.id
-        SketchMark(id, mark.kind, view.at(mark.at), mark.tie.kind.words, id == open.tie, id == open.pointedTie, mark.isConflict)
+        SketchMark(
+            id,
+            mark.kind,
+            view.at(mark.at),
+            if (mark.kind ==
+                SketchConstraintKind.COINCIDENT
+            ) {
+                Kind.COINCIDENT.words
+            } else {
+                mark.tie.kind.words
+            },
+            SketchPick.Tie(id) in open.picks.all,
+            id == open.pointedTie,
+            mark.isConflict,
+        )
     },
     onHover = { key, isOn ->
         if (isOn) {
@@ -189,7 +215,7 @@ private fun Signs(scene: SketchScene, open: OpenSketch, view: OnView) = SketchMa
             open.pointedTie = null
         }
     },
-    onPress = { key, _ -> open.tie = key as Uuid },
+    onPress = { key, how -> open.picks.pick(SketchPick.Tie(key as Uuid), how.addsToChoice) },
 )
 
 /** The sizes of the open sketch and of what is drawn now. A digit types the first of these, Tab goes on, Enter places. */

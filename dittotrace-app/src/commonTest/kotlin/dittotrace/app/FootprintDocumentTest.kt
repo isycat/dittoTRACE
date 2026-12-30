@@ -61,8 +61,8 @@ class FootprintDocumentTest {
             listOf(Point(3_000_000, 0), Point(4_000_000, 0), Point(4_000_000, 1_000_000), Point(4_000_000, 1_000_000)),
         )
         assertEquals(2, part.footprint.drawings.size)
-        // Once for the lines that go on, and once for the tool.
-        repeat(2) { tools.keyActions.first { it.id.endsWith("drop") }.run() }
+        // Once for the lines that go on, once for the tool, and once for the sketch.
+        repeat(3) { tools.keyActions.first { it.id.endsWith("drop") }.run() }
         tools.sight.eye = FlatEye(0.0, 0.0, FlatEye.TRUE_SIZE / 1000, units = FlatEye.BOARD_UNITS)
         tools.press(Point(100_000, 100_000), plain)
         assertEquals(part.footprint.pads.map { it.id }.toSet(), tools.chosen)

@@ -11,6 +11,7 @@ import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Kind
 import dittotrace.board.constraints.AddConstraint
 import dittotrace.board.edited
+import dittotrace.board.editing.DeleteItems
 import dittotrace.geometry.Point
 import dittotrace.model.Outcome
 import dittotrace.model.Uuid
@@ -34,10 +35,10 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
         } ?: ground.board
         ids?.let { ids -> board?.let { SketchScene(it, ids) } }
     }
-    val sizes: List<SceneSize> by derivedStateOf { scene?.sizes().orEmpty() }
 
-    /** The constraint whose sign is picked. */
-    var tie: Uuid? by mutableStateOf(null)
+    /** What of it is picked. */
+    val picks = SketchPicks(ground, { ids.orEmpty() }) { scene }
+    val sizes: List<SceneSize> by derivedStateOf { scene?.sizes().orEmpty() }
 
     /** The constraint whose sign the pointer is on. */
     var pointedTie: Uuid? by mutableStateOf(null)
@@ -46,8 +47,9 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
     var asked: SizeKey? by mutableStateOf(null)
 
     fun open(shapes: Set<Uuid>) {
-        if (opened == null || shapes.isNotEmpty()) opened = shapes
-        forget()
+        if (opened != null && shapes.isEmpty()) return
+        opened = shapes
+        letGo()
     }
 
     /** Takes the new [shapes] into it. */
@@ -56,21 +58,63 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
     }
 
     fun close() {
+        if (opened == null) return
+        letGo()
         opened = null
-        forget()
     }
 
-    /** Lets go of what is picked but no curve. Whether there was anything. */
-    fun forget(): Boolean {
-        val had = tie != null || asked != null
-        tie = null
+    /** Lets go of what is picked. Whether there was anything. */
+    fun letGo(): Boolean {
+        val had = asked != null || picks.all.isNotEmpty()
         pointedTie = null
         asked = null
+        if (had) picks.take(emptyList())
         return had
     }
 
-    /** What the constraint [id] is about. */
-    fun heldBy(id: Uuid?): Set<Constraint.Member> = scene?.ties?.find { it.id == id }?.members?.toSet().orEmpty()
+    /** A press at [at] with nothing in the hand. The second of two picks all that is connected, and on nothing it finishes the sketch. */
+    fun press(at: Point, how: Pressing) {
+        val one = under(at)
+        asked = null
+        when {
+            !how.isDouble -> picks.pick(one, how.adds)
+            one == null -> close()
+            else -> picks.take(scene?.connected(one).orEmpty())
+        }
+    }
+
+    /** Begins to pull what is at [at], or else a frame. Whether either began. */
+    fun lift(at: Point): Boolean {
+        val scene = scene ?: return false
+        val one = under(at)
+        if (one != null) return puller.grab(scene, one, at)
+        picks.begin(at)
+        return true
+    }
+
+    /** Takes out what is picked, and with a point the curves that it is of. */
+    fun delete() {
+        val board = ground.board ?: return
+        val gone = picks.all.flatMap { pick ->
+            when (pick) {
+                is SketchPick.Curve -> listOf(pick.id)
+                is SketchPick.Tie -> listOf(pick.id)
+                SketchPick.Origin -> emptyList()
+                is SketchPick.End -> scene?.pointOf(pick)?.members.orEmpty().map { it.id }
+            }
+        }
+        if (gone.isEmpty()) return
+        when (val made = DeleteItems(gone.mapNotNullTo(HashSet()) { board.handles[it] }).applyTo(board)) {
+            is Outcome.Refused -> ground.refuse(made.reason)
+            is Outcome.Done -> {
+                picks.take(emptyList())
+                ground.keep("Delete", made.design, emptySet())
+            }
+        }
+    }
+
+    /** What the constraints [ids] are about. */
+    fun heldBy(ids: Set<Uuid>): Set<Constraint.Member> = scene?.ties?.filter { it.id in ids }?.flatMapTo(HashSet()) { it.members }.orEmpty()
 
     /** Gives the size [key] the [value] in millimetres or degrees, which it then keeps. */
     fun answer(key: SizeKey, value: Double) {
@@ -92,13 +136,7 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
     }
 
     /** What of it is at [at]: a point before a curve. */
-    fun under(at: Point): Any? {
-        val reach = SKETCH_REACH * ground.pixel
-        val scene = scene ?: return null
-        val point = scene.points.minByOrNull { it.at.distance(at) }?.takeIf { it.at.distance(at) <= reach }
-        return point?.members ?: scene.shapes.mapNotNull { shape -> shape.figure.nearest(at)?.let { shape.id to it.distance(at) } }
-            .minByOrNull { it.second }?.takeIf { it.second <= reach }?.first
-    }
+    fun under(at: Point): SketchPick? = scene?.at(at, SKETCH_REACH * ground.pixel)
 
     private companion object {
         const val NO_SUCH_SIZE = "What holds it doesn't let it be that long"

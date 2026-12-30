@@ -48,6 +48,12 @@ internal interface SketchGround {
     /** What of the drawn shapes is chosen. */
     val chosen: Set<Uuid>
 
+    /** Chooses the things [ids] and nothing else. */
+    fun choose(ids: Set<Uuid>)
+
+    /** Whether it is seen from the back, where left and right are swapped. */
+    val isFromBack: Boolean get() = false
+
     fun refuse(why: String)
 
     /** Puts the tool away, as what it drew is finished. */
@@ -93,8 +99,9 @@ internal class Sketcher(private val ground: SketchGround) {
 
     private val catch: SketchCatch? by derivedStateOf {
         val pull = puller.pull
-        val moving = pull?.moving.orEmpty()
-        (pull?.before ?: ground.board)?.let { board -> SketchCatch(board, moving, ground::isSeen) }
+        val moving = pull?.own.orEmpty()
+        puller.pulled
+        (pull?.now ?: ground.board)?.let { board -> SketchCatch(board, moving, ground::isSeen) }
     }
 
     /** Where the next place is, by the pointer and what was typed. */
@@ -122,8 +129,6 @@ internal class Sketcher(private val ground: SketchGround) {
         next?.let { stroke?.sizes(it.at, figures.singleOrNull()) }.orEmpty()
     }
 
-    val chosenNow: Set<Uuid> get() = ground.chosen
-
     /** Whether something is begun. */
     val isBegun: Boolean get() = places.isNotEmpty()
 
@@ -147,7 +152,8 @@ internal class Sketcher(private val ground: SketchGround) {
     /** Lets go of what is begun. Whether there was anything. */
     fun drop(): Boolean {
         val hadPull = puller.drop()
-        val had = measure.drop() || hadPull || isBegun
+        val hadFrame = open.picks.drop()
+        val had = measure.drop() || hadPull || hadFrame || isBegun
         places = emptyList()
         if (isBending) kind = SketchKind.LINE
         isBending = false
@@ -173,8 +179,8 @@ internal class Sketcher(private val ground: SketchGround) {
         for ((index, value) in values) type(index, value)
     }
 
-    /** What of the open sketch the pointer is on, while no tool is in the hand and nothing is pulled: a point's names, or a curve. */
-    val pointed: Any? by derivedStateOf {
+    /** What of the open sketch the pointer is on, while no tool is in the hand and nothing is pulled. */
+    val pointed: SketchPick? by derivedStateOf {
         pointer?.takeIf { kind == null && !isDragging }?.let { open.under(it) }
     }
 
@@ -247,7 +253,8 @@ internal class Sketcher(private val ground: SketchGround) {
         ground.keep(kind.step, made, emptySet())
         // Lines and tangent arcs go on until one ends on something that is drawn.
         if (kind in GOING_ON && all.last().by == CaughtBy.NOTHING) {
-            val shape = shapes.single()
+            // It may have been levelled.
+            val shape = made.items[made.handles.getValue(shapes.single().id)] as BoardShape
             val end = shape.anchorPoints().filter { it.anchor != Constraint.Anchor.CENTER }.minBy { it.at.distance(all.last().at) }
             places = listOf(Caught(end.at, CaughtBy.END, end.of(shape)))
         }
@@ -308,16 +315,22 @@ internal class Sketcher(private val ground: SketchGround) {
     }
 
     /** Whether something is dragged: a part of what is drawn, or an arc. */
-    val isDragging: Boolean get() = puller.pull != null || isBending
+    val isDragging: Boolean get() = puller.pull != null || open.picks.frame != null || isBending
 
     fun carry(to: Point) {
-        if (isBending) pointer = to else puller.carry(to) { caught(it) }
+        when {
+            isBending -> pointer = to
+            open.picks.frame != null -> open.picks.stretch(to)
+            else -> puller.carry(to) { caught(it) }
+        }
     }
 
-    /** Lets go of what is dragged. */
-    fun letGo() {
+    /** Lets go of what is dragged. What a frame takes then [adds] to what is picked, or else takes its place. */
+    fun letGo(adds: Boolean = false) {
         if (isBending) {
             pointer?.let(::bend)
+        } else if (open.picks.frame != null) {
+            open.picks.end(adds)
         } else if (puller.letGo()) {
             step++
         }

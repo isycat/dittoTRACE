@@ -3,6 +3,7 @@ package dittotrace.app
 import dittotrace.board.Board
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
+import dittotrace.board.constraints.AddConstraint
 import dittotrace.board.constraints.ShapesMove
 import dittotrace.board.constraints.anchorPoints
 import dittotrace.board.constraints.repeats
@@ -14,6 +15,7 @@ import dittotrace.geometry.Point
 import dittotrace.geometry.Segment
 import dittotrace.handles.Handle
 import dittotrace.handles.HandleId
+import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 
 /** Something drawn that is pulled into another shape or place, with all that is tied to it. */
@@ -31,6 +33,12 @@ internal abstract class SketchPull(val before: Board) {
     /** Whether it is one place that is pulled, which can go to another, and not a side, a radius or a whole thing. */
     open val isPoint: Boolean get() = false
 
+    /** What of [moving] it can't be let go on, as it is a point of that itself. */
+    open val own: Set<Uuid> get() = moving
+
+    /** The board once it is let go: what a point was let go on holds it. */
+    open fun settled(): Board = now
+
     /** Where it was held first. */
     abstract val from: Point
 
@@ -45,15 +53,23 @@ internal abstract class SketchPull(val before: Board) {
 }
 
 /** Pulls the handle [held] of the [shape]: an end, a corner, a side or the edge of a circle. */
-internal class HandlePull(before: Board, private val shape: BoardShape, private val held: HandleId, override val from: Point) :
-    SketchPull(before) {
+internal class HandlePull(
+    before: Board,
+    private val shape: BoardShape,
+    private val held: HandleId,
+    override val from: Point,
+    owners: Set<Uuid>? = null,
+) : SketchPull(before) {
     val id: Uuid get() = shape.id
     override val name = "Change shape"
     override val moving = before.tiedTo(setOf(shape.id))
+    override val own = owners ?: moving
+    private var last: Caught? = null
     override val isPoint = !held.isSide && held.index != shape.roundHandle
     private val drag = HandleDrag(before, before.handles.getValue(shape.id), held, leads = true)
 
     override fun pull(to: Caught) {
+        last = to
         val pulled = drag.dragTo(to.at).let { if (ShapeTie.MIDDLE in before.tiesOf(shape)) it.aboutMiddle() else it }
         now = pulled.joined(to)
     }
@@ -79,12 +95,29 @@ internal class HandlePull(before: Board, private val shape: BoardShape, private 
     private fun Board.joined(to: Caught): Board {
         val shape = items[handles.getValue(shape.id)] as BoardShape
         val own = shape.anchorPoints().find { it.at == to.at }?.of(shape)?.takeIf { !held.isSide } ?: return this
-        val (kind, on) = to.tieFor(own) ?: return this
-        val tie = Constraint(Uuid.random(), kind, listOf(own, on))
+        val tie = to.tieOf(own) ?: return this
         return if (all<Constraint>().any(tie::repeats)) this else edited { add(tie) }
     }
 
+    /** What holds a point where it was let go may bring other things to it, where it couldn't quite go there itself. */
+    override fun settled(): Board {
+        val to = last?.takeIf { isPoint } ?: return now
+        val at = placesOf(shape).first { it.id == held }.at
+        val own = shape.anchorPoints().find { it.at == at }?.of(shape) ?: return now
+        val tie = to.tieOf(own)?.takeIf { new -> now.all<Constraint>().none(new::repeats) } ?: return now
+        return (AddConstraint(tie).applyTo(now) as? Outcome.Done)?.design ?: now
+    }
+
+    private fun Caught.tieOf(own: Constraint.Member): Constraint? = if (by == CaughtBy.ORIGIN) {
+        Constraint(Uuid.random(), Constraint.Kind.FIXED_POSITION, listOf(own))
+    } else {
+        tieFor(own)?.let { (kind, on) -> Constraint(Uuid.random(), kind, listOf(own, on)) }
+    }
+
     companion object {
+        /** What changes how large the round [shape] is, or null where it isn't round. */
+        fun roundOf(shape: BoardShape): Handle? = handlesOf(shape).find { it.id.index == shape.roundHandle }
+
         /** The points of [shape] that it is pulled by, without its sides and the round of a circle or an arc. */
         fun placesOf(shape: BoardShape): List<Handle> = handlesOf(shape).filter { !it.id.isSide && it.id.index != shape.roundHandle }
 
@@ -135,5 +168,15 @@ internal class ShapesPull private constructor(before: Board, ids: Set<Uuid>, ove
     companion object {
         /** Null where nothing is tied to them, or not all are shapes. */
         fun of(board: Board, ids: Set<Uuid>, from: Point): ShapesPull? = ShapesMove.of(board, ids)?.let { ShapesPull(board, ids, from, it) }
+    }
+}
+
+/** Moves the one [shape], which nothing is tied to, held at [from]. */
+internal class LoosePull(before: Board, private val shape: BoardShape, override val from: Point) : SketchPull(before) {
+    override val name = "Move"
+    override val moving = setOf(shape.id)
+
+    override fun pull(to: Caught) {
+        now = before.edited { set(before.handles.getValue(shape.id), shape.copy(graphic = shape.graphic.moved(to.at - from))) }
     }
 }

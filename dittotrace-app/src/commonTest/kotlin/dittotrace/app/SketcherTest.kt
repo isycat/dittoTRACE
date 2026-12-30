@@ -51,7 +51,11 @@ class SketcherTest {
             area = corners
         }
 
-        override val chosen: Set<Uuid> get() = emptySet()
+        override var chosen: Set<Uuid> = emptySet()
+
+        override fun choose(ids: Set<Uuid>) {
+            chosen = ids
+        }
 
         override fun refuse(why: String) {
             refusal = why
@@ -343,6 +347,67 @@ class SketcherTest {
         draw(SketchKind.DIMENSION, listOf(lines[0].start.halfwayTo(lines[0].end), mm(12.0, -5.0)))
         sketcher.measure.answer(60.0)
         shapes.map { it.figure as Figure.Segment }.zipWithNext { a, b -> assertNear(a.end, b.start) }
+    }
+
+    private fun drag(from: Point, to: Point, adds: Boolean = false): Boolean {
+        sketcher.take(null)
+        if (!sketcher.open.lift(from)) return false
+        sketcher.carry(from.halfwayTo(to))
+        sketcher.carry(to)
+        sketcher.letGo(adds)
+        return true
+    }
+
+    private fun press(at: Point, adds: Boolean = false, isDouble: Boolean = false) =
+        sketcher.open.press(at, Pressing(adds = adds, next = false, isDouble = isDouble))
+
+    @Test
+    fun aDragInASketchLeavesWhatIsPicked() {
+        draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(30.0, 20.0)))
+        sketcher.take(null)
+        press(mm(15.0, 0.0))
+        val picked = sketcher.open.picks.all
+        assertEquals(listOf<SketchPick>(SketchPick.Curve(shapes[0].id)), picked)
+        assertTrue(drag(mm(30.0, 20.0), mm(40.0, 25.0)))
+        assertEquals(listOf(0.0, 0.0, 40.0, 25.0), sides())
+        assertEquals(picked, sketcher.open.picks.all)
+        assertTrue(drag(mm(40.0, 10.0), mm(35.0, 10.0)))
+        assertEquals(35.0, sides()[2], 0.01)
+    }
+
+    @Test
+    fun aFrameToTheLeftTakesWhatItCrosses() {
+        draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(30.0, 20.0)))
+        assertTrue(drag(mm(20.0, -5.0), mm(35.0, 5.0)))
+        assertEquals(1, sketcher.open.picks.all.size, "Only the corner is inside")
+        assertTrue(drag(mm(35.0, 5.0), mm(20.0, -5.0)))
+        assertEquals(3, sketcher.open.picks.all.size, "Two sides and their corner")
+        press(mm(0.0, 10.0), adds = true)
+        assertEquals(4, sketcher.open.picks.all.size)
+        press(mm(0.0, 10.0), isDouble = true)
+        assertEquals(8, sketcher.open.picks.all.size, "All that is connected")
+        press(mm(15.0, 10.0), isDouble = true)
+        assertNull(sketcher.open.ids, "On nothing it is finished")
+    }
+
+    @Test
+    fun aPointThatIsDeletedTakesItsCurves() {
+        draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(30.0, 20.0)))
+        sketcher.take(null)
+        press(mm(0.0, 0.0))
+        sketcher.open.delete()
+        assertEquals(2, shapes.size)
+        assertTrue(sketcher.open.picks.all.isEmpty())
+    }
+
+    @Test
+    fun theEndOfAChainClosesOnItsStart() {
+        draw(SketchKind.LINE, listOf(mm(0.0, 0.0), mm(30.0, 1.0), mm(20.0, 20.0), mm(3.0, 9.0)))
+        assertTrue(drag(mm(3.0, 9.0), mm(0.3, 0.3)))
+        val lines = shapes.map { it.figure as Figure.Segment }
+        lines.zipWithNext { a, b -> assertNear(a.end, b.start) }
+        assertNear(lines[0].start, lines[2].end)
+        assertEquals(3, ties.count { it == Constraint.Kind.COINCIDENT })
     }
 
     private companion object {

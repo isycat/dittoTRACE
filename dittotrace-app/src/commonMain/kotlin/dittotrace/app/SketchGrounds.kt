@@ -37,6 +37,10 @@ internal class BoardGround(private val document: DesignDocument) : SketchGround 
 
     override fun take(corners: List<Point>) = document.tools.putArea(corners)
 
+    override val isFromBack: Boolean get() = document.sight.eye?.isFromBack == true
+
+    override fun choose(ids: Set<Uuid>) = document.tools.choice.choose(ids.mapNotNullTo(HashSet()) { board?.handles?.get(it) })
+
     override fun refuse(why: String) {
         document.tools.choice.refusal = why
     }
@@ -63,6 +67,10 @@ internal class FootprintGround(private val tools: FootprintTools) : SketchGround
     }
 
     override fun take(corners: List<Point>) = Unit
+
+    override fun choose(ids: Set<Uuid>) {
+        tools.chosen = ids
+    }
 
     override fun refuse(why: String) = Unit
 
