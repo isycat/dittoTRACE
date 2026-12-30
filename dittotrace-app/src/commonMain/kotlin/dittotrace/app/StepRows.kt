@@ -38,7 +38,7 @@ internal class StepWords(private val before: Board, private val update: BoardUpd
      * about it: it comes along with the next change.
      */
     val toBoard: List<StepRow> by lazy {
-        val changes = update.notes.changes().filter { it.id.kind != Kind.OTHER && !it.isForSimulation }
+        val changes = update.notes.changes().filter { !it.isSilent }
         val (added, others) = changes.partition { it.id.kind == Kind.ADD_PART }
         addedRows(added) + others.map { row(it, old[it.id.of], new[it.id.of], before, update.board) }.sortedBy { it.takesOff }
     }
@@ -112,6 +112,9 @@ internal class StepWords(private val before: Board, private val update: BoardUpd
         return if (count == 0) "" else ", ${many(count, "track")} ${if (count == 1) "stays" else "stay"}"
     }
 }
+
+/** Whether nobody has to know of it: a board is no other for it. */
+internal val SingleChange.isSilent: Boolean get() = id.kind == Kind.OTHER || isForSimulation
 
 private val SingleChange.isForSimulation: Boolean get() = id.kind == Kind.ATTRIBUTE && id.detail.lowercase() == SIMULATION
 

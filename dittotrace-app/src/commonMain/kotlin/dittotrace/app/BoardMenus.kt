@@ -5,6 +5,7 @@ import com.isycat.compose.ditto.FloatingMenu
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.MenuLine
+import dittotrace.board.NetItem
 import dittotrace.board.Track
 import dittotrace.board.editing.Edge
 import dittotrace.board.editing.Trait
@@ -202,9 +203,12 @@ internal class BoardMenus(private val document: DesignDocument) {
         val other = if (on == Layer.BACK_COPPER) Layer.FRONT_COPPER else Layer.BACK_COPPER
         val name = if (other == Layer.BACK_COPPER) "back" else "front"
         val move = MenuItem("Move to $name copper", DittoIcons.SwapVert) { trackEdits.moveTo(other) }
+        val net = (item.item as? NetItem)?.net?.let { document.openBoard?.view?.board?.nets?.name(it) }
+        val leftover = document.leftovers.all.find { it.board.file == document.board?.file && it.net == net }
         return listOfNotNull(
             MenuItem("Drag", TraceIcons.Move, tools.keysOf("drag")) { choice.takeInHand() },
             move.takeIf { on != null && copper.size > 1 },
+            document.leftovers.menuOf(leftover).singleOrNull(),
             MenuItem("Choose the whole net", TraceIcons.Net, tools.keysOf("net")) { trackEdits.chooseNets() },
             MenuItem("Choose all like this", TraceIcons.Alike, submenu = ::alike),
             MenuItem("Rules for this net", TraceIcons.Rules) { document.showRules(RulesPage.NET_GROUPS) },

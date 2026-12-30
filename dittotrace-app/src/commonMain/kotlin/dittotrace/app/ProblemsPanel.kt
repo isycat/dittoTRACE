@@ -42,16 +42,20 @@ import dittotrace.painting.FlatEye
 /** The list of problems and what is known of the chosen one. There is neither while there are none. */
 internal fun problemPanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
     val problems = document.problems
-    if (problems.all.isEmpty()) return emptyList()
+    val waiting = document.leftovers.all.size
+    if (problems.all.size + waiting == 0) return emptyList()
     val list = PanelSpec(
         PROBLEMS,
         "Problems",
         onRename = null,
         actions = {
-            CountBadge(problems.all.size, asks = problems.errors > 0)
+            CountBadge(problems.all.size + waiting, asks = problems.errors > 0)
             IconButton(DittoIcons.Refresh, "Check again", problems::check, enabled = !problems.isChecking, why = "it is being checked")
         },
-    ) { ProblemList(problems, open) }
+    ) {
+        LeftoverRows(document)
+        if (problems.all.isNotEmpty()) ProblemList(problems, open)
+    }
     val chosen = problems.chosen ?: return listOf(list)
     val one = PanelSpec(PROBLEM, chosen.check.words, onRename = null, icon = chosen.icon) { ProblemPanel(chosen, document, open) }
     return listOf(list, one)

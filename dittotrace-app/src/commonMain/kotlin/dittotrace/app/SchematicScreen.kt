@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -115,13 +116,17 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val tools = document.sheetTools
     ShownSheet(open, place, document, sight, takesTools = true)
     EyeBeside(document.sheetPanels) { listOf(document.frameKey.item(), MenuLine) + sheetViewMenu(document) }
-    val facts = sheetFacts(document, sight, "${place.name}, page ${place.number} of ${places.size}")
+    val waiting = document.leftovers.all.size
+    val boards = if (document.project.head.boards.size > 1) "boards" else "board"
+    val facts = listOfNotNull("${many(waiting, "problem")} on the $boards".takeIf { waiting > 0 }) +
+        sheetFacts(document, sight, "${place.name}, page ${place.number} of ${places.size}")
     val problems = document.sheetProblems
     LookForProblems(open, problems, document.project.head.accepted, document.shelf.known)
     val problem = problems.chosen?.takeIf { problems.isOn && it.sheet == place.path }
     sight.eye?.let { eye -> if (problem != null) ProblemMark(open, problem, eye) }
     ViewStatus(withProblems(problems, facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
     JoinQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = BELOW_BAR).underNotices())
+    LeftoversAsked(document, Modifier.align(Alignment.TopCenter).padding(top = BELOW_BAR).underNotices())
     val scope = rememberCoroutineScope()
     val part = remember(open, sight.part) { sight.part?.let(open::part) }
     val panels = listOf(
@@ -131,7 +136,7 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
             Sheets(document.title, open, tools, place, problems)
         },
         PanelSpec(NETS, "Nets", onRename = null) { Nets(open, document) },
-    ) + listOfNotNull(problemList(open, problems) { scope.launch { problems.look(open) } })
+    ) + listOfNotNull(problemList(open, problems, document) { scope.launch { problems.look(open) } })
     val right = chosenPanel(open, part, document)
     val adds = tools.pen?.kind == SheetKind.PART
     val job = document.tools.job?.takeIf { it.isOfDesign }
@@ -157,6 +162,24 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         tools.place,
         Modifier.fillMaxSize(),
     )
+}
+
+/** What is asked about the board, which the small view shows as long as that is asked. */
+@Composable
+private fun LeftoversAsked(document: DesignDocument, modifier: Modifier) {
+    val small = document.small
+    if (document.leftovers.asked.isNotEmpty()) {
+        DisposableEffect(document) {
+            val before = small.isOpen to small.place.tab
+            small.place.tab = DesignDocument.Side.BOARD.ordinal
+            small.isOpen = true
+            onDispose {
+                small.isOpen = before.first
+                small.place.tab = before.second
+            }
+        }
+    }
+    LeftoverQuestion(document, modifier)
 }
 
 /** The panel of what is chosen, of which [part] is the only one where it is a part. */
