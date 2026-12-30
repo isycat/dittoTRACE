@@ -139,6 +139,7 @@ internal class Sketcher(private val ground: SketchGround) {
     fun take(kind: SketchKind?) {
         val end = places.lastOrNull()?.takeIf { kind != null && goesInto == kind }
         drop()
+        open.holding.disarm()
         this.kind = kind
         if (kind != null && kind != SketchKind.AREA) open.open(emptySet())
         places = listOfNotNull(end)

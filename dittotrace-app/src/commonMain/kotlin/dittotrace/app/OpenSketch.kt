@@ -46,6 +46,9 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
     /** The size whose field is open. */
     var asked: SizeKey? by mutableStateOf(null)
 
+    /** Puts constraints on it. */
+    val holding = SketchHolding(ground, picks) { scene }
+
     fun open(shapes: Set<Uuid>) {
         if (opened != null && shapes.isEmpty()) return
         opened = shapes
@@ -65,7 +68,8 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
 
     /** Lets go of what is picked. Whether there was anything. */
     fun letGo(): Boolean {
-        val had = asked != null || picks.all.isNotEmpty()
+        val had = holding.arming != null || asked != null || picks.all.isNotEmpty()
+        holding.disarm()
         pointedTie = null
         asked = null
         if (had) picks.take(emptyList())
@@ -74,6 +78,7 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
 
     /** A press at [at] with nothing in the hand. The second of two picks all that is connected, and on nothing it finishes the sketch. */
     fun press(at: Point, how: Pressing) {
+        if (holding.arming != null) return holding.press(at, SKETCH_REACH * ground.pixel)
         val one = under(at)
         asked = null
         when {
@@ -85,7 +90,7 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
 
     /** Begins to pull what is at [at], or else a frame. Whether either began. */
     fun lift(at: Point): Boolean {
-        val scene = scene ?: return false
+        val scene = scene.takeIf { holding.arming == null } ?: return false
         val one = under(at)
         if (one != null) return puller.grab(scene, one, at)
         picks.begin(at)
@@ -135,8 +140,11 @@ internal class OpenSketch(private val ground: SketchGround, private val puller: 
         if (made is Outcome.Done) ground.keep("Change size", made.design, emptySet()) else ground.refuse(NO_SUCH_SIZE)
     }
 
-    /** What of it is at [at]: a point before a curve. */
-    fun under(at: Point): SketchPick? = scene?.at(at, SKETCH_REACH * ground.pixel)
+    /** What of it is at [at]: a point before a curve. While a constraint waits, only what that takes. */
+    fun under(at: Point): SketchPick? {
+        val reach = SKETCH_REACH * ground.pixel
+        return if (holding.arming == null) scene?.at(at, reach) else holding.under(at, reach)
+    }
 
     private companion object {
         const val NO_SUCH_SIZE = "What holds it doesn't let it be that long"

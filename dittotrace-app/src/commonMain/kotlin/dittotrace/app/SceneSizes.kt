@@ -3,8 +3,10 @@ package dittotrace.app
 import dittotrace.app.sketch.SketchSize
 import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Kind
+import dittotrace.board.constraints.gapBetween
 import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
+import dittotrace.geometry.rounded
 import dittotrace.model.Uuid
 import dittotrace.painting.FlatEye
 import kotlin.math.PI
@@ -66,22 +68,26 @@ private fun SketchScene.endsOf(tie: Constraint): Pair<Point, Point>? {
 private fun SketchScene.sizeOf(tie: Constraint): SceneSize? {
     val key = SizeKey(tie.id, null)
     return when (tie.kind) {
-        Kind.FIXED_LENGTH -> endsOf(tie)?.let { (a, b) ->
-            // Between two points it is the distance across or down, which stands below or at the left.
-            length(
-                key,
-                a,
-                b,
-                if (tie.members.size == 1) {
-                    null
-                } else if (a.y == b.y) {
-                    BELOW
-                } else if (a.x == b.x) {
-                    LEFT
-                } else {
-                    null
-                },
-            )
+        Kind.FIXED_LENGTH -> if (tie.isGap) {
+            gap(key, tie)
+        } else {
+            endsOf(tie)?.let { (a, b) ->
+                // Between the two ends of one line it is the distance across or down, which stands below or at the left.
+                length(
+                    key,
+                    a,
+                    b,
+                    if (tie.members.size == 1 || tie.members[0].id != tie.members[1].id) {
+                        null
+                    } else if (a.y == b.y) {
+                        BELOW
+                    } else if (a.x == b.x) {
+                        LEFT
+                    } else {
+                        null
+                    },
+                )
+            }
         }
         Kind.FIXED_RADIUS -> tie.members.firstNotNullOfOrNull { shape(it.id) }?.let { radius(key, it.figure) }
         Kind.ANGULAR_DIMENSION -> angle(key, tie)
@@ -89,13 +95,23 @@ private fun SketchScene.sizeOf(tie: Constraint): SceneSize? {
     }
 }
 
-private fun SketchScene.length(key: SizeKey, a: Point, b: Point, beside: Pair<Double, Double>? = null): SceneSize? {
+/** How far something is from a whole line or circle. */
+private fun SketchScene.gap(key: SizeKey, tie: Constraint): SceneSize? =
+    board.gapBetween(tie.members[0], tie.members[1])?.let { (a, b) -> length(key, a.rounded(), b.rounded(), word = "Distance") }
+
+private fun SketchScene.length(
+    key: SizeKey,
+    a: Point,
+    b: Point,
+    beside: Pair<Double, Double>? = null,
+    word: String = "Length",
+): SceneSize? {
     if (a == b) return null
     val long = a.distance(b) / FlatEye.BOARD_UNITS
     val (x, y) = (b.y - a.y).toDouble() to (a.x - b.x).toDouble()
     val isOutward = x * (a.x - middle.x) + y * (a.y - middle.y) >= 0
     val side = beside ?: if (isOutward) x to y else -x to -y
-    return SceneSize(key, long, "Length") { SketchSize.Span(it.at(a), it.at(b), it.way(side), lengthWords(long), key) }
+    return SceneSize(key, long, word) { SketchSize.Span(it.at(a), it.at(b), it.way(side), lengthWords(long), key) }
 }
 
 private fun radius(key: SizeKey, figure: Figure): SceneSize? {

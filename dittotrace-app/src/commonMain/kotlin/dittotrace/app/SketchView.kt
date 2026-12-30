@@ -215,7 +215,7 @@ private fun Signs(scene: SketchScene, open: OpenSketch, view: OnView) = SketchMa
             open.pointedTie = null
         }
     },
-    onPress = { key, how -> open.picks.pick(SketchPick.Tie(key as Uuid), how.addsToChoice) },
+    onPress = { key, how -> if (open.holding.arming == null) open.picks.pick(SketchPick.Tie(key as Uuid), how.addsToChoice) },
 )
 
 /** The sizes of the open sketch and of what is drawn now. A digit types the first of these, Tab goes on, Enter places. */
@@ -235,7 +235,7 @@ private fun SizesOnView(sketcher: Sketcher, view: OnView, covered: List<Rect>) {
     val opened = asked?.let { SizeKey(it.id, null) } ?: open.asked
     SketchSizes(
         there.map { it.on(view) } + drawn.map { it.value.on(view) },
-        SketchSizeActions(onOpen = { open.asked = it as SizeKey }).takeIf { sketcher.kind == null },
+        SketchSizeActions(onOpen = { open.asked = it as SizeKey }).takeIf { sketcher.kind == null && open.holding.arming == null },
         covered,
         open = opened,
         typed = drawn.indexOfFirst { it.index == active }.takeIf { it >= 0 }?.plus(there.size),

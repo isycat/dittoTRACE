@@ -413,4 +413,61 @@ class SketcherTest {
     private companion object {
         const val MM = 1_000_000
     }
+
+    private fun press(places: List<Point>) = places.forEach { sketcher.open.press(it, Pressing(adds = false, next = false)) }
+
+    /** A rectangle from 0, 0 to 40, 20 mm, with no tool in the hand. */
+    private fun rectangle() {
+        draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(40.0, 20.0)))
+        sketcher.take(null)
+    }
+
+    private fun size(value: Double) = sketcher.open.sizes.single {
+        it.key?.tie != null
+    }.let { sketcher.open.answer(checkNotNull(it.key), value) }
+
+    @Test
+    fun aDimensionHoldsALineOrTheGapToAnother() {
+        rectangle()
+        sketcher.open.holding.hold(Hold.DIMENSION)
+        press(listOf(mm(20.0, 0.0)))
+        assertEquals(1, sketcher.open.picks.all.size, "It waits, as a second line can follow")
+        press(listOf(mm(20.0, 20.0)))
+        assertEquals(Hold.DIMENSION, sketcher.open.holding.arming, "It waits for the next")
+        assertTrue(sketcher.open.picks.all.isEmpty())
+        assertEquals("Distance", sketcher.open.sizes.single { it.key?.tie != null }.word)
+        size(30.0)
+        assertEquals(30.0, sides().let { it[3] - it[1] }, 0.01)
+        sketcher.open.letGo()
+        assertNull(sketcher.open.holding.arming)
+        assertNotNull(sketcher.open.ids)
+    }
+
+    @Test
+    fun aPressOnNothingHoldsWhatIsPickedOrStops() {
+        rectangle()
+        sketcher.open.holding.hold(Hold.DIMENSION)
+        press(listOf(mm(20.0, 0.0), mm(60.0, 60.0)))
+        size(50.0)
+        assertEquals(50.0, sides().let { it[2] - it[0] }, 0.01)
+        press(listOf(mm(60.0, 60.0)))
+        assertNull(sketcher.open.holding.arming)
+    }
+
+    @Test
+    fun aHoldTakesWhatIsPickedAndOnlyWhatItNeeds() {
+        rectangle()
+        draw(SketchKind.CIRCLE, listOf(mm(10.0, 10.0), mm(14.0, 10.0)))
+        draw(SketchKind.CIRCLE, listOf(mm(30.0, 10.0), mm(33.0, 10.0)))
+        sketcher.take(null)
+        press(listOf(mm(10.0, 14.0)))
+        sketcher.open.holding.hold(Hold.DIMENSION)
+        assertNull(sketcher.open.holding.arming, "What is picked is all it takes")
+        assertTrue(Kind.FIXED_RADIUS in ties)
+        sketcher.open.holding.hold(Hold.EQUAL)
+        press(listOf(mm(10.0, 14.0), mm(20.0, 0.0)))
+        assertEquals("Equal takes two lines, or two circles or arcs", paper.refusal)
+        press(listOf(mm(30.0, 13.0)))
+        assertEquals(shapes.mapNotNull { it.figure as? Figure.Circle }.map { it.radius / MM }, listOf(4, 4))
+    }
 }
