@@ -141,7 +141,8 @@ class InStepTest {
         document.undo.undo()
         val without = document.project.loadSchematic()
         document.undo.redo()
-        change { if (it.reference == "R2") it.copy(origin = it.origin.copy(path = dittotrace.model.UuidPath())) else it }
+        // One that is the same in all would be linked to its part again.
+        change { if (it.reference == "R2") it.worth("47k").copy(origin = it.origin.copy(path = dittotrace.model.UuidPath())) else it }
         assertNotNull(without)
         matching {
             val gone = rows.single { it.takesOff }

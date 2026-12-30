@@ -1,5 +1,7 @@
 package dittotrace.app
 
+import dittotrace.board.sync.boardNetlist
+import dittotrace.board.sync.withNetEntriesKeptFrom
 import dittotrace.schematic.PlacedSymbols
 import dittotrace.schematic.Schematic
 import dittotrace.schematic.SchematicTexts
@@ -19,3 +21,7 @@ internal fun Schematic.withGroupsKeptFrom(before: Schematic): Schematic {
     }
     return withSettings(settings.copy(netClasses = classes))
 }
+
+/** This, where all that the design says of nets by their names goes along with those that have another one than [before]. */
+internal fun Schematic.withNetsKeptFrom(before: Schematic): Schematic =
+    withGroupsKeptFrom(before).withNetEntriesKeptFrom(before) { sourceOf(it).boardNetlist() }

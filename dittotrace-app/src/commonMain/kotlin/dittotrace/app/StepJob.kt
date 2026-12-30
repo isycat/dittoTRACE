@@ -20,6 +20,7 @@ import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
 import dittotrace.project.updated
 import dittotrace.project.withBoards
+import dittotrace.project.withMatched
 import dittotrace.project.withSchematic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -163,7 +164,9 @@ internal class StepJob(private val document: DesignDocument) : BoardJob {
         val rows = step.words.toSchematic(step.source.updatedFrom(step.content, options).notes.changes())
         val left = rows.filter { it.title in wishes.off }.flatMapTo(HashSet()) { it.ids }
         val after = step.source.updatedFrom(step.content, options) { it !in left }
-        return rows to Made(wishes, project.withSchematic(after.schematic), null)
+        val followed = project.withSchematic(after.schematic)
+        // What the schematic has taken is no longer the board's alone.
+        return rows to Made(wishes, followed.withMatched(sourceOf(after.schematic), boards.filter { it.file in wishes.ticked }), null)
     }
 
     fun apply() {

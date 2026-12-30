@@ -7,6 +7,7 @@ import dittotrace.project.ProjectHead
 import dittotrace.project.importKicadProject
 import dittotrace.project.isHeadFile
 import dittotrace.project.openProject
+import dittotrace.project.withUnmatchedMarked
 import toolkit.files.FileKind
 import toolkit.files.FilePath
 import toolkit.files.FileStore
@@ -35,7 +36,11 @@ internal suspend fun readDesign(files: FileStore, file: FilePath): Project {
     return if (isHeadFile(own)) openProject(directoryOf(files, file)).project else Project.read(own)
 }
 
-internal suspend fun readKicad(files: FileStore, file: FilePath): ImportedProject = importKicadProject(directoryOf(files, file), file.name)
+internal suspend fun readKicad(files: FileStore, file: FilePath): ImportedProject {
+    val read = importKicadProject(directoryOf(files, file), file.name)
+    val schematic = read.project.loadSchematic() ?: return read
+    return read.run { ImportedProject(project.withUnmatchedMarked(sourceOf(schematic)), notCarried, others, outside, missing) }
+}
 
 private suspend fun directoryOf(files: FileStore, file: FilePath): ProjectDirectory =
     ReadDirectory.of(files, checkNotNull(file.parent) { "$file is in no directory" })
