@@ -8,6 +8,7 @@ import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Kind
 import dittotrace.board.constraints.ConstraintDiagnoser
 import dittotrace.board.constraints.ConstraintDiagnosis
+import dittotrace.board.constraints.Motions
 import dittotrace.board.constraints.anchorPoints
 import dittotrace.board.constraints.motions
 import dittotrace.drawing.Figure
@@ -28,12 +29,15 @@ internal class SceneMark(val tie: Constraint, val kind: SketchConstraintKind, va
 internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
     val shapes: List<BoardShape> = ids.mapNotNull { id -> board.handles[id]?.let(board.items::find) as? BoardShape }
     val ties: List<Constraint> = board.all<Constraint>().filter { tie -> tie.members.isNotEmpty() && tie.members.any { it.id in ids } }
-    private val motions = board.motions(ids)
+
+    /** Whether it is worked out what can still go where and what conflicts. That of very many constraints would take too long. */
+    private val isWorkedOut = !board.isMuchTied(ids)
+    private val motions = if (isWorkedOut) board.motions(ids) else shapes.loose()
 
     /** The circles and arcs whose radius can still change. */
     val rounds: Set<Uuid> get() = motions.rounds
 
-    private val diagnosis = if (ties.isEmpty()) ConstraintDiagnosis() else ConstraintDiagnoser().diagnose(board)
+    private val diagnosis = if (ties.isEmpty() || !isWorkedOut) ConstraintDiagnosis() else ConstraintDiagnoser().diagnose(board)
     val conflicts: Set<Uuid> = diagnosis.conflicting.toSet()
 
     val points: List<ScenePoint> = shapes.flatMap { shape -> shape.anchorPoints().map { it.at to it.of(shape) } }
@@ -106,6 +110,27 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
     }
 }
 
+/** Whether [ids] are tied to each other and to others by very many constraints, on and on. */
+private fun Board.isMuchTied(ids: Set<Uuid>): Boolean {
+    val byMember = HashMap<Uuid, MutableList<Constraint>>()
+    for (tie in all<Constraint>()) for (id in tie.members.mapTo(HashSet()) { it.id }) byMember.getOrPut(id, ::ArrayList) += tie
+    val open = ArrayDeque(ids)
+    val found = HashSet<Uuid>()
+    while (open.isNotEmpty() && found.size <= MOST_TIES) {
+        for (tie in byMember.remove(open.removeFirst()).orEmpty()) {
+            if (found.add(tie.id)) tie.members.mapTo(open) { it.id }
+        }
+    }
+    return found.size > MOST_TIES
+}
+
+/** These as if all of them could go anywhere. */
+private fun List<BoardShape>.loose() = Motions(
+    flatMap { shape -> shape.anchorPoints().map { it.of(shape) } }.associateWith { listOf(Way(1.0, 0.0), Way(0.0, 1.0)) },
+    filter { it.figure.middle != null }.mapTo(HashSet()) { it.id },
+    0,
+)
+
 private val ScenePoint.isMiddle: Boolean get() = members.all { it.anchor == Constraint.Anchor.CENTER }
 
 /** The point that drill and placement files count from, where its axes cross. */
@@ -138,3 +163,6 @@ private val Kind.sign: SketchConstraintKind?
     }
 
 private const val QUARTER = 4
+
+/** So many take about a quarter of a second. */
+private const val MOST_TIES = 100

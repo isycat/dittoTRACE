@@ -21,8 +21,10 @@ internal class DrawnScene(private val ground: SketchGround, private val puller: 
         val kind = inHand()
         when {
             board == null || kind == SketchKind.AREA || kind == SketchKind.DIMENSION -> null
-            kind != null -> drawn.filterTo(LinkedHashSet()) { it in board.handles }.let { board.joinedTo(it) }
-            else -> ground.chosen.let { chosen -> board.joinedTo(chosen.take(1)).takeIf { chosen.isNotEmpty() && it.containsAll(chosen) } }
+            kind != null -> drawn.filterTo(LinkedHashSet()) { it in board.handles }.let { board.shownWith(it) }
+            else -> ground.chosen.takeIf { chosen ->
+                chosen.isNotEmpty() && board.joinedTo(chosen.take(1)).containsAll(chosen)
+            }?.let { board.shownWith(it) }
         }
     }
 
@@ -77,6 +79,11 @@ private fun Board.joinedTo(shapes: Collection<Uuid>): Set<Uuid> {
     }
     return found
 }
+
+/** What shows with [shapes]: all that is joined to them, or where that is very much, as in a drawing from a file, only they themselves. */
+private fun Board.shownWith(shapes: Set<Uuid>): Set<Uuid> = joinedTo(shapes).let { if (it.size <= MOST_JOINED) it else shapes }
+
+private const val MOST_JOINED = 200
 
 /** Whether something can still go somewhere. */
 internal val ScenePoint.state: SketchState get() = if (ways.isEmpty()) SketchState.DEFINED else SketchState.FREE
