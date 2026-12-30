@@ -18,8 +18,8 @@ interface FlatPainting {
  * The triangles of something flat, the ones that lie lower first. They are kept with how wide each thing is, so that what is thinner
  * than a pixel can be drawn as wide as one: it would be missing between the pixels otherwise.
  */
-class FlatMesh internal constructor(private val pieces: List<Pair<Cut, Rgb>>) {
-    private val thinnest = pieces.minOfOrNull { it.first.thinnest } ?: Float.MAX_VALUE
+class FlatMesh internal constructor(private val pieces: List<Pair<List<Cut>, Rgb>>) {
+    private val thinnest = pieces.minOfOrNull { (cuts, _) -> cuts.minOfOrNull { it.thinnest } ?: Float.MAX_VALUE } ?: Float.MAX_VALUE
 
     /** The least width to draw with where a pixel shows [pixel] millimetres, in steps, and 0 where nothing is thinner than that. */
     fun leastWidth(pixel: Double): Float {
@@ -29,22 +29,24 @@ class FlatMesh internal constructor(private val pieces: List<Pair<Cut, Rgb>>) {
 
     /** Seven numbers a corner, for its place and its colour, where nothing is thinner than [least] millimetres. */
     fun corners(least: Float = 0f): FloatArray {
-        val all = FloatArray(pieces.sumOf { it.first.numbers.size / IN_CORNER } * NUMBERS)
+        val all = FloatArray(pieces.sumOf { (cuts, _) -> cuts.sumOf { it.numbers.size / IN_CORNER } } * NUMBERS)
         var at = 0
-        for ((cut, colour) in pieces) {
+        for ((cuts, colour) in pieces) {
             val red = (colour shr 16 and 0xFF) / 255f
             val green = (colour shr 8 and 0xFF) / 255f
             val blue = (colour and 0xFF) / 255f
-            val from = cut.numbers
-            for (corner in from.indices step IN_CORNER) {
-                val out = ((least - from[corner + WIDTH]) / 2).coerceAtLeast(0f)
-                all[at++] = from[corner] + from[corner + OUT_X] * out
-                all[at++] = from[corner + 1] + from[corner + OUT_Y] * out
-                all[at++] = 0f
-                all[at++] = red
-                all[at++] = green
-                all[at++] = blue
-                all[at++] = 1f
+            for (cut in cuts) {
+                val from = cut.numbers
+                for (corner in from.indices step IN_CORNER) {
+                    val out = ((least - from[corner + WIDTH]) / 2).coerceAtLeast(0f)
+                    all[at++] = from[corner] + from[corner + OUT_X] * out
+                    all[at++] = from[corner + 1] + from[corner + OUT_Y] * out
+                    all[at++] = 0f
+                    all[at++] = red
+                    all[at++] = green
+                    all[at++] = blue
+                    all[at++] = 1f
+                }
             }
         }
         return all
@@ -60,17 +62,6 @@ class FlatMesh internal constructor(private val pieces: List<Pair<Cut, Rgb>>) {
 
 /** Triangles, [IN_CORNER] [numbers] a corner: its place, the way out of its shape, and the width of that. [thinnest] is the least width. */
 internal class Cut(val numbers: FloatArray, val thinnest: Float)
-
-/** These one after the other. */
-internal fun List<Cut>.joined(): Cut {
-    val all = FloatArray(sumOf { it.numbers.size })
-    var at = 0
-    for (cut in this) {
-        cut.numbers.copyInto(all, at)
-        at += cut.numbers.size
-    }
-    return Cut(all, minOfOrNull { it.thinnest } ?: Float.MAX_VALUE)
-}
 
 private const val IN_CORNER = 5
 private const val OUT_X = 2

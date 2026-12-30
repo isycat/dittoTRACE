@@ -80,7 +80,7 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
 
     /** What the board itself covers: all within its edge but what is cut out of it, or nothing where the edge isn't closed. */
     val ground: PolygonSet get() = face.area
-    private val faceCorners: Cut by lazy { corners(Corners.KEPT) { it.add(face.area) } }
+    private val faceCorners: List<Cut> by lazy { listOf(corners(Corners.KEPT) { it.add(face.area) }) }
 
     /** This, with all that is seen at first worked out, or what was seen [before]: too much work to do it while a picture is drawn. */
     fun ready(): BoardPainting {
@@ -122,7 +122,7 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         }
         fun plain(sheet: Sheet, colour: Rgb) = flat(sheet).without(gone) to colour
 
-        fun parts(side: PartSide): List<Pair<Cut, Rgb>> = showing.partsOn(side).flatMap { (sheet, colour) ->
+        fun parts(side: PartSide): List<Pair<List<Cut>, Rgb>> = showing.partsOn(side).flatMap { (sheet, colour) ->
             listOf(plain(sheet, shown(colour)), flat(sheet).only(lit - gone) to SheetColours.CHOSEN)
         }
 
@@ -151,8 +151,15 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
     }
 
     /** The board itself where it covers [area] moved by [way], while its edge is pulled or carried. */
-    fun face(area: PolygonSet, way: Point, colours: LayerColours): FlatMesh =
-        FlatMesh(listOf(Corners(this, FlatEye.BOARD_UNITS).also { it.add(area.moved(way), Corners.KEPT) }.toCut() to faceColour(colours)))
+    fun face(area: PolygonSet, way: Point, colours: LayerColours): FlatMesh = FlatMesh(
+        listOf(
+            listOf(
+                Corners(this, FlatEye.BOARD_UNITS).also {
+                    it.add(area.moved(way), Corners.KEPT)
+                }.toCut(),
+            ) to faceColour(colours),
+        ),
+    )
 
     private fun faceColour(colours: LayerColours) = faint(colours[Layer.EDGE_CUTS], FACE_PERCENT, LayerColours.HOLE)
 
@@ -394,14 +401,14 @@ private class Piece(val item: PlacedItem, val cut: Cut)
 /** The things on a sheet in the order in which they lie over each other. Areas are the first. */
 private class Flat(private val all: List<Piece>) {
     val pieces: Map<ItemKey, Piece> by lazy { all.associateBy { it.item.key } }
-    private val whole by lazy { all.map { it.cut }.joined() }
+    private val whole by lazy { all.map { it.cut } }
 
-    fun only(handles: Set<Int>): Cut = all.filter { it.item !is ZoneItem && it.item.key.handle in handles }.map { it.cut }.joined()
+    fun only(handles: Set<Int>): List<Cut> = all.filter { it.item !is ZoneItem && it.item.key.handle in handles }.map { it.cut }
 
     /** All but what has one of [handles], where areas stay with [hasAreas] whatever they have. */
-    fun without(handles: Set<Int>, hasAreas: Boolean = true): Cut = when {
+    fun without(handles: Set<Int>, hasAreas: Boolean = true): List<Cut> = when {
         hasAreas && handles.isEmpty() -> whole
-        else -> all.filter { if (it.item is ZoneItem) hasAreas else it.item.key.handle !in handles }.map { it.cut }.joined()
+        else -> all.filter { if (it.item is ZoneItem) hasAreas else it.item.key.handle !in handles }.map { it.cut }
     }
 }
 
