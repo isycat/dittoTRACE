@@ -302,10 +302,11 @@ private fun Written(size: SketchSize, style: Style, modifier: Modifier) {
 @Composable
 private fun OutlinedText(text: String, style: TextStyle) {
     val width = with(LocalDensity.current) { OUTLINE.toPx() * 2 }
+    val words = remember(text) { sizeWords(text) }
     Box {
         // The outline is no text of its own: the words are read once.
-        Text(text, Modifier.clearAndSetSemantics {}, style.copy(drawStyle = Stroke(width, join = StrokeJoin.Round)), Color.Black)
-        Text(text, style = style.copy(shadow = Shadow.None), color = style.color)
+        Text(words, Modifier.clearAndSetSemantics {}, style.copy(drawStyle = Stroke(width, join = StrokeJoin.Round)), Color.Black)
+        Text(words, style = style.copy(shadow = Shadow.None), color = style.color)
     }
 }
 
