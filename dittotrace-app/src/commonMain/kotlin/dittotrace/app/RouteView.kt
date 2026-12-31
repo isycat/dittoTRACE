@@ -33,15 +33,21 @@ import dittotrace.routing.ViaLine
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-/** Draws [pieces] of tracks and vias over the board. Those on the layer that is [worked] on lie over the others. */
-internal fun DrawScope.draw(pieces: List<RoutePiece>, worked: Layer, eye: FlatEye, showing: Showing) {
+/**
+ * Draws [pieces] of tracks and vias over the board. Those on the layer that is [worked] on lie over the others. What is [isInHand] is at
+ * its full strength on the other side too, but for tracks that only make way for it.
+ */
+internal fun DrawScope.draw(pieces: List<RoutePiece>, worked: Layer, eye: FlatEye, showing: Showing, isInHand: Boolean = true) {
     fun pixels(length: Int) = (length / eye.units / eye.scale).toFloat()
     val (vias, tracks) = pieces.partition { it.layer == null }
     for (track in tracks.sortedBy { it.layer == worked }) {
+        val layer = checkNotNull(track.layer)
+        val isFull = isInHand && track.isOwn
+        if (!isFull && showing.strengthOf(layer) == 0) continue
         val path = Path()
         track.points.map { at(it, eye) }.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
         val stroke = Stroke(pixels(track.width).coerceAtLeast(1f), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        drawPath(path, Color(showing.colours[track.layer!!] or OPAQUE), style = stroke)
+        drawPath(path, Color((if (isFull) showing.colours[layer] else showing.colourOf(layer)) or OPAQUE), style = stroke)
     }
     for (via in vias) {
         drawCircle(Color(LayerColours.RING or OPAQUE), pixels(via.width) / 2, at(via.points.single(), eye))

@@ -17,7 +17,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import com.isycat.ditto3d.renderer.Frame
 import dittotrace.painting.SolidPainting
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** From where a board is looked at in space, which is no part of the design and not undone. */
@@ -57,7 +56,7 @@ internal class HiddenParts {
 @Composable
 internal fun solidOf(open: OpenBoard): SolidPainting? {
     val painting by produceState<SolidPainting?>(null, open) {
-        value = withContext(Dispatchers.Default) {
+        value = withContext(Background) {
             open.solid.also {
                 it.board
                 it.parts

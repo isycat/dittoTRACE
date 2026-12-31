@@ -59,19 +59,23 @@ class SeveralEditsTest {
     fun aGroupIsChosenAsOneAndASecondPressGoesIntoIt() {
         chooseBoth()
         assertNull(several.group)
-        several.group()
+        press("Group")
         assertNotNull(several.group)
+        press("Group")
+        assertEquals("They are a group already", choice.refusal)
         choice.press(Point(1_000_000, 1_000_000), REACH)
         choice.press(left, REACH)
         assertEquals(2, choice.items.size)
         choice.press(left, REACH)
         assertEquals(1, choice.items.size)
         choice.choose(choice.picker.together(choice.items.single()))
-        several.ungroup()
+        press("Ungroup")
         assertNull(several.group)
         choice.press(left, REACH)
         assertEquals(1, choice.items.size)
     }
+
+    private fun press(key: String) = document.tools.keyActions.single { it.title == key }.also { assertTrue(it.enabled()) }.run()
 
     @Test
     fun clicksChooseOnlyTheKindsThatAreOn() {

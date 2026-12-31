@@ -267,6 +267,9 @@ class DesignDocument(
         listOf(setup, rules, partsTable).forEach { context?.close(it) }
         // One that is not saved stays, so that nothing is lost.
         parts.filter { !it.dirty }.forEach { context?.close(it) }
+        // The window remembers the steps of the document it showed last, and each step has the whole design.
+        undo.clear()
+        last = null
     }
 
     override fun snapshot(): DocumentSnapshot = DesignSnapshot(project, saved.takeUnless { untitled }, file) { written, taken ->

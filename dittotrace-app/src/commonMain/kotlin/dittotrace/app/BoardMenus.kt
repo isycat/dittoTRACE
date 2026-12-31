@@ -2,9 +2,13 @@ package dittotrace.app
 
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.FloatingMenu
+import com.isycat.compose.ditto.Limits
+import com.isycat.compose.ditto.Measure
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.MenuLine
+import com.isycat.compose.ditto.MenuSetting
+import com.isycat.compose.ditto.NumberField
 import dittotrace.board.NetItem
 import dittotrace.board.Track
 import dittotrace.board.editing.Edge
@@ -12,6 +16,8 @@ import dittotrace.board.editing.Trait
 import dittotrace.board.view.FootprintItem
 import dittotrace.board.view.PlacedItem
 import dittotrace.model.Layer
+import kotlin.math.roundToInt
+import kotlin.reflect.KMutableProperty0
 
 /** The menus over the board of [document], and those that a right press opens on it. */
 internal class BoardMenus(private val document: DesignDocument) {
@@ -248,10 +254,10 @@ internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sigh
     listOf(
         MenuItem("Lines still to route", submenu = {
             listOf(
-                switch("All nets", links == LinksShown.ALL) { links = if (it) LinksShown.ALL else LinksShown.NONE },
-                switch("Only the selected part", links == LinksShown.CHOSEN) { links = if (it) LinksShown.CHOSEN else LinksShown.NONE },
+                strength("Signals", this::signalLinks),
+                strength("Ground and power", this::powerLinks),
+                switch("All nets", hasAllLinks) { hasAllLinks = it },
                 switch("Net groups\u2019 colours", hasGroupColours) { hasGroupColours = it },
-                switch("Ground and power", hasPowerLinks) { hasPowerLinks = it },
             )
         }),
         switch("Copper areas", showing.hasAreas) { change(showing.copy(hasAreas = it)) },
@@ -259,6 +265,7 @@ internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sigh
         switch("Part names", showing.hasPartNames) { change(showing.copy(hasPartNames = it)) },
         switch("Courtyards", showing.hasCourtyards) { change(showing.copy(hasCourtyards = it)) },
         switch("Dim what isn\u2019t selected", showing.dims) { change(showing.copy(dims = it)) },
+        strength("Other side\u2019s copper", this::otherCopper),
         switch("Selection filter", !tools.choice.picker.kinds.isEverything || tools.choice.picker.kinds.isAsked) {
             tools.choice.picker.kinds.isAsked = it
             if (!it) tools.choice.picker.kinds.chooseEverything()
@@ -283,6 +290,14 @@ internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sigh
         MenuItem(turnOver.title, TraceIcons.TurnOver, checked = showing.isFromBack, onClick = ::seeOtherSide),
     )
 }
+
+/** A row for how strongly something is drawn, in hundredths, which leaves the menu open. */
+private fun strength(name: String, of: KMutableProperty0<Int>) = MenuSetting(name) {
+    val set = { value: Double -> of.set(value.roundToInt()) }
+    NumberField(of.get().toDouble(), set, name, unit = Measure.Percent, onLive = set, limits = Limits(0.0, WHOLE), decimals = 0)
+}
+
+private const val WHOLE = 100.0
 
 /** The menu of the eye of a view in space: from where [sight] shows the board, and what of it. */
 internal fun solidViewMenu(document: DesignDocument, sight: SolidSight): List<MenuEntry> =

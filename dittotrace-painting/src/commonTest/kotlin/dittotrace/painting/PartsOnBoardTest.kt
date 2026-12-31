@@ -32,6 +32,32 @@ class PartsOnBoardTest {
 
     private fun FlatMesh.colours(): Set<Rgb> = corners().toList().chunked(NUMBERS).mapTo(HashSet(), ::colourOf)
 
+    private fun track(y: Int, layer: String) = """(segment (start 2 $y) (end 8 $y) (width 1) (layer "$layer") (net 0))"""
+
+    @Test
+    fun copperOfTheOtherSideIsFainterButWhatIsChosenIsNot() {
+        val painting = BoardPainting(viewOf(track(5, "F.Cu"), track(8, "B.Cu"), track(11, "B.Cu")))
+        val back = LayerColours()[Layer.BACK_COPPER]
+        val showing = Showing(otherCopper = 40)
+        assertTrue(back in painting.triangles(Showing()).colours())
+        assertTrue(showing.colourOf(Layer.BACK_COPPER) in painting.triangles(showing).colours())
+        assertTrue(LayerColours()[Layer.BACK_COPPER] in painting.triangles(showing.turnedOver()).colours())
+
+        val chosen = setOf(2)
+        // Dimmed to 45 hundredths, it stays at its 40.
+        assertTrue(showing.colourOf(Layer.BACK_COPPER) in painting.triangles(showing, chosen).colours())
+        val without = painting.triangles(showing.copy(otherCopper = 0, dims = false), chosen).colours()
+        val front = LayerColours()[Layer.FRONT_COPPER]
+        assertEquals(setOf(front, SheetColours.CHOSEN), without)
+    }
+
+    @Test
+    fun whatIsUnderAnOpenMaskShinesThrough() {
+        val mesh = BoardPainting(viewOf(part(10, ""))).triangles(Showing(hidden = emptySet()))
+        val mask = mesh.corners().toList().chunked(NUMBERS).filter { colourOf(it) == 0xC74A9B }
+        assertEquals(setOf(0.7f), mask.mapTo(HashSet()) { it.last() })
+    }
+
     @Test
     fun aPartIsShownByItsBodyElseByItsRoom() {
         val view = viewOf(part(10, line("B.Fab") + line("B.CrtYd")), part(20, line("B.CrtYd") + line("Dwgs.User")))

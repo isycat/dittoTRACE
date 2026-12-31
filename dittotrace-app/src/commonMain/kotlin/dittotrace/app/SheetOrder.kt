@@ -68,9 +68,26 @@ internal class SheetOrder(private val document: DesignDocument, private val choi
     /** An edit that can bring things onto wires of other nets. */
     private fun edit(name: String, make: (path: String) -> Command<Schematic>) = document.sheetJoins.watch { choice.edit(name, make) }
 
-    fun group() = choice.edit("Group") { GroupItems(it, items - groups, Uuid.random()) }
+    /** Makes a group of what is chosen, which is then chosen itself, or tells why not. */
+    fun group() {
+        val groups = groups
+        val things = items - groups
+        val file = open?.view?.file ?: return
+        val why = when {
+            things.size < 2 -> TWO_FIRST
+            groups.any { file.wholeGroup(it).containsAll(items) } -> GROUP_ALREADY
+            else -> null
+        }
+        choice.refusal = why
+        if (why != null) return
+        choice.edit("Group") { GroupItems(it, things, Uuid.random()) }
+        if (choice.refusal == null) choice.choose(choice.items)
+    }
 
-    fun ungroup() = choice.edit("Ungroup") { UngroupItems(it, groups, Uuid.random()) }
+    fun ungroup() {
+        val groups = groups
+        if (groups.isEmpty()) choice.refusal = GROUP_FIRST else choice.edit("Ungroup") { UngroupItems(it, groups, Uuid.random()) }
+    }
 
     /** What the chosen part can have in common with others. */
     val traits: Set<ItemTrait> get() {

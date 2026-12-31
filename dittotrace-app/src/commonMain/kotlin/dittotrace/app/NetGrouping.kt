@@ -138,7 +138,3 @@ private fun justNamed(name: String, all: Collection<String>): String {
     val isEnough = plain.net == name && all.none { it != name && plain.matches(it) }
     return if (isEnough) name else NetPattern.justNaming(name)
 }
-
-/** What the keys for it do. */
-internal const val GROUPS = "Makes a net group of the selected nets"
-internal const val UNGROUPS = "Takes the selected nets out of their group, or a whole group apart"

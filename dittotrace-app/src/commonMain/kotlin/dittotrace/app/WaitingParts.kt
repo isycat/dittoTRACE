@@ -33,7 +33,6 @@ import dittotrace.netlist.netlist
 import dittotrace.project.scopeOf
 import dittotrace.project.updated
 import dittotrace.schematic.Schematic
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -62,7 +61,7 @@ internal class WaitingParts(private val document: DesignDocument) {
 
     suspend fun look(open: OpenBoard) {
         val leftOut = document.board?.let { document.project.scopeOf(it).leftOut }.orEmpty()
-        waiting = withContext(Dispatchers.Default) {
+        waiting = withContext(Background) {
             val source = sourceNow() ?: return@withContext emptyList()
             open.view.board.lacking(source.netlist)
                 .filter { part -> part.paths.none(leftOut::contains) }

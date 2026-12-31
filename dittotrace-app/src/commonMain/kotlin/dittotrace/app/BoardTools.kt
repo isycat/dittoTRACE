@@ -145,19 +145,21 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             document.openChosenFootprint()
         },
         edit("net", "Select the whole net", "Selects all tracks of the net that is selected", KeyCodes.U) { trackEdits.chooseNets() },
-        action("nets.group", "Group nets", GROUPS, KeyCodes.G, { isFree && choice.nets.isNotEmpty() }, ctrl = true) {
-            grouping.group()
+        action("nets.group", "Group", GROUPS, KeyCodes.G, ::canGroup, ctrl = true) {
+            if (choice.nets.isEmpty()) several.group() else grouping.group()
         },
         action(
             "nets.ungroup",
-            "Ungroup nets",
+            "Ungroup",
             UNGROUPS,
             KeyCodes.G,
-            { isFree && choice.nets.isNotEmpty() },
+            ::canGroup,
             shift = true,
             ctrl = true,
-        ) { grouping.ungroup() },
+        ) { if (choice.nets.isEmpty()) several.ungroup() else grouping.ungroup() },
     ) + copying.keys { id, (title, explains), key, enabled, run -> action(id, title, explains, key, enabled, ctrl = true, run = run) }
+
+    private fun canGroup() = isFree && (choice.nets.isNotEmpty() || choice.items.isNotEmpty())
 
     /** A part begins on the schematic, and then waits there to be placed. */
     private fun addPart() {

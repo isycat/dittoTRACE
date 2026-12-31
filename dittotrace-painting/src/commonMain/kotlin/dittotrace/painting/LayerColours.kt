@@ -40,7 +40,13 @@ data class LayerColours(
         private const val EDGE: Rgb = 0xECEBF5
         private const val FRONT_PRINT: Rgb = 0xD8D6EA
         private const val BACK_PRINT: Rgb = 0x8D8AA6
+        private const val FRONT_MASK: Rgb = 0xC74A9B
+        private const val BACK_MASK: Rgb = 0x8E4A7E
+        private const val FRONT_PASTE: Rgb = 0xB9CF5C
+        private const val BACK_PASTE: Rgb = 0x7A8C2A
         private const val OTHER: Rgb = 0x878975
+        private const val MASK_OPACITY = 0.7f
+        private const val PASTE_OPACITY = 0.9f
 
         private val INNER = intArrayOf(
             0xD9B35B, 0x8BE3B0,
@@ -57,7 +63,18 @@ data class LayerColours(
             layer == Layer.FRONT_SILK -> FRONT_PRINT
             layer == Layer.BACK_SILK -> BACK_PRINT
             layer == Layer.DRAWINGS -> FRONT_PRINT
+            layer == Layer.FRONT_MASK -> FRONT_MASK
+            layer == Layer.BACK_MASK -> BACK_MASK
+            layer == Layer.FRONT_PASTE -> FRONT_PASTE
+            layer == Layer.BACK_PASTE -> BACK_PASTE
             else -> OTHER
+        }
+
+        /** How much [layer] covers of what lies under it, from 0 to 1. */
+        fun opacityOf(layer: Layer): Float = when (layer) {
+            Layer.FRONT_MASK, Layer.BACK_MASK -> MASK_OPACITY
+            Layer.FRONT_PASTE, Layer.BACK_PASTE -> PASTE_OPACITY
+            else -> 1f
         }
     }
 }

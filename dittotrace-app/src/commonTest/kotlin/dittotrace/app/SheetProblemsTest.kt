@@ -117,8 +117,9 @@ class SheetProblemsTest {
     fun manyPartsOfAKindAreInARowOfTheirOwn() {
         val sheet = UuidPath(emptyList())
         val parts = listOf("C1", "C2", "C3", "C4", "R1", "U1").map { SheetPart(PartKey(sheet, it.hashCode()), it, "") }
-        assertEquals(listOf("R1", "U1", "Capacitors"), partRows(sheet, parts, 1, emptySet()).map { it.name })
-        assertEquals(7, partRows(sheet, parts, 1, setOf(PartGroup(sheet, "Capacitors"))).size)
+        assertEquals(listOf("R1", "U1", "Capacitors"), partRows(sheet, parts, 1, Folding(emptySet(), isByType = true)).map { it.name })
+        assertEquals(7, partRows(sheet, parts, 1, Folding(setOf(PartGroup(sheet, "Capacitors")), isByType = true)).size)
+        assertEquals(parts.map { it.reference }, partRows(sheet, parts, 1, Folding(emptySet(), isByType = false)).map { it.name })
     }
 
     private fun placeAPart() {

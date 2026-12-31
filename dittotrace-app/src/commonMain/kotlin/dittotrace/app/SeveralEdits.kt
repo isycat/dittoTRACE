@@ -89,9 +89,16 @@ internal class SeveralEdits(private val document: DesignDocument, private val ch
             return board.groupsOf(first).lastOrNull { board.membersOf(it) == choice.items }
         }
 
-    fun group() = choice.edit(GroupItems(choice.items, Uuid.random()))
+    fun group() = when {
+        choice.items.size < 2 -> choice.refusal = TWO_FIRST
+        group != null -> choice.refusal = GROUP_ALREADY
+        else -> choice.edit(GroupItems(choice.items, Uuid.random()))
+    }
 
-    fun ungroup() = group?.let { choice.edit(UngroupItems(setOf(it))) }
+    fun ungroup() {
+        val group = group
+        if (group == null) choice.refusal = GROUP_FIRST else choice.edit(UngroupItems(setOf(group)))
+    }
 
     /** Makes [commands] of the chosen parts, and brings the symbols of the parts along where [texts] or [attributes] are given for them. */
     private fun changeParts(
