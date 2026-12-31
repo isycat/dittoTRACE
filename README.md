@@ -1,6 +1,6 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/title-dark.svg"><img alt="dittoTRACE, experimental" src="docs/readme/title-light.svg" width="838"></picture></p>
 
-<h3 align="center">The PCB editor that remembers what you changed.<br>It opens your KiCad projects and uses your KiCad libraries.</h3>
+<h3 align="center">The PCB editor that remembers what you changed.<br>It opens your KiCad projects, and auto trace is built in.</h3>
 
 <p align="center">
   <a href="https://github.com/isycat/dittoTRACE/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/button-download-dark.svg"><img alt="Download" src="docs/readme/button-download-light.svg"></picture></a>
@@ -16,7 +16,10 @@ board follows a moment later, but what you changed on the board stays. If both c
 **Nothing is left behind quietly.** If a change leaves a track on a pin that now belongs to another net, that track waits in Problems until you
 keep it or remove it.
 
-It runs as a program of its own, or in a browser with WebGPU. It has an autorouter too.
+**Auto trace is built in.** It routes open nets for you. When it says that a connection is impossible, no track or through via can make it,
+so you know to move a part or change a rule.
+
+It runs as a program of its own, or in a browser with WebGPU.
 
 ## Works with KiCad, thanks to KiCad
 
