@@ -57,13 +57,13 @@ internal class NetNames(private val view: BoardView, private val writer: TextMea
         val half = with(size) { Point((width * eye.scale * eye.units / 2).toInt(), (height * eye.scale * eye.units / 2).toInt()) }
         val middle = Point((eye.x * eye.units).toInt(), (eye.y * eye.units).toInt())
         val seen = Box.ofCorners(middle - half, middle + half)
-        val nearFirst = (if (showing.isFromBack) copper.reversed() else copper).filter { it !in showing.hidden }
+        val nearFirst = (if (showing.isFromBack) copper.reversed() else copper).filter(showing::shows)
         if (nearFirst != coveredBy) covered.clear()
         coveredBy = nearFirst
         val pen = Pen(this, eye, ::measured)
         for ((depth, layer) in nearFirst.withIndex().reversed()) {
             val over = nearFirst.subList(0, depth)
-            val colour = Color(showing.colours[layer] or OPAQUE)
+            val colour = Color(showing.colourOf(layer) or OPAQUE)
             view.forEach(layer, seen) { item -> if (item.key.handle !in gone) onLayer(pen, item, layer, colour, over) }
         }
         view.forEachDrilled(seen) { item -> if (item.key.handle !in gone) onDrilled(pen, item) }

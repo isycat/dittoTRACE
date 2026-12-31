@@ -86,6 +86,9 @@ internal class RouteTool(
 ) {
     internal val router = Router(rules)
 
+    /** The nets that are routed. */
+    val nets: Set<Int> get() = router.nets.toSet()
+
     /** The track under way, or null where none is. */
     var sketch: RouteSketch? by mutableStateOf(null)
         private set

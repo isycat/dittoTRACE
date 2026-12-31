@@ -27,7 +27,6 @@ import dittotrace.routing.Router
 import dittotrace.routing.RoutingSettings
 import dittotrace.routing.itemOf
 import dittotrace.routing.startSpreading
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -56,7 +55,7 @@ internal class SpreadJob(private val document: DesignDocument, private val open:
 
     override suspend fun work() = snapshotFlow { apart }.collectLatest { apart ->
         val already = open.view.board.isSpread(apart)
-        val after = if (already) null else withContext(Dispatchers.Default) { spread(apart) }
+        val after = if (already) null else withContext(Background) { spread(apart) }
         shown = after
         isApart = already
         hasNoRoom = !already && after == null

@@ -16,7 +16,6 @@ import dittotrace.project.withBoardSettings
 import dittotrace.work.StopSign
 import dittotrace.work.Stopped
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
@@ -81,7 +80,7 @@ internal class BoardProblems(private val document: DesignDocument) {
             checkBeside(open, around, before, stop, progress)
         } ?: return
         report = found
-        known = withContext(Dispatchers.Default) {
+        known = withContext(Background) {
             found.shown(libraries, open)
         }
         isNewsThatClean = asked > toldOf && known.isEmpty()
@@ -125,7 +124,7 @@ internal class BoardProblems(private val document: DesignDocument) {
     private fun Violation.isLike(other: Violation) = check == other.check && ids == other.ids && layer == other.layer
 
     /** The outcome of long [work] beside the window, or null where it is no longer wanted. */
-    private suspend fun <T : Any> off(work: CoroutineScope.(StopSign) -> T?): T? = withContext(Dispatchers.Default) {
+    private suspend fun <T : Any> off(work: CoroutineScope.(StopSign) -> T?): T? = withContext(Background) {
         try {
             work(StopSign { !isActive })
         } catch (_: Stopped) {

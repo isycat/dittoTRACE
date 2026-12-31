@@ -24,7 +24,6 @@ import dittotrace.schematic.checks.SchematicChecks
 import dittotrace.schematic.checks.Violation
 import dittotrace.schematic.files.checkSettings
 import dittotrace.schematic.pinsOf
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -56,7 +55,7 @@ internal class SheetProblems(private val document: DesignDocument) {
         val head = document.project.head
         val new = checkSettings(head.settings).copy(exclusions = head.accepted)
         val known = document.shelf.known
-        val all = withContext(Dispatchers.Default) { turn.withLock { checksAgainst(known).let { open.check(it, new) } } }
+        val all = withContext(Background) { turn.withLock { checksAgainst(known).let { open.check(it, new) } } }
         settings = new
         found = all.filter { !it.isExcluded }.sortedBy { if (new.severityOf(it.check) == Severity.ERROR) 0 else 1 }
         chosen = chosen?.let { last -> found.find { it.check == last.check && it.sheet == last.sheet && it.items == last.items } }

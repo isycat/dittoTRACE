@@ -9,7 +9,6 @@ import dittotrace.work.Progress
 import dittotrace.work.StopSign
 import dittotrace.work.Stopped
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
@@ -40,7 +39,7 @@ internal class AutoCheck(private val document: DesignDocument, private val open:
             document.shelf.take(open.project)
             KnownFootprints(document.shelf.newest.footprints).also { libraries = it }
         }
-        withContext(Dispatchers.Default) {
+        withContext(Background) {
             val stop = StopSign { isStopped() || !isActive }
             val filled = board(stop)
             checkBeside(filled, BoardSurroundings(libraries = shown), null, stop, Progress.NONE).shown(shown, filled)

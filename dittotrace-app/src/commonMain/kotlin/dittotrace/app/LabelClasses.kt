@@ -7,7 +7,6 @@ import dittotrace.schematic.Field
 import dittotrace.schematic.Label
 import dittotrace.schematic.connectivity.Connectivity
 import dittotrace.schematic.mapItems
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Has boards know the net classes that labels on the schematic give, as edits leave them. */
@@ -20,7 +19,7 @@ internal class LabelClasses {
 }
 
 /** This as it is opened: its files can say what labels gave to nets long ago, or nothing of it. */
-internal suspend fun Project.withLabelsRead(): Project = withContext(Dispatchers.Default) { withLabelClasses(Connectivity(ComputerClock)) }
+internal suspend fun Project.withLabelsRead(): Project = withContext(Background) { withLabelClasses(Connectivity(ComputerClock)) }
 
 /** This where labels that put their nets into the class [old] put them into [new]. */
 internal fun Project.withLabelsRenamed(old: String, new: String): Project {

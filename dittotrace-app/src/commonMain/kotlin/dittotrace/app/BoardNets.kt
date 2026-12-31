@@ -21,7 +21,6 @@ import dittotrace.board.lengths.NetList
 import dittotrace.board.lengths.NetState
 import dittotrace.model.compareNatural
 import dittotrace.model.isGeneratedNetName
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToLong
 
@@ -38,7 +37,7 @@ internal fun BoardNets(document: DesignDocument, open: OpenBoard, left: StillToR
     var search by remember { mutableStateOf("") }
     var unfolded by remember { mutableStateOf(emptySet<NetRow>()) }
     // The last list stays until the next one is there, so that nothing flickers while a track is kept.
-    val list by produceState<NetList?>(null, open) { value = withContext(Dispatchers.Default) { open.nets } }
+    val list by produceState<NetList?>(null, open) { value = withContext(Background) { open.nets } }
     PanelChoice(listOf(Choice(NetsShown.UNROUTED, "Unrouted"), Choice(NetsShown.ALL, "All")), shown, { shown = it })
     SearchField(search, { search = it }, "Filter nets")
     val known = list?.nets ?: return LoadingMark()
@@ -115,28 +114,34 @@ internal fun NetTree(
 private fun List<NetState>.of(row: NetRow, groups: List<NetGroup>): Set<String> = when (row) {
     is NetRow.One -> setOf(row.name)
     is NetRow.OfRules -> filter { it.connections > 0 }.mapTo(HashSet()) { it.name }.also { it.retainAll(groups.netsOf(row)) }
-    is NetRow.Group -> {
-        val grouped = groups.flatMapTo(HashSet()) { it.nets }
-        filter { it.connections > 0 && it.name !in grouped && Alike.groupOfNet(it.name) == row.name }.mapTo(HashSet()) { it.name }
-    }
+    is NetRow.Group -> outside(groups).filter { !it.isUnnamed && Alike.groupOfNet(it.name) == row.name }.mapTo(HashSet()) { it.name }
+    NetRow.Unnamed -> outside(groups).filter { it.isUnnamed && !(it.isOfOnePin && it.isWhole) }.mapTo(HashSet()) { it.name }
+}
+
+/** Those that join something and are in none of the [groups]. */
+private fun List<NetState>.outside(groups: List<NetGroup>): List<NetState> {
+    val grouped = groups.flatMapTo(HashSet()) { it.nets }
+    return filter { it.connections > 0 && it.name !in grouped }
 }
 
 /** The nets of the group that [row] stands for. */
 internal fun List<NetGroup>.netsOf(row: NetRow.OfRules): Set<String> = find { it.group.name == row.name }?.nets.orEmpty().toSet()
 
-/** A row of the nets: a group of the rules, one of names that are alike, or a net, each by its name. */
+/** A row of the nets: a group of the rules, one of names that are alike, or a net, each by its name, and all those without one. */
 internal sealed interface NetRow {
     data class OfRules(val name: String) : NetRow
 
     data class Group(val name: String) : NetRow
 
     data class One(val name: String) : NetRow
+
+    data object Unnamed : NetRow
 }
 
 /**
  * The rows for [nets], or for those among them that are still [toRoute], with [search] in their names. Nets whose names differ only at
- * their end are in a group, which shows them where it is one of the [unfolded] or something is searched for. Those with a name of
- * their own come first. Pins that go nowhere are only there while their own pads are still to be joined.
+ * their end are in a group, which shows them where it is one of the [unfolded] or something is searched for. Those without a
+ * name of their own are together in the last row. Pins that go nowhere are only there while their own pads are still to be joined.
  */
 internal fun netRows(
     nets: List<NetState>,
@@ -147,9 +152,9 @@ internal fun netRows(
 ): List<TreeItem<NetRow>> {
     val shown = nets
         .filter { it.connections > 0 && if (toRoute) !it.isWhole else !it.isOfOnePin }
-        .sortedWith(compareBy<NetState> { isGeneratedNetName(it.shortName) }.thenComparator { a, b -> compareNatural(a.name, b.name) })
+        .sortedWith({ a, b -> compareNatural(a.name, b.name) })
     val grouped = groups.flatMapTo(HashSet()) { it.nets }
-    val free = shown.filter { it.name !in grouped && it.name.contains(search, ignoreCase = true) }
+    val (unnamed, free) = shown.filter { it.name !in grouped && it.name.contains(search, ignoreCase = true) }.partition { it.isUnnamed }
 
     fun inWords(members: List<NetState>) = if (toRoute) lines(members.sumOf { it.missing }) else many(members.size, "net")
 
@@ -167,15 +172,17 @@ internal fun netRows(
         icon = TraceIcons.Tracks,
     )
 
+    fun group(key: NetRow, title: String, members: List<NetState>): List<TreeItem<NetRow>> {
+        val isOpen = key in unfolded || search.isNotEmpty()
+        return listOf(TreeItem(key, title, detail = inWords(members), open = isOpen, icon = TraceIcons.Net)) +
+            if (isOpen) members.map { row(it, 1) } else emptyList()
+    }
+
     return groupRows(shown, { it.name }, NetsSought(groups, search, unfolded), ::inWords, ::row) +
         free.groupBy { Alike.groupOfNet(it.name) }.flatMap { (name, members) ->
             if (members.size == 1) return@flatMap listOf(row(members.single(), 0))
-            val key = NetRow.Group(name)
-            val isOpen = key in unfolded || search.isNotEmpty()
-            val title = name.removePrefix("/").trimEnd('_', '-')
-            listOf(TreeItem<NetRow>(key, title, detail = inWords(members), open = isOpen, icon = TraceIcons.Net)) +
-                if (isOpen) members.map { row(it, 1) } else emptyList()
-        }
+            group(NetRow.Group(name), name.removePrefix("/").trimEnd('_', '-'), members)
+        } + if (unnamed.isEmpty()) emptyList() else group(NetRow.Unnamed, "Unnamed", unnamed)
 }
 
 /** Which rows of a list of nets are wanted: the [groups] of the rules, what is searched for, and what is [unfolded]. */
@@ -209,6 +216,9 @@ internal fun <N> groupRows(
 
 /** Whether it is the net of a pin that the schematic joins to nothing. Such a pin can still have several pads. */
 private val NetState.isOfOnePin: Boolean get() = shortName.startsWith("unconnected-(")
+
+/** Whether the net has no name of its own. */
+private val NetState.isUnnamed: Boolean get() = isGeneratedNetName(shortName)
 
 private val NetState.shortName: String get() = name.substringAfterLast('/')
 

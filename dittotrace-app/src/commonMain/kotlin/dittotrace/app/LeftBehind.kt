@@ -11,7 +11,6 @@ import dittotrace.board.FileModel
 import dittotrace.board.Footprint
 import dittotrace.board.project.openBoard
 import dittotrace.project.ImportedProject
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import toolkit.files.FileKind
 import toolkit.files.FilePath
@@ -54,7 +53,7 @@ internal class LeftBehind(
 
     companion object {
         /** What is missing in the design that was [read], as far as [store] can tell. */
-        suspend fun by(read: ImportedProject, store: FileStore): LeftBehind = withContext(Dispatchers.Default) {
+        suspend fun by(read: ImportedProject, store: FileStore): LeftBehind = withContext(Background) {
             val all = read.project.head.boards.flatMap { read.project.openBoard(it, ComputerClock).board.all<Footprint>() }
                 .flatMap { part -> part.models.filterIsInstance<FileModel>().map { it.path }.distinct() }
                 .groupingBy { it }.eachCount()

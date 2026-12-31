@@ -120,7 +120,7 @@ class SheetPainting(private val view: SheetView, private val fonts: FontSource =
             pieces.filter { !showing.hides(it.layer) && (showing.hasFootprintNames || !it.isFootprintName) } +
                 if (showing.hasFootprintNames) footprintNames else emptyList()
         val (lit, others) = shown.partition { it.item in chosen && !it.isGround }
-        return FlatMesh(others.map { listOf(it.cut) to it.colour } + lit.map { listOf(it.cut) to SheetColours.CHOSEN })
+        return FlatMesh(others.map { listOf(it.cut) to Coat(it.colour) } + lit.map { listOf(it.cut) to Coat(SheetColours.CHOSEN) })
     }
 
     private fun MutableList<Piece>.add(item: Int, part: Drawn) {

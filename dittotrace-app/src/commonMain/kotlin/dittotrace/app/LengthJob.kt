@@ -16,7 +16,6 @@ import dittotrace.board.rules.RuleBook
 import dittotrace.board.rules.partner
 import dittotrace.geometry.Point
 import dittotrace.routing.MeanderSettings
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
@@ -77,7 +76,7 @@ internal class LengthJob(private val document: DesignDocument, private val open:
         }
 
     override suspend fun work() = snapshotFlow { wishes }.collectLatest { wishes ->
-        val (after, found) = withContext(Dispatchers.Default) { matched(open.rules, wishes) }
+        val (after, found) = withContext(Background) { matched(open.rules, wishes) }
         shown = if (after === open.rules) null else open.with(after)
         rows = found
     }
