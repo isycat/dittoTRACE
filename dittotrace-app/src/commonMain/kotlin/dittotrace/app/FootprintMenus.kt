@@ -16,6 +16,7 @@ import dittotrace.footprints.footprint
 import dittotrace.footprints.renumbered
 import dittotrace.model.Layer
 import dittotrace.model.compareNatural
+import dittotrace.painting.BoardType
 import dittotrace.painting.FlatEye
 
 /** The menus over the footprint of the part in [document], and that which a right press opens on it. */
@@ -36,8 +37,8 @@ internal class FootprintMenus(private val document: PartDocument, private val to
     fun view(): List<MenuEntry> = listOf(
         shows("Print", Layer.FRONT_SILK),
         shows("Outline of the part", Layer.FRONT_FABRICATION),
-        MenuItem("Courtyard", checked = tools.showing.hasCourtyards) {
-            tools.showing = tools.showing.copy(hasCourtyards = !tools.showing.hasCourtyards)
+        MenuItem("Courtyard", checked = tools.showing.shows(BoardType.COURTYARDS)) {
+            tools.showing = tools.showing.run { with(BoardType.COURTYARDS, !shows(BoardType.COURTYARDS)) }
         },
         shows("Mask", Layer.FRONT_MASK),
         shows("Paste", Layer.FRONT_PASTE),

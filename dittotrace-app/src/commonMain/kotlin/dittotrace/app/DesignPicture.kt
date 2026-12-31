@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.Icon
 import dittotrace.geometry.Box
+import dittotrace.painting.BoardType
 import dittotrace.painting.FlatEye
 import dittotrace.painting.FlatPainting
 import dittotrace.painting.Showing
@@ -54,7 +55,9 @@ internal object DesignPictures {
         val open = OpenBoard.of(project, board)
         return drawn(
             open.painting,
-            open.painting.triangles(Showing(colours = LayerTints.OF_COMPUTER.colours, hasPartNames = false)).corners(),
+            open.painting.triangles(
+                Showing(colours = LayerTints.OF_COMPUTER.colours, hiddenTypes = setOf(BoardType.PART_NAMES, BoardType.COURTYARDS)),
+            ).corners(),
             open.view.box,
             FlatEye.BOARD_UNITS,
         )

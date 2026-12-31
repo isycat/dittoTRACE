@@ -59,17 +59,41 @@ class PartsOnBoardTest {
     }
 
     @Test
-    fun aPartIsShownByItsBodyElseByItsRoom() {
+    fun aPartIsShownByItsBodyAndNeverByItsRoom() {
         val view = viewOf(part(10, line("B.Fab") + line("B.CrtYd")), part(20, line("B.CrtYd") + line("Dwgs.User")))
-        assertEquals(listOf(Layer.BACK_FABRICATION, Layer.BACK_COURTYARD), view.bodies(PartSide.BACK).flatMap { it.layers })
+        assertEquals(listOf(Layer.BACK_FABRICATION), view.bodies(PartSide.BACK).flatMap { it.layers })
         assertTrue(view.bodies(PartSide.FRONT).isEmpty())
+        val room = LayerColours()[Layer.BACK_COURTYARD]
+        assertTrue(room !in BoardPainting(view).triangles(Showing()).colours())
+        assertTrue(room in BoardPainting(view).triangles(Showing(hiddenTypes = emptySet())).colours())
+    }
+
+    @Test
+    fun aHiddenTypeIsNotDrawnButForWhatIsChosenOrKept() {
+        val painting = BoardPainting(viewOf(track(5, "F.Cu"), part(10, line("B.Fab")), line("Dwgs.User").replace("fp_line", "gr_line")))
+        val all = painting.triangles(Showing()).colours()
+        val colours = LayerColours()
+        fun lost(type: BoardType, kept: Kept = Kept.NOTHING) =
+            all - painting.triangles(Showing(hiddenTypes = setOf(BoardType.COURTYARDS, type), kept = kept)).colours()
+        val track = BoardPainting(viewOf(track(5, "F.Cu")))
+        assertTrue(track.triangles(Showing(hiddenTypes = setOf(BoardType.TRACKS))).corners().isEmpty())
+        assertTrue(lost(BoardType.PADS).containsAll(listOf(LayerColours.HOLE, LayerColours.RIM, LayerColours.RING)))
+        assertEquals(setOf(LayerColours.FAR_BODY), lost(BoardType.PART_OUTLINES))
+        assertEquals(setOf(LayerColours.FAR_NAME), lost(BoardType.PART_NAMES))
+        assertEquals(setOf(colours[Layer.DRAWINGS]), lost(BoardType.DRAWINGS))
+        for (type in listOf(BoardType.TRACKS, BoardType.PADS, BoardType.PART_OUTLINES)) {
+            assertTrue(lost(type, Kept(handles = setOf(0, 1, 2, 3))).isEmpty(), "$type")
+        }
     }
 
     @Test
     fun partsOfTheOtherSideAreSeenWithTheirNames() {
         val colours = BoardPainting(viewOf(part(10, line("B.Fab")))).triangles(Showing()).colours()
         assertTrue(LayerColours.FAR_BODY in colours && LayerColours.FAR_NAME in colours)
-        assertTrue(LayerColours.FAR_NAME !in BoardPainting(viewOf(part(10, ""))).triangles(Showing(hasPartNames = false)).colours())
+        assertTrue(
+            LayerColours.FAR_NAME !in
+                BoardPainting(viewOf(part(10, ""))).triangles(Showing(hiddenTypes = setOf(BoardType.PART_NAMES))).colours(),
+        )
     }
 
     @Test

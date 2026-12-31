@@ -38,6 +38,7 @@ import dittotrace.geometry.PolygonSet
 import dittotrace.model.Layer
 import dittotrace.model.Uuid
 import dittotrace.painting.BoardPainting
+import dittotrace.painting.BoardType
 import dittotrace.painting.FlatEye
 import dittotrace.painting.FlatMesh
 import dittotrace.painting.Showing
@@ -163,7 +164,7 @@ private fun Board.edges(): Set<Int> =
     buildSet { items.forEach { handle, item -> if (item is BoardShape && item.layer == Layer.EDGE_CUTS) add(handle) } }
 
 private fun DrawScope.drawTable(document: DesignDocument, signs: List<Sign>, eye: FlatEye, accent: Color) {
-    if (Layer.DRAWINGS !in document.sight.showing.hidden) drawSigns(signs, eye)
+    if (document.sight.showing.run { Layer.DRAWINGS !in hidden && shows(BoardType.DRAWINGS) }) drawSigns(signs, eye)
     drawTableFrame(document, eye, accent)
 }
 

@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import dittotrace.board.snapping.SnapTargets
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
+import dittotrace.painting.BoardType
+import dittotrace.painting.Kept
 import dittotrace.painting.Showing
 import dittotrace.snapping.EvenGrid
 import toolkit.appshell.keys.KeyAction
@@ -16,15 +18,24 @@ import toolkit.appshell.keys.KeyCodes
 import toolkit.appshell.keys.KeyContext
 
 /** How the board is looked at, which is no part of the design and not undone. */
-internal class BoardSight(val tints: LayerTints = LayerTints()) : FlatSight() {
+internal class BoardSight(val tints: LayerTints = LayerTints(), private val chosen: () -> Kept = { Kept.NOTHING }) : FlatSight() {
     private var shown: Showing by mutableStateOf(Showing())
 
     /** What of the board is shown, in the colours that the person chose for its layers. */
     val showing: Showing by derivedStateOf {
         val seen = shown.copy(colours = tints.colours)
         // What is worked on is always seen at its full strength.
-        seen.copy(otherCopper = if (layer == seen.otherSide) FULL else otherCopper)
+        seen.copy(
+            otherCopper = if (layer == seen.otherSide) FULL else otherCopper,
+            kept = if (hidesThings) chosen() + pointed else Kept.NOTHING,
+        )
     }
+
+    /** Whether there are things that only their type hides. Courtyards aren't things of their own. */
+    val hidesThings: Boolean get() = shown.hiddenTypes.any { it != BoardType.COURTYARDS }
+
+    /** What the row under the pointer in a list stands for, which is drawn also where its type isn't. */
+    var pointed: Kept by mutableStateOf(Kept.NOTHING)
 
     /** How strongly the outer copper is drawn that is not looked at, in hundredths. With 0 it isn't. */
     var otherCopper: Int by mutableIntStateOf(LESS)
@@ -64,6 +75,19 @@ internal class BoardSight(val tints: LayerTints = LayerTints()) : FlatSight() {
     fun show(layers: Collection<Layer>, isShown: Boolean) {
         shown = shown.copy(hidden = if (isShown) shown.hidden - layers.toSet() else shown.hidden + layers)
     }
+
+    fun show(type: BoardType, isShown: Boolean) {
+        shown = shown.with(type, isShown)
+    }
+
+    /** Shows what a tool draws that is taken: things of [types] on [layers]. */
+    fun showDrawn(types: Collection<BoardType>, layers: Collection<Layer>) {
+        types.forEach { show(it, isShown = true) }
+        show(layers, isShown = true)
+    }
+
+    /** Shows tracks and vias on [layers], as a tool draws them there. */
+    fun showTracks(layers: Collection<Layer>) = showDrawn(listOf(BoardType.TRACKS, BoardType.VIAS), layers)
 
     /** Shows the layers that are there at first, for the side that is looked at. */
     fun showUsual() {

@@ -40,6 +40,7 @@ import dittotrace.model.LayerSet
 import dittotrace.model.LibraryId
 import dittotrace.model.Uuid
 import dittotrace.model.copperStack
+import dittotrace.painting.BoardType
 import dittotrace.project.boardSettings
 import dittotrace.routing.Router
 import dittotrace.routing.RoutingSettings
@@ -96,6 +97,17 @@ internal class NewThings(
             PutKind.DIMENSION, in PutKind.DRAWN -> error("This is sketched")
             else -> error("Nothing puts $kind")
         }
+    }
+
+    /** The types of what a tool for [kind] draws, and the layers it draws on. */
+    fun drawnBy(kind: PutKind): Pair<List<BoardType>, List<Layer>> = when (kind) {
+        PutKind.VIA, PutKind.LASER_VIA, PutKind.VIA_STACK, PutKind.STITCHES -> listOf(BoardType.VIAS) to listOf(poured)
+        PutKind.COPPER, PutKind.KEEP_OUT -> listOf(BoardType.COPPER_AREAS) to listOf(poured)
+        PutKind.HOLE -> listOf(BoardType.PADS) to emptyList()
+        PutKind.HOLE_TABLE, PutKind.LAYER_TABLE -> listOf(BoardType.DRAWINGS) to listOf(Layer.DRAWINGS)
+        PutKind.DIMENSION -> listOf(BoardType.DRAWINGS) to listOf(Layer.DRAWINGS)
+        PutKind.TEXT, PutKind.BARCODE -> listOf(BoardType.DRAWINGS) to listOf(print)
+        else -> if (layer == Layer.EDGE_CUTS) emptyList<BoardType>() to listOf(layer) else listOf(BoardType.DRAWINGS) to listOf(print)
     }
 
     private fun barcode(at: Point) =

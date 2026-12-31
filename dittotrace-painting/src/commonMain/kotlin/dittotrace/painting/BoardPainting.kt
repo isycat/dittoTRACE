@@ -23,15 +23,13 @@ data class Showing(
     val isFromBack: Boolean = false,
     val hidden: Set<Layer> = AT_FIRST,
     val colours: LayerColours = LayerColours(),
-    /** Whether the copper of areas is shown. */
-    val hasAreas: Boolean = true,
-    /** Whether the reference of each part is shown. */
-    val hasPartNames: Boolean = true,
-    /** Whether the room that each part needs is shown. */
-    val hasCourtyards: Boolean = false,
+    /** The types of things that are not shown on any layer. */
+    val hiddenTypes: Set<BoardType> = setOf(BoardType.COURTYARDS),
+    /** What is shown although its type isn't, as while it is chosen. */
+    val kept: Kept = Kept.NOTHING,
     /** Whether all on the layer for assembly is shown. */
     val hasOutlines: Boolean = false,
-    /** Whether the shape and the name of each part are shown, on both sides and whatever is printed. */
+    /** Whether the shape and the name of each part are shown, where those types are, on both sides and whatever is printed. */
     val hasBodies: Boolean = true,
     /** Whether what footprints have on the layer for drawings is shown. */
     val hasPartNotes: Boolean = false,
@@ -53,6 +51,14 @@ data class Showing(
 
     /** Whether anything on [layer] is seen. */
     fun shows(layer: Layer): Boolean = layer !in hidden && strengthOf(layer) > 0
+
+    /** Whether things of [type] are shown. */
+    fun shows(type: BoardType): Boolean = type !in hiddenTypes
+
+    /** Whether [item] is shown on the layers that are: its type is, or it is kept. */
+    fun shows(item: PlacedItem): Boolean = item.type !in hiddenTypes || item in kept
+
+    fun with(type: BoardType, isShown: Boolean): Showing = copy(hiddenTypes = if (isShown) hiddenTypes - type else hiddenTypes + type)
 
     /** Seen from the other side, where what was shown of the near side's print, mask and paste is shown of that one's. */
     fun turnedOver(): Showing {
@@ -118,16 +124,14 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         val (below, above) = showing.order()
 
         val isDimmed = showing.dims && lit.isNotEmpty()
+        val wanted = Wanted(showing.hiddenTypes, showing.kept + Kept(lit), gone)
 
         // What is dimmed twice isn't darker than by the stronger of the two.
         fun shown(colour: Rgb, strength: Int = HUNDRED) = Coat(faint(colour, if (isDimmed) minOf(DIMMED_TO, strength) else strength))
 
         fun all(layers: List<Layer>) = layers.flatMap { layer ->
             val colour = shown(showing.colours[layer], showing.strengthOf(layer)).copy(opacity = LayerColours.opacityOf(layer))
-            listOfNotNull(
-                flat(Sheet.Of(layer)).without(gone, hasAreas = showing.hasAreas) to colour,
-                (flat(Sheet.NamesOn(layer)).without(gone) to colour).takeIf { showing.hasPartNames },
-            )
+            listOf(Sheet.Of(layer), Sheet.NamesOn(layer)).map { flat(it).only(wanted) to colour }
         }
 
         fun chosen(layers: List<Layer>) = if (lit.isEmpty()) {
@@ -135,7 +139,7 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         } else {
             layers.flatMap { listOf(Sheet.Of(it), Sheet.NamesOn(it)) }.map { flat(it).only(lit - gone) to Coat(SheetColours.CHOSEN) }
         }
-        fun plain(sheet: Sheet, colour: Coat) = flat(sheet).without(gone) to colour
+        fun plain(sheet: Sheet, colour: Coat) = flat(sheet).only(wanted) to colour
 
         fun parts(side: PartSide): List<Pair<List<Cut>, Coat>> = showing.partsOn(side).flatMap { (sheet, colour) ->
             listOf(plain(sheet, shown(colour)), flat(sheet).only(lit - gone) to Coat(SheetColours.CHOSEN))
@@ -185,7 +189,7 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         if (!hasBodies) return emptyList()
         val isNear = (side == PartSide.BACK) == isFromBack
         val (below, above) = order()
-        val names = if (hasPartNames) side.named.filter { it !in below && it !in above } else emptyList()
+        val names = side.named.filter { it !in below && it !in above }
         return listOf(Sheet.Bodies(side) to if (isNear) LayerColours.BODY else LayerColours.FAR_BODY) +
             names.map { Sheet.NamesOn(it) to if (isNear) LayerColours.NAME else LayerColours.FAR_NAME }
     }
@@ -194,7 +198,7 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
     private fun Showing.order(): Pair<List<Layer>, List<Layer>> {
         val stack = if (isFromBack) copper else copper.reversed()
         val (far, near) = with(Showing) { if (isFromBack) ON_FRONT to ON_BACK else ON_BACK to ON_FRONT }
-        val rooms = listOf(Layer.BACK_COURTYARD, Layer.FRONT_COURTYARD).filter { hasCourtyards }
+        val rooms = listOf(Layer.BACK_COURTYARD, Layer.FRONT_COURTYARD).filter { shows(BoardType.COURTYARDS) }
         val outlines = if (isFromBack) Layer.BACK_FABRICATION else Layer.FRONT_FABRICATION
         val over = near + listOfNotNull(outlines.takeIf { hasOutlines }) + rooms + Layer.DRAWINGS + Layer.EDGE_CUTS
         return Pair((far.reversed() + stack).filter(::shows), over.filter(::shows))
@@ -208,18 +212,15 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
      * Holes are seen whatever is shown, and are not among them.
      */
     fun layersOf(item: PlacedItem, showing: Showing): List<Layer> {
-        val isWanted = when {
-            item is ZoneItem -> showing.hasAreas
-            item.isPartName -> showing.hasPartNames
-            else -> showing.hasPartNotes || !item.isNoteInPart
-        }
+        val isWanted = showing.shows(item) && (showing.hasPartNotes || !item.isNoteInPart)
         if (!item.isSeen || !isWanted) return emptyList()
         val (below, above) = showing.order()
         val shown = (below + above).asReversed().filter { it in item.layers && (item !is ZoneItem || item.isOn(it)) }
         val others = PartSide.entries.flatMap { side -> showing.partsOn(side).map { it.first } }.flatMap { sheet ->
             when {
                 sheet is Sheet.NamesOn && item.isPartName -> listOf(sheet.layer)
-                sheet is Sheet.Bodies && item.key in shapes.getValue(sheet.side) -> item.layers.toList()
+                sheet is Sheet.Bodies && (showing.shows(BoardType.PART_OUTLINES) || item in showing.kept) &&
+                    item.key in shapes.getValue(sheet.side) -> item.layers.toList()
                 else -> emptyList()
             }
         }
@@ -238,8 +239,11 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
     }
 
     /** Whether anything of [item] is drawn. A footprint is, where one of its parts is. */
-    fun draws(item: PlacedItem, showing: Showing): Boolean =
-        if (item is FootprintItem) item.parts.any { draws(it, showing) } else item.hole != null || layersOf(item, showing).isNotEmpty()
+    fun draws(item: PlacedItem, showing: Showing): Boolean = when {
+        item is FootprintItem -> item.parts.any { draws(it, showing) }
+        item.hole != null -> showing.shows(item)
+        else -> layersOf(item, showing).isNotEmpty()
+    }
 
     /** Whether the area has copper on [layer], or keeps things off it. Nothing is drawn of the latter, but it can be found by its edge. */
     private fun ZoneItem.isOn(layer: Layer) = item.rule != null || shape(layer) != null
@@ -340,7 +344,7 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         fun make(number: Int) = items[fresh[number]].let { Piece(it, corners(it)) }
         val made = if (fresh.size < WORTH_SHARING) fresh.indices.map(::make) else mapInParallel(fresh.size, ::make)
         val next = made.iterator()
-        return Flat(pieces.map { it ?: next.next() })
+        return Flat(pieces.map { it ?: next.next() }, BoardType.PART_OUTLINES.takeIf { sheet is Sheet.Bodies })
     }
 
     private companion object {
@@ -421,17 +425,24 @@ private sealed interface Sheet {
 /** The triangles of an [item]. */
 private class Piece(val item: PlacedItem, val cut: Cut)
 
-/** The things on a sheet in the order in which they lie over each other. Areas are the first. */
-private class Flat(private val all: List<Piece>) {
+/** What of a sheet is drawn: all but the [hiddenTypes], of which those that are [kept] are, and but what is [gone]. */
+private class Wanted(val hiddenTypes: Set<BoardType>, val kept: Kept, val gone: Set<Int>)
+
+/** The things on a sheet in the order in which they lie over each other, all of one [type] or each of its own. Areas are the first. */
+private class Flat(private val all: List<Piece>, private val type: BoardType?) {
     val pieces: Map<ItemKey, Piece> by lazy { all.associateBy { it.item.key } }
     private val whole by lazy { all.map { it.cut } }
+    private val types by lazy { all.mapNotNullTo(HashSet()) { it.type } }
+    private val Piece.type: BoardType? get() = this@Flat.type ?: item.type
 
     fun only(handles: Set<Int>): List<Cut> = all.filter { it.item !is ZoneItem && it.item.key.handle in handles }.map { it.cut }
 
-    /** All but what has one of [handles], where areas stay with [hasAreas] whatever they have. */
-    fun without(handles: Set<Int>, hasAreas: Boolean = true): List<Cut> = when {
-        hasAreas && handles.isEmpty() -> whole
-        else -> all.filter { if (it.item is ZoneItem) hasAreas else it.item.key.handle !in handles }.map { it.cut }
+    /** Areas stay also where they are gone. */
+    fun only(wanted: Wanted): List<Cut> = when {
+        wanted.gone.isEmpty() && types.none { it in wanted.hiddenTypes } -> whole
+        else -> all.filter {
+            (it.item is ZoneItem || it.item.key.handle !in wanted.gone) && (it.type !in wanted.hiddenTypes || it.item in wanted.kept)
+        }.map { it.cut }
     }
 }
 

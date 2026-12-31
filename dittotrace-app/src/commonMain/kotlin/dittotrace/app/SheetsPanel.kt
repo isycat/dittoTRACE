@@ -2,6 +2,7 @@ package dittotrace.app
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,9 +18,10 @@ import dittotrace.schematic.SheetPlace
 /** The parts of one [kind] on a sheet, which stand in a row of their own. */
 internal data class PartGroup(val sheet: UuidPath, val kind: String)
 
-/** All sheets with their parts under the [title] of the design, and what is found by a search. */
+/** All sheets of [document] with their parts under its title, and what is found by a search. [onLight] hears the parts under the pointer. */
 @Composable
-internal fun Sheets(title: String, open: OpenSchematic, tools: SheetTools, shown: SheetPlace, problems: SheetProblems) {
+internal fun Sheets(document: DesignDocument, open: OpenSchematic, shown: SheetPlace, onLight: (Set<PartKey>) -> Unit) {
+    val (tools, problems) = document.sheetTools to document.sheetProblems
     val sights = tools.sights
     var search by remember { mutableStateOf("") }
     // Sheets begin unfolded and groups of parts folded: this holds those that are the other way round.
@@ -30,10 +32,11 @@ internal fun Sheets(title: String, open: OpenSchematic, tools: SheetTools, shown
         problems.found.takeIf { problems.isOn }.orEmpty().groupingBy { it.sheet }.eachCount()
     }
     val folding = Folding(turned, tools.groupsByType)
-    val items = remember(open, title, wanted, turned, folding.isByType, counts) {
-        if (wanted.isEmpty()) open.rowsUnder(title, folding, counts) else open.rowsFor(wanted)
+    val items = remember(open, document.title, wanted, turned, folding.isByType, counts) {
+        if (wanted.isEmpty()) open.rowsUnder(document.title, folding, counts) else open.rowsFor(wanted)
     }
     val lit = open.rowsOf(shown.path, sights[shown.path].chosen)
+    DisposableEffect(Unit) { onDispose { onLight(emptySet()) } }
     Box(Modifier.escapeLeaves(sights[shown.path].chosen.isNotEmpty()) { sights[shown.path].choose(emptySet(), emptyList()) }) {
         Tree(
             items = items,
@@ -54,8 +57,16 @@ internal fun Sheets(title: String, open: OpenSchematic, tools: SheetTools, shown
             onOpen = { key, isOpen -> turned = if (isOpen == (key is UuidPath || key == WholeDesign)) turned - key else turned + key },
             ordered = false,
             letters = false,
+            onLight = { onLight(open.partsOf(it)) },
         )
     }
+}
+
+/** The parts that a [row] stands for: itself, or those of a group that someone made. */
+private fun OpenSchematic.partsOf(row: Any?): Set<PartKey> = when (row) {
+    is PartKey -> setOf(row)
+    is GroupKey -> wholeGroup(row).let { all -> parts[row.sheet].orEmpty().map { it.key }.filterTo(HashSet()) { it.item in all } }
+    else -> emptySet()
 }
 
 /** The rows of those of the [items] on the sheet at [path] that are groups or parts. */

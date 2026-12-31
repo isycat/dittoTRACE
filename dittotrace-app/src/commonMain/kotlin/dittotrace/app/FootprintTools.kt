@@ -75,7 +75,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
 
     /** What of it is seen. */
     var showing: Showing by mutableStateOf(
-        Showing(hasCourtyards = true, hasOutlines = true, hasBodies = false, hasPartNotes = true, dims = false),
+        Showing(hiddenTypes = emptySet(), hasOutlines = true, hasBodies = false, hasPartNotes = true, dims = false),
     )
 
     /** Whether the distances between the pads are written beside them. */

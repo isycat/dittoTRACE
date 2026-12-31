@@ -2,6 +2,7 @@ package dittotrace.app
 
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
+import dittotrace.painting.BoardType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -47,10 +48,37 @@ class BoardPickerTest {
     fun theShapeOfAPartIsHitWhereItIsDrawn() {
         val part = assertNotNull(over(0.0, 0.0))
         document.sight.change(document.sight.showing.copy(hasBodies = true))
-        // It has no lines for assembly, so its courtyard is drawn. Its value isn't.
+        // It has no lines for assembly, so its print is its shape.
+        assertNull(over(3.5, 0.0))
+        document.sight.show(BoardType.COURTYARDS, isShown = true)
         assertEquals(part, over(3.5, 0.0))
         assertEquals(part, over(0.0, 3.4))
         assertNull(over(0.0, 4.2))
+    }
+
+    @Test
+    fun whatIsOfAHiddenTypeIsHitOnlyWhileItIsChosen() {
+        val part = assertNotNull(over(0.0, 0.0))
+        document.sight.show(listOf(Layer.FRONT_SILK), isShown = false)
+        document.sight.show(BoardType.PADS, isShown = false)
+        assertNull(over(0.0, 0.0))
+        choice.choose(setOf(part))
+        assertEquals(part, over(0.0, 0.0))
+        choice.choose(emptySet())
+        assertNull(over(0.0, 0.0))
+    }
+
+    @Test
+    fun aToolShowsWhatItDraws() {
+        val sight = document.sight
+        listOf(BoardType.TRACKS, BoardType.VIAS, BoardType.DRAWINGS).forEach { sight.show(it, isShown = false) }
+        sight.show(listOf(Layer.FRONT_COPPER, Layer.BACK_COPPER, Layer.FRONT_SILK), isShown = false)
+        document.tools.take(PutKind.TEXT)
+        assertEquals(setOf(BoardType.TRACKS, BoardType.VIAS, BoardType.COURTYARDS), sight.showing.hiddenTypes)
+        assertTrue(Layer.FRONT_SILK !in sight.showing.hidden && Layer.FRONT_COPPER in sight.showing.hidden)
+        document.tools.takeRoute()
+        assertEquals(setOf(BoardType.COURTYARDS), sight.showing.hiddenTypes)
+        assertTrue(Layer.FRONT_COPPER !in sight.showing.hidden && Layer.BACK_COPPER in sight.showing.hidden)
     }
 
     @Test

@@ -46,6 +46,7 @@ internal class NetNames(private val view: BoardView, private val writer: TextMea
     private val texts = HashMap<String, TextLayoutResult>()
     private val covered = HashMap<Pair<ItemKey, Layer>, Boolean>()
     private var coveredBy: List<Layer> = emptyList()
+    private var shown = Showing()
 
     /** Writes them on all that is seen, but not on what is [gone]. */
     fun draw(scope: DrawScope, showing: Showing, eye: FlatEye, gone: Set<Int>) {
@@ -58,15 +59,22 @@ internal class NetNames(private val view: BoardView, private val writer: TextMea
         val middle = Point((eye.x * eye.units).toInt(), (eye.y * eye.units).toInt())
         val seen = Box.ofCorners(middle - half, middle + half)
         val nearFirst = (if (showing.isFromBack) copper.reversed() else copper).filter(showing::shows)
-        if (nearFirst != coveredBy) covered.clear()
+        if (nearFirst != coveredBy || showing.hiddenTypes != shown.hiddenTypes || showing.kept != shown.kept) covered.clear()
         coveredBy = nearFirst
+        shown = showing
         val pen = Pen(this, eye, ::measured)
         for ((depth, layer) in nearFirst.withIndex().reversed()) {
             val over = nearFirst.subList(0, depth)
             val colour = Color(showing.colourOf(layer) or OPAQUE)
-            view.forEach(layer, seen) { item -> if (item.key.handle !in gone) onLayer(pen, item, layer, colour, over) }
+            view.forEach(layer, seen) { item ->
+                if (item.key.handle !in gone &&
+                    showing.shows(item)
+                ) {
+                    onLayer(pen, item, layer, colour, over)
+                }
+            }
         }
-        view.forEachDrilled(seen) { item -> if (item.key.handle !in gone) onDrilled(pen, item) }
+        view.forEachDrilled(seen) { item -> if (item.key.handle !in gone && showing.shows(item)) onDrilled(pen, item) }
     }
 
     private fun onLayer(pen: Pen, item: PlacedItem, layer: Layer, colour: Color, over: List<Layer>) {
@@ -110,7 +118,13 @@ internal class NetNames(private val view: BoardView, private val writer: TextMea
     /** Whether copper of a layer [over] it lies on [at]. */
     private fun isUnder(at: Point, over: List<Layer>): Boolean = over.any { layer ->
         var isUnder = false
-        view.forEach(layer, Box(at.x, at.y, at.x, at.y)) { if (!isUnder) isUnder = it.shape(layer)?.collides(at, 0) == true }
+        view.forEach(layer, Box(at.x, at.y, at.x, at.y)) {
+            if (!isUnder &&
+                shown.shows(it)
+            ) {
+                isUnder = it.shape(layer)?.collides(at, 0) == true
+            }
+        }
         isUnder
     }
 

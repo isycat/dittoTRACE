@@ -27,6 +27,7 @@ import dittotrace.drawing.box
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
 import dittotrace.model.Uuid
+import dittotrace.painting.BoardType
 import dittotrace.geometry.Box as Extent
 
 /** What is drawn beside a board to tell of it, and is not made with it. */
@@ -100,7 +101,7 @@ internal class Drawings(private val document: DesignDocument) {
         val put = facts.withDrawing(kind, open.defaults)
         isAsked = true
         hidden = hidden - kind
-        document.sight.show(listOf(Layer.DRAWINGS), isShown = true)
+        document.sight.showDrawn(listOf(BoardType.DRAWINGS), listOf(Layer.DRAWINGS))
         put.board?.let { document.keepNew("Add ${kind.title.lowercase()}", it) }
         document.tools.choice.refusal = put.refusal
         if (put.board != null) document.sight.eye = null

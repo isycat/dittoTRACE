@@ -16,6 +16,7 @@ import dittotrace.board.editing.Trait
 import dittotrace.board.view.FootprintItem
 import dittotrace.board.view.PlacedItem
 import dittotrace.model.Layer
+import dittotrace.painting.BoardType
 import kotlin.math.roundToInt
 import kotlin.reflect.KMutableProperty0
 
@@ -247,6 +248,18 @@ internal class BoardMenus(private val document: DesignDocument) {
     }
 }
 
+/** The types of things that are shown or not, in the order of their rows. */
+private val TYPES = listOf(
+    BoardType.TRACKS to "Tracks",
+    BoardType.VIAS to "Vias",
+    BoardType.PADS to "Pads",
+    BoardType.COPPER_AREAS to "Copper areas",
+    BoardType.PART_OUTLINES to "Part outlines",
+    BoardType.PART_NAMES to "Part names",
+    BoardType.COURTYARDS to "Courtyards",
+    BoardType.DRAWINGS to "Drawings",
+)
+
 /** What the eye of a flat board opens. */
 internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sight.run {
     val tools = document.tools
@@ -260,10 +273,10 @@ internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sigh
                 switch("Net groups\u2019 colours", hasGroupColours) { hasGroupColours = it },
             )
         }),
-        switch("Copper areas", showing.hasAreas) { change(showing.copy(hasAreas = it)) },
+        MenuItem("Objects", submenu = {
+            TYPES.map { (type, name) -> switch(name, showing.shows(type)) { show(type, it) } }
+        }),
         switch("Net names on tracks", hasNetNames) { hasNetNames = it },
-        switch("Part names", showing.hasPartNames) { change(showing.copy(hasPartNames = it)) },
-        switch("Courtyards", showing.hasCourtyards) { change(showing.copy(hasCourtyards = it)) },
         switch("Dim what isn\u2019t selected", showing.dims) { change(showing.copy(dims = it)) },
         strength("Other side\u2019s copper", this::otherCopper),
         switch("Selection filter", !tools.choice.picker.kinds.isEverything || tools.choice.picker.kinds.isAsked) {

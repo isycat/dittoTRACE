@@ -11,7 +11,9 @@ import dittotrace.board.constraints.madeOf
 import dittotrace.board.project.BoardDefaults
 import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
+import dittotrace.model.Layer
 import dittotrace.model.Uuid
+import dittotrace.painting.BoardType
 import dittotrace.painting.FlatEye
 import dittotrace.snapping.EvenGrid
 
@@ -24,7 +26,9 @@ internal class BoardGround(private val document: DesignDocument) : SketchGround 
     override val chosen: Set<Uuid>
         get() = document.tools.choice.items.mapNotNullTo(LinkedHashSet()) { board?.items?.find(it)?.id }
 
-    override fun isSeen(item: BoardItem): Boolean = item !is LayerItem || item.layer !in document.sight.showing.hidden
+    override fun isSeen(item: BoardItem): Boolean = item !is LayerItem || document.sight.showing.run {
+        item.layer !in hidden && (item !is BoardShape || item.layer == Layer.EDGE_CUTS || shows(BoardType.DRAWINGS))
+    }
 
     override fun free(at: Point): Point =
         document.openBoard?.view?.placeNear(at, pixel, document.sight.snaps, document.sight.snaps.evenGrid) ?: at

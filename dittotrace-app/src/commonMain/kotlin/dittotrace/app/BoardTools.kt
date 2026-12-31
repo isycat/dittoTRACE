@@ -12,6 +12,7 @@ import dittotrace.board.rules.RuleBook
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
 import dittotrace.model.Uuid
+import dittotrace.painting.Kept
 import dittotrace.routing.RouteMode
 import dittotrace.routing.RoutingSettings
 import dittotrace.snapping.EvenGrid
@@ -241,6 +242,8 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         val family = FAMILIES.find { kind in it }.orEmpty()
         lastPut = lastPut - family.toSet() + kind
         put = PutTool(kind)
+        document.openBoard?.let { NewThings(it, document.sight.layer, null).drawnBy(kind) }
+            ?.let { (types, layers) -> document.sight.showDrawn(types, layers) }
         sketcher.take(kind.sketch)
     }
 
@@ -288,11 +291,16 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         val chosen = open.placed(choice.items)
         putAway()
         this.way = way
+        document.sight.showTracks(listOf(document.sight.layer).filter { it.isCopper })
         route = RouteTool(open.rules, way, chosen, choice.nets).also {
             it.change(routing)
             it.change(together)
         }
     }
+
+    /** What is drawn although its type is hidden: what is chosen, and the things that the chosen problem is about. */
+    val kept: Kept
+        get() = Kept(choice.items + document.problems.chosen?.items.orEmpty().map { it.handle }, choice.nets)
 
     /** Takes the tool that routes a track, which starts on what is under the pointer where it can. */
     private fun routeFromPointer() {
@@ -377,7 +385,10 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             return
         }
         val made = tool.press(at, reach, document.sight.layer)
-        tool.sketch?.let { document.sight.layer = it.layer }
+        tool.sketch?.let {
+            if (it.layer != document.sight.layer) document.sight.show(listOf(it.layer), isShown = true)
+            document.sight.layer = it.layer
+        }
         if (made == null) return
         keep(made)
         letGoOfNets(tool)

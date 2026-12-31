@@ -156,7 +156,7 @@ class DesignDocument(
     /** Which side of the design is in the view. One without a board starts with its schematic. */
     internal var side: Side by mutableStateOf(if (board == null) Side.SCHEMATIC else Side.BOARD)
 
-    internal val sight = BoardSight(if (context == null) LayerTints() else LayerTints.OF_COMPUTER)
+    internal val sight = BoardSight(if (context == null) LayerTints() else LayerTints.OF_COMPUTER) { tools.kept }
     internal val sheets = SheetSights()
     internal val solidSight = SolidSight()
     internal val hiddenParts = HiddenParts()

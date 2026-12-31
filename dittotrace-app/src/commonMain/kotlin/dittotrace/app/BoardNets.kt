@@ -2,6 +2,7 @@ package dittotrace.app
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +22,7 @@ import dittotrace.board.lengths.NetList
 import dittotrace.board.lengths.NetState
 import dittotrace.model.compareNatural
 import dittotrace.model.isGeneratedNetName
+import dittotrace.painting.Kept
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToLong
 
@@ -61,7 +63,7 @@ internal fun BoardNets(document: DesignDocument, open: OpenBoard, left: StillToR
             { row, isOpen -> unfolded = if (isOpen) unfolded + row else unfolded - row },
             document.tools.grouping,
             menu,
-        )
+        ) { names -> document.sight.pointed = Kept(nets = nets.filter { it.name in names }.mapTo(HashSet()) { it.net }) }
     }
 }
 
@@ -79,6 +81,8 @@ internal fun NetTree(
     onOpen: (NetRow, Boolean) -> Unit,
     grouping: NetGrouping,
     menu: () -> List<MenuEntry>,
+    /** Hears which nets the row under the pointer stands for. */
+    onLight: (Set<String>) -> Unit = {},
 ) {
     val lit = rows.map { it.key }.filterTo(HashSet()) { row -> picks.of(row).let { it.isNotEmpty() && picks.lit.containsAll(it) } }
     // The row of a name is another one, so it comes once the keyboard is back with the list.
@@ -89,6 +93,7 @@ internal fun NetTree(
         grouping.rename(row.name, name)
         if (rows.any { it.key == row && it.open == true }) onOpen(NetRow.OfRules(name.trim()), true)
     }
+    DisposableEffect(Unit) { onDispose { onLight(emptySet()) } }
     Box(Modifier.escapeLeaves(picks.lit.isNotEmpty()) { picks.choose(emptySet()) }) {
         Tree(
             items = rows,
@@ -106,6 +111,7 @@ internal fun NetTree(
                 menu()
             },
             letters = false,
+            onLight = { row -> onLight(row?.let(picks.of).orEmpty()) },
         )
     }
 }

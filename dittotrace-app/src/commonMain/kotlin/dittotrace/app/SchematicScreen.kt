@@ -37,6 +37,7 @@ import com.isycat.compose.ditto.SearchField
 import com.isycat.compose.ditto.TreeItem
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
+import dittotrace.painting.Kept
 import dittotrace.schematic.SheetPlace
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -132,7 +133,10 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         PanelSpec(SHEETS, "Sheets", onRename = null, actions = {
             IconButton(DittoIcons.Add, "Add a sheet", { tools.take(SheetKind.SHEET) }, size = IconSize.Small, bare = true)
         }) {
-            Sheets(document.title, open, tools, place, problems)
+            Sheets(document, open, place) { rows ->
+                val paths = rows.flatMapTo(HashSet()) { open.part(it)?.onBoard.orEmpty() }
+                document.sight.pointed = Kept(document.openBoard?.footprintsOf(paths).orEmpty())
+            }
         },
         PanelSpec(NETS, "Nets", onRename = null) { Nets(open, document) },
     ) + listOfNotNull(problemList(open, problems, document) { scope.launch { problems.look(open) } })
@@ -343,7 +347,10 @@ private fun Nets(open: OpenSchematic, document: DesignDocument) {
         { row, isOpen -> unfolded = if (isOpen) unfolded + row else unfolded - row },
         document.sheetTools.grouping,
         document.sheetTools::onNets,
-    )
+    ) { names ->
+        val nets = document.openBoard?.view?.board?.nets
+        document.sight.pointed = Kept(nets = names.mapNotNullTo(HashSet()) { nets?.find(it) })
+    }
 }
 
 /** The rows for the nets with these [names]: first the [groups] of the rules, then the nets in none of them, with [search] in their names. */
