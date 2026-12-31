@@ -19,7 +19,7 @@ keep it or remove it.
 **Auto trace is built in.** It routes open nets for you. When it says that a connection is impossible, no track or through via can make it,
 so you know to move a part or change a rule.
 
-It runs as a program of its own, or in a browser with WebGPU.
+It runs as a program of its own, or [in a browser](https://ditto.tools/trace/) with WebGPU.
 
 ## Works with KiCad, thanks to KiCad
 
