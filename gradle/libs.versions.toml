@@ -7,7 +7,24 @@ ktlintGradle = "14.2.0"
 ktlint = "1.8.0"
 detekt = "1.23.8"
 
+# The window, documents, tabs, saving and Preferences, as every ditto app has them, and the parts of the design standard.
+editorHost = "0.47.0-SNAPSHOT"
+renderer = "0.1.0-SNAPSHOT"
+skiko = "0.156.1"
+jsJoda = "3.2.0"
+
+[libraries]
+editor-frame = { module = "com.isycat:editor-module-frame", version.ref = "editorHost" }
+editor-page = { module = "com.isycat:toolkit-widgets-wasm-js", version.ref = "editorHost" }
+js-joda = { module = "org.webjars.npm:js-joda__core", version.ref = "jsJoda" }
+renderer = { module = "com.isycat:ditto3d-renderer", version.ref = "renderer" }
+skiko-page = { module = "org.jetbrains.skiko:skiko-wasm-js", version.ref = "skiko" }
+skiko-windows = { module = "org.jetbrains.skiko:skiko-awt-runtime-windows-x64", version.ref = "skiko" }
+skiko-linux = { module = "org.jetbrains.skiko:skiko-awt-runtime-linux-x64", version.ref = "skiko" }
+skiko-macos = { module = "org.jetbrains.skiko:skiko-awt-runtime-macos-arm64", version.ref = "skiko" }
+
 [plugins]
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintGradle" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }

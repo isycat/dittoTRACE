@@ -1,0 +1,71 @@
+// dittoTRACE as a program of its own, for the JVM, as a native one and as a page.
+import org.gradle.kotlin.dsl.support.serviceOf
+
+plugins {
+    alias(libs.plugins.kotlin.compose)
+}
+
+kotlin {
+    targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
+        binaries.executable {
+            entryPoint = "dittotrace.desktop.main"
+            baseName = "dittoTRACE"
+        }
+    }
+    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+    wasmJs {
+        outputModuleName.set("dittotrace")
+        binaries.executable()
+    }
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":dittotrace-app"))
+        }
+        jvmMain.dependencies {
+            for (skiko in listOf(libs.skiko.windows, libs.skiko.linux, libs.skiko.macos)) runtimeOnly(skiko)
+        }
+    }
+}
+
+tasks.register<JavaExec>("runJvm") {
+    description = "Runs dittoTRACE on the JVM."
+    val main = kotlin.jvm().compilations.getByName("main")
+    classpath(main.output.allOutputs, main.runtimeDependencyFiles)
+    mainClass.set("dittotrace.desktop.MainKt")
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(libs.versions.jdk.get().toInt())) })
+}
+
+/** What the page needs beside its own code: Skia, the design's fonts, and js-joda, which kotlinx-datetime calls. */
+val pageLibraries by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
+dependencies {
+    pageLibraries(libs.skiko.page) { artifact { classifier = "skiko-runtime" } }
+    pageLibraries(libs.editor.page) { artifact { classifier = "page" } }
+    pageLibraries(libs.js.joda)
+}
+
+/** The page as a directory that any web server can serve, put together without Node or webpack. */
+fun registerPage(name: String, variant: String, binaries: String) = tasks.register<Sync>(name) {
+    group = "build"
+    description = "Puts together the page of dittoTRACE, from the $variant build."
+    dependsOn("wasmJs${variant.replaceFirstChar(Char::uppercase)}ExecutableCompileSync")
+    val output = "compileSync/wasmJs/main/${variant}Executable"
+    from(layout.buildDirectory.dir("$output/kotlin")) { include("*.mjs", "custom-formatters.js") }
+    from(layout.buildDirectory.dir("$output/$binaries")) { include("*.wasm") }
+    val archives = serviceOf<ArchiveOperations>()
+    from(pageLibraries.elements.map { files -> files.map { archives.zipTree(it.asFile) } }) {
+        include("skiko.mjs", "skiko.wasm", "js-reexport-symbols.mjs", "ditto-fonts/**")
+        include("**/dist/js-joda.esm.js", "**/js-joda__core/*/LICENSE")
+        eachFile { if ("webjars" in relativePath.segments) path = "js-joda/${this.name}" }
+        includeEmptyDirs = false
+    }
+    from("page")
+    into(layout.buildDirectory.dir(name))
+}
+
+registerPage("page", "production", "optimized")
+registerPage("developmentPage", "development", "kotlin")

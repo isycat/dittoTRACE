@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>dittoTRACE</title>
+<style>
+html,body { margin:0; height:100%; overflow:hidden; overscroll-behavior:none }
+html { background:#111118; color-scheme:dark }
+/* The board is drawn on a canvas behind the body, and a drag belongs to the app, not to the browser's scrolling. */
+body { background:transparent; touch-action:none }
+</style>
+<link rel="preload" href="./ditto-fonts/roboto-flex.ttf" as="fetch" crossorigin>
+<link rel="preload" href="./ditto-fonts/jetbrains-mono.ttf" as="fetch" crossorigin>
+<script type="importmap">{"imports":{"@js-joda/core":"./js-joda/js-joda.esm.js"}}</script>
+<script type="module" src="./dittotrace.mjs"></script>
+</head><body></body></html>

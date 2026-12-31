@@ -11,6 +11,7 @@ import org.jlleitschuh.gradle.ktlint.KtlintExtension
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
+    alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.ktlint) apply false
     alias(libs.plugins.detekt) apply false
 }
@@ -42,7 +43,10 @@ val tools = layout.buildDirectory.dir("tools")
 /** How long a test task runs before it is taken as hung: a guard that never decides a pass. */
 val testTaskHungAfter: java.time.Duration = java.time.Duration.ofHours(1)
 
-val detektSources = listOf("commonMain", "commonTest", "jvmMain", "jvmTest", "nativeMain", "wasmJsMain").map { "src/$it/kotlin" }
+val detektSources = listOf("commonMain", "commonTest", "desktopMain", "jvmMain", "jvmTest", "nativeMain", "wasmJsMain").map { "src/$it/kotlin" }
+
+/** The modules with an interface, which are drawn with Compose. */
+val drawn = setOf("dittotrace-app", "dittotrace-desktop")
 
 subprojects {
     apply(plugin = "org.jetbrains.kotlin.multiplatform")
@@ -53,11 +57,12 @@ subprojects {
         jvmToolchain(rootProject.libs.versions.jdk.get().toInt())
         jvm()
         linuxX64()
-        linuxArm64()
+        // Compose has no build for Linux on ARM.
+        if (project.name !in drawn) linuxArm64()
         mingwX64()
         macosArm64()
         @OptIn(ExperimentalWasmDsl::class)
-        wasmJs { d8() }
+        wasmJs { if (project.name in drawn) browser() else d8() }
         sourceSets.commonTest.dependencies {
             implementation(kotlin("test"))
         }
