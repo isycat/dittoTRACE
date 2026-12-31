@@ -42,7 +42,7 @@ dittoTRACE is experimental.
 - Passing the design checks doesn't guarantee that a board works.
 - Keep a copy of your design somewhere else.
 
-The board in the picture is the RoyalBlue54L Feather by Lord's Boards, under CERN-OHL-P.
+The board in the image is the RoyalBlue54L Feather by Lord's Boards, under CERN-OHL-P.
 
 [Kernel](https://github.com/isycat/dittoTRACE-kernel) · [Parts from suppliers](docs/suppliers.md) · [AGPL-3.0](LICENSE)
 
