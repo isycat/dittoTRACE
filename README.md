@@ -1,0 +1,10 @@
+# dittoTRACE
+
+The ditto. project's PCB design tool. Its [kernel](https://github.com/isycat/dittoTRACE-kernel) is a repository of its own, which is here as the
+submodule `kernel`: clone with `git clone --recurse-submodules`.
+
+| Module | Holds |
+| --- | --- |
+| `dittotrace-suppliers` | What suppliers of parts have: LCSC's parts, and the symbols, footprints and 3D models that EasyEDA has for them. It stands alone and is no part of the app: it makes the calls and reads the answers, and whoever uses it sends them. See [docs/suppliers.md](docs/suppliers.md) |
+
+`./gradlew lint jvmTests wasmTests nativeTests` checks everything.
