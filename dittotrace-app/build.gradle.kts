@@ -1,3 +1,5 @@
+import org.gradle.kotlin.dsl.support.serviceOf
+
 // The app: its documents, and the views and panels they are shown in. It runs in the window of dittotrace-desktop, and in dittoCAD's.
 plugins {
     alias(libs.plugins.kotlin.compose)
@@ -100,3 +102,32 @@ kotlin {
         }
     }
 }
+
+/** Skia for Windows, which the tests there load from beside themselves: in the version that they are linked for. */
+val windowsLibraries by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+    shouldResolveConsistentlyWith(configurations["mingwX64CompileKlibraries"])
+}
+
+dependencies {
+    windowsLibraries(libs.skiko.windows.native) {
+        artifact {
+            classifier = "runtime"
+            type = "zip"
+        }
+    }
+}
+
+kotlin.mingwX64().binaries.configureEach {
+    val program = this
+    val archives = serviceOf<ArchiveOperations>()
+    val beside = tasks.register<Copy>("filesFor${linkTaskName.removePrefix("link")}") {
+        description = "Lays Skia's library beside the program."
+        from(windowsLibraries.elements.map { files -> files.map { archives.zipTree(it.asFile) } })
+        into(program.outputDirectoryProperty)
+        dependsOn(program.linkTaskProvider)
+    }
+    linkTaskProvider.configure { finalizedBy(beside) }
+}
+tasks.matching { it.name == "mingwX64Test" }.configureEach { dependsOn("filesForDebugTestMingwX64") }

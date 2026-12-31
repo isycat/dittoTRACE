@@ -32,8 +32,8 @@ jobs:
           - { name: Wasm, system: ubuntu-24.04, tasks: wasmTests }
           - { name: Linux, system: ubuntu-24.04, tasks: nativeTests }
           - { name: Windows, system: windows-2022, tasks: mingwX64Test }
-          # This machine has only 7 GB.
-          - { name: macOS, system: macos-15, tasks: macosArm64Test, limits: --max-workers=1 -Dorg.gradle.jvmargs=-Xmx3g }
+          # This machine has only 7 GB. With one worker Gradle 9.4 gives up now and then, as the kernel is a build of its own.
+          - { name: macOS, system: macos-15, tasks: macosArm64Test, limits: --max-workers=2 -Dorg.gradle.jvmargs=-Xmx4g }
     runs-on: ${{ matrix.system }}
     timeout-minutes: 180
     defaults:
