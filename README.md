@@ -59,6 +59,9 @@ The kernel is a repository of its own, which is here as the submodule `kernel`: 
 
 `./gradlew lint jvmTests wasmTests nativeTests` checks everything.
 
+It builds on JDK 21, and Gradle fetches JDK 25, which the code is compiled for. The shared parts of the ditto programs come from repo.isycat.com, which
+needs no account.
+
 ## Releases
 
 - A push to `main` is tested and puts the page on the preview site.
@@ -67,9 +70,6 @@ The kernel is a repository of its own, which is here as the submodule `kernel`: 
   puts the page on the live site. What `main` has built of that commit already is taken from there.
 - `tools/deploy/release-web-setup.py` sets up where the page goes, once. The secret `RELEASE_KEY` signs the programs.
 - What dittoTRACE is made with, and its licences, stands in `third-party/third-party.txt`. The build stops at a library that is missing there.
-
-It builds on JDK 21, and Gradle fetches JDK 25, which the code is compiled for. The shared parts of the ditto programs come from repo.isycat.com, which
-needs no account.
 
 ## Licence
 
