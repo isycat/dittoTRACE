@@ -43,6 +43,9 @@ import com.isycat.compose.ditto.PanelPlaces
 import com.isycat.compose.ditto.SketchConstraintKind
 import com.isycat.compose.ditto.SketchMark
 import com.isycat.compose.ditto.SketchMarks
+import com.isycat.compose.ditto.SketchSize
+import com.isycat.compose.ditto.SketchSizeActions
+import com.isycat.compose.ditto.SketchSizes
 import com.isycat.compose.ditto.SketchSnap
 import com.isycat.compose.ditto.SketchState
 import com.isycat.compose.ditto.outerShadow
@@ -52,9 +55,6 @@ import com.isycat.compose.ditto.sketchPoint
 import com.isycat.compose.ditto.sketchPreview
 import com.isycat.compose.ditto.sketchSnap
 import com.isycat.compose.ditto.sketchWay
-import dittotrace.app.sketch.SketchSize
-import dittotrace.app.sketch.SketchSizeActions
-import dittotrace.app.sketch.SketchSizes
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Kind

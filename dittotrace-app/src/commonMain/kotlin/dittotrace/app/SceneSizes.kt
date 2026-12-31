@@ -1,6 +1,6 @@
 package dittotrace.app
 
-import dittotrace.app.sketch.SketchSize
+import com.isycat.compose.ditto.SketchSize
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Kind
