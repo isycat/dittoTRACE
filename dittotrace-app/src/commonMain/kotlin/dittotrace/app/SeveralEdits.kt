@@ -11,6 +11,7 @@ import dittotrace.board.editing.GroupItems
 import dittotrace.board.editing.SetFields
 import dittotrace.board.editing.TurnItems
 import dittotrace.board.editing.UngroupItems
+import dittotrace.board.project.styledBy
 import dittotrace.geometry.Angle
 import dittotrace.model.Command
 import dittotrace.model.LibraryId
@@ -71,7 +72,7 @@ internal class SeveralEdits(private val document: DesignDocument, private val ch
     }
 
     fun setFootprint(id: LibraryId) {
-        val library = document.shelf.newest.footprints[id]
+        val library = document.shelf.newest.footprints[id]?.let { open?.defaults?.let(it::styledBy) ?: it }
             ?: open?.view?.board?.all<Footprint>()?.find { it.source == id }
             ?: return
         changeParts("Change footprint", mapOf(FieldKind.FOOTPRINT.fixedName!! to "$id")) { parts ->

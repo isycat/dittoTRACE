@@ -15,6 +15,8 @@ import dittotrace.board.GeneratedTable
 import dittotrace.board.Group
 import dittotrace.board.LayerItem
 import dittotrace.board.TableColumn
+import dittotrace.board.project.BoardDefaults
+import dittotrace.board.project.NewText
 import dittotrace.board.rules.BoardFacts
 import dittotrace.board.tables.withNewTable
 import dittotrace.drawing.HorizontalAlign
@@ -93,8 +95,9 @@ internal class Drawings(private val document: DesignDocument) {
 
     /** Draws one of [kind] beside the board. */
     fun add(kind: DrawingKind) {
-        val facts = document.openBoard?.rules?.facts ?: return
-        val put = facts.withDrawing(kind)
+        val open = document.openBoard ?: return
+        val facts = open.rules.facts
+        val put = facts.withDrawing(kind, open.defaults)
         isAsked = true
         hidden = hidden - kind
         document.sight.show(listOf(Layer.DRAWINGS), isShown = true)
@@ -145,13 +148,15 @@ internal val Board.outlineBox: Extent?
         box.merged(shape.graphic.run { copy(stroke = stroke.copy(width = 0)) }.box)
     }.takeIf { it.width > 0 && it.height > 0 }
 
-private fun BoardFacts.withDrawing(kind: DrawingKind): Put = when (kind) {
-    DrawingKind.SIZES -> withSizes()
+private fun BoardFacts.withDrawing(kind: DrawingKind, defaults: BoardDefaults): Put = when (kind) {
+    DrawingKind.SIZES -> withSizes(defaults)
     DrawingKind.HOLES -> withTable(GeneratedTable.Holes(hasTotals = false), freePlace())
     DrawingKind.LAYERS -> withTable(GeneratedTable.Stack, freePlace())
     DrawingKind.NOTES, DrawingKind.LINES -> {
-        val at = freePlace() + Point(0, DrawingLook.TEXT)
-        Put(board.edited { add(BoardText(Uuid.random(), StyledText("Notes", DrawingLook.format), at, Layer.DRAWINGS)) })
+        val look = defaults.text(Layer.DRAWINGS)
+        val at = freePlace() + Point(0, look.size.y)
+        val words = StyledText("Notes", look.format().copy(horizontal = HorizontalAlign.LEFT))
+        Put(board.edited { add(BoardText(Uuid.random(), words, at, Layer.DRAWINGS)) })
     }
 }
 
@@ -183,11 +188,11 @@ internal fun BoardFacts.withTable(source: GeneratedTable.Source, at: Point): Put
 }
 
 /** The board with its width over it and its height at its left. */
-private fun BoardFacts.withSizes(): Put {
+private fun BoardFacts.withSizes(defaults: BoardDefaults): Put {
     val box = board.outlineBox ?: return Put(null, "Draw the outline of the board first")
     val corner = Point(box.left, box.top)
-    val across = newDimension(corner, Point(box.right, box.top), -DrawingLook.GAP)
-    val down = newDimension(corner, Point(box.left, box.bottom), DrawingLook.GAP)
+    val across = newDimension(corner, Point(box.right, box.top), -DrawingLook.GAP).styledAsNew(defaults)
+    val down = newDimension(corner, Point(box.left, box.bottom), DrawingLook.GAP).styledAsNew(defaults)
     return Put(
         board.edited {
             add(across)
@@ -211,6 +216,23 @@ internal fun newDimension(start: Point, end: Point, height: Int) = Dimension(
     ),
     Dimension.LineStyle(width = DrawingLook.LINE, textPlace = Dimension.TextPlace.IN_LINE),
 )
+
+/** This dimension with the looks that a board has for new ones by its [defaults]. */
+internal fun Dimension.styledAsNew(defaults: BoardDefaults): Dimension {
+    val look = defaults.dimensions
+    val content = text.content
+    val format = defaults.text(text.layer).format().copy(horizontal = content.format.horizontal, vertical = content.format.vertical)
+    return copy(
+        kind = (kind as? Dimension.Aligned)?.copy(extensionHeight = look.extensionHeight) ?: kind,
+        text = text.copy(content = content.copy(format = format)),
+        value = look.value.copy(prefix = value.prefix, suffix = value.suffix, override = value.override),
+        lines = look.lines(defaults.line(text.layer)),
+    )
+}
+
+/** What a new text is like by this, on the back where it [isMirrored]. */
+internal fun NewText.format(isMirrored: Boolean = false) =
+    TextFormat(size, thickness = thickness, isItalic = isItalic, isMirrored = isMirrored, isKeptUpright = isUpright)
 
 /** How drawings beside a board look. */
 internal object DrawingLook {

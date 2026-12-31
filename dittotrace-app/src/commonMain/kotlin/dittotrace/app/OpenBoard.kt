@@ -2,6 +2,7 @@ package dittotrace.app
 
 import dittotrace.board.Board
 import dittotrace.board.lengths.NetList
+import dittotrace.board.project.BoardDefaults
 import dittotrace.board.rules.RuleBook
 import dittotrace.board.tables.withTablesUpdated
 import dittotrace.board.view.BoardView
@@ -12,6 +13,7 @@ import dittotrace.painting.BoardPainting
 import dittotrace.painting.SolidPainting
 import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
+import dittotrace.project.boardSettings
 import dittotrace.project.withBoard
 import dittotrace.project.withSchematic
 import dittotrace.schematic.Schematic
@@ -31,6 +33,9 @@ internal class OpenBoard private constructor(
     private val paintingMade = lazy { looked?.takeIf { it.isOf(view) } ?: BoardPainting(view, looked) }
     val painting: BoardPainting by paintingMade
     private val lastLook: BoardPainting? get() = if (paintingMade.isInitialized()) painting else looked
+
+    /** What lines, texts and dimensions are like that are added to the board. */
+    val defaults: BoardDefaults by lazy { BoardDefaults.of(project.boardSettings(board)) }
 
     /** The board in space, which takes a while to work out. */
     val solid: SolidPainting by lazy { SolidPainting(view) }

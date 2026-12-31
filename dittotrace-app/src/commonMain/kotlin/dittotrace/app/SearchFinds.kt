@@ -103,6 +103,10 @@ internal fun usualTerms(design: DesignDocument): List<SearchResult> {
         SearchResult("${page.title}, $term", "", SearchKind.COMMAND, page.icon(), what = "Rules") { design.showRules(page) }
     }
 
+    fun setup(page: SetupPage, vararg terms: String) = terms.map { term ->
+        SearchResult("${page.title}, $term", "", SearchKind.COMMAND, page.icon(), what = "Board setup") { design.setup.show(page) }
+    }
+
     val onBoard = if (design.openBoard == null) {
         emptyList()
     } else {
@@ -110,8 +114,9 @@ internal fun usualTerms(design: DesignDocument): List<SearchResult> {
             tool(PutKind.COPPER, "zone", "copper pour", "polygon") + tool(PutKind.KEEP_OUT, "rule area", "restricted area") +
             tool(PutKind.STITCHES, "via stitching", "via fence")
     }
-    val pages = page(RulesPage.LAYERS, "stackup", "smallest sizes") + page(RulesPage.NET_GROUPS, "net classes") +
-        page(RulesPage.CHECKS, "DRC and ERC", "checks for microvias") + page(RulesPage.AREAS, "thermal relief", "via tenting")
+    val pages = setup(SetupPage.STACK, "stackup") + setup(SetupPage.FINISH, "via tenting") + setup(SetupPage.DEFAULTS, "thermal relief") +
+        page(RulesPage.COPPER, "smallest sizes") + page(RulesPage.NET_GROUPS, "net classes") +
+        page(RulesPage.CHECKS, "DRC and ERC", "checks for microvias")
     val parts = listOf("parts table", "bill of materials").map { term ->
         SearchResult("All parts, $term", "", SearchKind.COMMAND, PartIcons.Table) { design.showParts() }
     }

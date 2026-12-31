@@ -19,6 +19,7 @@ import dittotrace.board.editing.Pasting
 import dittotrace.board.editing.TurnItems
 import dittotrace.board.editing.grouped
 import dittotrace.board.editing.withPasted
+import dittotrace.board.project.styledBy
 import dittotrace.board.rules.BoardFacts
 import dittotrace.board.sync.BoardUpdate
 import dittotrace.board.sync.BoardUpdateOptions
@@ -98,7 +99,7 @@ internal fun OpenBoard.updated(
 ): BoardUpdate? {
     val own = layout?.all<Footprint>().orEmpty().associateBy { it.source }
     val libraries = FootprintLibraries { id ->
-        (own[id]?.forLibrary()?.copy(source = id) ?: footprints[id])?.let { Lookup.Found(it) } ?: Lookup.NoItem
+        (own[id]?.forLibrary()?.copy(source = id) ?: footprints[id]?.styledBy(defaults))?.let { Lookup.Found(it) } ?: Lookup.NoItem
     }
     val names = sheets.ids.map { "$it" }
     val netlist = NetlistSource(sheets.schematic, Connectivity(ComputerClock).update(sheets.schematic), ComputerClock)
@@ -113,8 +114,9 @@ internal fun OpenBoard.updated(
     }.values.singleOrNull()
 }
 
-/** The only thing that comes to a board with a block is what is new on its sheet. */
-private val ONLY_NEW = BoardUpdateOptions(exchangesFootprints = false, updatesFields = false, overridesBoard = true)
+/** The only thing that comes to a board with a block is what is new on its sheet. What the block was laid out with keeps its looks. */
+private val ONLY_NEW =
+    BoardUpdateOptions(exchangesFootprints = false, updatesFields = false, overridesBoard = true, stylesFootprints = false)
 
 internal fun factsOf(board: Board) = BoardFacts(BoardView(BoardTexts(board, ComputerClock)))
 

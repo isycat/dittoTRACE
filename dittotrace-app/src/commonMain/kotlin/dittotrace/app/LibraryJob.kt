@@ -19,6 +19,7 @@ import com.isycat.compose.ditto.NoticeAction
 import com.isycat.compose.ditto.NoticeBar
 import com.isycat.compose.ditto.OneOffPanel
 import com.isycat.compose.ditto.Text
+import dittotrace.app.NewerPart.Companion.inPlaceOf
 import dittotrace.board.Footprint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -67,7 +68,7 @@ internal class LibraryJob(
         val board = open.view.board
         val all = withContext(Dispatchers.Default) {
             parts.map { (handle, part) ->
-                val library = libraries.footprints[part.source]
+                val library = libraries.footprints[part.source]?.inPlaceOf(part, board, open.defaults)
                 Found(handle, part, library, library?.let { NewerPart.changesOf(part, it, board) }.orEmpty())
             }
         }

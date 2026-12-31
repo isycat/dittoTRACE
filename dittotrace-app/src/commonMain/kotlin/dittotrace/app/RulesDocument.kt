@@ -17,7 +17,7 @@ import toolkit.ui.model.UndoStack
 
 /** The rules of a [design] in a tab of their own: what it is checked against, and where its parts come from. They are saved and undone with it. */
 internal class RulesDocument(private val design: DesignDocument) : EditorDocument {
-    var page: RulesPage by mutableStateOf(RulesPage.LAYERS)
+    var page: RulesPage by mutableStateOf(RulesPage.COPPER)
 
     /** The name of the net group whose settings are open. */
     var group: String? by mutableStateOf(null)
@@ -53,20 +53,18 @@ internal class RulesDocument(private val design: DesignDocument) : EditorDocumen
 
 /** The pages of the rules, in their order. */
 internal enum class RulesPage(val title: String, val icon: () -> ImageVector) {
-    LAYERS("Layers", { RulesIcons.Layers }),
+    COPPER("Copper", { ToolIcons.Area }),
     NET_GROUPS("Net groups", { PartIcons.NetGroup }),
     CHECKS("Checks", { TraceIcons.Rules }),
-    AREAS("Areas and copper", { ToolIcons.Area }),
     LIBRARIES("Libraries", { RulesIcons.Libraries }),
     ;
 
     /** This page for [design]. */
     @Composable
     fun of(design: DesignDocument): SettingsPage = when (this) {
-        LAYERS -> layersPage(design)
+        COPPER -> copperPage(design)
         NET_GROUPS -> netGroupsPage(design)
         CHECKS -> checksPage(design)
-        AREAS -> areasPage(design)
         LIBRARIES -> librariesPage(design)
     }
 }

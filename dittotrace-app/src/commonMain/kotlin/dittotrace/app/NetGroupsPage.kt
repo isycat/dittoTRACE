@@ -199,7 +199,7 @@ private fun GroupSettings(design: DesignDocument, edits: RulesEdits, of: NetGrou
                 set(group.copy(boardColor = KernelColor(it.red.toDouble(), it.green.toDouble(), it.blue.toDouble())))
             }, "Colour", Modifier.weight(1f))
         }
-        PropertyRow("Clearance") { RuleLength("Clearance", sizes.clearance, null, least = 0) { set(group.copy(clearance = it)) } }
+        PropertyRow("Clearance") { RuleLength("Clearance", sizes.clearance, null, range = FROM_ZERO) { set(group.copy(clearance = it)) } }
     }
     Section("Tracks") {
         PropertyRows {

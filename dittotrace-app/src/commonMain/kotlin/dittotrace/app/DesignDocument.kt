@@ -212,6 +212,9 @@ class DesignDocument(
     /** The rules of this design, whose tab closes with this one. */
     internal val rules = RulesDocument(this)
 
+    /** What the board in the view is itself, in a tab of its own. */
+    internal val setup = SetupDocument(this)
+
     /** The table of its parts, whose tab closes with this one too. */
     internal val barRoom = BarRoom()
     internal val partsTable = PartsDocument(this)
@@ -230,6 +233,7 @@ class DesignDocument(
         MenuItem(PRINTING, printKey(this).defaults.first().text(), PaperIcons.Print) { print() },
         MenuItem("All parts", icon = PartIcons.Table) { showParts() },
         MenuItem(BoardAddJob.TITLE, icon = DittoIcons.Add) { addBoard() },
+        MenuItem("Board setup", icon = DittoIcons.Tune) { setup.show() },
         MenuItem("Rules", icon = TraceIcons.Rules) { showRules() },
     )
 
@@ -260,8 +264,7 @@ class DesignDocument(
     }
 
     override fun close() {
-        context?.close(rules)
-        context?.close(partsTable)
+        listOf(setup, rules, partsTable).forEach { context?.close(it) }
         // One that is not saved stays, so that nothing is lost.
         parts.filter { !it.dirty }.forEach { context?.close(it) }
     }

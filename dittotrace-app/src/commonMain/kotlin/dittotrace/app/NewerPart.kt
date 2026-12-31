@@ -8,11 +8,14 @@ import dittotrace.board.Pad
 import dittotrace.board.differences
 import dittotrace.board.editing.FootprintExchange
 import dittotrace.board.editing.exchangedFor
+import dittotrace.board.project.BoardDefaults
+import dittotrace.board.project.styledBy
 import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 import dittotrace.model.compareNatural
 import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
+import dittotrace.project.boardSettings
 import dittotrace.project.withBoards
 import dittotrace.project.withSchematic
 import dittotrace.schematic.FieldUpdate
@@ -133,9 +136,10 @@ internal class NewerPart(
             val found = LinkedHashMap<Pair<Footprint, String>, ArrayList<Triple<ProjectBoard, Int, String>>>()
             for (board in project.head.boards) {
                 val content = project.readBoard(board)
+                val defaults = BoardDefaults.of(project.boardSettings(board))
                 content.items.forEach { handle, item ->
                     val old = item as? Footprint ?: return@forEach
-                    val library = libraries.footprints[old.source] ?: return@forEach
+                    val library = libraries.footprints[old.source]?.inPlaceOf(old, content, defaults) ?: return@forEach
                     val about = changeOf(old, library, content) ?: return@forEach
                     found.getOrPut(library to about) { ArrayList() } += Triple(board, handle, old.reference)
                 }
@@ -155,6 +159,13 @@ internal class NewerPart(
             if (changes.isEmpty() || changes == listOf(NEW_MODEL)) return changes.firstOrNull()
             return "Footprint changed" + changes.first().takeIf { it != OTHER }?.let { ", ${it.lowercase()}" }.orEmpty()
         }
+
+        /**
+         * This footprint of a library as it comes to [board] in the place of [old]: with the looks that the board has for added parts by
+         * its [defaults], unless [old] is as in the library still.
+         */
+        fun Footprint.inPlaceOf(old: Footprint, board: Board, defaults: BoardDefaults): Footprint =
+            if (defaults.restyled.isEmpty() || changesOf(old, this, board).isEmpty()) this else styledBy(defaults)
 
         /** All that is other in [library] than in [old], what matters most first. */
         fun changesOf(old: Footprint, library: Footprint, board: Board): List<String> {

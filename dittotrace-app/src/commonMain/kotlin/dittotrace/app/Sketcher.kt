@@ -14,6 +14,7 @@ import dittotrace.board.constraints.DimensionText
 import dittotrace.board.constraints.anchorPoints
 import dittotrace.board.constraints.canSetLengthOf
 import dittotrace.board.edited
+import dittotrace.board.project.BoardDefaults
 import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
 import dittotrace.model.Outcome
@@ -26,6 +27,9 @@ import kotlin.math.roundToInt
 /** What a [Sketcher] draws on: a board, or a footprint as if it were one. */
 internal interface SketchGround {
     val board: Board?
+
+    /** What things are like that are added, or null where they always look the same. */
+    val defaults: BoardDefaults?
 
     /** How much of the board a pixel shows. */
     val pixel: Double

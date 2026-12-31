@@ -129,7 +129,7 @@ private fun RowScope.Value(text: String) = ReadValue(text, Modifier.weight(1f))
 private fun OpenRule(voice: Gap.Voice, document: DesignDocument) = IconButton(
     DittoIcons.OpenInNew,
     "Open the rule",
-    { document.showRules(if (voice.isGroup) RulesPage.NET_GROUPS else RulesPage.LAYERS) },
+    { document.showRules(if (voice.isGroup) RulesPage.NET_GROUPS else RulesPage.COPPER) },
     size = IconSize.Small,
     bare = true,
 )

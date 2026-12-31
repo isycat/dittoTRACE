@@ -8,6 +8,7 @@ import dittotrace.board.BoardShape
 import dittotrace.board.LayerItem
 import dittotrace.board.constraints.asBoard
 import dittotrace.board.constraints.madeOf
+import dittotrace.board.project.BoardDefaults
 import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
 import dittotrace.model.Uuid
@@ -17,6 +18,7 @@ import dittotrace.snapping.EvenGrid
 /** The board of [document], to sketch on. */
 internal class BoardGround(private val document: DesignDocument) : SketchGround {
     override val board: Board? get() = document.openBoard?.view?.board
+    override val defaults: BoardDefaults? get() = document.openBoard?.defaults
     override val pixel: Double get() = document.sight.eye?.run { scale * units } ?: 0.0
 
     override val chosen: Set<Uuid>
@@ -47,6 +49,7 @@ internal class BoardGround(private val document: DesignDocument) : SketchGround 
 /** The footprint that [tools] change, to sketch on as if it were a board. */
 internal class FootprintGround(private val tools: FootprintTools) : SketchGround {
     override val board: Board by derivedStateOf { tools.document.footprint.asBoard() }
+    override val defaults: BoardDefaults? get() = null
     override val pixel: Double get() = (tools.sight.eye?.scale ?: 0.0) * FlatEye.BOARD_UNITS
 
     override val chosen: Set<Uuid> get() = tools.chosen

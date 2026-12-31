@@ -58,7 +58,9 @@ internal class SketchMeasure(private val ground: SketchGround) {
 
     /** What the dimension of [places] looks like that is written at [to]. */
     fun dimension(places: List<Caught>, to: Point): Dimension =
-        round?.let { SketchDimensions.ofRound(it, to) } ?: SketchDimensions.between(places[0].at, places[1].at, to)
+        (round?.let { SketchDimensions.ofRound(it, to) } ?: SketchDimensions.between(places[0].at, places[1].at, to)).let { plain ->
+            ground.defaults?.let(plain::styledAsNew) ?: plain
+        }
 
     /** Asks for the length of the dimension [id], where what it measures can follow. Whether it can. */
     fun ask(id: Uuid): Boolean {

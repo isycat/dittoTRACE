@@ -139,7 +139,7 @@ internal fun AreaPanel(area: Zone, document: DesignDocument) {
             )
         }
         PropertyRow("Clearance") {
-            RuleLength("Clearance", style.clearance, null, least = 0) { length ->
+            RuleLength("Clearance", style.clearance, null, range = FROM_ZERO) { length ->
                 edits.style("Change clearance") { it.copy(clearance = length) }
             }
         }
@@ -202,14 +202,15 @@ private fun Joins(style: ZoneStyle, edits: AreaEdits) {
                 },
                 "Islands below",
                 Modifier.weight(1f),
-                unit = Measure("mm²", Kind.Other),
+                unit = SQUARE_MILLIMETRES,
                 step = 1.0,
             )
         }
     }
 }
 
-private const val SQUARE_MILLIMETRE = 1e12
+internal const val SQUARE_MILLIMETRE = 1e12
+internal val SQUARE_MILLIMETRES = Measure("mm²", Kind.Other)
 
 private fun netsOf(board: Board): List<Option<Int>> = listOf(Option(Nets.NONE, "No net")) +
     board.nets.table.handles.map { it to board.nets.name(it).removePrefix("/") }.filter { it.first != Nets.NONE }

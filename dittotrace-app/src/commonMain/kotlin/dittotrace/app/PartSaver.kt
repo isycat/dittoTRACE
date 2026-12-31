@@ -1,6 +1,8 @@
 package dittotrace.app
 
+import dittotrace.app.NewerPart.Companion.inPlaceOf
 import dittotrace.board.Footprint
+import dittotrace.board.project.BoardDefaults
 import dittotrace.files.LibraryTable
 import dittotrace.footprint.libraries.FootprintLibrary
 import dittotrace.footprint.libraries.FootprintNameError
@@ -8,6 +10,7 @@ import dittotrace.model.LibraryId
 import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 import dittotrace.project.Project
+import dittotrace.project.boardSettings
 import dittotrace.project.withBoards
 import dittotrace.project.withLibraries
 import dittotrace.project.withSchematic
@@ -241,8 +244,11 @@ internal class FootprintsInDesign(private val project: Project) {
         val names = setOfNotNull(footprint.source, known.takeIf { it.library.isEmpty() || it.library == DittoParts.NAME })
         val changed = head.boards.filter { !it.isLocked }.mapNotNull { board ->
             val content = readBoard(board)
+            val defaults = BoardDefaults.of(boardSettings(board))
             val new = HashMap<Int, Footprint>()
-            content.items.forEach { handle, item -> if (item is Footprint && item.source in names) new[handle] = footprint }
+            content.items.forEach { handle, item ->
+                if (item is Footprint && item.source in names) new[handle] = footprint.inPlaceOf(item, content, defaults)
+            }
             if (new.isEmpty()) null else board to NewerPart.exchanged(content, new)
         }.toMap()
         return if (changed.isEmpty()) this else withBoards(changed, filled = false)
