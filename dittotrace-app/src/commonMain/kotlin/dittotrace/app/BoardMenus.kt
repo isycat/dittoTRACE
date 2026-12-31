@@ -6,7 +6,6 @@ import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.MenuLine
 import dittotrace.board.Track
 import dittotrace.board.editing.Edge
-import dittotrace.board.editing.RenumberFootprints
 import dittotrace.board.editing.Trait
 import dittotrace.board.view.FootprintItem
 import dittotrace.board.view.PlacedItem
@@ -42,6 +41,7 @@ internal class BoardMenus(private val document: DesignDocument) {
             tools.putAway()
             tools.jobs.now = document.openBoard?.let { BlockJob(document, it) }
         },
+        saveBlock(document),
         put(PutKind.BARCODE),
         MenuItem("Table", ToolIcons.Table, submenu = {
             listOf(PutKind.HOLE_TABLE, PutKind.LAYER_TABLE).map { kind -> MenuItem(kind.title) { tools.take(kind) } }
@@ -123,11 +123,11 @@ internal class BoardMenus(private val document: DesignDocument) {
             MenuItem(
                 "Repeat a layout",
                 PartIcons.Repeat,
-                enabled = document.openBoard?.placed(choice.items).orEmpty().any { it is FootprintItem },
-                why = "Choose the parts that are laid out first",
+                enabled = several && document.openBoard?.placed(choice.items).orEmpty().any { it is FootprintItem },
+                why = "Choose parts with their tracks, or several parts, first",
             ) { trackEdits.repeatLayout() },
             MenuItem("Swap pins and gates", DittoIcons.SwapHoriz) { tools.jobs.swap() },
-            MenuItem("Number the parts", TraceIcons.Number) { choice.edit(RenumberFootprints()) },
+            MenuItem("Number the parts", TraceIcons.Number) { document.numberParts() },
             turnToBack(),
         )
     }
@@ -148,8 +148,7 @@ internal class BoardMenus(private val document: DesignDocument) {
             item.item.isTrackOrVia -> onTrack(item)
             else -> listOf(turnToBack())
         }
-        return first + listOf(
-            MenuLine,
+        return first + MenuLine + tools.copying.onChosen(tools::keysOf) + listOf(
             MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { edits.delete() },
         )
     }
@@ -172,6 +171,9 @@ internal class BoardMenus(private val document: DesignDocument) {
             MenuItem("Match lengths", PartIcons.Lengths, enabled = count > 1, why = "Choose two or more nets first") {
                 tools.jobs.matchLengths()
             },
+            MenuItem(if (count == 1) "Rules for this net" else "Rules for these nets", TraceIcons.Rules) {
+                document.showRules(RulesPage.NET_GROUPS)
+            },
         )
     }
 
@@ -189,6 +191,16 @@ internal class BoardMenus(private val document: DesignDocument) {
             MenuItem(LibraryJob.COMPARE, RulesIcons.Compare, enabled = choice.items.size == 1, why = "Choose one part") {
                 tools.jobs.library(isUpdate = false)
             },
+            MenuItem(
+                OPEN_FOOTPRINT,
+                DittoIcons.Edit,
+                tools.keysOf("footprint.open"),
+                enabled = edits.part != null,
+                why = "Choose one part",
+            ) {
+                document.openChosenFootprint()
+            }.takeUnless { edits.part?.isHole == true },
+            saveBlock(document),
             MenuItem(if (locked) "Unlock" else "Lock", DittoIcons.Lock, tools.keysOf("lock")) { edits.lock(!locked) },
         )
     }
@@ -259,7 +271,7 @@ internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sigh
         switch("Variants", document.variants.isShown) { document.variants.isAsked = it },
         switch("Second view", document.small.isOpen) { document.small.isOpen = it },
         MenuLine,
-        MenuItem("Grid ${shortMillimetres(snaps.pitch)}", submenu = {
+        MenuItem("Grid", detail = shortMillimetres(snaps.pitch), submenu = {
             Snaps.GRIDS.map { MenuItem(shortMillimetres(it), checked = it == snaps.pitch) { snaps = snaps.copy(pitch = it) } }
         }),
         MenuItem("Snap to", submenu = {

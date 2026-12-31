@@ -12,6 +12,7 @@ import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.ScrollColumn
 import com.isycat.compose.ditto.Text
 import dittotrace.board.fabrication.ExportedFile
+import toolkit.files.FilePath
 import toolkit.ui.OverWindow
 
 /** What is asked before [design] is printed: the sheets where these are in the view, and else the layers of its board. */
@@ -28,7 +29,9 @@ internal fun PrintDialog(asked: Exporting) {
     LaunchedEffect(asked.variant) { asked.read() }
     LaunchedEffect(asked.kinds, asked.choices.settings, asked.exportable) { asked.lookAhead() }
     OverWindow {
-        Dialog("Print", "Print", { asked.print() }, { design.printing = null }, width = 440.dp, enabled = files.isNotEmpty()) {
+        Dialog("Print", "Print", {
+            asked.print()
+        }, { design.printing = null }, width = 440.dp, enabled = files.isNotEmpty(), why = "Nothing is chosen to print") {
             ScrollColumn(Modifier.heightIn(max = 560.dp)) { PropertyRows { PaperRows(asked) } }
             asked.problem?.let { Text(it, Modifier.padding(top = 8.dp), color = Ditto.colors.error, lines = 2) }
         }
@@ -58,6 +61,9 @@ private object ToPaper : ExportGoal {
 
 /** What a person reads once the pages are handed on. */
 internal expect val HANDED_ON: String
+
+/** Opens a file in the program that the person has for its type, and tells why where it can't. Null where files are only downloaded. */
+internal expect val openOutside: ((file: FilePath, onFailure: (String) -> Unit) -> Unit)?
 
 /** Has the computer ask how the PDF file called [name] is printed. [onFailure] hears why it could not. */
 internal expect suspend fun printPdf(name: String, content: ByteArray, onFailure: (String) -> Unit)

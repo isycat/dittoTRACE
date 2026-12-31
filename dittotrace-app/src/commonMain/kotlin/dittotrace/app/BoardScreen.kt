@@ -1,8 +1,10 @@
 package dittotrace.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -20,9 +21,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.ActionBar
 import com.isycat.compose.ditto.Ditto
+import com.isycat.compose.ditto.DittoIcons
+import com.isycat.compose.ditto.Edge
 import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.Fact
 import com.isycat.compose.ditto.IconButton
@@ -37,6 +41,8 @@ import com.isycat.compose.ditto.ViewEye
 import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.board.Barcode
 import dittotrace.board.Board
+import dittotrace.board.BoardShape
+import dittotrace.board.BoardText
 import dittotrace.board.Dimension
 import dittotrace.board.Footprint
 import dittotrace.board.GeneratedTable
@@ -50,16 +56,24 @@ import dittotrace.geometry.Point
 import dittotrace.geometry.Polygon
 import dittotrace.model.Layer
 import dittotrace.painting.FlatEye
+import dittotrace.painting.copperLayers
 import dittotrace.project.ProjectBoard
 import dittotrace.routing.RouteMode
 import dittotrace.schematic.Symbol
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.key as keyed
 import dittotrace.geometry.Box as Extent
 
 /** 16 under the choice between the schematic and the board. */
 private val UNDER_THE_SIDES = 62.dp
+
+/** From the window's edge to a bare button beside the panels, more than they are wide. */
+private val BESIDE_PANELS = 24.dp
+
+/** How wide the button is that shows the other side, and where it stands when the menus reach over its place. */
+private val TURN_OVER = 40.dp
+private val BELOW_MENUS = 60.dp
 
 /** The board of [document] over the whole window, with what floats over it. */
 @Composable
@@ -87,46 +101,66 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         }
         if (open != null) OnTheBoard(document)
         Shade(Modifier.align(Alignment.TopCenter))
+        val told = toldIn()
         document.tools.choice.carried?.let {
-            DragNumber(wayInWords(it), Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
+            DragNumber(wayInWords(it), told)
         }
         document.tools.measure?.length?.let {
-            DragNumber(millimetres(it), Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
+            DragNumber(millimetres(it), told)
         }
-        OverBoard(document, open?.view)
-        TouchQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
-        WorkTold(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
-        FootprintAsked(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
-        document.inStep.Told(Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
+        val panels = open?.let { panelsOf(document, it) }.orEmpty()
+        val isBeside = open != null && (document.tools.job != null || document.boardPanels.docked(Edge.Right, panels.map { it.key }))
+        OverBoard(document, open?.view, if (isBeside) document.boardPanels.width(Edge.Right) + BESIDE_PANELS else 8.dp)
         document.toPlace.KeptUp()
         if (open != null) {
             val job = document.tools.job
             PanelArea(
                 document.boardPanels,
-                panelsOf(document, open),
-                margins = PaddingValues(16.dp, 16.dp, 16.dp, BELOW_PANELS),
+                panels,
+                margins = marginsBeside(document),
                 oneOff = job?.let { { it.Panel() } },
             )
             val tools = document.tools
             val isAny = tools.isFree && tools.choice.items.isNotEmpty()
             ActionBar(ActionButtons.beside(tools.bar(), isAny, tools.edits::delete), document.tools.place, Modifier.fillMaxSize())
         }
+        // Over the panels, where a narrow window has no room beside them. One below the other, as work can go on while something is asked.
+        Column(told, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+            TouchQuestion(document, Modifier)
+            FootprintAsked(document, Modifier)
+            WorkTold(document, Modifier)
+            document.inStep.Told(Modifier)
+        }
     }
 }
 
-private fun gapPanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> =
-    if (document.tools.asksGap) listOf(PanelSpec(GAP, "Why this gap?", onRename = null) { GapPanel(open, document) }) else emptyList()
+private fun gapPanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> = if (document.tools.asksGap) {
+    listOf(PanelSpec(GAP, "Why this gap?", onRename = null, icon = DittoIcons.Help) { GapPanel(open, document) })
+} else {
+    emptyList()
+}
 
 private fun routePanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
     val route = document.tools.route ?: return emptyList()
     val sketch = route.sketch ?: return emptyList()
     return listOf(
-        PanelSpec(ROUTE, headingOf(sketch, open.view.board), onRename = null) { RoutePanel(route, sketch, document.tools) },
+        PanelSpec(ROUTE, headingOf(sketch, open.view.board), onRename = null, icon = TraceIcons.Route) {
+            RoutePanel(route, sketch, document.tools)
+        },
     )
 }
 
 /** The board as a job would leave it, or else the [open] one. */
 private fun DesignDocument.boardShown(open: OpenBoard): Board = (tools.job?.shown ?: open).view.board
+
+/** Where the chosen [part] is, and what the variant that is looked at has other for it. */
+private fun placePanel(part: Footprint, document: DesignDocument) = PanelSpec(PLACE, part.title, onRename = null, icon = PartIcons.Part) {
+    // Fields of their own for each part: those at the same place would share what undo brings back.
+    keyed(part.reference) {
+        PlacePanel(part, document.tools) { document.footprintWanted = part }
+        document.tools.choice.items.singleOrNull()?.let { PartInVariant(document, it) }
+    }
+}
 
 /** The panels over a board, but for that of a job. */
 private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
@@ -141,16 +175,16 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
     val part = document.tools.edits.part.takeIf { route == null && gap.isEmpty() && document.tools.job == null }
     val pad = document.tools.choice.chosenPad.takeIf { part != null }
     val one = listOfNotNull(pad).map {
-        PanelSpec(PAD, it.name, onRename = null) {
-            val scope = rememberCoroutineScope()
-            PadPanel(it, open, document.tools.choice) { scope.launch { document.openFootprint(it.part) } }
+        PanelSpec(PAD, it.name, onRename = null, icon = SymbolIcons.Pad) {
+            keyed(it.pad.id) { PadPanel(it, open, document.tools.choice) { document.footprintWanted = it.part } }
         }
     }
     val alone = part.takeIf { pad == null }
-    val place = listOfNotNull(alone).map { PanelSpec(PLACE, it.reference, onRename = null) { PlacePanel(it, document.tools) } }
+    val place = listOfNotNull(alone).map { placePanel(it, document) }
     val words = listOfNotNull(document.chosenWords().takeIf { route == null })
         .map {
-            PanelSpec(WORDS, if (it is Barcode) "Barcode" else "Text", onRename = null) { WordsPanel(it, document.tools.choice) }
+            val kind = if (it is Barcode) PutKind.BARCODE else PutKind.TEXT
+            PanelSpec(WORDS, kind.title, onRename = null, icon = kind.icon) { keyed(it.id) { WordsPanel(it, document) } }
         }
     val isFree = route == null && gap.isEmpty() && document.tools.job == null
     val clicks = listOfNotNull(document.tools.choice.picker.kinds.panel(document.tools.choice.items.size)).filter {
@@ -175,15 +209,6 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
         document.tools.job?.panels().orEmpty()
 }
 
-/** Opens the footprint of [part] in a tab of its own, with the symbol that the sheets have for it. */
-private suspend fun DesignDocument.openFootprint(part: Footprint) {
-    val symbol = part.origin.path.steps.lastOrNull()
-    val placed = project.loadSchematic()?.files?.values.orEmpty().firstNotNullOfOrNull { file ->
-        file.items.items.filterIsInstance<Symbol>().find { it.id == symbol }?.let { file.librarySymbol(it)?.asOn(it) }
-    }
-    PartDocument.openFootprint(this, part.source, placed)
-}
-
 /** What is said of several things that are chosen, or of one copper area. */
 private fun choicePanels(document: DesignDocument): List<PanelSpec> {
     val choice = document.tools.choice
@@ -196,26 +221,38 @@ private fun choicePanels(document: DesignDocument): List<PanelSpec> {
                 SEVERAL,
                 inWords(document, choice.items),
                 onRename = null,
-                icon = PartIcons.Part.takeIf {
-                    several.isNotEmpty()
-                },
+                icon = if (several.isEmpty()) SheetIcons.Group else PartIcons.Part,
             ) { SeveralPanel(document) },
         )
         shape != null -> listOf(
             PanelSpec(
                 SHAPE,
-                if (shape.figure is Figure.Circle) "Circle" else "Rectangle",
+                shape.title,
                 onRename = null,
-                icon = if (shape.figure is Figure.Circle) ToolIcons.Circle else ToolIcons.Rectangle,
-            ) { ShapePanel(shape, document) },
+                icon = when (shape.figure) {
+                    is Figure.Circle -> ToolIcons.Circle
+                    is Figure.Rectangle -> ToolIcons.Rectangle
+                    else -> ToolIcons.Draw
+                },
+            ) { keyed(shape.id) { ShapePanel(shape, document) } },
         )
         area != null -> listOf(
             PanelSpec(AREA_ORDER, "On top first", onRename = null) { AreaOrder(document) },
-            PanelSpec(AREA, "Copper area", onRename = null, icon = ToolIcons.Area) { AreaPanel(area, document) },
+            PanelSpec(AREA, "Copper area", onRename = null, icon = ToolIcons.Area) { keyed(area.id) { AreaPanel(area, document) } },
         )
         else -> emptyList()
     }
 }
+
+/** What a drawn thing is called. */
+private val BoardShape.title: String
+    get() = when (graphic.figure) {
+        is Figure.Circle -> "Circle"
+        is Figure.Rectangle -> "Rectangle"
+        is Figure.Segment -> "Line"
+        is Figure.Arc -> "Arc"
+        else -> "Drawing"
+    }
 
 /** What several things are together, such as "6 capacitors". */
 private fun inWords(document: DesignDocument, items: Set<Int>): String =
@@ -227,8 +264,15 @@ private fun inWords(document: DesignDocument, items: Set<Int>): String =
 internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
     val project = document.project
     LaunchedEffect(project, board, document.filling.asked) {
-        val read = document.openBoard?.takeIf { it.project === project && it.board.file == board.file }
-            ?: withContext(Dispatchers.Default) { OpenBoard.of(project, board).withAreasReady() }.also { document.take(it, project) }
+        val shown = document.openBoard?.takeIf { it.project === project && it.board.file == board.file }
+        val read = shown
+            ?: document.boardsBefore.of(project, board)
+            ?: withContext(Dispatchers.Default) { OpenBoard.of(project, board).readyToSee() }
+        if (shown == null) {
+            // What was said was of another state.
+            document.tools.choice.refusal = null
+            document.take(read, project)
+        }
         document.filling.run { stop, progress -> fillBeside(read, stop, progress) }?.let { document.take(it, project) }
     }
     val rules = document.openBoard?.rules ?: return
@@ -236,16 +280,20 @@ internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
     LaunchedEffect(document.openBoard, document.problems.asked) { document.openBoard?.let { document.problems.checkOn(it) } }
 }
 
-/** The bare buttons and the status text over the board. */
+/** Where notices stand over the board: in the middle of the window, below the menus. */
+private fun BoxScope.toldIn(): Modifier = Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES)
+
+/** The bare buttons and the status text over the board. The button at the top stands [end] from the right, clear of the panels there. */
 @Composable
-private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?) {
+private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?, end: Dp) {
     val sight = document.sight
+    val top = if (document.barRoom.covers(end + TURN_OVER)) BELOW_MENUS else 12.dp
     val isFromBack = sight.showing.isFromBack
     IconButton(
         TraceIcons.TurnOver,
-        sight.turnOver.title,
+        if (isFromBack) "See from the front" else sight.turnOver.title,
         sight::seeOtherSide,
-        Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 8.dp),
+        Modifier.align(Alignment.TopEnd).padding(top = top, end = end),
         size = IconSize.Tool,
         keys = sight.turnOver.defaults.map { it.text() },
         tint = if (isFromBack) VIEW.primary else ON_COPPER,
@@ -265,13 +313,13 @@ private fun refused(document: DesignDocument): String? = document.tools.run { ro
 
 /** Over the panel of what is routed: the net, or how many tracks there are. */
 private fun headingOf(sketch: RouteSketch, board: Board) =
-    if (sketch.count > 2) "${sketch.count} tracks" else board.nets.name(sketch.net).removePrefix("/")
+    if (sketch.count > 2) "${sketch.count} tracks" else board.nets.name(sketch.net).removePrefix("/").ifEmpty { "Track of no net" }
 
 /** Which net is being routed, or null while none is. */
 private fun routing(document: DesignDocument): String? {
     val sketch = document.tools.route?.sketch ?: return null
     if (sketch.count > 2) return "Routing ${sketch.count} nets together"
-    val net = document.openBoard?.view?.board?.nets?.name(sketch.net)?.removePrefix("/") ?: return null
+    val net = document.openBoard?.view?.board?.nets?.name(sketch.net)?.removePrefix("/")?.ifEmpty { "a track of no net" } ?: return null
     val isElsewhere = sketch.wanted != null && document.tools.routing.mode == RouteMode.WALK_AROUND
     return listOfNotNull(
         "Routing $net",
@@ -332,11 +380,24 @@ private fun variantFacts(variants: Variants): List<String> {
 /** What is said of a board on which nothing is under way. */
 private fun stateOf(document: DesignDocument, layers: Int, chosen: String?, toPlace: String?): List<String> = listOfNotNull(
     chosen,
+    leftOf(document, document.tools.choice.nets),
     document.board?.name,
-    document.inStep.inWords.takeIf { chosen == null } ?: "$layers layers",
+    layersInWords(document.sight, layers).takeIf { chosen == null && layers > MANY_LAYERS }
+        ?: document.inStep.inWords.takeIf { chosen == null }
+        ?: "$layers layers",
     toPlace,
     "no problems".takeIf { document.problems.isClean },
 )
+
+/** How many connections of the chosen [nets] are still missing, or null where none are or that is not known. */
+private fun leftOf(document: DesignDocument, nets: Set<Int>): String? =
+    document.openBoard?.missingKnownOf(nets)?.takeIf { it > 0 }?.let { "${many(it, "line")} left to route" }
+
+/** Which layer is worked on, and how many of the copper ones show. */
+private fun layersInWords(sight: BoardSight, count: Int): String {
+    val shown = copperLayers(count).count { it !in sight.showing.hidden }
+    return "${nameOf(sight.layer)} in front \u00b7 $shown of $count layers shown"
+}
 
 private fun netsInWords(document: DesignDocument, nets: Set<Int>): String {
     val names = document.openBoard?.view?.board?.nets
@@ -349,8 +410,11 @@ internal fun nameOf(document: DesignDocument, items: Set<Int>): String {
         ?: return groupName(document)
             ?: if (document.tools.several.parts.size == items.size) many(items.size, "part") else "${items.size} things"
     return when (val it = document.openBoard?.placed(setOf(item))?.singleOrNull()?.item) {
-        is Footprint -> it.reference.ifEmpty { "Part" }
+        is Footprint -> it.title
         is Track -> "Track"
+        is BoardText -> "Text"
+        is Barcode -> "Barcode"
+        is BoardShape -> it.title
         is Via -> "Via"
         is GeneratedTable -> it.kind.title
         is Dimension -> "Size"

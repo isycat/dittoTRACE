@@ -26,6 +26,7 @@ import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.SearchField
+import com.isycat.compose.ditto.Section
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Text
 import dittotrace.board.ItemKey
@@ -135,6 +136,14 @@ private fun ColumnScope.VariantParts(variants: Variants) {
 
 private fun VariedPart.isFoundBy(words: String) =
     part.reference.contains(words, ignoreCase = true) || part.value.contains(words, ignoreCase = true)
+
+/** What the variant that is looked at has other for the part [handle], in the panel of that. Nothing while the full board is looked at. */
+@Composable
+internal fun PartInVariant(document: DesignDocument, handle: Int) {
+    val variants = document.variants.takeIf { it.isShown && it.chosen.isNotEmpty() } ?: return
+    val row = variants.parts().find { it.handle == handle } ?: return
+    Section("In ${variants.chosen}") { PartSettings(variants, row) }
+}
 
 @Composable
 private fun PartSettings(variants: Variants, row: VariedPart) = PropertyRows {

@@ -151,8 +151,12 @@ private fun ColumnScope.Libraries(sight: LibrariesSight, libraries: List<PartLib
 }
 
 private fun PartLibrary.inWords(): String = when {
-    kind == PartLibrary.Kind.DESIGN -> "In this project, " + if (parts.symbols.size == 1) "1 part" else "${parts.symbols.size} parts"
+    kind == PartLibrary.Kind.DESIGN -> "In this project, " + listOfNotNull(
+        many(parts.symbols.size, "part"),
+        parts.blocks.size.takeIf { it > 0 }?.let { many(it, "block") },
+    ).joinToString(", ")
     kind == PartLibrary.Kind.APP -> "Comes with the app, kept up to date"
+    isFound && parts.blocks.isNotEmpty() -> "${address.orEmpty()}, ${many(parts.blocks.size, "block")}"
     isFound -> address.orEmpty()
     else -> "Not found, $address"
 }
@@ -196,8 +200,7 @@ private fun ColumnScope.NewerParts(design: DesignDocument, newer: List<NewerPart
         { key -> key?.let(::turn) },
     )
     val chosen = newer.filter { it.key !in sight.left }
-    val count = chosen.flatMap { it.parts }.distinct().size
-    val name = if (count == 1) "Update 1 part" else "Update $count parts"
+    val name = updateInWords(chosen)
     Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.End) {
         Button(
             name,
@@ -205,16 +208,20 @@ private fun ColumnScope.NewerParts(design: DesignDocument, newer: List<NewerPart
                 design.change(name, NewerPart.update(design.project, chosen))
             },
             kind = ButtonKind.Main,
-            enabled = count > 0,
-            tip = if (count >
-                0
-            ) {
-                ""
-            } else {
-                "No part is newer there"
-            },
+            enabled = chosen.isNotEmpty(),
+            tip = if (chosen.isEmpty()) "Tick what to update first" else "",
         )
     }
+}
+
+private fun updateInWords(chosen: List<NewerPart>): String {
+    val parts = chosen.flatMap { it.parts }.distinct().size
+    val blocks = chosen.count { it.isBlock }
+    val said = listOfNotNull(
+        many(parts, "part").takeIf { parts > 0 || blocks == 0 },
+        many(blocks, "block").takeIf { blocks > 0 },
+    )
+    return "Update ${said.joinToString(" and ")}"
 }
 
 /** The parts of [library], and what the chosen one looks like. */
@@ -223,7 +230,23 @@ private fun ColumnScope.Parts(design: DesignDocument, library: PartLibrary) {
     val sight = design.rules.libraries
     SearchField(sight.filter, { sight.filter = it }, "Filter parts")
     val found = remember(library, sight.filter) { library.parts.search(sight.filter, Int.MAX_VALUE) }
-    if (found.isEmpty()) return EmptyState(if (library.parts.symbols.isEmpty()) "There are no parts in it" else "Nothing found")
+    val blocks = remember(library, sight.filter) { PartBlock.search(library.parts.blocks.values, sight.filter) }
+    if (found.isEmpty() && blocks.isEmpty()) {
+        return EmptyState(
+            if (library.parts.run {
+                    symbols.isEmpty() && this.blocks.isEmpty()
+                }
+            ) {
+                "There are no parts in it"
+            } else {
+                "Nothing found"
+            },
+        )
+    }
+    if (blocks.isNotEmpty()) {
+        ItemList(blocks.map { ListItem(it.id, it.id.name, icon = ToolIcons.Block, about = it.inWords) }, null, {})
+    }
+    if (found.isEmpty()) return
     Tree(
         found.map { it.row() },
         setOfNotNull(sight.part),

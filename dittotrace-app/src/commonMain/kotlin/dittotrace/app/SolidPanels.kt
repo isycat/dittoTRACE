@@ -13,7 +13,6 @@ import com.isycat.compose.ditto.NumberField
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.SearchField
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.Text
 import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
@@ -116,6 +115,7 @@ internal fun PartsPanel(open: OpenBoard, document: DesignDocument) {
         onHide = { rows, isHidden -> document.hiddenParts.show(rows.flatMapTo(HashSet(), ::handlesOf), !isHidden) },
         ordered = false,
         menu = { row -> if (row is PartRow.One) document.tools.menus.onPart(row.handle) else emptyList() },
+        letters = false,
     )
 }
 
@@ -124,7 +124,7 @@ internal fun PartsPanel(open: OpenBoard, document: DesignDocument) {
 internal fun SolidPartPanel(part: Footprint, solid: SolidPart?, tools: BoardTools) = PropertyRows {
     val edits = tools.edits
     PropertyRow("Side") {
-        SegmentedChoice(listOf(Choice(false, "Front"), Choice(true, "Back")), part.isOnBack, { if (it != part.isOnBack) edits.flip() })
+        PanelChoice(listOf(Choice(false, "Front"), Choice(true, "Back")), part.isOnBack, { if (it != part.isOnBack) edits.flip() })
     }
     PropertyRow("Turn") {
         NumberField(part.transform.rotation.degrees, { edits.turnTo(Angle(it)) }, "Turn", Modifier.weight(1f), Measure.Degrees)

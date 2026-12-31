@@ -16,7 +16,6 @@ import com.isycat.compose.ditto.NumberField
 import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import dittotrace.board.Footprint
@@ -56,10 +55,7 @@ private fun OfParts(parts: Collection<Footprint>, edits: SeveralEdits, document:
             },
             "Value",
             Modifier.weight(1f),
-            placeholder = many(values.size, "value").takeIf {
-                values.size >
-                    1
-            }.orEmpty(),
+            placeholder = if (values.size > 1) MIXED else "",
         )
     }
     val used = parts.map { it.source }.distinct()
@@ -73,11 +69,11 @@ private fun OfParts(parts: Collection<Footprint>, edits: SeveralEdits, document:
             { edits.setFootprint(it) },
             "Footprint",
             Modifier.weight(1f),
-            placeholder = many(used.size, "footprint"),
+            placeholder = MIXED,
         )
     }
     PropertyRow("Side") {
-        SegmentedChoice(
+        PanelChoice(
             listOf(Choice<Boolean?>(false, "Front"), Choice(true, "Back")),
             parts.map { it.isOnBack }.common(),
             { if (it != null) edits.bringTo(it) },
@@ -91,10 +87,10 @@ private fun OfParts(parts: Collection<Footprint>, edits: SeveralEdits, document:
             "Turn",
             Modifier.weight(1f),
             Measure.Degrees,
-            placeholder = many(turns.size, "angle"),
+            placeholder = MIXED,
         )
     }
 }
 
 /** What all of them say, or null where they differ. */
-private fun List<Boolean>.common(): Boolean? = distinct().singleOrNull()
+internal fun List<Boolean>.common(): Boolean? = distinct().singleOrNull()

@@ -132,10 +132,10 @@ internal fun StackPresetRow(choice: StackChoice) {
             placeholder = "None",
         )
         IconButton(DittoIcons.ContentCopy, "Save this stack as a preset of your own", choice::copy)
-        IconButton(DittoIcons.Edit, if (isShipped) "It is shipped and keeps its name" else "Rename", {
+        IconButton(DittoIcons.Edit, "Rename", {
             choice.isNaming = true
-        }, enabled = !isShipped)
-        IconButton(DittoIcons.Delete, if (isShipped) "It is shipped and stays" else "Remove", { choice.delete() }, enabled = !isShipped)
+        }, enabled = !isShipped, why = "it is shipped and keeps its name")
+        IconButton(DittoIcons.Delete, "Remove", { choice.delete() }, enabled = !isShipped, why = "it is shipped and stays")
     }
     choice.asked?.let { asked ->
         val (title, about) = remember(asked) { choice.question(asked) }
@@ -165,7 +165,20 @@ internal fun PresetNaming(presets: Presets<*>, name: String, onRename: (String) 
         onClose()
     }
     OverWindow {
-        Dialog("Rename the preset", "Rename", { rename() }, onClose, enabled = problem == null) {
+        Dialog(
+            "Rename the preset",
+            "Rename",
+            { rename() },
+            onClose,
+            enabled = problem == null,
+            why = if (problem ==
+                Presets.NameProblem.TAKEN
+            ) {
+                "There is one with this name"
+            } else {
+                "The preset needs a name"
+            },
+        ) {
             NewName(draft, "There is one with this name".takeIf { problem == Presets.NameProblem.TAKEN }, { rename() }) { draft = it }
         }
     }

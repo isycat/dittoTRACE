@@ -28,7 +28,6 @@ import com.isycat.compose.ditto.OneOffPanel
 import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Text
@@ -46,7 +45,9 @@ internal fun LengthPanel(job: LengthJob) = OneOffPanel(
     "Match lengths",
     job::apply,
     job::cancel,
+    icon = PartIcons.Lengths,
     enabled = job.shown != null,
+    why = "There is nothing to add waves to yet",
 ) {
     PropertyRows {
         val wishes = job.wishes
@@ -56,7 +57,7 @@ internal fun LengthPanel(job: LengthJob) = OneOffPanel(
         }
         if (job.hasPairs) {
             PropertyRow("Tune") {
-                SegmentedChoice(
+                PanelChoice(
                     listOf(Choice(false, "Track"), Choice(true, "Inside a pair")),
                     wishes.isInsidePairs,
                     { job.wishes = wishes.copy(isInsidePairs = it) },
@@ -73,7 +74,7 @@ internal fun LengthPanel(job: LengthJob) = OneOffPanel(
         }
         PropertyRow("Gap") { LengthField("Gap", waves.spacing) { wave { copy(spacing = it) } } }
         PropertyRow("Corners") {
-            SegmentedChoice(listOf(Choice(true, "Round"), Choice(false, "45°")), waves.isRounded, { wave { copy(isRounded = it) } })
+            PanelChoice(listOf(Choice(true, "Round"), Choice(false, "45°")), waves.isRounded, { wave { copy(isRounded = it) } })
         }
         PropertyRow("Side") {
             val side = when {
@@ -81,7 +82,7 @@ internal fun LengthPanel(job: LengthJob) = OneOffPanel(
                 waves.firstSide == MeanderSettings.Side.LEFT -> WaveSide.LEFT
                 else -> WaveSide.RIGHT
             }
-            SegmentedChoice(listOf(Choice(WaveSide.BOTH, "Both"), Choice(WaveSide.LEFT, "Left"), Choice(WaveSide.RIGHT, "Right")), side, {
+            PanelChoice(listOf(Choice(WaveSide.BOTH, "Both"), Choice(WaveSide.LEFT, "Left"), Choice(WaveSide.RIGHT, "Right")), side, {
                 val first = if (it == WaveSide.RIGHT) MeanderSettings.Side.RIGHT else MeanderSettings.Side.LEFT
                 wave { copy(isSingleSided = it != WaveSide.BOTH, firstSide = first) }
             })

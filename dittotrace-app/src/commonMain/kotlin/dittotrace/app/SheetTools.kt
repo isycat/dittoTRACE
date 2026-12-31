@@ -6,7 +6,9 @@ import androidx.compose.runtime.setValue
 import com.isycat.compose.ditto.BarPlace
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.Tool
+import dittotrace.geometry.Box
 import dittotrace.geometry.Point
+import dittotrace.model.Uuid
 import dittotrace.painting.FlatEye
 import dittotrace.schematic.Label
 import dittotrace.schematic.Line
@@ -28,6 +30,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     val names = SheetNames(document, choice)
     val rows = RowNames(document, choice)
     val menus = SheetMenus(document)
+    val copying = SheetCopying(document, this)
     val sights get() = document.sheets
     val adder = PartAdder(document)
     val replace = SheetReplace(document)
@@ -43,7 +46,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     var power: String by mutableStateOf(PowerSymbols.USUAL.first())
 
     /** Where the bar of the tools is. */
-    val place = document.places.bar("schematic" + KeptPlaces.BAR)
+    val place = document.places.bar("schematic")
 
     val keyActions: List<KeyAction> = listOf(
         action("part", "Add a part", "Finds a part and puts it on the sheet", KeyCodes.A) { take(SheetKind.PART) },
@@ -65,7 +68,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
         }) { if (adder.hangs) adder.turn() else edits.turn() },
         edit("part.edit", "Edit part", "Opens the symbol of the chosen part in a tab of its own", KeyCodes.E) { edits.editPart() },
         edit("lock", "Lock", "Keeps what is chosen where it is, or lets it go again", KeyCodes.L) { edits.lock(!edits.isLocked) },
-    )
+    ) + copying.keys { id, (title, explains), key, enabled, run -> action(id, title, explains, key, enabled, ctrl = true, run = run) }
 
     fun bar(): List<List<Tool>> = listOf(
         listOf(
@@ -76,7 +79,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
             tool(SheetKind.POWER),
             held("Add a sheet", listOf(SheetKind.SHEET, SheetKind.SHEET_PIN)),
             tool(SheetKind.NOT_CONNECTED),
-            tool(SheetKind.DRAWING),
+            held("Draw", DRAWN),
             tool(SheetKind.TEXT),
         ),
     )
@@ -110,7 +113,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
         replace.close()
         adder.drop()
         pen = SheetPen(kind)
-        lastPut = lastPut.filterTo(HashSet()) { it.shape != kind.shape } + kind
+        lastPut = lastPut.filterTo(HashSet()) { it.shape != kind.shape && !(it in DRAWN && kind in DRAWN) } + kind
         choice.choose(emptySet())
     }
 
@@ -135,12 +138,16 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
         pen?.let { tool -> tool.finish()?.let { putNew(tool.kind, it) } }
     }
 
+    /** The name or text that was just put on the sheet and has yet to be typed. */
+    var newName: Uuid? by mutableStateOf(null)
+
     private fun putNew(kind: SheetKind, points: List<Point>) {
         val schematic = document.project.loadSchematic() ?: return
         val path = choice.sheet?.view?.place?.file ?: return
         val name = if (kind == SheetKind.POWER) power else names.nameFor(points.first())
         val made = NewOnSheet(schematic, path).put(kind, points, name)
         made.schematic?.let { keepNew(kind, it) }
+        newName = names.chosen?.takeIf { it.words != null }?.id
         choice.refusal = made.refusal
     }
 
@@ -165,6 +172,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     }
 
     override fun hover(at: Point) {
+        copying.pointer = at
         val tool = pen ?: return
         if (tool.kind == SheetKind.PART) adder.hangAt(near(at)) else tool.move(near(at))
     }
@@ -180,7 +188,7 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
 
     /** What a right press at [at] opens. */
     override fun menu(at: Point): List<MenuEntry> {
-        val tool = pen ?: return if (choice.pointAt(at, reach)) menus.onChosen(at) else emptyList()
+        val tool = pen ?: return if (choice.pointAt(at, reach)) menus.onChosen(at) else copying.onNothing(::keysOf)
         return toolMenu(::keysOf, tool.points.size > 1, ::finish, ::putAway)
     }
 
@@ -192,7 +200,8 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     /** The place nearest to [at] where something can be joined, or else that on the grid. */
     private fun near(at: Point): Point {
         val view = (if (pen?.kind == SheetKind.PART) adder.settled() else choice.sheet)?.view ?: return at
-        val places = view.hits(at, reach).flatMap { view.file.connectionPoints(view.file.items[it]) }
+        // Not what is hit there: a pin stands out of the body that a part is picked by.
+        val places = view.near(boxOf(at).inflated(reach)).flatMap { view.file.connectionPoints(view.file.items[it]) }
         val nearest = places.minByOrNull { (it - at).run { dot(this) } }
         return nearest?.takeIf { (it - at).run { dot(this) } <= reach.toLong() * reach } ?: SHEET_GRID.nearest(at)
     }
@@ -200,11 +209,13 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
     /** Whether a wire that comes to [at] meets a pin there, or another wire. */
     private fun joinsAt(at: Point): Boolean {
         val view = choice.sheet?.view ?: return false
-        return view.hits(at, 1).any { handle ->
+        return view.near(boxOf(at).inflated(1)).any { handle ->
             val item = view.file.items[handle]
-            item !is Label && (view.file.isConnectedAt(item, at) || (item is Line && item.isWired))
+            item !is Label && (view.file.isConnectedAt(item, at) || (item is Line && item.isWired && handle in view.hits(at, 1)))
         }
     }
+
+    private fun boxOf(at: Point) = Box(at.x, at.y, at.x, at.y)
 
     /** The first key of the action [id], as a menu writes it. */
     fun keysOf(id: String): String = keyActions.first { it.id == "$TOOLS.$id" }.defaults.first().text()
@@ -241,5 +252,8 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
 
         /** How many pixels off a thing a press still chooses it. */
         const val REACH = 6
+
+        /** What only shows something. */
+        val DRAWN = listOf(SheetKind.DRAWING, SheetKind.RECTANGLE, SheetKind.CIRCLE)
     }
 }

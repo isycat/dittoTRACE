@@ -9,6 +9,7 @@ internal object TraceIcons {
     val TurnOver: ImageVector by lazy { DittoIcons.symbol(TURN_OVER) }
 
     /** The colour of a layer. */
+    val Layers: ImageVector by lazy { DittoIcons.symbol(LAYERS_PATH) }
     val Swatch: ImageVector by lazy { DittoIcons.symbol(SWATCH) }
 
     /** `near_me` */
@@ -68,6 +69,10 @@ internal object TraceIcons {
     /** `conversion_path` */
     val Tracks: ImageVector by lazy { DittoIcons.symbol(TRACKS_PATH) }
 
+    private const val LAYERS_PATH =
+        "M151-386q-12-8.94-11.5-23.47T152.08-433q8.3-6 18.11-6 9.81 0 17.81 6l292 227 292-227q8.32-6 18.16-6t18.09 5.97q12 8" +
+            ".95 12.38 23.49Q821-395 809-386L517-159q-16.5 13-36.75 13T443-159L151-386Zm292 75L181-515q-23-17.88-23-46.94T181-60" +
+            "9l262-204q16.5-13 36.75-13T517-813l262 204q23 17.88 23 46.94T779-515L517-311q-16.5 13-36.75 13T443-311Zm37-47 262-204-262-204-262 204 262 204Zm0-204Z"
     private const val SELECT =
         "M413-413 137-520q-10-4-14.5-12t-4.5-17q0-9 4.5-16t14.5-11l641-241q9-4 17.5-1.5T810-810q6 6 8.5 " +
             "14.5T817-778L576-137q-4 10-11 14.5t-16 4.5q-9 0-17-4.5T520-137L413-413Zm132 179 192-503-502 192 224 86 86 " +

@@ -127,7 +127,14 @@ internal class SpreadJob(private val document: DesignDocument, private val open:
     override fun cancel() = document.tools.jobs.leave(this)
 
     @Composable
-    override fun Panel() = OneOffPanel("Spread tracks", ::apply, ::cancel, enabled = shown != null) {
+    override fun Panel() = OneOffPanel(
+        "Spread tracks",
+        ::apply,
+        ::cancel,
+        icon = TraceIcons.Spread,
+        enabled = shown != null,
+        why = "There is no room for them that far apart",
+    ) {
         PropertyRows {
             PropertyRow("Apart") {
                 NumberField(

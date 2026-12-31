@@ -28,6 +28,7 @@ import dittotrace.board.Track
 import dittotrace.board.TrackArc
 import dittotrace.board.Via
 import dittotrace.board.Zone
+import dittotrace.board.view.FootprintItem
 import dittotrace.board.view.PlacedItem
 import dittotrace.geometry.ErrorSide
 import dittotrace.geometry.Point
@@ -37,8 +38,10 @@ import dittotrace.model.Layer
 import dittotrace.model.Uuid
 import dittotrace.painting.BoardPainting
 import dittotrace.painting.FlatEye
+import dittotrace.painting.Showing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import dittotrace.geometry.Box as Extent
 
 /**
  * A board seen by [eyes] straight from the front or the back, with what is being routed or carried, and what is still to be routed. The
@@ -61,14 +64,14 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     }
     val table = document.drawings.table
     val signs = remember(open, hidden) { open.signs(hidden) }
-    val triangles = remember(painting, sight.showing, lit, choice.items, choice.nets, gone) {
-        val standsOut = open.footprintsOf(lit?.onBoard.orEmpty()) + if (table == null) choice.lit(open) else emptySet()
+    val triangles = remember(painting, sight.showing, lit, choice.items, choice.pad, choice.nets, gone) {
+        val standsOut =
+            open.footprintsOf(lit?.onBoard.orEmpty()) + if (table == null && choice.pad == null) choice.lit(open) else emptySet()
         OverlayVertices(painting.triangles(sight.showing, standsOut, gone), version = nextVersion())
     }
     val areas = remember(open, choice.items, choice.pad) { open.edgesOf(choice) }
-    val carried = remember(painting, sight.showing, whole) {
-        painting.shapes(whole, sight.showing).map { (colour, shape) -> Color(colour or OPAQUE) to painting.pathOf(shape) }
-    }
+    val pads = remember(open, choice.nets) { open.padsOn(choice.nets) }
+    val carried = remember(painting, sight.showing, whole) { painting.coloured(whole, sight.showing) }
     // The last lines stay until the next ones are there, so that nothing flickers.
     val missing by produceState(emptyList<MissingLink>(), open) { value = withContext(Dispatchers.Default) { open.missing } }
     val links =
@@ -78,11 +81,8 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
                 .endsWhile(choice.items, choice.carried) { open.rules.facts.connectivity.value }
                 .map { (net, points) -> open.linkColour(net, sight.hasGroupColours) to points }
         }
-    val panels = with(LocalDensity.current) { document.boardPanels.besideLeft.roundToPx() }
-    val accent = VIEW.primary
-    val amber = VIEW.warning
-    val writer = rememberTextMeasurer()
-    val words = Ditto.type.body
+    val (accent, amber) = VIEW.primary to VIEW.warning
+    val (writer, words) = rememberTextMeasurer() to Ditto.type.body
     FlatView(
         FlatPicture(painting, triangles),
         eyes,
@@ -98,13 +98,32 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             if (sight.hasNetNames) drawNetNames(open.view, sight.showing, eye, gone, writer)
             drawWhole(carried, painting, way, eye)
             for ((colour, ends) in links) drawPoints(ends.map { at(it, eye) }, PointMode.Lines, colour, 1.dp.toPx())
-            drawEdges(areas, way, eye, accent)
+            drawEdges(areas, way, eye, accent, isFilled = choice.pad != null)
+            drawEdges(pads, Point.ZERO, eye, accent, isFilled = true)
             drawUnderWay(document.tools, eye, accent, amber)
             drawPointed(document.tools.pointing, eye, writer, words)
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
-    ) { width, height -> FlatEye.around(open.view.box, betweenPanels(width, panels), height, sight.showing.isFromBack) }
+        grid = gridOf(open, sight.snaps.pitch, document.wishes.gridOpacity),
+        corner = document.small.corner(document),
+    ) { width, height -> FlatEye.around(open.shownFirst(), width, height, sight.showing.isFromBack) }
 }
+
+/** The shapes of the [things] in the hand with their colours. */
+private fun BoardPainting.coloured(things: Set<Int>, showing: Showing) =
+    shapes(things, showing).map { (colour, shape) -> Color(colour or OPAQUE) to pathOf(shape) }
+
+/** The grid around the board. */
+@Composable
+private fun gridOf(open: OpenBoard, pitch: Int, opacity: Float): Grid =
+    remember(open, pitch, opacity) { Grid(pitch, opacity, open.view.board.outlineBox ?: Extent.EMPTY) }
+
+/** What is seen of a board at first: all of it, or room for one of a usual size where it is empty. */
+private fun OpenBoard.shownFirst(): Extent =
+    view.box.takeIf { it.width > 0 && it.height > 0 } ?: Extent(-ROOM / 2, -ROOM / 2, ROOM / 2, ROOM / 2)
+
+/** How much of an empty board is seen at first, 100 mm. */
+private const val ROOM = 100_000_000
 
 /** Draws what the tool in the hand and the job that is open have so far. */
 private fun DrawScope.drawUnderWay(tools: BoardTools, eye: FlatEye, accent: Color, amber: Color) {
@@ -113,9 +132,6 @@ private fun DrawScope.drawUnderWay(tools: BoardTools, eye: FlatEye, accent: Colo
     (tools.job as? AutoJob)?.let { drawAuto(it, eye, accent, amber) }
     tools.job?.outlines.orEmpty().forEach { drawOutline(it, eye, accent) }
 }
-
-/** How much of a view of this [width] is free with [panels] at both sides, where that is most of it. */
-private fun betweenPanels(width: Int, panels: Int): Int = (width - 2 * panels).takeIf { it > width / 2 } ?: width
 
 /** The edges of the areas that are chosen, or of the one pad. */
 private fun OpenBoard.edgesOf(choice: BoardChoice): List<Polygon> {
@@ -131,6 +147,16 @@ private fun OpenBoard.edgesOf(choice: BoardChoice): List<Polygon> {
     return pad.edges(layer)
 }
 
+/** The edges of the pads of [nets], as those are chosen by themselves. None of very many nets, where they would only be in the way. */
+private fun OpenBoard.padsOn(nets: Set<Int>): List<Polygon> {
+    if (nets.isEmpty() || nets.size > MOST_NETS) return emptyList()
+    return view.board.items.handles.flatMap { handle -> (view[ItemKey(handle)] as? FootprintItem)?.pads.orEmpty() }
+        .filter { it.net in nets }.flatMap { pad -> pad.layers.firstOrNull { it.isCopper }?.let(pad::edges).orEmpty() }
+}
+
+/** The most nets whose pads are lit. */
+private const val MOST_NETS = 64
+
 private fun PlacedItem.edges(layer: Layer): List<Polygon> =
     PolygonSet().also { addTo(it, layer, 0, EDGE_ACCURACY, ErrorSide.OUTSIDE) }.polygons
 
@@ -140,6 +166,9 @@ private const val EDGE_ACCURACY = 5_000
 /** Those of the tracks [gone] from the board that are not of the net that is routed in [sketch]. */
 private fun OpenBoard.tracksThatMakeWay(gone: Set<Int>, sketch: RouteSketch): List<Track> =
     placed(gone).mapNotNull { item -> (item.item as? Track)?.takeIf { it.net != sketch.net } }
+
+/** How strongly a chosen pad is lit, so that its hole still shows. */
+private const val PAD_FILL = 0.6f
 
 /** How a connection that is missing is drawn. */
 private val LINK = Color(0xB3D8D6EA)
@@ -204,10 +233,11 @@ private fun DrawScope.drawWhole(shapes: List<Pair<Color, Path>>, painting: Board
 }
 
 /** Draws the edges of the [areas] that are chosen, [way] from where they are on the board. */
-private fun DrawScope.drawEdges(areas: List<Polygon>, way: Point, eye: FlatEye, accent: Color) {
+private fun DrawScope.drawEdges(areas: List<Polygon>, way: Point, eye: FlatEye, accent: Color, isFilled: Boolean) {
     for (line in areas.flatMap { it.contours }) {
         val path = Path()
         path.addPolygon(line.indices.map { at(line[it] + way, eye) })
+        if (isFilled) drawPath(path, accent, PAD_FILL)
         drawPath(path, accent, style = Stroke(2.dp.toPx()))
     }
 }
@@ -227,7 +257,16 @@ private fun DrawScope.drawMeasured(tools: BoardTools, eye: FlatEye) {
 /** Draws the places that were pressed for something new, on to the pointer, and closed where it goes around an area. */
 private fun DrawScope.drawPlaces(tool: PutTool, eye: FlatEye, accent: Color) {
     val places = (tool.points + listOfNotNull(tool.pointer)).map { at(it, eye) }
-    drawPoints(places, PointMode.Polygon, accent, 2.dp.toPx())
+    when (tool.kind) {
+        PutKind.RECTANGLE -> if (places.size > 1) drawFrame(places.first(), places.last(), accent)
+        PutKind.CIRCLE ->
+            if (places.size >
+                1
+            ) {
+                drawCircle(accent, (places.last() - places.first()).getDistance(), places.first(), style = Stroke(2.dp.toPx()))
+            }
+        else -> drawPoints(places, PointMode.Polygon, accent, 2.dp.toPx())
+    }
     if (tool.kind.shape == PutShape.AREA && places.size > 2) drawLine(accent.copy(alpha = 0.5f), places.last(), places.first(), 1.dp.toPx())
     for (place in places) drawCircle(accent, 4.dp.toPx(), place)
 }

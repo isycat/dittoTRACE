@@ -13,6 +13,7 @@ import com.isycat.compose.ditto.RecentDocument
 import com.isycat.compose.ditto.StartAction
 import com.isycat.editormodule.Command
 import com.isycat.editormodule.frame.HostStart
+import com.isycat.editormodule.frame.recentMenu
 import com.isycat.editormodule.host.EditorProgram
 import com.isycat.editormodule.host.HostDocuments
 import com.isycat.editormodule.host.HostMenu
@@ -48,7 +49,7 @@ internal fun StartScreen(state: HostDocuments, program: EditorProgram) {
 }
 
 /** Those worked on lately with what they look like. A project goes by its directory. */
-private fun recentDesigns(state: HostDocuments): List<RecentDocument> = state.recentKept.map { kept ->
+private fun recentDesigns(state: HostDocuments): List<RecentDocument> = state.recentKept.distinctBy { placeOf(it.file) }.map { kept ->
     val file = kept.file
     val place = placeOf(file)
     RecentDocument(
@@ -56,17 +57,18 @@ private fun recentDesigns(state: HostDocuments): List<RecentDocument> = state.re
         place.shown,
         kept.missing,
         onFind = { state.findRecent(file) },
-        onRemove = if (kept.missing) ({ state.forgetRecent(file) }) else null,
+        onRemove = { state.recentKept.map { it.file }.filter { placeOf(it) == place }.forEach(state::forgetRecent) },
         onOpen = { state.open(file) },
         icon = DesignType.icon,
         line = place.parent?.shown.orEmpty(),
+        menu = { recentMenu(state, place, kept.missing) },
     ) { DesignPicture(state.moduleContext.files, file, DesignType.icon) }
 }
 
 /** What a person sees as the design in [file]: a project's directory, or the file. */
 internal fun placeOf(file: FilePath): FilePath = file.parent?.takeIf { file.name == ProjectHead.FILE } ?: file
 
-internal fun nameOf(file: FilePath): String = placeOf(file).let { if (it == file) file.nameWithoutExtension else it.name }
+internal fun nameOf(file: FilePath): String = placeOf(file).let { if (isProjectPlace(it)) it.name else it.nameWithoutExtension }
 
 internal val BRING_IN = KeyDeclaration(
     id = "dittotrace.bring-in",

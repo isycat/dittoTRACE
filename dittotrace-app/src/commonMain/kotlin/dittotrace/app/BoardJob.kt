@@ -18,9 +18,6 @@ internal interface BoardJob {
     /** Whether it is about the whole design, so that its panel stands over the schematic too. */
     val isOfDesign: Boolean get() = false
 
-    /** Whether its panel is so long that the small view has to stand beside it. */
-    val isLong: Boolean get() = false
-
     /** What stands under its panel. */
     fun panels(): List<PanelSpec> = emptyList()
 

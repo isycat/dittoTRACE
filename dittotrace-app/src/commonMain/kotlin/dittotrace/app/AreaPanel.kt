@@ -5,11 +5,13 @@ import androidx.compose.ui.Modifier
 import com.isycat.compose.ditto.Choice
 import com.isycat.compose.ditto.Drop
 import com.isycat.compose.ditto.ItemList
+import com.isycat.compose.ditto.Kind
 import com.isycat.compose.ditto.ListItem
+import com.isycat.compose.ditto.Measure
+import com.isycat.compose.ditto.NumberField
 import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import dittotrace.board.Board
@@ -27,6 +29,7 @@ import dittotrace.model.Layer
 import dittotrace.model.LayerSet
 import dittotrace.model.compareNatural
 import dittotrace.painting.copperLayers
+import kotlin.math.roundToLong
 
 /** The copper areas of the board of [document], and the one that is chosen. */
 internal class AreaEdits(private val document: DesignDocument) {
@@ -144,7 +147,7 @@ internal fun AreaPanel(area: Zone, document: DesignDocument) {
             RuleLength("Thinnest", style.minWidth, null) { length -> edits.style("Change thinnest copper") { it.copy(minWidth = length) } }
         }
         PropertyRow("Fill") {
-            SegmentedChoice(
+            PanelChoice(
                 listOf(Choice(ZoneStyle.Mode.SOLID, "Solid"), Choice(ZoneStyle.Mode.HATCH, "Hatched")),
                 style.mode,
                 { mode -> edits.style("Change fill") { it.copy(mode = mode) } },
@@ -159,12 +162,22 @@ internal fun AreaPanel(area: Zone, document: DesignDocument) {
 @Composable
 private fun Joins(style: ZoneStyle, edits: AreaEdits) {
     PropertyRow("Pads") {
-        SegmentedChoice(PAD_JOINS, style.padJoin, { join -> edits.style("Change pads") { it.copy(padJoin = join) } })
+        PanelChoice(PAD_JOINS, style.padJoin, { join -> edits.style("Change pads") { it.copy(padJoin = join) } })
     }
     if (style.padJoin != ZoneJoin.SOLID && style.padJoin != ZoneJoin.NONE) {
         PropertyRow("Spokes") {
             RuleLength("Spokes, wide", style.spokeWidth, null) { width -> edits.style("Change spokes") { it.copy(spokeWidth = width) } }
             RuleLength("Spokes, gap", style.thermalGap, null) { gap -> edits.style("Change spokes") { it.copy(thermalGap = gap) } }
+        }
+    }
+    if (style.mode == ZoneStyle.Mode.HATCH) {
+        PropertyRow("Lines") {
+            RuleLength("Lines, wide", style.hatch.width, null) { width ->
+                edits.style("Change lines") { it.copy(hatch = it.hatch.copy(width = width)) }
+            }
+            RuleLength("Lines, gap", style.hatch.gap, null) { gap ->
+                edits.style("Change lines") { it.copy(hatch = it.hatch.copy(gap = gap)) }
+            }
         }
     }
     PropertyRow("Islands") {
@@ -176,7 +189,27 @@ private fun Joins(style: ZoneStyle, edits: AreaEdits) {
             Modifier.weight(1f),
         )
     }
+    if (style.islands == ZoneStyle.Islands.REMOVE_SMALL) {
+        PropertyRow("Below") {
+            NumberField(
+                style.minIslandArea / SQUARE_MILLIMETRE,
+                { area ->
+                    if (area >
+                        0
+                    ) {
+                        edits.style("Change islands") { it.copy(minIslandArea = (area * SQUARE_MILLIMETRE).roundToLong()) }
+                    }
+                },
+                "Islands below",
+                Modifier.weight(1f),
+                unit = Measure("mm²", Kind.Other),
+                step = 1.0,
+            )
+        }
+    }
 }
+
+private const val SQUARE_MILLIMETRE = 1e12
 
 private fun netsOf(board: Board): List<Option<Int>> = listOf(Option(Nets.NONE, "No net")) +
     board.nets.table.handles.map { it to board.nets.name(it).removePrefix("/") }.filter { it.first != Nets.NONE }

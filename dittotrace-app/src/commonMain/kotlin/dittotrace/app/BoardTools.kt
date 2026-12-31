@@ -8,6 +8,7 @@ import com.isycat.compose.ditto.Tool
 import dittotrace.board.rules.RuleBook
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
+import dittotrace.model.Uuid
 import dittotrace.routing.RouteMode
 import dittotrace.routing.RoutingSettings
 import dittotrace.snapping.EvenGrid
@@ -25,6 +26,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     val shapes = ShapeEdits(document)
     val trackEdits = TrackEdits(document, choice, edits)
     val menus = BoardMenus(document)
+    val copying = BoardCopying(document, this)
     val pointing = Pointing(document)
 
     /** How tracks are routed, for the next one too. */
@@ -63,7 +65,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     private var lastPut: Set<PutKind> by mutableStateOf(emptySet())
 
     /** Where the bar of the tools is. */
-    val place = document.places.bar("board" + KeptPlaces.BAR)
+    val place = document.places.bar("board")
 
     /** How near the pointer has to come to something, in the units of the board. */
     private val reach: Int get() = reachWith(document.sight)
@@ -119,8 +121,11 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { edits.turn() },
         edit("flip", "Turn to the back", "Brings what is chosen to the other side of the board", KeyCodes.B) { edits.flip() },
         edit("lock", "Lock", "Keeps what is chosen where it is, or lets it go again", KeyCodes.L) { edits.lock(!edits.isLocked) },
+        edit("footprint.open", OPEN_FOOTPRINT, "Opens the footprint of the chosen part in a tab of its own", KeyCodes.E) {
+            document.openChosenFootprint()
+        },
         edit("net", "Choose the whole net", "Chooses all tracks of the net that is chosen", KeyCodes.U) { trackEdits.chooseNets() },
-    )
+    ) + copying.keys { id, (title, explains), key, enabled, run -> action(id, title, explains, key, enabled, ctrl = true, run = run) }
 
     /** A part begins on the schematic, and then waits there to be placed. */
     private fun addPart() {
@@ -194,10 +199,14 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         put = PutTool(kind)
     }
 
+    /** The text or barcode that was just put on the board and has yet to be typed. */
+    var newText: Uuid? by mutableStateOf(null)
+
     private fun putNew(tool: PutTool, points: List<Point>) {
         val open = document.openBoard ?: return
         val made = NewThings(open, document.sight.layer, edits.nets.singleOrNull(), routing).put(tool.kind, points)
         made.board?.let { document.keepNew(tool.kind.title, it) }
+        newText = document.chosenWords()?.id
         choice.refusal = made.refusal
     }
 
@@ -238,8 +247,18 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     }
 
     fun finish() {
-        route?.finish()?.let(::keep)
+        route?.let { tool ->
+            tool.finish()?.let(::keep)
+            letGoOfNets(tool)
+        }
         put?.let { tool -> tool.finish()?.let { putNew(tool, it) } }
+    }
+
+    /** The next tracks that are routed together are for other nets. */
+    private fun letGoOfNets(tool: RouteTool) {
+        if (tool.way != RouteWay.SEVERAL) return
+        tool.chosenNets = emptySet()
+        choice.nets = emptySet()
     }
 
     fun togglePush() = change(routing.withPush(!routing.pushes, otherwise = inTheWay))
@@ -258,7 +277,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         choice.isInHand -> toolMenu(::keysOf, true, choice::letGo, choice::putBack)
         !isFree -> toolMenu(::keysOf, canFinish, ::finish, ::putAway)
         choice.pointAt(at, reach) -> menus.onChosen()
-        else -> emptyList()
+        else -> copying.onNothing(::keysOf)
     }
 
     private val canFinish: Boolean get() = route?.hasFixed == true || put?.canFinish == true
@@ -287,9 +306,22 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         // A third thing begins a new pair.
         val adds = how.adds || (asksGap && choice.items.size == 1)
         val tool = route ?: return choice.press(at, reach, adds, how.next)
+        route(tool, at)
+    }
+
+    /** Takes the net under a press at [at] for several tracks, or else goes on with the track. */
+    private fun route(tool: RouteTool, at: Point) {
+        if (choice.nets.isNotEmpty()) tool.chosenNets = choice.nets
+        val net = tool.netToAdd(at, reach, document.sight.layer)
+        if (net != null) {
+            choice.nets += net
+            return
+        }
         val made = tool.press(at, reach, document.sight.layer)
         tool.sketch?.let { document.sight.layer = it.layer }
-        made?.let(::keep)
+        if (made == null) return
+        keep(made)
+        letGoOfNets(tool)
     }
 
     override fun hover(at: Point) {
@@ -347,13 +379,14 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         other: Int? = null,
         shift: Boolean = false,
         alt: Boolean = false,
+        ctrl: Boolean = false,
         run: () -> Unit,
     ) = KeyAction(
         id = "$TOOLS.$id",
         title = title,
         explains = explains,
         context = BoardSight.BOARD_KEYS,
-        defaults = listOfNotNull(key, other).map { KeyChord(it, shift = shift, alt = alt) },
+        defaults = listOfNotNull(key, other).map { KeyChord(it, control = ctrl, shift = shift, alt = alt) },
         enabled = { document.side.showsBoard && enabled() },
         run = run,
     )

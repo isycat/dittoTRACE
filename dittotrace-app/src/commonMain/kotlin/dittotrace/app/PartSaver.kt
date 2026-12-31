@@ -254,16 +254,16 @@ internal class FootprintsInDesign(private val project: Project) {
 }
 
 /** What the library is called that the own parts of this design are in. */
-private val Project.ownLibrary: String get() = LibraryId.repaired(head.name).replace(':', '_')
+internal val Project.ownLibrary: String get() = LibraryId.repaired(head.name).replace(':', '_')
 
 /** This with [row] in its table of [kind], in the place of the one with that name. */
-private fun Project.withRow(kind: LibraryTable.Kind, row: LibraryTable.Row): Project {
+internal fun Project.withRow(kind: LibraryTable.Kind, row: LibraryTable.Row): Project {
     val table = head.libraries.find { it.kind == kind } ?: LibraryTable(kind)
     if (row in table.rows) return this
     return withLibraries(head.libraries.filter { it.kind != kind } + table.copy(rows = table.rows.filter { it.name != row.name } + row))
 }
 
 /** Where the libraries of a design lie that are in it. */
-private const val IN_DESIGN = "\${KIPRJMOD}/"
+internal const val IN_DESIGN = "\${KIPRJMOD}/"
 private const val FOOTPRINT_FILE = ".kicad_mod"
 private const val FOOTPRINTS = ".pretty"

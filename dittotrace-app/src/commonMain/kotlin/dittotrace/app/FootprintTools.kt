@@ -52,19 +52,21 @@ internal enum class FootprintPen(
 }
 
 /** The tools for the footprint of the part in [document], of which one is in the hand. */
-internal class FootprintTools(private val document: PartDocument) : FlatHand {
+internal class FootprintTools(val document: PartDocument) : FlatHand {
     private val footprint: Footprint get() = document.footprint
     val sight = FlatSight()
-    val place = document.design.places.bar("footprint" + KeptPlaces.BAR)
+    val place = document.design.places.bar("footprint")
     val measure = MeasureTool()
     val menus = FootprintMenus(document, this)
+    val copying = FootprintCopying(document, this)
+    val frame = ChoiceFrame()
     val rows = PadRows(document)
 
     /** How far apart the points are that things are put on. */
     var step: Int by mutableStateOf(STEP)
 
     /** What of it is seen. */
-    var showing: Showing by mutableStateOf(Showing(hasCourtyards = true, dims = false))
+    var showing: Showing by mutableStateOf(Showing(hasCourtyards = true, hasOutlines = true, dims = false))
 
     /** Whether the distances between the pads are written beside them. */
     var hasDistances: Boolean by mutableStateOf(true)
@@ -117,12 +119,12 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
             pen == FootprintPen.LINE && way.size > 1
         }) { finish() },
         action("drop", "Stop", "Drops what is under way, then puts the tool away", KeyCodes.ESCAPE, {
-            pen != null || chosen.isNotEmpty()
+            pen != null || chosen.isNotEmpty() || frame.ends != null
         }) { stop() },
         edit("delete", "Delete", "Takes what is chosen out of the footprint", KeyCodes.DELETE) { delete() },
         edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { turn() },
         edit("mirror", "Mirror", "Swaps left and right of what is chosen", KeyCodes.X) { mirror() },
-    )
+    ) + copying.keys { id, (title, explains), key, enabled, run -> action(id, title, explains, key, enabled, ctrl = true, run = run) }
 
     fun bar(): List<List<Tool>> = listOf(
         listOf(Tool("Select", TraceIcons.Select, keys = listOf("Esc"), on = pen == null) { putAway() }),
@@ -157,7 +159,7 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
         if (kind in FootprintPen.DRAWN) drawn = kind
     }
 
-    private fun putAway() {
+    fun putAway() {
         pen = null
         way = emptyList()
         measure.drop()
@@ -165,6 +167,7 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
 
     private fun stop() {
         when {
+            frame.drop() -> Unit
             carried != null -> carried = null
             way.isNotEmpty() -> way = emptyList()
             measure.drop() -> Unit
@@ -225,13 +228,17 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
     private fun hits(at: Point): List<Uuid> = drawing.at(at, (REACH * (sight.eye?.scale ?: 0.0) * FlatEye.BOARD_UNITS).toInt(), showing)
 
     override fun hover(at: Point) {
+        copying.pointer = at
         if (pen != null) pointer = near(at)
         if (pen == FootprintPen.MEASURE) measure.move(near(at))
     }
 
     override fun lift(at: Point): Boolean {
         val hits = if (pen == null) hits(at) else emptyList()
-        if (hits.isEmpty()) return false
+        if (hits.isEmpty()) {
+            if (pen == null) frame.begin(at)
+            return pen == null
+        }
         if (hits.none { it in chosen }) chosen = setOf(hits.first())
         grip = at
         carried = Point.ZERO
@@ -239,10 +246,13 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
     }
 
     override fun carry(to: Point) {
+        frame.drag(to)
         if (carried != null) carried = near(to - grip)
     }
 
     override fun letGo(how: Pressing) {
+        val inside = frame.take(footprint.things.map { it.id }) { footprint.boxOf(setOf(it)) }
+        if (inside != null) chosen = if (how.adds) chosen + inside else inside
         val by = carried ?: return
         val moved = shown
         carried = null
@@ -251,7 +261,7 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
 
     override fun menu(at: Point): List<MenuEntry> {
         if (pen != null) return toolMenu(::keysOf, pen == FootprintPen.LINE && way.size > 1, ::finish, ::putAway)
-        val hit = hits(at).firstOrNull() ?: return emptyList()
+        val hit = hits(at).firstOrNull() ?: return copying.onNothing(::keysOf)
         if (hit !in chosen) chosen = setOf(hit)
         return menus.onChosen()
     }
@@ -285,18 +295,27 @@ internal class FootprintTools(private val document: PartDocument) : FlatHand {
     fun edit(name: String, change: (BoardItem) -> BoardItem) = document.change(name, footprint.mapped(chosen, change))
 
     private fun edit(id: String, title: String, explains: String, key: Int, run: () -> Unit) =
-        action(id, title, explains, key, { pen == null && chosen.isNotEmpty() }, run)
+        action(id, title, explains, key, { pen == null && chosen.isNotEmpty() }, run = run)
 
-    private fun action(id: String, title: String, explains: String, key: Int, enabled: () -> Boolean = { true }, run: () -> Unit) =
-        KeyAction(
-            id = "$TOOLS.$id",
-            title = title,
-            explains = explains,
-            context = FOOTPRINT_KEYS,
-            defaults = listOf(KeyChord(key)),
-            enabled = enabled,
-            run = run,
-        )
+    private fun action(
+        id: String,
+        title: String,
+        explains: String,
+        key: Int,
+        enabled: () -> Boolean = {
+            true
+        },
+        ctrl: Boolean = false,
+        run: () -> Unit,
+    ) = KeyAction(
+        id = "$TOOLS.$id",
+        title = title,
+        explains = explains,
+        context = FOOTPRINT_KEYS,
+        defaults = listOf(KeyChord(key, control = ctrl)),
+        enabled = enabled,
+        run = run,
+    )
 
     private companion object {
         const val TOOLS = "dittotrace.footprint.tools"

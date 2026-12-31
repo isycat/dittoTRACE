@@ -14,18 +14,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.Dialog
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Edge
@@ -35,6 +34,7 @@ import com.isycat.compose.ditto.GroupedTabularList
 import com.isycat.compose.ditto.MenuButton
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.MenuItem
+import com.isycat.compose.ditto.MenuLine
 import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.Panel
 import com.isycat.compose.ditto.PropertyRow
@@ -46,6 +46,7 @@ import com.isycat.compose.ditto.TableColumn
 import com.isycat.compose.ditto.TabularList
 import com.isycat.compose.ditto.Text
 import dittotrace.schematic.editing.SymbolAttribute
+import toolkit.ui.OverWindow
 import androidx.compose.runtime.key as keyed
 
 /** The table with the filter over it, and what is picked in it at the right. */
@@ -54,11 +55,7 @@ internal fun PartsTable(table: PartsDocument, modifier: Modifier) {
     table.design.shelf.Kept()
     val parts = table.parts
     val picked = parts.filter { it.key in table.picked }
-    val leave = Modifier.onKeyEvent { event ->
-        val isUsed = event.type == KeyEventType.KeyDown && event.key == Key.Escape && table.picked.isNotEmpty()
-        if (isUsed) table.picked = emptySet()
-        isUsed
-    }
+    val leave = Modifier.escapeLeaves(table.picked.isNotEmpty()) { table.picked = emptySet() }
     Row(modifier.fillMaxSize().background(Ditto.colors.surface).then(leave)) {
         Box(Modifier.weight(1f).fillMaxHeight().padding(start = 28.dp, top = 20.dp, end = 28.dp)) {
             // Under the table, as rows leave their presses to what they stand in.
@@ -81,7 +78,7 @@ internal fun PartsTable(table: PartsDocument, modifier: Modifier) {
                 PartIcons.Part,
                 Edge.Right,
             ) {
-                // Fields of their own for each choice, or undoing what was typed would bring back what another part had.
+                // Fields of their own for each choice: parts with the same text would share what undo brings back.
                 keyed(table.picked) { PickedParts(table, picked) }
             }
         }
@@ -95,8 +92,37 @@ private fun Heading(table: PartsDocument, hasParts: Boolean) = Row(
 ) {
     Text("Parts", Modifier.weight(1f).semantics { heading() }, Ditto.type.headline, Ditto.colors.onSurface)
     if (!hasParts) return@Row
+    var isNaming by remember { mutableStateOf(false) }
     MenuButton("Add a column", DittoIcons.Add) {
-        table.fields.map { field -> MenuItem(field, checked = field in table.columns) { table.turn(field) } }
+        table.fields.map { field -> MenuItem(field, checked = field in table.columns) { table.turn(field) } } +
+            listOf(MenuLine, MenuItem("New field…", DittoIcons.Edit) { isNaming = true })
+    }
+    if (isNaming) NewField(table) { isNaming = false }
+}
+
+/** Asks for the name of a field that no part has yet. It becomes a column, and each part has it once something is written there. */
+@Composable
+private fun NewField(table: PartsDocument, onClose: () -> Unit) {
+    var draft by remember { mutableStateOf("") }
+    val problem = table.fieldProblem(draft)
+
+    fun add() {
+        if (draft.isBlank() || problem != null) return
+        table.turn(draft.trim())
+        onClose()
+    }
+    OverWindow {
+        Dialog(
+            "New field",
+            "Add field",
+            { add() },
+            onClose,
+            enabled = draft.isNotBlank() && problem == null,
+            why =
+            problem ?: "The field needs a name",
+        ) {
+            NewName(draft, problem, { add() }) { draft = it }
+        }
     }
 }
 
@@ -188,7 +214,8 @@ private fun PickedParts(table: PartsDocument, parts: List<TablePart>) = Property
     }, enabled = canChange)
 }
 
-private const val MIXED = "Mixed"
+/** What a field says while the chosen things differ in it. */
+internal const val MIXED = "Mixed"
 private const val LISTED = "In the parts list"
 
 /** The columns that are always there, with the room between them. */

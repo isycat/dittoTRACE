@@ -40,7 +40,11 @@ internal fun ownRuleAside(design: DesignDocument, rules: OwnRules, at: Int): Set
     return SettingsAside(
         rule.name,
         { sight.open(null) },
-        actions = { IconButton(DittoIcons.Code, "Write it as text", { sight.isText = !isText }, on = isText, enabled = form != null) },
+        actions = {
+            IconButton(DittoIcons.Code, "Write it as text", {
+                sight.isText = !isText
+            }, on = isText, enabled = form != null, why = "it can only be written as text")
+        },
     ) {
         if (isText || form == null) RuleText(design, rule, { set(it) }) else PropertyRows { RuleFields(design, form) { set(it.rule) } }
     }

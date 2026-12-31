@@ -1,13 +1,16 @@
 package dittotrace.app
 
 import com.isycat.compose.ditto.MenuItem
+import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
+import dittotrace.schematic.Drawing
 import dittotrace.schematic.FieldKind
 import dittotrace.schematic.Label
 import dittotrace.schematic.Line
 import dittotrace.schematic.SchematicItem
 import dittotrace.schematic.Sheet
 import dittotrace.schematic.Symbol
+import dittotrace.schematic.connectionPoints
 import dittotrace.schematic.editing.TextKind
 import dittotrace.schematic.view.Drawn
 import dittotrace.schematic.view.Layer
@@ -38,6 +41,23 @@ class SheetToolsTest {
     }
 
     @Test
+    fun aWireEndsAtThePinOfAPart() {
+        val parts = DittoParts.libraries
+        tools.take(SheetKind.PART)
+        tools.adder.libraries = parts
+        tools.adder.choose(parts.search("resistor").first().id)
+        tools.adder.start()
+        tools.press(at(20, 20), press)
+        tools.putAway()
+        look()
+        val view = document.sheets.shown!!.view
+        val pin = view.file.connectionPoints(items().filterIsInstance<Symbol>().single()).first()
+        draw(SheetKind.WIRE, listOf(at(0, 0), pin))
+        assertTrue(assertNotNull(tools.pen).points.isEmpty())
+        assertTrue(items().filterIsInstance<Line>().any { pin in listOf(it.start, it.end) })
+    }
+
+    @Test
     fun aRightPressNeverStopsATool() {
         tools.take(SheetKind.WIRE)
         assertEquals(listOf("Stop"), tools.menu(at(0, 0)).filterIsInstance<MenuItem>().map { it.text })
@@ -48,6 +68,15 @@ class SheetToolsTest {
         menu.first().onClick()
         assertEquals(1, saved().filterIsInstance<Line>().size)
         assertNotNull(tools.pen)
+    }
+
+    @Test
+    fun rectanglesAndCirclesAreDrawnFromTwoPlaces() {
+        draw(SheetKind.RECTANGLE, listOf(at(0, 0), at(4, 2)))
+        draw(SheetKind.CIRCLE, listOf(at(9, 0), at(12, 0)))
+        val figures = saved().filterIsInstance<Drawing>().map { it.graphic.figure }
+        assertEquals(setOf(Figure.Rectangle(at(0, 0), at(4, 2)), Figure.Circle(at(9, 0), at(12, 0))), figures.toSet())
+        assertEquals("Circle", tools.bar().flatten().single { it.name == "Draw" }.family.last { it.on }.name)
     }
 
     @Test

@@ -51,7 +51,7 @@ internal fun BoxScope.FootprintScreen(document: PartDocument) {
     val grid = "grid ${millimetres(tools.step, FlatEye.BOARD_UNITS)}"
     val facts = listOfNotNull(measured ?: tools.chosenInWords(), grid, tools.sight.eye?.let { "${it.percent}%" })
     ViewStatus(Fact(facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
-    PanelArea(document.footprintPanels, panelsOf(document), margins = PaddingValues(VIEW_EDGE, VIEW_EDGE, VIEW_EDGE, BELOW_SAVE))
+    PanelArea(document.footprintPanels, panelsOf(document), margins = marginsOf(document))
     ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
 }
 
@@ -61,13 +61,13 @@ private fun panelsOf(document: PartDocument): List<PanelSpec> {
         IconButton(DittoIcons.Add, "Add a pad", { tools.take(FootprintPen.PAD) }, size = IconSize.Small, bare = true)
     }) { PadList(document) }
     val chosen = when (val one = tools.one) {
-        is Pad -> PanelSpec(PAD, one.words, onRename = null) { FootprintPadRows(one, tools) }
-        is BoardText -> PanelSpec(PAD, "Text", onRename = null) { FootprintTextRows(one, tools) }
-        is BoardShape -> PanelSpec(PAD, "Drawing", onRename = null) { FootprintShapeRows(one, tools) }
+        is Pad -> PanelSpec(PAD, one.words, onRename = null, icon = SymbolIcons.Pad) { FootprintPadRows(one, tools) }
+        is BoardText -> PanelSpec(PAD, "Text", onRename = null, icon = SymbolIcons.Words) { FootprintTextRows(one, tools) }
+        is BoardShape -> PanelSpec(PAD, "Drawing", onRename = null, icon = ToolIcons.Draw) { FootprintShapeRows(one, tools) }
         else -> tools.rows.chosen?.let { grid ->
-            PanelSpec(PAD, "${grid.pads.size} pads", onRename = null) { PadRowsRows(grid, tools.rows) }
+            PanelSpec(PAD, "${grid.pads.size} pads", onRename = null, icon = SymbolIcons.Pad) { PadRowsRows(grid, tools.rows) }
         } ?: tools.pads.takeIf { it.size > 1 }?.let { pads ->
-            PanelSpec(PAD, "${pads.size} pads", onRename = null) { SeveralPadsRows(pads, tools) }
+            PanelSpec(PAD, "${pads.size} pads", onRename = null, icon = SymbolIcons.Pad) { SeveralPadsRows(pads, tools) }
         }
     }
     return listOfNotNull(left, chosen, PanelSpec(FOOTPRINT, "Part", onRename = null) { FootprintRows(document) })
@@ -105,8 +105,10 @@ private fun FlatFootprint(tools: FootprintTools) {
             drawOrigin(eye)
             for (span in spans) drawSpan(span, eye, writer, words)
             drawPoints(tools.drawnWay.map { at(it, eye) }, PointMode.Polygon, accent, 2.dp.toPx(), StrokeCap.Round)
+            tools.frame.ends?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
             tools.measure.line?.let { (from, to) -> drawLine(ON_COPPER, at(from, eye), at(to, eye), 2.dp.toPx(), StrokeCap.Round) }
         },
+        grid = Grid(tools.step, tools.document.design.wishes.gridOpacity),
     ) { width, height ->
         val eye = FlatEye.around(shown.drawnBox ?: drawing.box, width, height)
         eye.copy(scale = maxOf(eye.scale, CLOSEST))

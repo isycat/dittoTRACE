@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.ActionBar
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
+import com.isycat.compose.ditto.Edge
 import com.isycat.compose.ditto.Fact
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
@@ -46,12 +48,13 @@ import dittotrace.geometry.Box as Extent
 
 /** The part in [document], of which either the symbol or the footprint is over the whole window. */
 @Composable
-internal fun PartScreen(document: PartDocument, modifier: Modifier) = Box(modifier.fillMaxSize().background(VIEW.surface)) {
+internal fun PartScreen(document: PartDocument, modifier: Modifier) = BoxWithConstraints(modifier.fillMaxSize().background(VIEW.surface)) {
     document.design.shelf.Kept()
     val isSymbol = document.side == PartDocument.Side.SYMBOL
     if (isSymbol) SymbolScreen(document) else FootprintScreen(document)
     Row(
-        Modifier.padding(start = (if (isSymbol) document.panels else document.footprintPanels).besideLeft, top = VIEW_EDGE),
+        Modifier.padding(start = (if (isSymbol) document.panels else document.footprintPanels).besideLeft, top = VIEW_EDGE)
+            .then(document.barRoom.watched(maxWidth)),
         Arrangement.spacedBy(8.dp),
     ) {
         if (document.hasSymbol) ModeSelector(SIDES, document.side, { document.side = it })
@@ -83,20 +86,32 @@ private fun BoxScope.SymbolScreen(document: PartDocument) {
 private fun BoxScope.Panels(document: PartDocument) {
     val tools = document.tools
     val one = tools.chosen.singleOrNull()?.let(document.symbol.items::getOrNull)
+    val pins = tools.chosen.map { document.symbol.items.getOrNull(it) }
     val left = PanelSpec(PINS, "Pins", onRename = null, actions = {
         IconButton(DittoIcons.Add, "Add a pin", { tools.take(SymbolPen.PIN) }, size = IconSize.Small, bare = true)
     }) { PinList(document) }
     val chosen = when (one) {
-        is LibraryPin -> PanelSpec(PIN, "Pin ${one.number}", onRename = null, icon = SymbolIcons.Pin) { PinRows(one, tools) }
+        is LibraryPin -> PanelSpec(PIN, "Pin ${one.number}", onRename = null, icon = SymbolIcons.Pin) { PinRows(listOf(one), tools) }
         is LibraryText -> PanelSpec(PIN, "Text", onRename = null, icon = SymbolIcons.Words) { TextRows(one, tools) }
-        else -> null
+        else -> if (pins.size > 1 && pins.all { it is LibraryPin }) {
+            PanelSpec(PIN, "${pins.size} pins", onRename = null, icon = SymbolIcons.Pin) {
+                PinRows(pins.filterIsInstance<LibraryPin>(), tools)
+            }
+        } else {
+            null
+        }
     }
     val part = PanelSpec(PART, "Part", onRename = null) { PartRows(document) }
     PanelArea(
         document.panels,
         listOfNotNull(left, chosen, part),
-        margins = PaddingValues(VIEW_EDGE, VIEW_EDGE, VIEW_EDGE, BELOW_SAVE),
+        margins = marginsOf(document),
     )
+}
+
+/** What the panels of a part editor keep clear of: the menus, where those reach over the right ones, and the button to save. */
+internal fun marginsOf(document: PartDocument): (Edge) -> PaddingValues = { edge ->
+    PaddingValues(VIEW_EDGE, if (edge == Edge.Right) document.barRoom.top else VIEW_EDGE, VIEW_EDGE, BELOW_SAVE)
 }
 
 /** What is chosen in the symbol, in words, or null. */
@@ -127,7 +142,9 @@ private fun FlatSymbol(tools: SymbolTools) {
                 if ((shown.items[index] as? LibraryPin)?.isVisible == false) drawHidden(shown.boxOf(index), eye, quiet)
             }
             drawNew(tools, eye, accent)
+            tools.frame.ends?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
+        grid = Grid(tools.step, tools.document.design.wishes.gridOpacity),
     ) { width, height ->
         val eye = FlatEye.around(drawing.painting.box, width, height, units = FlatEye.SHEET_UNITS)
         eye.copy(scale = maxOf(eye.scale, NEAREST))

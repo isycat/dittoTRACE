@@ -11,6 +11,7 @@ import com.isycat.compose.ditto.TabularState
 import com.isycat.editormodule.extension.DocumentSnapshot
 import com.isycat.editormodule.extension.EditorDocument
 import com.isycat.editormodule.host.HostDocuments
+import dittotrace.schematic.FieldKind
 import dittotrace.schematic.Schematic
 import toolkit.files.FilePath
 import toolkit.files.Preferences
@@ -49,6 +50,17 @@ internal class PartsDocument(internal val design: DesignDocument) : EditorDocume
     /** What can be a column: what any part says, and the number by which parts are ordered. */
     val fields: List<String> get() = (parts.flatMapTo(LinkedHashSet()) { it.ownFields } + ORDERING + columns).distinct()
 
+    /** What is said against a new field called [name], or null. */
+    fun fieldProblem(name: String): String? {
+        val wanted = name.trim()
+        val isUsual = USUAL.any { it.equals(wanted, ignoreCase = true) } || PartFact.entries.any { it.isCalled(wanted) }
+        return when {
+            isUsual -> "The table has that already"
+            fields.any { it.equals(wanted, ignoreCase = true) } -> "There is one with this name"
+            else -> null
+        }
+    }
+
     /** Those of [parts] that the filter leaves, in their groups. */
     fun groups(parts: List<TablePart>): List<TabularGroup<TablePart>> {
         val wanted = plain(filter).lowercase()
@@ -79,6 +91,9 @@ internal class PartsDocument(internal val design: DesignDocument) : EditorDocume
     private companion object {
         const val COLUMNS = "dittotrace-parts-columns"
         const val ORDERING = "LCSC"
+
+        /** The fields that every part has, by all their names. */
+        val USUAL = listOfNotNull("Part", FieldKind.REFERENCE.fixedName, FieldKind.VALUE.fixedName, FieldKind.FOOTPRINT.fixedName)
     }
 }
 

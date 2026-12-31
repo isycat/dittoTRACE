@@ -19,7 +19,6 @@ import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.ProgressBar
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Text
@@ -44,6 +43,7 @@ internal fun AutoPanel(job: AutoJob) {
             main = "Trace ${many(job.netCount, "net")}",
             icon = PartIcons.AutoTrace,
             enabled = job.netCount > 0 && (!job.isInArea || job.area != null),
+            why = if (job.netCount == 0) "Every net is routed" else "Draw the area on the board first",
         ) { Bounds(job) }
     }
 }
@@ -54,7 +54,7 @@ private const val TITLE = "Auto trace"
 private fun Bounds(job: AutoJob) = PropertyRows {
     val options = job.options
     PropertyRow("Trace") {
-        SegmentedChoice(
+        PanelChoice(
             listOf(
                 Choice(false, "All nets"),
                 Choice(true, "Chosen nets", enabled = job.canBeOfChosen, tip = "Choose nets in the list first"),
@@ -64,13 +64,13 @@ private fun Bounds(job: AutoJob) = PropertyRows {
         )
     }
     PropertyRow("Inside") {
-        SegmentedChoice(listOf(Choice(false, "Whole board"), Choice(true, "An area")), job.isInArea, { job.isInArea = it })
+        PanelChoice(listOf(Choice(false, "Whole board"), Choice(true, "An area")), job.isInArea, { job.isInArea = it })
     }
     if (job.isInArea && job.area == null) Text("Draw the area on the board")
     LayersRow(job)
     // Three choices with these names are too wide for a place beside their own name.
     Text("Aim for", color = Ditto.colors.onSurfaceVariant)
-    SegmentedChoice(
+    PanelChoice(
         listOf(
             Choice(AutoRouteOptions.Aim.FEWER_VIAS, "Fewer vias"),
             Choice(AutoRouteOptions.Aim.BALANCED, "Balanced"),
@@ -172,7 +172,7 @@ private fun RowScope.Aside(job: AutoJob, outcome: AutoOutcome) = Row {
 @Composable
 private fun Done(job: AutoJob) = PropertyRows {
     PropertyRow("Show") {
-        SegmentedChoice(listOf(Choice(false, "Traced"), Choice(true, "Before")), job.showsBefore, { job.showsBefore = it })
+        PanelChoice(listOf(Choice(false, "Traced"), Choice(true, "Before")), job.showsBefore, { job.showsBefore = it })
     }
     PropertyRow("Nets") { Text("${job.connected} of ${job.netCount}") }
     PropertyRow("Vias") { Text("${job.result?.vias ?: 0}") }
@@ -196,7 +196,7 @@ private fun NotDone(job: AutoJob, outcome: AutoOutcome) {
                 )} has no way through, wherever the other tracks go. Move a part or change a rule first."
         AutoOutcome.STUCK ->
             "This may be a dead end" to
-                "$notConnected With the other tracks where they are, it may be impossible to connect them."
+                "${job.stuckInWords() ?: notConnected} With the other tracks where they are, it may be impossible to connect them."
         AutoOutcome.STOPPED -> "Stopped before the end" to notConnected
         else -> "Every net is connected, ${many(faults.size, "problem")} left" to "The board does not pass its checks yet."
     }
@@ -234,6 +234,11 @@ private fun NotDone(job: AutoJob, outcome: AutoOutcome) {
     }
 }
 
+/** The one net that found no way, or null where there are more. */
+private fun AutoJob.stuckInWords(): String? = missing.map {
+    it.net
+}.distinct().singleOrNull()?.let { "${nameOfNet(it)} found no way through." }
+
 @Composable
 private fun Heading(text: String) = Text(text, Modifier.padding(top = 8.dp, bottom = 4.dp), color = Ditto.colors.onSurfaceVariant)
 
@@ -253,6 +258,7 @@ private fun OpenJoint.inWords(job: AutoJob): String {
         OpenJoint.Reason.NO_WAY -> "no way found"
         OpenJoint.Reason.NO_ROOM -> "no room beside the others"
         OpenJoint.Reason.OUT_OF_AREA -> "outside the area"
+        OpenJoint.Reason.OUT_OF_BOARD -> "outside the board"
         OpenJoint.Reason.TOO_MANY_VIAS -> "needs more vias"
         OpenJoint.Reason.STOPPED -> "stopped before"
     }

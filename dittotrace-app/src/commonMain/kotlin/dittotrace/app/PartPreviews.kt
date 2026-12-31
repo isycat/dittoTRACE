@@ -16,6 +16,7 @@ import com.isycat.compose.ditto.Ditto
 import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.board.Board
 import dittotrace.board.Footprint
+import dittotrace.board.FootprintField
 import dittotrace.board.view.BoardTexts
 import dittotrace.board.view.BoardView
 import dittotrace.geometry.Point
@@ -33,10 +34,10 @@ internal fun SymbolPreview(symbol: LibrarySymbol?, modifier: Modifier = Modifier
     symbol?.let { remember(it) { it.drawn() } }?.let { Drawn(it, FlatEye.SHEET_UNITS) }
 }
 
-/** What [footprint] looks like. */
+/** What [footprint] looks like, for a part that is [called] so. The name it had where it came from is not shown. */
 @Composable
-internal fun FootprintPreview(footprint: Footprint?, modifier: Modifier = Modifier) = Preview(modifier) {
-    footprint?.let { remember(it) { it.drawn() } }?.let { Drawn(it, FlatEye.BOARD_UNITS) }
+internal fun FootprintPreview(footprint: Footprint?, modifier: Modifier = Modifier, called: String = "") = Preview(modifier) {
+    footprint?.let { remember(it, called) { it.drawn(called) } }?.let { Drawn(it, FlatEye.BOARD_UNITS) }
 }
 
 @Composable
@@ -74,8 +75,9 @@ private fun LibrarySymbol.drawn(): Drawing? {
     return Drawing(sheet.painting, sheet.painting.triangles(), sheet.painting.box)
 }
 
-/** This footprint alone on a board. */
-private fun Footprint.drawn(): Drawing {
-    val view = BoardView(BoardTexts(Board(Table.of(listOf(copy(transform = Transform())))), ComputerClock))
-    return BoardPainting(view).let { Drawing(it, it.triangles(Showing()), view.box) }
+/** This footprint alone on a board, [called] so. */
+private fun Footprint.drawn(called: String): Drawing {
+    val named = fields.map { if (it.name == FootprintField.REFERENCE) it.withValue(called) else it }
+    val view = BoardView(BoardTexts(Board(Table.of(listOf(copy(transform = Transform(), fields = named)))), ComputerClock))
+    return BoardPainting(view).let { Drawing(it, it.triangles(Showing(colours = LayerTints.OF_COMPUTER.colours)), view.box) }
 }

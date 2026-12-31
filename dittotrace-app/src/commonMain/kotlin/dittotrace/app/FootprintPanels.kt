@@ -20,7 +20,6 @@ import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.SearchField
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Tree
@@ -65,6 +64,7 @@ internal fun PadList(document: PartDocument) {
             tools.chosen = setOf(id)
             tools.edit("Change number") { if (it is Pad) it.copy(number = text.trim().substringBefore(' ')) else it }
         },
+        letters = false,
     )
 }
 
@@ -97,14 +97,10 @@ internal fun FootprintPadRows(pad: Pad, tools: FootprintTools) = PropertyRows(co
     }
     if (!isHole) {
         PropertyRow("Sides") {
-            SegmentedChoice(PadSides.entries.map { Choice(it, it.words) }, PadSides.of(pad), { set("Change sides") { on(it) } })
+            PanelChoice(PadSides.entries.map { Choice(it, it.words) }, PadSides.of(pad), { set("Change sides") { on(it) } })
         }
     }
-    pad.stack.drill?.let { drill ->
-        PropertyRow("Hole") {
-            LengthField(drill.size.x, "Hole") { width -> set("Change hole") { drilled(width) } }
-        }
-    }
+    HoleRow(pad) { width -> set("Change hole") { drilled(width) } }
     if (!isHole) {
         SwitchRow("Mask open", pad.isOn(MASKS), { set("Mask open") { withOwn(MASKS, it) } })
         SwitchRow("Paste", pad.isOn(PASTES), { set("Paste") { withOwn(PASTES, it) } })
@@ -130,14 +126,6 @@ internal fun SeveralPadsRows(pads: List<Pad>, tools: FootprintTools) = PropertyR
 
 private fun Pad.sized(across: Int, down: Int): Pad =
     shaped { copy(size = if (kind == PadShape.Kind.CIRCLE) Point(across, across) else Point(across, down)) }
-
-/** This with a hole of that [width], as wide as the pad itself where that has no copper. */
-private fun Pad.drilled(width: Int): Pad {
-    val now = stack.drill ?: return this
-    val drill = now.copy(size = if (now.isSlot) Point(width, now.size.y) else Point(width, width))
-    val wide = if (kind == Pad.Kind.HOLE) shaped { copy(size = Point(width, width)) } else this
-    return wide.copy(stack = wide.stack.copy(drill = drill))
-}
 
 private fun Pad.isOn(layers: LayerSet): Boolean = !(this.layers and layers).isEmpty()
 

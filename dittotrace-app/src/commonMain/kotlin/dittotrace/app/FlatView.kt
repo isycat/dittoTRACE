@@ -41,7 +41,11 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
@@ -103,8 +107,34 @@ internal interface FlatHand {
 }
 
 /**
+ * What of a view of this [size] nothing stands on: neither the panels at the left, nor the bars, nor what is as large as [corner]
+ * in the lower corner at the right. Beside that and over it are both given, as a wide thing is seen larger over it.
+ */
+private fun Density.freeOf(size: IntSize, corner: DpSize): List<IntRect> {
+    val left = PANELS.roundToPx()
+    if (left >= size.width / LEAST_FREE) return listOf(IntRect(IntOffset.Zero, size))
+    val all = IntRect(left, TOP_BAR.roundToPx(), size.width, size.height - BOTTOM_BAR.roundToPx())
+    if (corner == DpSize.Zero) return listOf(all)
+    val beside = all.copy(right = size.width - corner.width.roundToPx())
+    val over = all.copy(bottom = size.height - corner.height.roundToPx())
+    return listOf(beside, over).filter {
+        it.width > size.width / LEAST_FREE && it.height > size.height / LEAST_FREE
+    }.ifEmpty { listOf(all) }
+}
+
+/** What is seen [first] in this part of a view of that [size]. */
+private fun IntRect.look(size: IntSize, first: FirstLook): FlatEye =
+    first(width, height).dragged((left + right - size.width) / 2.0, (top + bottom - size.height) / 2.0)
+
+/** A part of the width that is this small is too little to look at something in. */
+private const val LEAST_FREE = 3
+private val TOP_BAR = 52.dp
+private val BOTTOM_BAR = 60.dp
+
+/**
  * [picture] seen straight on. The wheel comes closer, and the middle or right button drags. The main
- * button is for the [hand], and [over] draws on top of the triangles.
+ * button is for the [hand], and [over] draws on top of the triangles, where the dots of the [grid] are too. In a large
+ * view, what is seen [first] keeps clear of the panels at the left, the bars, and what stands in the [corner].
  */
 @Composable
 internal fun FlatView(
@@ -113,6 +143,8 @@ internal fun FlatView(
     modifier: Modifier,
     hand: FlatHand,
     over: DrawScope.(FlatEye) -> Unit = {},
+    grid: Grid? = null,
+    corner: DpSize = DpSize.Zero,
     first: FirstLook,
 ) {
     val holder by rememberUpdatedState(hand)
@@ -126,7 +158,7 @@ internal fun FlatView(
                     sight.follow(event, view)
                     val at = event.changes.firstOrNull()?.position ?: continue
                     when (event.type) {
-                        PointerEventType.Move -> sight.pointAt(at, view)?.let(holder::hover)
+                        PointerEventType.Move, PointerEventType.Enter -> sight.pointAt(at, view)?.let(holder::hover)
                         PointerEventType.Exit -> holder.leave()
                     }
                 }
@@ -136,9 +168,9 @@ internal fun FlatView(
         },
     ) {
         if (size.width == 0 || size.height == 0) return@Box
-        val aside = with(LocalDensity.current) { PANELS.roundToPx() }.takeIf { it < size.width / 3 } ?: 0
+        val free = with(LocalDensity.current) { freeOf(size, corner) }
         LaunchedEffect(sight, size, sight.eye == null) {
-            if (sight.eye == null) sight.eye = first(size.width - aside, size.height).dragged(aside / 2.0, 0.0)
+            if (sight.eye == null) sight.eye = free.map { it.look(size, first) }.minBy { it.scale }
         }
         val eye = sight.eye ?: return@Box
         val ground = VIEW.surface
@@ -146,7 +178,10 @@ internal fun FlatView(
             Picture(frameOf(eye, size, picture.painting, ground), Overlays(picture.triangles))
         }
         RenderedPicture(drawn, Modifier.fillMaxSize())
-        Canvas(Modifier.fillMaxSize()) { over(eye) }
+        Canvas(Modifier.fillMaxSize()) {
+            grid?.let { drawGrid(it, eye) }
+            over(eye)
+        }
         MenuAt(sight, size) { at -> sight.pointAt(at, size)?.let(holder::menu).orEmpty() }
     }
 }
@@ -240,7 +275,7 @@ private const val SMALL = 300_000
 /** The renderer draws hard edges, so that thin lines break up. Drawn twice as large and shown at half the size, they are smooth. */
 private fun frameOf(eye: FlatEye, size: IntSize, painting: FlatPainting, ground: Color): Frame {
     val finer = when (size.width * size.height) {
-        in 0..SMALL -> 3
+        in 0..SMALL -> 4
         in SMALL..MOST_SMOOTHED -> 2
         else -> 1
     }

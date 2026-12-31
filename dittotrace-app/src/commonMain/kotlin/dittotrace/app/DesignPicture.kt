@@ -53,7 +53,12 @@ internal object DesignPictures {
             drawn(sheet.painting, sheet.painting.triangles(), sheet.painting.box, FlatEye.SHEET_UNITS)
         }
         val open = OpenBoard.of(project, board)
-        return drawn(open.painting, open.painting.triangles(Showing(hasPartNames = false)), open.view.box, FlatEye.BOARD_UNITS)
+        return drawn(
+            open.painting,
+            open.painting.triangles(Showing(colours = LayerTints.OF_COMPUTER.colours, hasPartNames = false)),
+            open.view.box,
+            FlatEye.BOARD_UNITS,
+        )
     }
 
     private fun drawn(painting: FlatPainting, triangles: FloatArray, box: Box, units: Double): ImageBitmap? {

@@ -18,12 +18,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Button
+import com.isycat.compose.ditto.CountBadge
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Fact
 import com.isycat.compose.ditto.Icon
 import com.isycat.compose.ditto.IconButton
-import com.isycat.compose.ditto.IconSize
 import com.isycat.compose.ditto.ItemList
 import com.isycat.compose.ditto.ListItem
 import com.isycat.compose.ditto.PanelSpec
@@ -50,54 +50,53 @@ internal fun problemList(open: OpenSchematic, problems: SheetProblems, again: ()
     if (!problems.isOn || found.isEmpty()) return null
     return PanelSpec(
         PROBLEMS,
-        "Problems ${found.size}",
+        "Problems",
         onRename = null,
-        actions = { IconButton(DittoIcons.Refresh, "Check again", again, size = IconSize.Small, bare = true) },
+        actions = {
+            CountBadge(found.size, asks = problems.errors > 0)
+            IconButton(DittoIcons.Refresh, "Check again", again)
+        },
     ) {
         val rows = remember(found, open) {
-            found.mapIndexed { i, one ->
-                val about = open.schematic.involvedIn(one).joinToString(", ") { it.words }
-                ListItem(i, one.check.words, picture = { LevelIcon(problems.isError(one)) }, about = about)
+            found.map { one ->
+                ProblemRow(one.check.words, open.schematic.involvedIn(one).joinToString(", ") { it.words }, problems.isError(one))
             }
         }
-        ItemList(rows, found.indexOf(problems.chosen).takeIf { it >= 0 }, { at -> problems.choose(at?.let(found::get)) })
+        ProblemRows(rows, found.indexOf(problems.chosen).takeIf { it >= 0 }) { at -> problems.choose(at?.let(found::get)) }
     }
 }
 
-@Composable
-private fun LevelIcon(isError: Boolean) = Icon(
-    if (isError) DittoIcons.Error else DittoIcons.Warning,
-    label = if (isError) "Error" else "Warning",
-    tint = if (isError) Ditto.colors.error else Ditto.colors.warning,
-)
-
 /** The panel of the [problem] that is looked at. */
-internal fun problemPanel(open: OpenSchematic, problems: SheetProblems, problem: Violation) =
-    PanelSpec(PROBLEM, problem.check.words, onRename = null) {
-        val involved = remember(open, problem) { open.schematic.involvedIn(problem) }
-        PropertyRows {
-            involved.take(ORDER.size).forEachIndexed { i, one ->
-                val name = if (involved.size > 1) {
-                    ORDER[i]
-                } else if (one.pin != null) {
-                    "Pin"
-                } else {
-                    "What"
-                }
-                PropertyRow(name) {
-                    ReadValue(one.words, Modifier.weight(1f))
-                    Button("Choose", { problems.chooseItem(one.id) })
-                }
+internal fun problemPanel(open: OpenSchematic, problems: SheetProblems, problem: Violation) = PanelSpec(
+    PROBLEM,
+    problem.check.words,
+    onRename = null,
+    icon = if (problems.isError(problem)) DittoIcons.Error else DittoIcons.Warning,
+) {
+    val involved = remember(open, problem) { open.schematic.involvedIn(problem) }
+    PropertyRows {
+        involved.take(ORDER.size).forEachIndexed { i, one ->
+            val name = if (involved.size > 1) {
+                ORDER[i]
+            } else if (one.pin != null) {
+                "Pin"
+            } else {
+                "What"
             }
-            involved.singleOrNull()?.pin?.let { pin ->
-                PropertyRow("Type") { ReadValue(pin.type.words, Modifier.weight(1f)) }
+            PropertyRow(name) {
+                ReadValue(one.words, Modifier.weight(1f))
+                Button("Choose", { problems.chooseItem(one.id) })
             }
         }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-            Button("Allow this one", problems::allow)
-            if (problem.check == Check.PIN_NOT_CONNECTED) Button("Mark as unused", problems::markUnused)
+        involved.singleOrNull()?.pin?.let { pin ->
+            PropertyRow("Type") { ReadValue(pin.type.words, Modifier.weight(1f)) }
         }
     }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        Button("Allow this one", problems::allow)
+        if (problem.check == Check.PIN_NOT_CONNECTED) Button("Mark as unused", problems::markUnused)
+    }
+}
 
 private val ORDER = listOf("First", "Second", "Third")
 

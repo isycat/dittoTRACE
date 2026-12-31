@@ -58,6 +58,25 @@ class PartDocumentTest {
     }
 
     @Test
+    fun aFrameChoosesAndCopiesGetFreeNumbers() {
+        val part = new()
+        val tools = part.tools
+        tools.take(SymbolPen.PIN)
+        listOf(-2, 0, 2).forEach { tools.press(Point(-20 * PITCH, it * PITCH), plain) }
+        tools.take(SymbolPen.LINE)
+        tools.putAway()
+        assertTrue(tools.lift(Point(-30 * PITCH, -10 * PITCH)))
+        tools.carry(Point(-10 * PITCH, 10 * PITCH))
+        tools.letGo(plain)
+        assertEquals(3, tools.chosen.size)
+        tools.copying.copy()
+        tools.copying.pointer = Point(20 * PITCH, 0)
+        tools.copying.paste()
+        assertEquals(listOf("1", "2", "3", "4", "5", "6"), part.symbol.pins.map { it.number })
+        assertEquals(3, tools.chosen.size)
+    }
+
+    @Test
     fun textsMoveAndAreHiddenAndShownAgain() {
         val part = new()
         val tools = part.tools

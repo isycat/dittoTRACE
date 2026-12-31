@@ -119,6 +119,23 @@ class InStepTest {
     }
 
     @Test
+    fun nobodyIsAskedAboutSimulationOnABoard() {
+        matching { apply() }
+        change { it.copy(attributes = it.attributes + Footprint.Attribute.NOT_IN_SIMULATION) }
+        matching { assertTrue(rows.isEmpty(), "A board has no use for it") }
+    }
+
+    @Test
+    fun numberingOnTheBoardNumbersTheSchematicToo() {
+        matching { apply() }
+        change { if (it.reference == "R2") it.copy(transform = it.transform.copy(offset = Point(-FAR, -FAR))) else it }
+        val first = parts.single { it.reference == "R2" }.origin.path
+        document.numberParts()
+        assertEquals("R1", parts.single { it.origin.path == first }.reference)
+        matching { assertTrue(rows.isEmpty(), "The schematic has the same numbers") }
+    }
+
+    @Test
     fun nothingIsTakenOffUnasked() {
         matching { apply() }
         document.undo.undo()
@@ -224,6 +241,7 @@ class InStepTest {
     }
 
     private companion object {
+        const val FAR = 100_000_000
         const val APART = 200_000
         const val TRIES = 400
         const val SHORT = 25L

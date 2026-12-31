@@ -1,8 +1,10 @@
 package dittotrace.app
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.isycat.compose.ditto.GridLook
 import dittotrace.routing.RoutingSettings
 import toolkit.files.Preferences
 
@@ -25,6 +27,16 @@ internal class Wishes(private val store: Preferences? = null) {
         store?.read(FILE).orEmpty().lines().mapNotNullTo(HashSet()) { line -> Wish.entries.find { it.name == line } },
     )
 
+    private var opacity: Float by mutableFloatStateOf(store?.read(GRID)?.trim()?.toFloatOrNull()?.coerceIn(0f, 1f) ?: GridLook.OPACITY)
+
+    /** How strongly the grid of every view is drawn, from 0, where it isn't, to 1. */
+    var gridOpacity: Float
+        get() = opacity
+        set(value) {
+            opacity = value.coerceIn(0f, 1f)
+            store?.write(GRID, "$opacity")
+        }
+
     operator fun get(wish: Wish): Boolean = wish !in off
 
     operator fun set(wish: Wish, isOn: Boolean) {
@@ -37,6 +49,7 @@ internal class Wishes(private val store: Preferences? = null) {
 
     companion object {
         private const val FILE = "dittotrace-drawing"
+        private const val GRID = "dittotrace-grid-opacity"
 
         /** Those of who works on this computer. */
         val OF_COMPUTER: Wishes by lazy { Wishes(Preferences.shared()) }

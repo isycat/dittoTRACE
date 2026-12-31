@@ -76,6 +76,17 @@ class RouteToolTest {
     }
 
     @Test
+    fun severalTracksTakeTheirNetsFromThePadsThatArePressed() {
+        val several = RouteTool(open.rules, RouteWay.SEVERAL)
+        val net = assertNotNull(several.netToAdd(left, REACH, Layer.FRONT_COPPER))
+        several.chosenNets = setOf(net)
+        // A second press on it begins, which one net alone can't.
+        assertNull(several.netToAdd(left, REACH, Layer.FRONT_COPPER))
+        several.press(left, REACH, Layer.FRONT_COPPER)
+        assertNotNull(several.refusal)
+    }
+
+    @Test
     fun tracksThatAreRoutedTogetherAreSetApart() {
         val nets = open.view.board.nets.run { setOfNotNull(find("/A"), find("/B")) }
         val several = RouteTool(open.rules, RouteWay.SEVERAL, chosenNets = nets)

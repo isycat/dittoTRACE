@@ -29,7 +29,7 @@ internal class SheetMenus(private val document: DesignDocument) {
         ViewMenu("Check", TraceIcons.Rules, ::check),
     )
 
-    private fun add(): List<MenuEntry> = listOf(put(SheetKind.TEXT_BOX), put(SheetKind.TABLE))
+    private fun add(): List<MenuEntry> = listOf(put(SheetKind.TEXT_BOX), put(SheetKind.TABLE), saveBlock(document))
 
     private fun check(): List<MenuEntry> {
         val problems = document.sheetProblems
@@ -122,6 +122,7 @@ internal class SheetMenus(private val document: DesignDocument) {
                 turn(),
                 flip(),
                 texts(),
+                saveBlock(document),
                 alike(),
             )
             is Sheet -> listOf(
@@ -138,6 +139,7 @@ internal class SheetMenus(private val document: DesignDocument) {
         return first + listOf(
             MenuItem(if (locked) "Unlock" else "Lock", DittoIcons.Lock, tools.keysOf("lock")) { edits.lock(!locked) },
             MenuLine,
+        ) + tools.copying.onChosen(tools::keysOf) + listOf(
             MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { edits.delete() },
         )
     }

@@ -27,7 +27,7 @@ internal class FootprintMenus(private val document: PartDocument, private val to
         ViewMenu("Check", TraceIcons.Rules, ::check),
     )
 
-    fun onChosen(): List<MenuEntry> = arrange() + listOf(choose(), beginRow()) +
+    fun onChosen(): List<MenuEntry> = arrange() + listOf(choose(), beginRow(), MenuLine) + tools.copying.onChosen(tools::keysOf) +
         MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { tools.delete() }
 
     /** What the eye opens. */

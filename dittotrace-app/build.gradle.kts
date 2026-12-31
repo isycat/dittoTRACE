@@ -58,6 +58,7 @@ kotlin {
     sourceSets {
         commonMain { kotlin.srcDir(sampleSources) }
         commonMain.dependencies {
+            api(libs.ditto.parts)
             api(libs.editor.frame)
             api("dittoTRACE-kernel:dittotrace-project")
             implementation("dittoTRACE-kernel:dittotrace-autorouting")

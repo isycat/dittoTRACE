@@ -1,5 +1,6 @@
 package dittotrace.app
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -19,10 +20,10 @@ import com.isycat.compose.ditto.PanelPlaces
 import com.isycat.editormodule.extension.DocumentContext
 import com.isycat.editormodule.extension.DocumentSnapshot
 import com.isycat.editormodule.extension.EditorDocument
+import dittotrace.board.Footprint
 import dittotrace.model.Layer
 import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
-import dittotrace.project.ProjectHead
 import dittotrace.project.withNewBoard
 import toolkit.appshell.keys.KeyAction
 import toolkit.appshell.keys.KeyChord
@@ -31,6 +32,7 @@ import toolkit.appshell.keys.KeyContext
 import toolkit.files.FilePath
 import toolkit.files.FileStore
 import toolkit.ui.MenuItem
+import toolkit.ui.clearOfNotice
 import toolkit.ui.model.Edit
 import toolkit.ui.model.UndoStack
 
@@ -59,6 +61,8 @@ class DesignDocument(
     internal var openBoard: OpenBoard? by mutableStateOf(null)
         private set
 
+    internal val boardsBefore = BoardsBefore()
+
     /** Puts [changed] in the place of the project, as one step that can be undone by that [name]. */
     internal fun change(name: String, changed: Project) = undo.perform(DesignEdit(name, project, changed))
 
@@ -76,7 +80,7 @@ class DesignDocument(
     internal fun change(name: String, worked: OpenBoard) {
         if (board?.isLocked == true) return tools.choice.refuseLocked()
         change(name, worked.project)
-        openBoard = worked
+        openBoard = worked.also(boardsBefore::keep)
     }
 
     /** Adds the first board, whose outline is drawn before anything else. */
@@ -92,14 +96,14 @@ class DesignDocument(
         if (project !== of) return
         if (saved === project) saved = read.project
         project = read.project
-        openBoard = read
+        openBoard = read.also(boardsBefore::keep)
         tools.choice.keepIn(read.view.board)
     }
 
     /** Which side of the design is in the view. One without a board starts with its schematic. */
     internal var side: Side by mutableStateOf(if (board == null) Side.SCHEMATIC else Side.BOARD)
 
-    internal val sight = BoardSight()
+    internal val sight = BoardSight(if (context == null) LayerTints() else LayerTints.OF_COMPUTER)
     internal val sheets = SheetSights()
     internal val solidSight = SolidSight()
     internal val hiddenParts = HiddenParts()
@@ -127,22 +131,18 @@ class DesignDocument(
     internal val drawings = Drawings(this)
     internal val variants = Variants(this)
     internal val boardPanels =
-        places.panels(
-            "board",
+        PanelPlaces(
             listOf(VARIANTS, LAYERS, DRAWINGS, TO_PLACE, CLICKS, AREA_ORDER, PROBLEMS, BOARD_NETS),
             listOf(LENGTHS, ROUTE, GAP, PROBLEM, PAD, PLACE, SEVERAL, AREA, SHAPE, WORDS, TABLE, VARIANT),
         )
-    internal val solidPanels = places.panels("solid", listOf(PARTS), listOf(PLACE))
+    internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE))
     internal val sheetPanels =
-        places.panels("schematic", listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
+        PanelPlaces(listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, SEVERAL, POWER, SHEET_WORDS), setOf(NETS))
 
-    override val title: String get() = if (file.name ==
-        ProjectHead.FILE
-    ) {
-        file.parent?.name ?: project.head.name
-    } else {
-        file.nameWithoutExtension
-    }
+    override val title: String get() = if (isProjectPlace(file)) file.name else file.nameWithoutExtension
+
+    /** What it lies in: a project in its own directory, and one file beside others. One that was never saved comes from where it would go. */
+    internal val directory: FilePath? get() = if (!untitled && isProjectPlace(file)) file else file.parent
     override val dirty: Boolean get() = project !== saved
     override val undo: UndoStack = UndoStack()
     override val keyActions: List<KeyAction> =
@@ -152,15 +152,18 @@ class DesignDocument(
     internal val rules = RulesDocument(this)
 
     /** The table of its parts, whose tab closes with this one too. */
+    internal val barRoom = BarRoom()
     internal val partsTable = PartsDocument(this)
+
+    /** The part whose footprint is to be opened, or null. */
+    internal var footprintWanted: Footprint? by mutableStateOf(null)
 
     /** The parts that are worked on in tabs of their own. */
     internal var parts: List<PartDocument> by mutableStateOf(emptyList())
 
     override fun commands(): List<MenuItem> = listOfNotNull(
         MenuItem(SAVE_AS_PROJECT, icon = DittoIcons.AccountTree) { newDirectory = NewDirectory(this) }.takeIf {
-            file.name !=
-                ProjectHead.FILE
+            untitled || !isProjectPlace(file)
         },
         MenuItem(EXPORT, exportKey(this).defaults.first().text(), ExportIcons.Export) { export() },
         MenuItem(PRINTING, printKey(this).defaults.first().text(), PaperIcons.Print) { print() },
@@ -216,7 +219,8 @@ class DesignDocument(
 
     @Composable
     override fun Content(modifier: Modifier) {
-        BoxWithConstraints(modifier) {
+        // A press on the tab gives the keyboard to the first thing here that takes it: the view, and no button on it that Enter would press.
+        BoxWithConstraints(modifier.focusable()) {
             val isNarrow = maxWidth < NARROW
             inStep.KeptUp()
             KeepPlaces()
@@ -225,15 +229,19 @@ class DesignDocument(
             exporting?.let { ExportDialog(it) }
             printing?.let { PrintDialog(it) }
             tools.job?.let { job -> LaunchedEffect(job) { job.work() } }
+            FootprintOpened(this@DesignDocument)
             when (side) {
-                Side.SCHEMATIC -> SchematicScreen(this@DesignDocument, Modifier)
-                Side.BOARD -> BoardScreen(this@DesignDocument, Modifier)
-                Side.SOLID -> SolidScreen(this@DesignDocument, Modifier)
+                Side.SCHEMATIC -> places.Kept("schematic") { SchematicScreen(this@DesignDocument, Modifier) }
+                Side.BOARD -> places.Kept("board") { BoardScreen(this@DesignDocument, Modifier) }
+                Side.SOLID -> places.Kept("solid") { SolidScreen(this@DesignDocument, Modifier) }
             }
             // A part that is added needs the room of its panel.
             val isAddingPart = side == Side.SCHEMATIC && sheetTools.pen?.kind == SheetKind.PART
             if (!isNarrow && !isAddingPart) SmallView(this@DesignDocument)
-            Row(Modifier.padding(start = panelsShown.besideLeft, top = 16.dp), Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.padding(start = panelsShown.besideLeft, top = 16.dp).then(barRoom.watched(maxWidth)).clearOfNotice(),
+                Arrangement.spacedBy(8.dp),
+            ) {
                 SideTabs(this@DesignDocument)
                 if (side != Side.SCHEMATIC && openBoard != null) ViewMenus(tools.menus.overView().fitting(isNarrow))
                 if (side == Side.SCHEMATIC && sheets.shown != null) ViewMenus(sheetTools.menus.overView().fitting(isNarrow))
@@ -256,13 +264,12 @@ class DesignDocument(
 
     @Composable
     private fun KeepPlaces() {
-        places.Keep("board", boardPanels, tools.place)
-        places.Keep("solid", solidPanels)
-        places.Keep("schematic", sheetPanels, sheetTools.place)
+        places.Keep("board", tools.place)
+        places.Keep("schematic", sheetTools.place)
     }
 
     /** The panels over the view that is shown. */
-    private val panelsShown: PanelPlaces
+    internal val panelsShown: PanelPlaces
         get() = when (side) {
             Side.SCHEMATIC -> sheetPanels
             Side.BOARD -> boardPanels

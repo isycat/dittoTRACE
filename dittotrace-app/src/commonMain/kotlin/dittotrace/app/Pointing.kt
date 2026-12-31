@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextMeasurer
@@ -19,6 +20,7 @@ import dittotrace.board.ItemKey
 import dittotrace.board.NetItem
 import dittotrace.board.Track
 import dittotrace.board.TrackArc
+import dittotrace.board.Zone
 import dittotrace.board.view.FootprintItem
 import dittotrace.board.view.PadItem
 import dittotrace.board.view.PlacedItem
@@ -81,6 +83,8 @@ internal class Pointing(private val document: DesignDocument) {
             val item = item ?: return null
             val about = when (val it = item.item) {
                 is Footprint -> it.value
+                // It is called by its net already.
+                is Zone -> null
                 is NetItem -> document.openBoard?.view?.board?.nets?.name(it.net)?.removePrefix("/")
                 else -> null
             }
@@ -112,7 +116,7 @@ internal class Pointing(private val document: DesignDocument) {
 internal fun DrawScope.drawPointed(pointing: Pointing, eye: FlatEye, writer: TextMeasurer, style: TextStyle) {
     val label = pointing.label ?: return
     val box = pointing.box
-    val edge = Stroke(1.5.dp.toPx())
+    val edge = Stroke(1.5.dp.toPx(), join = StrokeJoin.Round)
     val places = if (box != null) {
         val (a, b) = at(box.origin, eye) to at(box.end, eye)
         val corner = Offset(minOf(a.x, b.x), minOf(a.y, b.y)) - Offset(GAP_AROUND.toPx(), GAP_AROUND.toPx())
@@ -121,7 +125,7 @@ internal fun DrawScope.drawPointed(pointing: Pointing, eye: FlatEye, writer: Tex
         listOf(corner, far)
     } else {
         pointing.outline.polygons.flatMap { it.contours }.flatMap { line ->
-            val corners = line.indices.map { at(line[it], eye) }
+            val corners = line.indices.map { at(line[it], eye) }.apart()
             val path = Path()
             corners.forEachIndexed { i, corner -> if (i == 0) path.moveTo(corner.x, corner.y) else path.lineTo(corner.x, corner.y) }
             path.close()
@@ -143,3 +147,8 @@ internal fun DrawScope.drawPointed(pointing: Pointing, eye: FlatEye, writer: Tex
 
 private val GAP_AROUND = 3.dp
 private val LABEL = Color(0xF20C0B12)
+
+/** The corners without those that fall on the one before, from which a line can grow a long spike. */
+private fun List<Offset>.apart(): List<Offset> = fold(ArrayList(size)) { kept, corner ->
+    kept.also { if (it.isEmpty() || (it.last() - corner).getDistance() >= 1f) it += corner }
+}

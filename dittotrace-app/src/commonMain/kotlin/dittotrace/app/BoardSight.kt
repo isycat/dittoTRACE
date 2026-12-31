@@ -1,5 +1,6 @@
 package dittotrace.app
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,9 +15,11 @@ import toolkit.appshell.keys.KeyCodes
 import toolkit.appshell.keys.KeyContext
 
 /** How the board is looked at, which is no part of the design and not undone. */
-internal class BoardSight : FlatSight() {
-    var showing: Showing by mutableStateOf(Showing())
-        private set
+internal class BoardSight(val tints: LayerTints = LayerTints()) : FlatSight() {
+    private var shown: Showing by mutableStateOf(Showing())
+
+    /** What of the board is shown, in the colours that the person chose for its layers. */
+    val showing: Showing by derivedStateOf { shown.copy(colours = tints.colours) }
 
     /** Which of the lines still to route are drawn. */
     var links: LinksShown by mutableStateOf(LinksShown.ALL)
@@ -32,7 +35,7 @@ internal class BoardSight : FlatSight() {
     var snaps: Snaps by mutableStateOf(Snaps())
 
     fun change(showing: Showing) {
-        this.showing = showing
+        shown = showing
     }
 
     val turnOver = KeyAction(
@@ -48,18 +51,18 @@ internal class BoardSight : FlatSight() {
     var layer: Layer by mutableStateOf(Layer.FRONT_COPPER)
 
     fun show(layers: Collection<Layer>, isShown: Boolean) {
-        showing = showing.copy(hidden = if (isShown) showing.hidden - layers.toSet() else showing.hidden + layers)
+        shown = shown.copy(hidden = if (isShown) shown.hidden - layers.toSet() else shown.hidden + layers)
     }
 
     /** Shows the layers that are there at first, for the side that is looked at. */
     fun showUsual() {
-        val first = Showing().let { if (showing.isFromBack) it.turnedOver() else it }
-        showing = showing.copy(hidden = first.hidden)
+        val first = Showing().let { if (shown.isFromBack) it.turnedOver() else it }
+        shown = shown.copy(hidden = first.hidden)
     }
 
     fun seeOtherSide() {
         eye = eye?.turnedOver()
-        showing = showing.turnedOver()
+        shown = shown.turnedOver()
     }
 
     companion object {

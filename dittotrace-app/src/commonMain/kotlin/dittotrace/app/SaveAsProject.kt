@@ -55,6 +55,7 @@ internal fun SaveAsProject(asked: NewDirectory) {
             { design.newDirectory = null },
             width = WIDTH,
             enabled = asked.directory != null && asked.problem == null,
+            why = asked.problem ?: "Choose where it goes first",
             busy = asked.isSaving,
         ) {
             LaunchedEffect(Unit) { focus.requestFocus() }

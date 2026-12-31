@@ -36,6 +36,9 @@ internal interface ExportGoal {
     /** Shows what came of it, or null where nothing can be shown. It is told what to do with a reason why it did not work. */
     val show: ((onFailure: (String) -> Unit) -> Unit)? get() = null
 
+    /** Opens what came of it, or null where that can't be done. */
+    val open: ((onFailure: (String) -> Unit) -> Unit)? get() = null
+
     fun done(count: Int): String
 
     /** Takes what was [made]. Where it shows only later that this did not work, [onFailure] hears why. */
@@ -49,6 +52,9 @@ internal class ToFile(private val files: FileStore, private val target: FilePath
     override val again get() = "Export again"
     override val show: ((onFailure: (String) -> Unit) -> Unit)?
         get() = { onFailure: (String) -> Unit -> systemHost.reveal(target, onFailure) }.takeIf { systemHost.hasFileManager }
+
+    override val open: ((onFailure: (String) -> Unit) -> Unit)?
+        get() = openOutside?.let { open -> { onFailure: (String) -> Unit -> open(target, onFailure) } }
 
     override fun done(count: Int) = "Exported ${many(count, "file")}"
 
@@ -93,7 +99,10 @@ internal class ExportRun(private val design: DesignDocument, private val set: Ex
     override val actions: List<NoticeAction>
         get() = when (state) {
             State.WORKING -> listOf(NoticeAction("Cancel", onClick = ::cancel))
-            State.DONE -> goal.show?.let { show -> listOf(NoticeAction("Show", ButtonKind.Main) { show { trouble = it } }) }.orEmpty()
+            State.DONE -> listOfNotNull(
+                goal.open?.let { open -> NoticeAction("Open") { open { trouble = it } } },
+                goal.show?.let { show -> NoticeAction("Show", ButtonKind.Main) { show { trouble = it } } },
+            )
             State.FAILED -> listOf(NoticeAction(goal.again, ButtonKind.Main, ::start))
         }
 

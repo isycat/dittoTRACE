@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoColors
 import com.isycat.compose.ditto.DittoTheme
@@ -16,6 +18,7 @@ import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.Scheme
 import com.isycat.compose.ditto.StatusLine
 import com.isycat.compose.ditto.ViewEye
+import toolkit.ui.interfaceFonts
 
 /** The colours of a view, which is dark in every theme: copper, wires and print have theirs for a dark ground. */
 internal val VIEW: DittoColors = Scheme.Dark.colors
@@ -26,11 +29,23 @@ internal val ON_COPPER = Color(0xFFD8D6EA)
 /** Shows [content], which has nothing behind it but the view, in colours that can be read there. */
 @Composable
 private fun OnTheView(modifier: Modifier, content: @Composable () -> Unit) = Box(modifier) {
-    DittoTheme(Scheme.Dark, Ditto.touch, reduceMotion = Ditto.motion.reduced, words = Ditto.words, content = content)
+    DittoTheme(Scheme.Dark, Ditto.touch, interfaceFonts, reduceMotion = Ditto.motion.reduced, words = Ditto.words, content = content)
 }
 
+/** The status text at the bottom left. Where it would reach under the tools at the middle, it stands over them. */
 @Composable
-internal fun ViewStatus(fact: Fact, modifier: Modifier) = OnTheView(modifier) { StatusLine(listOf(fact), emptyList(), onView = true) }
+internal fun ViewStatus(fact: Fact, modifier: Modifier) {
+    val aboveTools = Modifier.layout { measurable, constraints ->
+        val text = measurable.measure(constraints)
+        val isLong = text.width > (constraints.maxWidth - TOOLS_WIDE.roundToPx()) / 2
+        layout(text.width, text.height + if (isLong) TOOLS_HIGH.roundToPx() else 0) { text.place(0, 0) }
+    }
+    OnTheView(modifier.then(aboveTools)) { StatusLine(listOf(fact), emptyList(), onView = true) }
+}
+
+/** The room that the bar with the tools takes at the bottom of a view. */
+private val TOOLS_WIDE = 440.dp
+private val TOOLS_HIGH = 56.dp
 
 @Composable
 internal fun ViewLoading(modifier: Modifier) = OnTheView(modifier) { LoadingMark() }

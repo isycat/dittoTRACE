@@ -98,7 +98,7 @@ internal class Exporting(
         val project = design.project
         attempt {
             val read = withContext(Dispatchers.Default) { Exportable.of(project, board, variant) }
-            exportable = read.withModels(files.modelsOf(read, design.file.parent))
+            exportable = read.withModels(files.modelsOf(read, design.directory))
             problem = null
             if (isForMaking && board != null && problems.asked == 0) {
                 problems.check()
@@ -169,11 +169,11 @@ internal class Exporting(
         design.problems.check()
     }
 
-    /** The errors in words, as `A via too close, and GND not joined`. */
+    /** The kinds of errors in words, as `Too close, and parts overlap`. */
     val errorsInWords: String
         get() {
-            val names = problems.all.filter { it.severity == Severity.ERROR }.map { it.label }.distinct()
-            val told = names.take(TOLD)
+            val names = problems.all.filter { it.severity == Severity.ERROR }.map { it.check.words }.distinct()
+            val told = names.take(TOLD).mapIndexed { i, name -> if (i == 0) name else name.replaceFirstChar(Char::lowercase) }
             return if (names.size > TOLD) "${told.joinToString()} and ${names.size - TOLD} more" else told.joinToString(", and ")
         }
 
@@ -208,7 +208,7 @@ internal class ExportFile(private val asked: Exporting) {
     val target: FilePath
         get() {
             val design = asked.design
-            val beside = design.file.parent?.takeUnless { design.untitled && it.parent == null } ?: systemHost.documentsDirectory()
+            val beside = design.directory?.takeUnless { design.untitled && it.parent == null } ?: systemHost.documentsDirectory()
             return (chosen?.parent ?: beside).resolve(name)
         }
 

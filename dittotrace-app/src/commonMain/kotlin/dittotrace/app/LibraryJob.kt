@@ -99,6 +99,7 @@ internal class LibraryJob(
             main = "Update $title",
             icon = RulesIcons.Compare,
             enabled = shown != null,
+            why = "The board with it is still being made",
         ) {
             val part = found?.single() ?: return@OneOffPanel LoadingMark()
             part.library?.let { library ->

@@ -47,6 +47,7 @@ import dittotrace.schematic.SheetPlace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.key as keyed
 import dittotrace.geometry.Box as Extent
 
 /** What is still being worked out ([isDone] false), or came to [value]. */
@@ -138,14 +139,7 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         },
         PanelSpec(NETS, "Nets", onRename = null) { Nets(open, document.sheets) },
     ) + listOfNotNull(problemList(open, problems) { scope.launch { problems.look(open) } })
-    val right = when {
-        tools.pen?.kind == SheetKind.POWER -> PanelSpec(POWER, SheetKind.POWER.title, onRename = null) { PowerPanel(tools) }
-        part != null -> PanelSpec(PART, part.reference, onRename = null, actions = { DatasheetButton(part) }) { PartPanel(part, document) }
-        tools.names.words != null -> PanelSpec(SHEET_WORDS, tools.names.heading, onRename = null) {
-            SheetWords(tools.names, tools.edits.isLocked)
-        }
-        else -> null
-    }
+    val right = chosenPanel(open, part, document)
     val adds = tools.pen?.kind == SheetKind.PART
     val job = document.tools.job?.takeIf { it.isOfDesign }
     PanelArea(
@@ -157,7 +151,7 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
                 },
                 right,
             ).filter { !adds && !tools.replace.isOpen && job == null },
-        margins = PaddingValues(EDGE, EDGE, EDGE, BELOW_PANELS),
+        margins = marginsBeside(document),
         oneOff = when {
             adds -> ({ AddPartPanel(document) })
             tools.replace.isOpen -> ({ ReplacePanel(document) })
@@ -172,13 +166,39 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     )
 }
 
+/** The panel of what is chosen, of which [part] is the only one where it is a part. */
+@Composable
+private fun chosenPanel(open: OpenSchematic, part: ChosenPart?, document: DesignDocument): PanelSpec? {
+    val tools = document.sheetTools
+    val chosen = tools.choice.items
+    val several = remember(open, chosen) { tools.choice.partsOf(open) }
+    return when {
+        tools.pen?.kind == SheetKind.POWER -> PanelSpec(POWER, SheetKind.POWER.title, onRename = null, icon = SheetIcons.Power) {
+            PowerPanel(tools)
+        }
+        part != null -> PanelSpec(PART, part.reference, {
+            tools.rows.name(part.key, it)
+        }, icon = SheetIcons.Part, actions = { DatasheetButton(part) }) {
+            // Fields of their own for each choice: parts with the same text would share what undo brings back.
+            keyed(part.key) { PartPanel(part, document) }
+        }
+        several.size > 1 -> PanelSpec(SEVERAL, many(several.size, "part"), onRename = null, icon = SheetIcons.Part) {
+            keyed(chosen) { SeveralOnSheet(several, document) }
+        }
+        tools.names.words != null -> PanelSpec(SHEET_WORDS, tools.names.heading, onRename = null, icon = tools.names.icon) {
+            keyed(tools.names.chosen?.id) { SheetWords(tools, document) }
+        }
+        else -> null
+    }
+}
+
 /** What is chosen: a part by its name, which the board shows too, and else how many things there are. */
 private fun chosenInWords(document: DesignDocument, sight: SheetSight): String? {
     val part = sight.chosenPart
     return when {
         part != null -> if (document.board == null) "$part chosen" else "$part chosen, lit on the board too"
         sight.chosen.isEmpty() -> null
-        else -> if (sight.chosen.size == 1) "1 thing chosen" else "${sight.chosen.size} things chosen"
+        else -> if (sight.chosen.size == 1) "${document.sheetTools.names.said} chosen" else "${sight.chosen.size} things chosen"
     }
 }
 
@@ -207,6 +227,8 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
             tools.adder.outline?.let { drawOutline(it, eye, accent) }
             tools.choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
+        grid = Grid(PITCH, document.wishes.gridOpacity),
+        corner = document.small.corner(document),
     ) { width, height ->
         val eye = FlatEye.around(sheet.area, width, height, units = FlatEye.SHEET_UNITS)
         // One begins on an empty sheet at its true size.
@@ -257,10 +279,11 @@ internal fun DrawScope.drawOutline(box: Extent, eye: FlatEye, accent: Color) {
 /** Draws the corners that were pressed for something new, on to the pointer. */
 private fun DrawScope.drawWay(pen: SheetPen, eye: FlatEye, accent: Color) {
     val places = pen.way.map { at(it, eye) }
-    if (pen.kind.shape == PenShape.BOX && places.size > 1) {
-        drawFrame(places.first(), places.last(), accent)
-    } else {
-        drawPoints(places, PointMode.Polygon, accent, 2.dp.toPx(), StrokeCap.Round)
+    when {
+        pen.kind.shape != PenShape.BOX || places.size < 2 -> drawPoints(places, PointMode.Polygon, accent, 2.dp.toPx(), StrokeCap.Round)
+        pen.kind == SheetKind.CIRCLE ->
+            drawCircle(accent, (places.last() - places.first()).getDistance(), places.first(), style = Stroke(2.dp.toPx()))
+        else -> drawFrame(places.first(), places.last(), accent)
     }
     places.lastOrNull()?.let { drawCircle(accent, 4.dp.toPx(), it) }
 }
@@ -281,10 +304,9 @@ private fun Nets(open: OpenSchematic, sights: SheetSights) {
         chosen = chosen,
         onChoose = { sights.chooseNets(open, it) },
         ordered = false,
+        letters = false,
     )
 }
-
-private val EDGE = 16.dp
 
 /** Keeps the status text clear of the panels. */
 internal val BELOW_PANELS = 44.dp

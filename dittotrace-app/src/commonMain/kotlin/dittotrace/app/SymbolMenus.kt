@@ -25,8 +25,8 @@ internal class SymbolMenus(private val document: PartDocument, private val tools
         ViewMenu("Check", TraceIcons.Rules, ::check),
     )
 
-    fun onChosen(): List<MenuEntry> =
-        arrange() + MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { tools.delete() }
+    fun onChosen(): List<MenuEntry> = arrange() + MenuLine + tools.copying.onChosen(tools::keysOf) +
+        MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { tools.delete() }
 
     /** What the eye opens. */
     fun view(): List<MenuEntry> {

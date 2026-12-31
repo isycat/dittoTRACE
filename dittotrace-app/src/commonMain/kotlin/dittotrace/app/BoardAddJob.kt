@@ -17,7 +17,6 @@ import com.isycat.compose.ditto.OneOffPanel
 import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import dittotrace.board.Board
@@ -121,6 +120,7 @@ internal class BoardAddJob(private val document: DesignDocument) : BoardJob {
         main = "Add board",
         icon = StepIcons.Board,
         enabled = name.isNotBlank() && refusal == null,
+        why = refusal ?: "The board needs a name",
     ) {
         PropertyRows {
             PropertyRow("Name") {
@@ -130,7 +130,7 @@ internal class BoardAddJob(private val document: DesignDocument) : BoardJob {
             }
             if (boards.isNotEmpty()) {
                 PropertyRow("Start from") {
-                    SegmentedChoice(listOf(Choice(false, "Empty"), Choice(true, "A copy")), isCopy, { isCopy = it })
+                    PanelChoice(listOf(Choice(false, "Empty"), Choice(true, "A copy")), isCopy, { isCopy = it })
                 }
             }
             if (isCopy) {

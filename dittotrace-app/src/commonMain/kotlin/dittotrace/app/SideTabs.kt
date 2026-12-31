@@ -39,6 +39,7 @@ import com.isycat.compose.ditto.Mode
 import com.isycat.compose.ditto.ModeSelector
 import com.isycat.compose.ditto.Text
 import com.isycat.compose.ditto.floating
+import com.isycat.compose.ditto.opensMenu
 import com.isycat.compose.ditto.pressable
 import dittotrace.app.DesignDocument.Side
 import dittotrace.board.Board
@@ -104,7 +105,7 @@ private fun Removing(document: DesignDocument, gone: ProjectBoard, onClose: () -
 
 @Composable
 private fun Tab(word: String, isLit: Boolean, hasMenu: Boolean, onPress: () -> Unit) = Box(
-    Modifier.fillMaxHeight().pressable(
+    Modifier.fillMaxHeight().then(if (hasMenu) Modifier.opensMenu() else Modifier).pressable(
         RectangleShape,
         role = Role.Tab,
         onClick = onPress,
@@ -176,7 +177,7 @@ private fun Naming(document: DesignDocument, board: ProjectBoard, onClose: () ->
         onClose()
     }
     OverWindow {
-        Dialog("Rename the board", "Rename", { rename() }, onClose, enabled = canRename) {
+        Dialog("Rename the board", "Rename", { rename() }, onClose, enabled = canRename, why = problem ?: "The board needs a name") {
             NewName(draft, problem, { rename() }) { draft = it }
         }
     }

@@ -55,7 +55,7 @@ internal fun ExportDialog(asked: Exporting) {
             answers = {
                 AnswerRow(asked.mainWords, begin, onCancel = {
                     design.exporting = null
-                }, enabled = asked.canBegin, busy = asked.isWaiting) { Facts(asked) }
+                }, enabled = asked.canBegin, busy = asked.isWaiting, why = asked.whyNot) { Facts(asked) }
             },
             list = {
                 val hasBoard = design.board != null
@@ -68,6 +68,9 @@ internal fun ExportDialog(asked: Exporting) {
 }
 
 private val Exporting.canBegin: Boolean get() = !isWaiting && !plan?.files.isNullOrEmpty()
+
+private val Exporting.whyNot: String
+    get() = problem ?: if (plan == null) "The files are still being worked out" else "Nothing is chosen to export"
 
 private val Exporting.mainWords: String
     get() {
@@ -100,10 +103,10 @@ private fun PresetChoice(choices: ExportChoices) {
             Modifier.width(214.dp),
         )
         IconButton(DittoIcons.ContentCopy, "Save these settings as a preset of your own", choices::copy)
-        IconButton(DittoIcons.Edit, if (isShipped) "It is shipped and keeps its name" else "Rename", {
+        IconButton(DittoIcons.Edit, "Rename", {
             isNaming = true
-        }, enabled = !isShipped)
-        IconButton(DittoIcons.Delete, if (isShipped) "It is shipped and stays" else "Remove", choices::remove, enabled = !isShipped)
+        }, enabled = !isShipped, why = "it is shipped and keeps its name")
+        IconButton(DittoIcons.Delete, "Remove", choices::remove, enabled = !isShipped, why = "it is shipped and stays")
         Spacer(Modifier.width(8.dp))
     }
     if (isNaming) PresetNaming(choices.presets, choices.preset, choices::rename) { isNaming = false }
@@ -114,9 +117,13 @@ private fun PresetChoice(choices: ExportChoices) {
 private fun RowScope.Facts(asked: Exporting) {
     val problem = asked.problem
     val plan = asked.plan
-    if (problem != null) return Text(problem, Modifier.weight(1f), color = Ditto.colors.error, lines = 2)
+    if (problem != null || plan == null) {
+        val words = problem ?: if (asked.exportable == null) "Reading the design" else "Working out the files"
+        val colour = if (problem != null) Ditto.colors.error else Ditto.colors.onSurfaceVariant
+        return Text(words, Modifier.weight(1f), color = colour, lines = 2)
+    }
     if (asked.page == ExportPage.PARTS) {
-        plan?.let { Text("${many(it.partCount, "part")}, ${many(it.parts.size, "line")}", color = Ditto.colors.onSurfaceVariant) }
+        plan.let { Text("${many(it.partCount, "part")}, ${many(it.parts.size, "line")}", color = Ditto.colors.onSurfaceVariant) }
         return
     }
     val found = asked.problems.all.size

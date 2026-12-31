@@ -4,6 +4,7 @@ kotlin {
         commonMain.dependencies {
             api("dittoTRACE-kernel:dittotrace-board-view")
             api("dittoTRACE-kernel:dittotrace-schematic-view")
+            implementation("dittoTRACE-kernel:dittotrace-work")
         }
         commonTest.dependencies {
             implementation("dittoTRACE-kernel:dittotrace-board-files")

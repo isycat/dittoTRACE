@@ -10,6 +10,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.Field
@@ -40,14 +46,26 @@ internal fun AddPartPanel(document: DesignDocument) {
         main = "Add part",
         icon = SheetIcons.Part,
         enabled = adder.symbol != null,
+        why = "Choose a part first",
     ) {
         val libraries = adder.libraries
-        SearchField(adder.search, { adder.search = it }, "Search parts")
+        val focus = LocalFocusManager.current
+        SearchField(
+            adder.search,
+            { adder.search = it },
+            "Search parts",
+            onEnter = {
+                adder.startFound()
+                if (adder.hangs) focus.clearFocus()
+            },
+            onKey = { it.stepIn(adder::step) },
+            focused = true,
+        )
         if (libraries == null) {
             LoadingMark(Modifier.align(Alignment.CenterHorizontally))
             return@OneOffPanel
         }
-        Results(adder, libraries)
+        Results(adder)
         val symbol = adder.symbol?.let(libraries.symbols::get) ?: return@OneOffPanel
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
             SymbolPreview(symbol, Modifier.weight(1f))
@@ -75,8 +93,8 @@ internal fun AddPartPanel(document: DesignDocument) {
 }
 
 @Composable
-private fun Results(adder: PartAdder, libraries: PartLibraries) {
-    val found = remember(libraries, adder.search) { libraries.search(adder.search) }
+private fun Results(adder: PartAdder) {
+    val found = adder.found
     if (found.isEmpty()) {
         EmptyState("Nothing found", Modifier.fillMaxWidth().padding(vertical = 12.dp))
     } else {
@@ -88,6 +106,17 @@ private fun Results(adder: PartAdder, libraries: PartLibraries) {
             )
         }
     }
+}
+
+/** Has the arrows [step] through the results under a search while it has the keyboard. */
+internal fun KeyEvent.stepIn(step: (Int) -> Unit): Boolean {
+    val by = when (key) {
+        Key.DirectionDown -> 1
+        Key.DirectionUp -> -1
+        else -> return false
+    }
+    if (type == KeyEventType.KeyDown) step(by)
+    return true
 }
 
 /** Four results are seen at once. */

@@ -14,7 +14,6 @@ import com.isycat.compose.ditto.NumberField
 import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import dittotrace.board.Drill
@@ -51,7 +50,7 @@ internal enum class PadSides(val words: String) {
 /** The pad that is chosen, as the [index]th of its [part], which has this [handle]. */
 internal class ChosenPad(val handle: Int, val part: Footprint, val index: Int) {
     val pad: Pad get() = part.pads[index]
-    val name: String get() = "${part.reference}, pad ${pad.number}"
+    val name: String get() = if (pad.kind == Pad.Kind.HOLE) part.title else "${part.title}, pad ${pad.number}"
 }
 
 /** The pad that alone is chosen, or null. */
@@ -101,6 +100,10 @@ internal fun PadPanel(chosen: ChosenPad, open: OpenBoard, choice: BoardChoice, o
         val pad = chosen.pad
         val shape = pad.stack.shapes.values.first()
         fun change(change: Pad.() -> Pad) = choice.changePad(chosen, change)
+        if (pad.kind == Pad.Kind.HOLE) {
+            HoleRow(pad) { change { drilled(it) } }
+            return@PropertyRows
+        }
         PropertyRow("Net") { NetField(open, pad.net) { change { copy(net = it) } } }
         PropertyRow("Shape") {
             PadShapeChoice(shape) { kind -> change { withKind(kind) } }
@@ -113,8 +116,9 @@ internal fun PadPanel(chosen: ChosenPad, open: OpenBoard, choice: BoardChoice, o
                 LengthField(shape.size.y, "Size down") { change { shaped { copy(size = Point(size.x, it)) } } }
             }
         }
+        HoleRow(pad) { change { drilled(it) } }
         PropertyRow("Sides") {
-            SegmentedChoice(PadSides.entries.map { Choice(it, it.words) }, PadSides.of(pad), { sides -> change { on(sides) } })
+            PanelChoice(PadSides.entries.map { Choice(it, it.words) }, PadSides.of(pad), { sides -> change { on(sides) } })
         }
         PropertyRow("Mask gap") {
             val margin = pad.maskMargin ?: chosen.part.overrides.maskMargin ?: open.view.board.setup.maskExpansion
@@ -128,14 +132,14 @@ internal fun PadPanel(chosen: ChosenPad, open: OpenBoard, choice: BoardChoice, o
                 ZoneJoin.NONE -> ZoneJoin.NONE
                 else -> ZoneJoin.SPOKES
             }
-            SegmentedChoice(
+            PanelChoice(
                 listOf(Choice(ZoneJoin.SPOKES, "Spokes"), Choice(ZoneJoin.SOLID, "Solid"), Choice(ZoneJoin.NONE, "Apart")),
                 join,
                 { change { shaped { copy(zoneJoin = it) } } },
             )
         }
         SwitchRow("Teardrop", pad.teardrops.isOn, { change { copy(teardrops = teardrops.copy(isOn = it)) } })
-        Button("Open footprint", onFootprint, Modifier.fillMaxWidth())
+        Button(OPEN_FOOTPRINT, onFootprint, Modifier.fillMaxWidth())
     }
 
 /** A field for the net, by its name. */
@@ -151,7 +155,7 @@ internal fun RowScope.NetField(open: OpenBoard, net: Int, onSet: (Int) -> Unit) 
 
 /** The four usual shapes, of which none is chosen where [shape] is another. */
 @Composable
-internal fun PadShapeChoice(shape: PadShape, onSet: (PadShape.Kind) -> Unit) = SegmentedChoice(
+internal fun PadShapeChoice(shape: PadShape, onSet: (PadShape.Kind) -> Unit) = PanelChoice(
     SHAPES.map { (kind, name) -> Choice(kind, name) },
     shape.kind.takeIf { it in SHAPES },
     { if (it != null) onSet(it) },
