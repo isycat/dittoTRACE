@@ -44,6 +44,14 @@ val versionSource by tasks.registering(VersionSource::class) {
 }
 
 kotlin {
+    // Draws the splash as the program is built, and is no part of it.
+    jvm().compilations.create("splash") {
+        associateWith(this@create.target.compilations.getByName("main"))
+        defaultSourceSet.dependencies {
+            // Without the web browser in it.
+            implementation(libs.compose.lib.get().toString()) { exclude("io.github.kevinnzou") }
+        }
+    }
     targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
         binaries.executable {
             entryPoint = "dittotrace.desktop.main"
@@ -162,6 +170,19 @@ dependencies {
     packer(libs.toolkit.packer)
 }
 
+/** What a single file shows from the moment it is started until the window has drawn. */
+val splash by tasks.registering(JavaExec::class) {
+    description = "Draws the splash."
+    val drawing = kotlin.jvm().compilations.getByName("splash")
+    classpath(drawing.output.allOutputs, drawing.runtimeDependencyFiles)
+    mainClass.set("dittotrace.desktop.SplashKt")
+    jvmArgs("--enable-native-access=ALL-UNNAMED", "-Djava.awt.headless=true")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(libs.versions.jdk.get().toInt())) })
+    val directory = layout.buildDirectory.dir("splash")
+    outputs.dir(directory)
+    args(directory.get().asFile.path)
+}
+
 /**
  * dittoTRACE as the one file that ships, [file], for the packer's [system]: what [link] made, with all that it reads. As it first runs it
  * unpacks that into `apps` in the app's own directory in the person's home, since Windows loads no library from within a file.
@@ -191,7 +212,9 @@ fun registerSingleFile(name: String, system: String, link: String, output: Strin
         outputs.file(single)
         args("single-file", layout.buildDirectory.dir("single/$system-${output.substringAfter('/')}").get().asFile.path)
         args(single.get().asFile.path, "--launcher", launcher, "--product", "dittotrace", "--system", system, "--icon", icon.asFile.path)
-        args("--home", ".dittotrace")
+        val drawn = layout.buildDirectory.dir("splash")
+        inputs.files(splash)
+        args("--home", ".dittotrace", "--splash", drawn.get().asFile.path)
     }
 }
 
