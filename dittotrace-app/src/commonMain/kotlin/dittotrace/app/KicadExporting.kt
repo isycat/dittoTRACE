@@ -19,7 +19,12 @@ import toolkit.files.FileStore
 import toolkit.files.shown
 
 /** What the Export dialog knows of the projects that KiCad gets of [design], one for each board. */
-internal class KicadExporting(private val design: DesignDocument, private val store: () -> FileStore) {
+internal class KicadExporting(
+    private val design: DesignDocument,
+    /** Whether it all goes into one ZIP file, as a browser that writes to no directory only downloads files. */
+    val isPacked: Boolean = !writesDirectories,
+    private val store: () -> FileStore,
+) {
     var format: KicadFormat by mutableStateOf(KicadFormat.KICAD_11)
         private set
     private var made: Pair<KicadFormat, KicadPlan>? by mutableStateOf(null)
@@ -54,18 +59,24 @@ internal class KicadExporting(private val design: DesignDocument, private val st
         }.onFailure { problem = it.message ?: it::class.simpleName }
     }
 
-    /** How many of the files are there already. */
+    /** Why it can't go where it is to go, or null where nothing is known to be in the way. */
+    val whyNotThere: String?
+        get() = if (isPacked) null else place.problem ?: KicadPlace.CHOOSE.takeIf { place.directory == null }
+
+    /** How many of the files are there already. A download replaces none. */
     suspend fun countThere(): Int {
+        if (isPacked) return 0
         val target = place.directory ?: return 0
         return plan?.exported?.files?.keys?.count { store().kind(target.inside(it)) != null } ?: 0
     }
 
-    /** What writes the files, or null while it isn't known which or where. */
-    fun run(): ExportRun? {
+    /** What writes the files, or null while it isn't known which or where. Those that are packed go into [zip]. */
+    fun run(zip: FilePath): ExportRun? {
         val exported = plan?.exported ?: return null
-        val target = place.directory ?: return null
         val files = exported.files.map { (path, bytes) -> ExportedFile(path, bytes) }
         val making = Making(files.size) { _, _ -> ExportResult(files, emptyList()) }
+        if (isPacked) return ExportRun(design, making, ToFile(store(), zip, isPacked = true))
+        val target = place.directory ?: return null
         return ExportRun(design, making, ToDirectory(store(), target, target.inside(exported.projects.first().path)))
     }
 }
@@ -80,13 +91,13 @@ internal class KicadPlace(design: DesignDocument, private val store: () -> FileS
     private var chosen: FilePath? = null
 
     /** Why it can't go there, or null where nothing is known to be in the way. */
-    var problem: String? by mutableStateOf(NO_ACCESS.takeIf { !writesDirectories })
+    var problem: String? by mutableStateOf(null)
         private set
     val directory: FilePath? get() = path.trim().takeIf { it.isNotEmpty() }?.let(FilePath::of)
 
     fun moveTo(typed: String) {
         path = typed.trim().trim('"')
-        problem = NO_ACCESS.takeIf { !writesDirectories }
+        problem = null
     }
 
     fun choose(directory: FilePath) {
@@ -101,7 +112,6 @@ internal class KicadPlace(design: DesignDocument, private val store: () -> FileS
     }
 
     private suspend fun whyNot(directory: FilePath): String? = when {
-        !writesDirectories -> NO_ACCESS
         systemHost.downloads && chosen?.let(directory::startsWith) != true -> CHOOSE
         store().kind(directory) == FileKind.FILE -> "There’s already a file called ${directory.name}"
         else -> null
@@ -109,7 +119,6 @@ internal class KicadPlace(design: DesignDocument, private val store: () -> FileS
 
     companion object {
         const val CHOOSE = "Choose directory"
-        private const val NO_ACCESS = "This browser can’t save to a directory"
 
         /** Never in the directory of a project, which has files of its own there. */
         private fun usualFor(design: DesignDocument): FilePath {

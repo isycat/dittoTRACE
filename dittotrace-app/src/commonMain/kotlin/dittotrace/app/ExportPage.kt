@@ -41,8 +41,8 @@ internal enum class ExportPage(
     PDF("PDF", "Schematic or layers", "Drawings", ExportIcons.Pdf, setOf(ExportKind.SCHEMATIC_PDF), " schematic.pdf", needsNoBoard = true),
     MODEL("STEP", "Board with its parts", "3D", DittoIcons.ViewInAr, setOf(ExportKind.MODEL), ".step"),
 
-    /** Projects of KiCad in a directory, which [KicadExporting] makes. */
-    KICAD("KiCad", "Whole project", "Other programs", DittoIcons.Folder, emptySet(), "", needsNoBoard = true),
+    /** Projects of KiCad in a directory, or in a ZIP file where a browser writes to none. [KicadExporting] makes them. */
+    KICAD("KiCad", "Whole project", "Other programs", DittoIcons.Folder, emptySet(), " KiCad.zip", needsNoBoard = true),
     ;
 
     /** Whether its files always go into one ZIP file, however many they are. */

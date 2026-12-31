@@ -69,14 +69,14 @@ internal fun ExportDialog(asked: Exporting) {
 
 private val Exporting.canBegin: Boolean
     get() = !isWaiting && if (page == ExportPage.KICAD) {
-        kicad.run { plan != null && place.directory != null && place.problem == null }
+        kicad.plan != null && kicad.whyNotThere == null
     } else {
         !plan?.files.isNullOrEmpty()
     }
 
 private val Exporting.whyNot: String
     get() = when {
-        page == ExportPage.KICAD -> kicad.run { problem ?: if (plan == null) WORKING else place.problem ?: KicadPlace.CHOOSE }
+        page == ExportPage.KICAD -> kicad.run { problem ?: if (plan == null) WORKING else whyNotThere.orEmpty() }
         else -> problem ?: if (plan == null) WORKING else "Nothing is chosen to export"
     }
 
@@ -187,7 +187,7 @@ private fun Asked(asked: Exporting, onYes: () -> Unit) {
         }
         Exporting.Question.REPLACE -> OverWindow {
             val isOfKicad = asked.page == ExportPage.KICAD
-            val name = if (isOfKicad) many(asked.there, "file") else asked.file.name
+            val name = if (isOfKicad) "${many(asked.there, "file")} in ${asked.kicad.place.directory?.name}" else asked.file.name
             val about = if (asked.there == 1) "There’s already a file with this name" else "There are already files with these names"
             Dialog("Replace $name?", "Replace", onYes, leave, about = about, deletes = true)
         }

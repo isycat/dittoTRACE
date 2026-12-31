@@ -85,4 +85,15 @@ class KicadExportingTest {
         assertEquals(0, plan.boardCount)
         assertTrue(plan.lost.isEmpty(), "${plan.lost}")
     }
+
+    @Test
+    fun whereNoDirectoryIsWrittenToItIsOneFileThatReplacesNothing() = runTest {
+        val design = twoBoards()
+        val packed = KicadExporting(design, isPacked = true) { files }
+        packed.lookAhead()
+        assertNull(packed.whyNotThere)
+        assertEquals(0, packed.countThere())
+        assertNotNull(packed.run(FilePath.of("/small KiCad.zip")))
+        assertEquals("small KiCad.zip", looked(design).file.name)
+    }
 }

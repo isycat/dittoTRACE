@@ -142,8 +142,8 @@ internal class Exporting(
         isWaiting = true
         try {
             if (page == ExportPage.KICAD) {
-                kicad.place.check()
-                if (kicad.place.problem != null) return
+                if (!kicad.isPacked) kicad.place.check()
+                if (kicad.whyNotThere != null) return
             }
             // Looks at the files first, as those that are there are asked about.
             val run = run() ?: return
@@ -159,7 +159,7 @@ internal class Exporting(
     }
 
     private fun run(): ExportRun? {
-        if (page == ExportPage.KICAD) return kicad.run()
+        if (page == ExportPage.KICAD) return kicad.run(file.target)
         val plan = plan ?: return null
         return ExportRun(design, Making(plan.set), ToFile(files, file.target, page.isPacked || plan.files.size > 1))
     }

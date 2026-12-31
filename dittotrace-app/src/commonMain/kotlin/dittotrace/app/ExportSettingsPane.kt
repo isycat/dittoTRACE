@@ -82,11 +82,11 @@ private fun ColumnScope.Rows(asked: Exporting) = when (asked.page) {
     ExportPage.DRAWING -> DrawingRows(asked)
     ExportPage.PDF -> PdfRows(asked)
     ExportPage.MODEL -> ModelRows(asked)
-    ExportPage.KICAD -> KicadRows(asked.kicad)
+    ExportPage.KICAD -> KicadRows(asked)
 }
 
 @Composable
-private fun FileRow(asked: Exporting) {
+internal fun FileRow(asked: Exporting) {
     val scope = rememberCoroutineScope()
     val askForFile = fileToSaveAsked()
     PropertyRow("File", tip = if (systemHost.downloads) "" else asked.file.target.toString()) {
