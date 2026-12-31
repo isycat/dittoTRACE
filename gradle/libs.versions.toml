@@ -16,6 +16,8 @@ jsJoda = "3.2.0"
 
 [libraries]
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+# At the version that the host brings.
+compose-lib = { module = "com.isycat.compose:compose-lib" }
 editor-frame = { module = "com.isycat:editor-module-frame", version.ref = "editorHost" }
 editor-page = { module = "com.isycat:toolkit-widgets-wasm-js", version.ref = "editorHost" }
 toolkit-packer = { module = "com.isycat:toolkit-package", version.ref = "editorHost" }
