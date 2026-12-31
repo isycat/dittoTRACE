@@ -1,0 +1,40 @@
+name: Preview
+
+# Every push to main publishes the page to the preview site. The live site changes only with a release (release.yml).
+# Tests run beside it, in ci.yml.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+
+permissions: {}
+
+# A newer commit of main takes the place of one that is still being built.
+concurrency:
+  group: preview
+  cancel-in-progress: true
+
+jobs:
+  web:
+    if: ${{ !github.event.repository.fork && !github.event.repository.private }}
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/web.yml
+
+  deploy:
+    needs: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # signs in to Google for a few minutes, without a stored key
+    steps:
+      - uses: isycat/ditto-ci/publish-site@e4a3c62e92ac81171132a6861bac3e591623d14d
+        with:
+          config: hosting/hosting.json
+          preview: true
+          provider: ${{ secrets.PREVIEW_WORKLOAD_IDENTITY_PROVIDER }}
+          account: ${{ secrets.PREVIEW_SERVICE_ACCOUNT }}
+          site: ${{ secrets.PREVIEW_SITE }}

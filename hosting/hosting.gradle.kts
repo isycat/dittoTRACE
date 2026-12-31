@@ -14,7 +14,7 @@ import java.util.zip.GZIPOutputStream
 // hands these tasks an access token. Where the page goes is kept out of git, in hosting.local.properties (googleProject=, hostingSite=).
 //   gradlew hostingSetup       adds Firebase and the Hosting site to the project (once, again is harmless)
 //   gradlew hostedStartCheck   builds the site in build/hosted and opens it in a headless browser
-//   gradlew deployApp          does that and then deploys it. With -Phosted=ready it deploys what lies in build/hosted.
+//   gradlew deployApp          does that and then deploys it.
 
 /** Where this checkout deploys: hosting.local.properties, or -P properties of the same names. */
 val deployment = Properties().apply { rootDir.resolve("hosting.local.properties").takeIf { it.isFile }?.reader()?.use(::load) }
@@ -130,7 +130,7 @@ val hostedSite by tasks.registering(Sync::class) {
 val hostedStartCheck by tasks.registering(Exec::class) {
     description = "Opens build/hosted in a headless browser and fails unless the app starts"
     group = "hosting"
-    if (providers.gradleProperty("hosted").orNull != "ready") dependsOn(hostedSite)
+    dependsOn(hostedSite)
     val java = serviceOf<JavaToolchainService>().launcherFor {
         languageVersion.set(JavaLanguageVersion.of(project.the<VersionCatalogsExtension>().named("libs").findVersion("jdk").get().requiredVersion.toInt()))
     }
@@ -143,20 +143,14 @@ val hostedStartCheck by tasks.registering(Exec::class) {
 }
 
 /** How the site is served: the page and modules asked about on every load, each content-named .wasm kept for good. */
-val servedAs = mapOf(
-    "headers" to listOf(
-        mapOf("glob" to "**", "headers" to mapOf("Cache-Control" to "no-cache", "X-Robots-Tag" to "noindex, nofollow")),
-        mapOf("glob" to "**/*.mjs", "headers" to mapOf("Content-Type" to "text/javascript")),
-        mapOf("glob" to "**/*.wasm", "headers" to mapOf("Cache-Control" to "public, max-age=31536000, immutable", "Content-Type" to "application/wasm")),
-    ),
-)
+val servedAs = file("hosting/hosting.json")
 
 fun gzip(bytes: ByteArray): ByteArray = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bytes) } }.toByteArray()
 
 tasks.register("deployApp") {
     description = "Builds the site for hosting and deploys it to Firebase Hosting"
     group = "hosting"
-    if (providers.gradleProperty("hosted").orNull != "ready") dependsOn(hostedStartCheck)
+    dependsOn(hostedStartCheck)
     notCompatibleWithConfigurationCache("Calls Google's APIs as the signed-in owner")
     doLast {
         val project = deployed("googleProject")
@@ -168,7 +162,7 @@ tasks.register("deployApp") {
             val zipped = gzip(file.readBytes())
             "/" + file.relativeTo(root).invariantSeparatorsPath to (sha256(zipped) to zipped)
         }
-        val version = google.call("POST", "$hostingApi/sites/$site/versions", mapOf("config" to servedAs))["name"] as String
+        val version = google.call("POST", "$hostingApi/sites/$site/versions", mapOf("config" to JsonSlurper().parse(servedAs)))["name"] as String
         val populated = google.call("POST", "$hostingApi/$version:populateFiles", mapOf("files" to files.mapValues { it.value.first }))
         val wanted = (populated["uploadRequiredHashes"] as? List<*>).orEmpty().toSet()
         val byHash = files.values.toMap()

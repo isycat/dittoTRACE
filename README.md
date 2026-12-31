@@ -71,7 +71,7 @@ needs no account.
 - A release is a commit of `main` with the tag `release-<version>`, whose version is `dittotrace.version` in `gradle.properties`. The workflow
   "Tag a release" writes it. It builds dittoTRACE for Windows, macOS and Linux, signs the files for the program's own updates, publishes them on GitHub and
   puts the page on the live site. What `main` has built of that commit already is taken from there.
-- `tools/deploy/release-web-setup.py` sets up where the page goes, once. The secret `RELEASE_KEY` signs the programs.
+- `google-sign-in/setup.py` of [ditto-ci](https://github.com/isycat/ditto-ci) sets up where the page goes, once. The secret `RELEASE_KEY` signs the programs.
 - What dittoTRACE is made with, and its licences, stands in `third-party/third-party.txt`. The build stops at a library that is missing there.
 
 ## Licence
