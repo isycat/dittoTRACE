@@ -111,3 +111,5 @@ subprojects {
     wasmTests { dependsOn(tasks.matching { it.name == "wasmJsD8Test" }) }
     lint { dependsOn(tasks.matching { it.name == "ktlintCheck" || it.name == "detekt" }) }
 }
+
+apply(from = "hosting/hosting.gradle.kts")

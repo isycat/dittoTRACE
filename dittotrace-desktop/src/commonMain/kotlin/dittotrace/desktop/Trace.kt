@@ -4,6 +4,7 @@ import com.isycat.editormodule.host.EditorProgram
 import com.isycat.editormodule.host.ProgramAbout
 import dittotrace.app.TraceModule
 import dittotrace.app.TraceProgram
+import toolkit.updates.UpdaterConfig
 
 /** dittoTRACE as a program: the shared window with its own module. */
 internal val trace: EditorProgram = EditorProgram(
@@ -13,7 +14,14 @@ internal val trace: EditorProgram = EditorProgram(
     menuOrder = TraceProgram::menu,
     pages = TraceProgram::pages,
     barStart = { TraceProgram.KeepBars(it) },
-    about = ProgramAbout(line = "", version = "0.1", mark = { TraceProgram.mark }, wordmark = { TraceProgram.Name() }),
+    about = ProgramAbout(
+        line = "",
+        version = VERSION,
+        mark = { TraceProgram.mark },
+        wordmark = { TraceProgram.Name() },
+        licences = { ThirdPartyLicences.all() },
+    ),
+    updates = UpdaterConfig("isycat/dittoTRACE", version = RELEASED_VERSION),
     actionBar = TraceProgram.actionBar,
     searchables = TraceProgram::searchables,
     searchFinds = "parts",

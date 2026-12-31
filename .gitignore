@@ -5,6 +5,8 @@ build/
 .idea/
 *.iml
 local.properties
+# Where the page is deployed to.
+hosting.local.properties
 __pycache__/
 
 # JVM crash and profiler output.

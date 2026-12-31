@@ -2,10 +2,12 @@ name: CI
 
 # Lint and every module's tests on each system that dittoTRACE is built for. It runs only once the repository is public: machines of
 # GitHub cost money in a private one. It uses no secrets and can write nothing, so it is safe for anybody's pull request.
+# On main and for a release build.yml runs it, once for each commit.
 on:
   workflow_dispatch:
+  workflow_call:
   push:
-    branches: [dev, main]
+    branches: [dev]
     paths-ignore: ["**.md"]
   pull_request:
     paths-ignore: ["**.md"]
