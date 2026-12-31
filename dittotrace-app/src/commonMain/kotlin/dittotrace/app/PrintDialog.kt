@@ -42,7 +42,7 @@ internal fun PrintDialog(asked: Exporting) {
 internal fun Exporting.print() {
     val set = plan?.set?.takeIf { it.files.isNotEmpty() } ?: return
     design.printing = null
-    ExportRun(design, set, ToPaper).start()
+    ExportRun(design, Making(set), ToPaper).start()
 }
 
 /** To the printer, by way of what shows PDF files here. */

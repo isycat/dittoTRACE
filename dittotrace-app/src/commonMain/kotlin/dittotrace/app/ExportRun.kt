@@ -63,8 +63,26 @@ internal class ToFile(private val files: FileStore, private val target: FilePath
     }
 }
 
-/** Makes the files of [set] while the person works on, and tells of it in a notice over the window that shows [design]. */
-internal class ExportRun(private val design: DesignDocument, private val set: ExportSet, private val goal: ExportGoal) : Notice {
+/** The [count] files that are to be made, and what makes them. */
+internal class Making(val count: Int, val make: suspend (stop: StopSign, hears: (ExportStep) -> Unit) -> ExportResult) {
+    constructor(set: ExportSet) : this(set.files.size, { stop, hears -> set.makeWhileDrawing(stop, hears) })
+}
+
+private suspend fun ExportSet.makeWhileDrawing(stop: StopSign, hears: (ExportStep) -> Unit): ExportResult {
+    if (!systemHost.downloads) return make(stop) { if (it.done < it.count) hears(it) }
+    // A page has one thread, which has to draw between two files.
+    val made = files.mapIndexed { i, file ->
+        hears(ExportStep(file, i, files.size))
+        delay(A_FRAME)
+        make(file, stop)
+    }
+    return ExportResult(made.flatMap { it.files }, made.flatMap { it.problems })
+}
+
+private const val A_FRAME = 20L
+
+/** Makes files as [making] says while the person works on, and tells of it in a notice over the window that shows [design]. */
+internal class ExportRun(private val design: DesignDocument, private val making: Making, private val goal: ExportGoal) : Notice {
     private enum class State { WORKING, DONE, FAILED }
 
     private var state: State by mutableStateOf(State.WORKING)
@@ -77,7 +95,7 @@ internal class ExportRun(private val design: DesignDocument, private val set: Ex
     override val text: String
         get() = when (state) {
             State.WORKING -> goal.doing
-            State.DONE -> goal.done(set.files.size)
+            State.DONE -> goal.done(making.count)
             State.FAILED -> goal.failed
         }
     override val about: String
@@ -112,7 +130,7 @@ internal class ExportRun(private val design: DesignDocument, private val set: Ex
         design.context?.tell(this, design)
         job = SCOPE.launch {
             attempt {
-                val made = make()
+                val made = making.make(StopSign { !isActive }) { step = it }
                 trouble = made.problems.inWords()
                 goal.take(made.files) { reason ->
                     trouble = reason
@@ -132,22 +150,9 @@ internal class ExportRun(private val design: DesignDocument, private val set: Ex
         design.context?.putAway(this)
     }
 
-    private suspend fun CoroutineScope.make(): ExportResult {
-        val stop = StopSign { !isActive }
-        if (!systemHost.downloads) return set.make(stop) { if (it.done < it.count) step = it }
-        // A page has one thread, which has to draw between two files.
-        val made = set.files.mapIndexed { i, file ->
-            step = ExportStep(file, i, set.files.size)
-            delay(A_FRAME)
-            set.make(file, stop)
-        }
-        return ExportResult(made.flatMap { it.files }, made.flatMap { it.problems })
-    }
-
     private companion object {
         /** Exports go on while another tab is in front. */
         val SCOPE = CoroutineScope(SupervisorJob() + Background)
-        const val A_FRAME = 20L
     }
 }
 

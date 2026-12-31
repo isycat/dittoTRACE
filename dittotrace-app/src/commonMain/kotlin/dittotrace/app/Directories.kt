@@ -11,6 +11,9 @@ internal typealias AskForDirectory = suspend (title: String) -> FilePath?
 @Composable
 internal expect fun directoryAsked(): AskForDirectory
 
+/** Whether a directory that the person chose can be written to. Some browsers only give a page a copy of it. */
+internal expect val writesDirectories: Boolean
+
 /** Asks where to save a file, which is [suggested] at first. Null where the person chooses none. */
 internal typealias AskForFile = suspend (title: String, suggested: FilePath, about: String) -> FilePath?
 

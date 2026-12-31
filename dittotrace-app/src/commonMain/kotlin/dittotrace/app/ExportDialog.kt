@@ -43,7 +43,7 @@ internal fun ExportDialog(asked: Exporting) {
     val design = asked.design
     val begin: () -> Unit = { if (asked.canBegin) scope.launch { asked.begin() } }
     LaunchedEffect(asked.variant) { asked.read() }
-    LaunchedEffect(asked.page, asked.kinds, asked.choices.settings, asked.exportable) { asked.lookAhead() }
+    LaunchedEffect(asked.page, asked.kinds, asked.choices.settings, asked.exportable, asked.kicad.format) { asked.lookAhead() }
     OverWindow {
         ListDialogFrame(
             "Export",
@@ -67,14 +67,24 @@ internal fun ExportDialog(asked: Exporting) {
     }
 }
 
-private val Exporting.canBegin: Boolean get() = !isWaiting && !plan?.files.isNullOrEmpty()
+private val Exporting.canBegin: Boolean
+    get() = !isWaiting && if (page == ExportPage.KICAD) {
+        kicad.run { plan != null && place.directory != null && place.problem == null }
+    } else {
+        !plan?.files.isNullOrEmpty()
+    }
 
 private val Exporting.whyNot: String
-    get() = problem ?: if (plan == null) "The files are still being worked out" else "Nothing is chosen to export"
+    get() = when {
+        page == ExportPage.KICAD -> kicad.run { problem ?: if (plan == null) WORKING else place.problem ?: KicadPlace.CHOOSE }
+        else -> problem ?: if (plan == null) WORKING else "Nothing is chosen to export"
+    }
+
+private const val WORKING = "The files are still being worked out"
 
 private val Exporting.mainWords: String
     get() {
-        val plan = plan ?: return "Export"
+        val plan = plan?.takeIf { page != ExportPage.KICAD } ?: return "Export"
         return when {
             page == ExportPage.PARTS -> "Export ${many(plan.parts.size, "line")}"
             page.isPacked -> "Export ${many(plan.files.size, "file")}"
@@ -115,24 +125,31 @@ private fun PresetChoice(choices: ExportChoices) {
 /** What is worth knowing of the design before it is made. */
 @Composable
 private fun RowScope.Facts(asked: Exporting) {
-    val problem = asked.problem
-    val plan = asked.plan
-    if (problem != null || plan == null) {
-        val words = problem ?: if (asked.exportable == null) "Reading the design" else "Working out the files"
+    val isOfKicad = asked.page == ExportPage.KICAD
+    val problem = if (isOfKicad) asked.kicad.problem else asked.problem
+    val isReady = if (isOfKicad) asked.kicad.plan != null else asked.plan != null
+    if (problem != null || !isReady) {
+        val words = problem ?: if (!isOfKicad && asked.exportable == null) "Reading the design" else "Working out the files"
         val colour = if (problem != null) Ditto.colors.error else Ditto.colors.onSurfaceVariant
         return Text(words, Modifier.weight(1f), color = colour, lines = 2)
     }
-    if (asked.page == ExportPage.PARTS) {
-        plan.let { Text("${many(it.partCount, "part")}, ${many(it.parts.size, "line")}", color = Ditto.colors.onSurfaceVariant) }
-        return
-    }
     val found = asked.problems.all.size
-    if (found > 0) Button(many(found, "problem"), asked::showErrors, kind = ButtonKind.Text, icon = DittoIcons.Warning)
-    val design = asked.exportable?.takeIf { it.hasBoard } ?: return
-    val size = design.size
-    val layers = design.open.view.board.layers.copperCount
-    Text("${inTenths(size.width)} × ${inTenths(size.height)} mm, ${many(layers, "layer")}", color = Ditto.colors.onSurfaceVariant)
+    if (found > 0 && asked.page != ExportPage.PARTS) {
+        Button(many(found, "problem"), asked::showErrors, kind = ButtonKind.Text, icon = DittoIcons.Warning)
+    }
+    asked.facts?.let { Text(it, color = Ditto.colors.onSurfaceVariant) }
 }
+
+/** What the page at hand is of, in a few words. */
+private val Exporting.facts: String?
+    get() = when (page) {
+        ExportPage.KICAD -> kicad.plan?.boardCount?.takeIf { it > 0 }?.let { many(it, "board") }
+        ExportPage.PARTS -> plan?.let { "${many(it.partCount, "part")}, ${many(it.parts.size, "line")}" }
+        else -> exportable?.takeIf { it.hasBoard }?.let {
+            val layers = it.open.view.board.layers.copperCount
+            "${inTenths(it.size.width)} × ${inTenths(it.size.height)} mm, ${many(layers, "layer")}"
+        }
+    }
 
 /** A length in millimetres with a tenth where it has one. */
 private fun inTenths(length: Long): String {
@@ -169,7 +186,10 @@ private fun Asked(asked: Exporting, onYes: () -> Unit) {
             )
         }
         Exporting.Question.REPLACE -> OverWindow {
-            Dialog("Replace ${asked.file.name}?", "Replace", onYes, leave, about = "There’s already a file with this name", deletes = true)
+            val isOfKicad = asked.page == ExportPage.KICAD
+            val name = if (isOfKicad) many(asked.there, "file") else asked.file.name
+            val about = if (asked.there == 1) "There’s already a file with this name" else "There are already files with these names"
+            Dialog("Replace $name?", "Replace", onYes, leave, about = about, deletes = true)
         }
     }
 }
