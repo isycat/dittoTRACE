@@ -146,6 +146,7 @@ internal class BoardMenus(private val document: DesignDocument) {
             else -> listOf(turnToBack())
         }
         return first + MenuLine + tools.copying.onChosen(tools::keysOf) + listOf(
+            MenuLine,
             MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { edits.delete() },
         )
     }

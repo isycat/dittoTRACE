@@ -141,6 +141,7 @@ internal class SheetMenus(private val document: DesignDocument) {
             MenuItem(if (locked) "Unlock" else "Lock", DittoIcons.Lock, tools.keysOf("lock")) { edits.lock(!locked) },
             MenuLine,
         ) + tools.copying.onChosen(tools::keysOf) + listOf(
+            MenuLine,
             MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { edits.delete() },
         )
     }

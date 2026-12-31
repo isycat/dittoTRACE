@@ -28,8 +28,9 @@ internal class FootprintMenus(private val document: PartDocument, private val to
         FloatingMenu("Check", TraceIcons.Rules, entries = ::check),
     )
 
-    fun onChosen(): List<MenuEntry> = arrange() + listOf(choose(), beginRow(), MenuLine) + tools.copying.onChosen(tools::keysOf) +
-        MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { tools.delete() }
+    fun onChosen(): List<MenuEntry> =
+        arrange() + listOf(choose(), beginRow(), MenuLine) + tools.copying.onChosen(tools::keysOf) + MenuLine +
+            MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { tools.delete() }
 
     /** What the eye opens. */
     fun view(): List<MenuEntry> = listOf(
@@ -41,7 +42,6 @@ internal class FootprintMenus(private val document: PartDocument, private val to
         shows("Mask", Layer.FRONT_MASK),
         shows("Paste", Layer.FRONT_PASTE),
         MenuItem("Distances", checked = tools.hasDistances) { tools.hasDistances = !tools.hasDistances },
-        MenuLine,
         document.frameKey.item(),
     )
 
@@ -54,7 +54,7 @@ internal class FootprintMenus(private val document: PartDocument, private val to
 
     private fun add(): List<MenuEntry> = FootprintPen.entries.filter { it != FootprintPen.MEASURE }.map { kind ->
         MenuItem(kind.title, kind.icon, tools.keysOf(kind).firstOrNull().orEmpty()) { tools.take(kind) }
-    } + listOf(MenuLine, usual())
+    } + usual()
 
     /** The usual packages, by their families, to begin with instead of what is there. */
     private fun usual() = MenuItem("Usual package", PartIcons.Part, submenu = {

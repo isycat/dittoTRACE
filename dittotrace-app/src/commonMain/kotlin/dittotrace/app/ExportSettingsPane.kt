@@ -1,28 +1,35 @@
 package dittotrace.app
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.ButtonGroup
 import com.isycat.compose.ditto.Choice
+import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Field
 import com.isycat.compose.ditto.IconButton
+import com.isycat.compose.ditto.LabelColumn
 import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.ScrollColumn
-import com.isycat.compose.ditto.Section
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Text
+import com.isycat.compose.ditto.Tooltip
 import com.isycat.editormodule.host.systemHost
 import dittotrace.board.fabrication.ExcellonFormat
 import dittotrace.board.fabrication.StartPoint
@@ -36,16 +43,29 @@ import kotlinx.coroutines.launch
 internal fun ExportSettingsPane(asked: Exporting) {
     if (asked.page == ExportPage.PARTS) {
         return Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
-            PropertyRows { PartsRows(asked) }
+            PropertyRows(column = rowNames()) { PartsRows(asked) }
             ListedPartsTable(asked.plan?.parts.orEmpty(), Modifier.weight(1f).padding(top = 14.dp))
         }
     }
     Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), Arrangement.spacedBy(28.dp)) {
         ScrollColumn(Modifier.weight(1f)) {
-            PropertyRows(Modifier.padding(vertical = 20.dp)) { Rows(asked) }
+            PropertyRows(Modifier.padding(vertical = 20.dp), rowNames()) { Rows(asked) }
         }
         if (asked.page.hasLayers(asked)) LayerPreview(asked, Modifier.padding(top = 20.dp))
     }
+}
+
+/** The names of rows in Export and Print, which stand wider than in panels. */
+@Composable
+internal fun rowNames(): LabelColumn = remember { LabelColumn(ROW_NAMES) }
+
+private val ROW_NAMES = 120.dp
+
+/** Rows of a dialog under a [name], which don't fold. */
+@Composable
+private fun RowsSection(name: String, rows: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+    Box(Modifier.heightIn(min = 24.dp), Alignment.CenterStart) { Text(name, style = Ditto.type.heading) }
+    Column(Modifier.padding(top = Ditto.sizes.gap), Arrangement.spacedBy(Ditto.sizes.gap), content = rows)
 }
 
 /** Whether the layers of the board are looked at beside the settings. */
@@ -119,7 +139,7 @@ private val StartPoint.words
 private fun SetRows(asked: Exporting) {
     FileRow(asked)
     VariantRow(asked)
-    Section("In the set") {
+    RowsSection("In the set") {
         val settings = asked.choices.settings
         for ((kinds, name) in Exporting.IN_SET) {
             SwitchRow(
@@ -159,7 +179,7 @@ private fun GerberRows(asked: Exporting) {
     LayerRows(asked)
     // Gerber drill files always have them apart.
     if (excellon != null) {
-        Section("Holes") {
+        RowsSection("Holes") {
             SwitchRow("Plated and bare apart", !excellon.isMerged, {
                 asked.set { copy(drills = drills.copy(excellon = excellon.copy(isMerged = !it))) }
             })
@@ -171,7 +191,7 @@ private fun GerberRows(asked: Exporting) {
 private fun LayerRows(asked: Exporting) {
     val board = asked.exportable?.open?.view?.board ?: return
     val chosen = asked.choices.settings.layers
-    Section("Layers") {
+    RowsSection("Layers") {
         for (kind in LayerKind.entries) {
             val layers = LayerKind.layers(board, setOf(kind))
             val count = (0 until Layer.COUNT).count { Layer(it) in layers }
@@ -190,7 +210,7 @@ private fun IpcRows(asked: Exporting) {
     VariantRow(asked)
     EitherRow("Revision", "C", "B", !ipc.isRevisionB) { asked.set { copy(ipc = ipc.copy(isRevisionB = !it)) } }
     EitherRow("Units", "mm", "inch", ipc.isMetric) { asked.set { copy(ipc = ipc.copy(isMetric = it)) } }
-    Section("What it tells") {
+    RowsSection("What it tells") {
         SwitchRow("Names of nets", !ipc.hidesNetNames, { asked.set { copy(ipc = ipc.copy(hidesNetNames = !it)) } })
         SwitchRow("Names of parts", !ipc.hidesReferences, { asked.set { copy(ipc = ipc.copy(hidesReferences = !it)) } })
     }
@@ -216,7 +236,7 @@ private fun PlacementRows(asked: Exporting) {
     EitherRow("Type", "CSV", "Text", placement.isTable) { asked.set { copy(placement = placement.copy(isTable = it)) } }
     EitherRow("Units", "mm", "inch", placement.isMetric) { asked.set { copy(placement = placement.copy(isMetric = it)) } }
     StartRow(asked)
-    Section("Parts") {
+    RowsSection("Parts") {
         SwitchRow("On the front", choice.hasFront, { asked.set { copy(placement = placement.copy(choice = choice.copy(hasFront = it))) } })
         SwitchRow("On the back", choice.hasBack, { asked.set { copy(placement = placement.copy(choice = choice.copy(hasBack = it))) } })
         SwitchRow("With holes", !choice.withoutHoles, {
@@ -229,7 +249,7 @@ private fun PlacementRows(asked: Exporting) {
 private fun DrawingRows(asked: Exporting) {
     val drawing = asked.choices.settings.drawing
     FileRow(asked)
-    Section("On it") {
+    RowsSection("On it") {
         SwitchRow("Holes", drawing.hasHoles, { asked.set { copy(drawing = drawing.copy(hasHoles = it)) } })
         SwitchRow("Stack", drawing.hasStack, { asked.set { copy(drawing = drawing.copy(hasStack = it)) } })
         SwitchRow("Frame and title", drawing.hasDrawingSheet, { asked.set { copy(drawing = drawing.copy(hasDrawingSheet = it)) } })
@@ -265,7 +285,7 @@ private fun ModelRows(asked: Exporting) {
     FileRow(asked)
     VariantRow(asked)
     StartRow(asked)
-    Section("On the board") {
+    RowsSection("On the board") {
         SwitchRow("Parts", model.hasParts, { asked.set { copy(model = model.copy(hasParts = it)) } })
         val copper = if (model.copper.isShown) {
             model.copper.copy(
@@ -276,9 +296,9 @@ private fun ModelRows(asked: Exporting) {
         } else {
             model.copper.copy(true, true, true)
         }
-        SwitchRow("Copper", model.copper.isShown, {
-            asked.set { copy(model = model.copy(copper = copper)) }
-        }, about = "Makes the file much larger")
+        Tooltip("Makes the file much larger") {
+            SwitchRow("Copper", model.copper.isShown, { asked.set { copy(model = model.copy(copper = copper)) } })
+        }
         SwitchRow("Print", model.hasPrint, { asked.set { copy(model = model.copy(hasPrint = it)) } })
         SwitchRow("Mask", model.hasMask, { asked.set { copy(model = model.copy(hasMask = it)) } })
     }
