@@ -13,6 +13,8 @@ kotlin {
             // On Windows no console window opens beside it, as with the other ditto programs.
             if (konanTarget.family == org.jetbrains.kotlin.konan.target.Family.MINGW) linkerOpts("-Wl,--subsystem,windows")
         }
+        // In a single file for Windows the program is a library, which the file's launcher runs in its own process.
+        if (konanTarget.family == org.jetbrains.kotlin.konan.target.Family.MINGW) binaries.sharedLib { baseName = "dittoTRACE" }
     }
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
     wasmJs {
@@ -107,7 +109,66 @@ kotlin.targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarge
             }
             if (forWindows) from(windowsLibraries.elements.map { files -> files.map { archives.zipTree(it.asFile) } })
             into(program.outputDirectoryProperty)
+            dependsOn(program.linkTaskProvider)
         }
         linkTaskProvider.configure { finalizedBy(beside) }
     }
+}
+
+/** The shared packer of the ditto programs, which writes a program and the files beside it as one file. */
+val packer by configurations.creating { isCanBeConsumed = false }
+
+dependencies {
+    packer(libs.toolkit.packer)
+}
+
+/**
+ * dittoTRACE as the one file that ships, [file], for the packer's [system]: what [link] made, with all that it reads. As it first runs it
+ * unpacks that into `apps` beside itself, since Windows loads no library from within a file. [launcher] is the program's file in there.
+ */
+fun registerSingleFile(name: String, system: String, link: String, output: String, launcher: String, file: String) {
+    val directory = tasks.register<Sync>("${name}Files") {
+        description = "Gathers what the single file for $system holds."
+        dependsOn("filesFor${link.removePrefix("link")}")
+        from(layout.buildDirectory.dir("bin/$output")) {
+            exclude("*.h", "*.def", "*.a", "*.lib")
+            rename { if (it.substringBeforeLast('.') == "dittoTRACE") launcher else it }
+        }
+        into(layout.buildDirectory.dir("single/$system-${output.substringAfter('/')}"))
+    }
+    tasks.register<JavaExec>(name) {
+        group = "distribution"
+        description = "Writes dittoTRACE as one file for $system."
+        classpath = packer
+        mainClass.set("toolkit.packaging.Cli")
+        javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(libs.versions.jdk.get().toInt())) })
+        jvmArgs("--enable-native-access=ALL-UNNAMED")
+        val single = layout.buildDirectory.file("distributions/${output.substringAfter('/')}/$file")
+        val icon = layout.projectDirectory.file("icons/dittotrace.ico")
+        inputs.files(directory)
+        inputs.file(icon)
+        outputs.file(single)
+        args("single-file", layout.buildDirectory.dir("single/$system-${output.substringAfter('/')}").get().asFile.path)
+        args(single.get().asFile.path, "--launcher", launcher, "--product", "dittotrace", "--system", system, "--icon", icon.asFile.path)
+    }
+}
+
+for (kind in listOf("Debug", "Release")) {
+    val made = kind.lowercase()
+    registerSingleFile(
+        "singleFile${kind}Windows",
+        "windows-x86_64",
+        "link${kind}SharedMingwX64",
+        "mingwX64/${made}Shared",
+        "dittoTRACE.dll",
+        "dittoTRACE.exe",
+    )
+    registerSingleFile(
+        "singleFile${kind}Linux",
+        "linux-x86_64",
+        "link${kind}ExecutableLinuxX64",
+        "linuxX64/${made}Executable",
+        "dittoTRACE",
+        "dittoTRACE",
+    )
 }

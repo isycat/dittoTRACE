@@ -214,10 +214,10 @@ class SheetToolsTest {
         tools.names.number(again = true)
         val new = mapOf(4 to "H1", 20 to "H2", 40 to "H3")
         assertEquals(new, drawnNames())
-        val atOnce = document.sheets.shown!!.painting.triangles()
+        val atOnce = document.sheets.shown!!.painting.triangles().corners()
         look()
         assertEquals(new, drawnNames())
-        assertEquals(document.sheets.shown!!.painting.triangles().size, atOnce.size)
+        assertEquals(document.sheets.shown!!.painting.triangles().corners().size, atOnce.size)
     }
 
     /** What the sheet in the view draws as the name of the part at each place, by how far right it is. */

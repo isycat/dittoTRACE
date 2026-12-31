@@ -10,6 +10,7 @@ import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.Tool
 import dittotrace.board.BoardItem
+import dittotrace.board.BoardText
 import dittotrace.board.Footprint
 import dittotrace.board.Pad
 import dittotrace.board.mirrored
@@ -67,7 +68,9 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     var step: Int by mutableStateOf(STEP)
 
     /** What of it is seen. */
-    var showing: Showing by mutableStateOf(Showing(hasCourtyards = true, hasOutlines = true, dims = false))
+    var showing: Showing by mutableStateOf(
+        Showing(hasCourtyards = true, hasOutlines = true, hasBodies = false, hasPartNotes = true, dims = false),
+    )
 
     /** Whether the distances between the pads are written beside them. */
     var hasDistances: Boolean by mutableStateOf(true)
@@ -227,6 +230,21 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     }
 
     private fun hits(at: Point): List<Uuid> = drawing.at(at, (REACH * (sight.eye?.scale ?: 0.0) * FlatEye.BOARD_UNITS).toInt(), showing)
+
+    override fun under(at: Point): List<Under> = if (pen != null) {
+        emptyList()
+    } else {
+        hits(at).map { id ->
+            val thing = footprint.things.find { it.id == id }
+            Under(
+                thing?.inFootprint.orEmpty(),
+                detail = (thing as? BoardText)?.content?.text.orEmpty(),
+                around = Around(footprint.boxOf(setOf(id))),
+            ) {
+                chosen = if (it) chosen + id else setOf(id)
+            }
+        }
+    }
 
     override fun hover(at: Point) {
         copying.pointer = at

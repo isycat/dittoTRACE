@@ -6,6 +6,7 @@ import dittotrace.board.view.BoardTexts
 import dittotrace.board.view.BoardView
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class BoardPaintingTest {
@@ -24,8 +25,41 @@ class BoardPaintingTest {
         var gone = -1
         board.items.forEach { handle, item -> if (item is Track) gone = handle }
         val later = view.of(board.edited { remove(gone) })
-        val after = BoardPainting(later, painting).triangles(Showing())
-        assertContentEquals(painting.triangles(Showing(), gone = setOf(gone)), after)
-        assertTrue(after.size < painting.triangles(Showing()).size)
+        val after = BoardPainting(later, painting).triangles(Showing()).corners()
+        assertContentEquals(painting.triangles(Showing(), gone = setOf(gone)).corners(), after)
+        assertTrue(after.size < painting.triangles(Showing()).corners().size)
+    }
+
+    @Test
+    fun thinTracksGetAsWideAsAPixelAndWideThingsStay() {
+        val mesh = painting.triangles(Showing())
+        assertEquals(0f, mesh.leastWidth(0.1))
+        assertContentEquals(mesh.corners(), mesh.corners(0.1f))
+        assertTrue(mesh.leastWidth(1.0) >= 1f)
+
+        // The corners between the tracks' ends, where only their sides are.
+        fun width(least: Float) = mesh.corners(least).toList().chunked(7).filter { it[1] + painting.fromY > 15 }.let { corners ->
+            corners.maxOf { it[1] } - corners.minOf { it[1] }
+        }
+        assertEquals(0.25f, width(0f), 0.01f)
+        assertEquals(1f, width(1f), 0.03f)
+    }
+
+    @Test
+    fun theRingOfABareHoleStaysToBeSeen() {
+        val bare = readBoard(
+            """(kicad_pcb (version 20240108) (generator "pcbnew") (layers (0 "F.Cu" signal) (31 "B.Cu" signal))
+                (footprint "a:b" (layer "F.Cu") (at 10 10)
+                    (pad "" np_thru_hole circle (at 0 0) (size 4 4) (drill 4) (layers "*.Mask"))))
+            """.encodeToByteArray(),
+        ).value
+        val mesh = BoardPainting(BoardView(BoardTexts(bare, NoSurroundings))).triangles(Showing())
+
+        fun widths(least: Float) = mesh.corners(least).toList().chunked(7).groupBy { it.drop(3) }.values.map { corners ->
+            corners.maxOf { it[0] } - corners.minOf { it[0] }
+        }.sorted()
+        assertEquals(4.1f, widths(0f).last(), 0.03f)
+        assertEquals(4.0f, widths(1f).first(), 0.03f)
+        assertEquals(6.0f, widths(1f).last(), 0.05f)
     }
 }

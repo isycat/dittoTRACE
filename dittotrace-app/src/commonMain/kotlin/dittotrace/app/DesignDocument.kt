@@ -111,6 +111,7 @@ class DesignDocument(
     internal val wishes = if (context == null) Wishes() else Wishes.OF_COMPUTER
     internal val places = if (context == null) KeptPlaces() else KeptPlaces.OF_COMPUTER
     internal val tools = BoardTools(this)
+    internal val solidKeys = SolidKeys(this)
     internal val problems = BoardProblems(this)
 
     internal val filling = BoardWork("Filling copper", "The copper was not filled", "Fill again") { ToolIcons.Area }
@@ -146,7 +147,7 @@ class DesignDocument(
     override val dirty: Boolean get() = project !== saved
     override val undo: UndoStack = UndoStack()
     override val keyActions: List<KeyAction> =
-        listOf(sight.turnOver, exportKey(this), printKey(this)) + tools.keyActions + sheetTools.keyActions
+        listOf(sight.turnOver, exportKey(this), printKey(this)) + tools.keyActions + sheetTools.keyActions + solidKeys.actions
 
     /** The rules of this design, whose tab closes with this one. */
     internal val rules = RulesDocument(this)
@@ -221,7 +222,7 @@ class DesignDocument(
     override fun Content(modifier: Modifier) {
         // A press on the tab gives the keyboard to the first thing here that takes it: the view, and no button on it that Enter would press.
         BoxWithConstraints(modifier.focusable()) {
-            val isNarrow = maxWidth < NARROW
+            val wide = maxWidth
             inStep.KeptUp()
             KeepPlaces()
             leftBehind?.let { left -> LaunchedEffect(left) { left.tell(this@DesignDocument) } }
@@ -237,14 +238,14 @@ class DesignDocument(
             }
             // A part that is added needs the room of its panel.
             val isAddingPart = side == Side.SCHEMATIC && sheetTools.pen?.kind == SheetKind.PART
-            if (!isNarrow && !isAddingPart) SmallView(this@DesignDocument)
+            if (wide >= NARROW && !isAddingPart) SmallView(this@DesignDocument)
             Row(
-                Modifier.padding(start = panelsShown.besideLeft, top = 16.dp).then(barRoom.watched(maxWidth)).clearOfNotice(),
+                Modifier.padding(start = panelsShown.besideLeft, top = 16.dp).then(barRoom.watched(wide)).clearOfNotice(),
                 Arrangement.spacedBy(8.dp),
             ) {
                 SideTabs(this@DesignDocument)
-                if (side != Side.SCHEMATIC && openBoard != null) ViewMenus(tools.menus.overView().fitting(isNarrow))
-                if (side == Side.SCHEMATIC && sheets.shown != null) ViewMenus(sheetTools.menus.overView().fitting(isNarrow))
+                if (side != Side.SCHEMATIC && openBoard != null) ViewMenus(tools.menus.overView().fitting(wide))
+                if (side == Side.SCHEMATIC && sheets.shown != null) ViewMenus(sheetTools.menus.overView().fitting(wide))
             }
         }
     }

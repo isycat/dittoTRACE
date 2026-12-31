@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Ditto
-import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.board.BoardItem
 import dittotrace.board.BoardShape
 import dittotrace.board.ItemKey
@@ -67,7 +66,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val triangles = remember(painting, sight.showing, lit, choice.items, choice.pad, choice.nets, gone) {
         val standsOut =
             open.footprintsOf(lit?.onBoard.orEmpty()) + if (table == null && choice.pad == null) choice.lit(open) else emptySet()
-        OverlayVertices(painting.triangles(sight.showing, standsOut, gone), version = nextVersion())
+        painting.triangles(sight.showing, standsOut, gone)
     }
     val areas = remember(open, choice.items, choice.pad) { open.edgesOf(choice) }
     val pads = remember(open, choice.nets) { open.padsOn(choice.nets) }
@@ -83,6 +82,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
         }
     val (accent, amber) = VIEW.primary to VIEW.warning
     val (writer, words) = rememberTextMeasurer() to Ditto.type.body
+    val netNames = remember(open.view, writer) { NetNames(open.view, writer) }
     FlatView(
         FlatPicture(painting, triangles),
         eyes,
@@ -92,10 +92,9 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             val way = choice.carried ?: Point.ZERO
             draw(sketch?.pieces ?: (choice.tracks.first + auto.pieces), sight.layer, eye, sight.showing)
             sketch?.let { drawMadeWay(were, it.wanted, eye) }
-            if (Layer.DRAWINGS !in sight.showing.hidden) drawSigns(signs, eye)
-            drawTableFrame(document, eye, accent)
+            drawTable(document, signs, eye, accent)
             drawVariant(document, eye, amber, accent)
-            if (sight.hasNetNames) drawNetNames(open.view, sight.showing, eye, gone, writer)
+            if (sight.hasNetNames) netNames.draw(this, sight.showing, eye, gone)
             drawWhole(carried, painting, way, eye)
             for ((colour, ends) in links) drawPoints(ends.map { at(it, eye) }, PointMode.Lines, colour, 1.dp.toPx())
             drawEdges(areas, way, eye, accent, isFilled = choice.pad != null)
@@ -107,6 +106,11 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
         grid = gridOf(open, sight.snaps.pitch, document.wishes.gridOpacity),
         corner = document.small.corner(document),
     ) { width, height -> FlatEye.around(open.shownFirst(), width, height, sight.showing.isFromBack) }
+}
+
+private fun DrawScope.drawTable(document: DesignDocument, signs: List<Sign>, eye: FlatEye, accent: Color) {
+    if (Layer.DRAWINGS !in document.sight.showing.hidden) drawSigns(signs, eye)
+    drawTableFrame(document, eye, accent)
 }
 
 /** The shapes of the [things] in the hand with their colours. */

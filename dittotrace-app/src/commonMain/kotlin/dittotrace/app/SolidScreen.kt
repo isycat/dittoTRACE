@@ -49,6 +49,7 @@ internal fun SolidScreen(document: DesignDocument, modifier: Modifier) {
         )
         SolidCube(
             document.solidSight,
+            document.solidKeys,
             Modifier.padding(end = document.small.size.width.let { if (it > 0.dp) it + VIEW_EDGE else it }),
         )
         val chosen = solid?.parts.orEmpty().map { it.handle }.filter { it in tools.choice.items }.toSet()
@@ -62,7 +63,7 @@ internal fun SolidScreen(document: DesignDocument, modifier: Modifier) {
             tools.place,
             Modifier.fillMaxSize(),
         )
-        EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { viewMenu(document) }
+        EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { solidViewMenu(document, document.solidSight) }
         val facts = listOfNotNull(
             tools.choice.refusal,
             tools.choice.items.takeIf { it.isNotEmpty() }?.let { "${nameOf(document, it)} chosen" },
