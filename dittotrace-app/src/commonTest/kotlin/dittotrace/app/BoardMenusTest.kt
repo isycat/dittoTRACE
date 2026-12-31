@@ -2,6 +2,7 @@ package dittotrace.app
 
 import com.isycat.compose.ditto.BarFill
 import com.isycat.compose.ditto.MenuItem
+import com.isycat.compose.ditto.MenuLine
 import dittotrace.board.Footprint
 import dittotrace.board.editing.Edge
 import dittotrace.geometry.Point
@@ -54,6 +55,7 @@ class BoardMenusTest {
         ActionButtons.fill = BarFill.Clicky
         val names = tools.menus.onChosen().filterIsInstance<MenuItem>().map { it.text }
         assertEquals(listOf("Lock", "Copy", "Cut", "Delete"), names.takeLast(4))
+        assertEquals(MenuLine, tools.menus.onChosen().run { this[lastIndex - 1] })
     }
 
     @Test
