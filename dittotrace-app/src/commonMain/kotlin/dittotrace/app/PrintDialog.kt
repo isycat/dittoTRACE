@@ -67,3 +67,6 @@ internal expect val openOutside: ((file: FilePath, onFailure: (String) -> Unit) 
 
 /** Has the computer ask how the PDF file called [name] is printed. [onFailure] hears why it could not. */
 internal expect suspend fun printPdf(name: String, content: ByteArray, onFailure: (String) -> Unit)
+
+/** Clears away what earlier runs have made for printing, without holding up the window. */
+internal expect fun clearPrinted()
