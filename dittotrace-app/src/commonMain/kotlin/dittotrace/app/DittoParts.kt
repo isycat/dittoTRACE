@@ -31,7 +31,7 @@ internal object DittoParts {
         id to shape.footprint(FootprintWish(name = id.name)).copy(source = id)
     }
 
-    private fun symbols(): List<LibrarySymbol> = DRAWN.map(::symbol) +
+    private fun symbols(): List<LibrarySymbol> = DRAWN.map(::symbol) + UsualChip.ALL.map(::chip) +
         ROWS_OF_ONE.map { connector(it, columns = 1) } + ROWS_OF_TWO.map { connector(it, columns = 2) }
 
     private fun symbol(sketch: Sketch): LibrarySymbol {
@@ -85,17 +85,26 @@ internal object DittoParts {
             .copy(keywords = "connector header pins", footprintFilters = listOf("*${columns}x$rows"), showsPinNames = false)
     }
 
-    private fun made(name: String, letter: String, footprint: String, right: Int, items: List<dittotrace.schematic.LibraryItem>) =
-        LibrarySymbol(
-            id = LibraryId(NAME, name),
-            fields = listOf(
-                field(FieldKind.REFERENCE, letter, Point(right, -STEP * TEXT_ROW)),
-                field(FieldKind.VALUE, name, Point(right, STEP * TEXT_ROW)),
-                field(FieldKind.FOOTPRINT, if (footprint.isEmpty()) "" else "$NAME:$footprint", Point.ZERO, isVisible = false),
-                field(FieldKind.DATASHEET, "", Point.ZERO, isVisible = false),
-            ),
-            items = items,
-        )
+    private fun chip(chip: UsualChip) = made(chip.name, "U", chip.footprint, chip.rightEdge, chip.items, chip.textRow)
+        .copy(keywords = chip.keywords, footprintFilters = listOf(chip.footprint))
+
+    private fun made(
+        name: String,
+        letter: String,
+        footprint: String,
+        right: Int,
+        items: List<dittotrace.schematic.LibraryItem>,
+        row: Int = STEP * TEXT_ROW,
+    ) = LibrarySymbol(
+        id = LibraryId(NAME, name),
+        fields = listOf(
+            field(FieldKind.REFERENCE, letter, Point(right, -row)),
+            field(FieldKind.VALUE, name, Point(right, row)),
+            field(FieldKind.FOOTPRINT, if (footprint.isEmpty()) "" else "$NAME:$footprint", Point.ZERO, isVisible = false),
+            field(FieldKind.DATASHEET, "", Point.ZERO, isVisible = false),
+        ),
+        items = items,
+    )
 
     private fun field(kind: FieldKind, text: String, at: Point, isVisible: Boolean = true) = Field(
         kind,

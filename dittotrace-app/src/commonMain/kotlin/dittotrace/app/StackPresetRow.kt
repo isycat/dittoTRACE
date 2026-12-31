@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Dialog
 import com.isycat.compose.ditto.DittoIcons
-import com.isycat.compose.ditto.Field
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.SelectField
@@ -31,6 +30,7 @@ import dittotrace.files.Json
 import dittotrace.files.Presets
 import dittotrace.model.Layer
 import dittotrace.model.Outcome
+import toolkit.ui.OverWindow
 
 /** The preset that the stack of a [board] is of, and what is done with it. Presets of one's own are kept with the design. */
 internal class StackChoice(private val design: DesignDocument, private val edits: RulesEdits, private val board: Board) {
@@ -139,9 +139,9 @@ internal fun StackPresetRow(choice: StackChoice) {
     }
     choice.asked?.let { asked ->
         val (title, about) = remember(asked) { choice.question(asked) }
-        Dialog(title, "Remove", choice::remove, { choice.asked = null }, about = about, deletes = true)
+        OverWindow { Dialog(title, "Remove", choice::remove, { choice.asked = null }, about = about, deletes = true) }
     }
-    if (choice.isNaming) Naming(choice, name.orEmpty())
+    if (choice.isNaming) PresetNaming(choice.presets, name.orEmpty(), choice::rename) { choice.isNaming = false }
 }
 
 private fun options(choice: StackChoice): List<Option<String>> {
@@ -153,30 +153,23 @@ private fun options(choice: StackChoice): List<Option<String>> {
     }
 }
 
+/** Asks for another [name] for one of [presets]. */
 @Composable
-private fun Naming(choice: StackChoice, name: String) {
+internal fun PresetNaming(presets: Presets<*>, name: String, onRename: (String) -> Unit, onClose: () -> Unit) {
     var draft by remember { mutableStateOf(name) }
-    val problem = choice.presets.nameProblem(draft, name)
-    Dialog(
-        "Rename the preset",
-        "Rename",
-        {
-            choice.rename(draft)
-            choice.isNaming = false
-        },
-        { choice.isNaming = false },
-        enabled = problem == null,
-    ) {
-        Field(
-            draft,
-            { draft = it },
-            "Name",
-            Modifier.fillMaxWidth(),
-            error = if (problem == Presets.NameProblem.TAKEN) "There is one with this name" else null,
-            onDraft = { it?.let { typed -> draft = typed } },
-        )
+    val problem = presets.nameProblem(draft, name)
+
+    fun rename() {
+        if (problem != null) return
+        onRename(draft)
+        onClose()
+    }
+    OverWindow {
+        Dialog("Rename the preset", "Rename", { rename() }, onClose, enabled = problem == null) {
+            NewName(draft, "There is one with this name".takeIf { problem == Presets.NameProblem.TAKEN }, { rename() }) { draft = it }
+        }
     }
 }
 
-/** Stands for a stack that was changed since its preset was chosen. */
-private const val CHANGED = "\u0000"
+/** Stands for settings that were changed since their preset was chosen. */
+internal const val CHANGED = "\u0000"

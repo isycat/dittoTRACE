@@ -42,7 +42,7 @@ internal fun ownRuleAside(design: DesignDocument, rules: OwnRules, at: Int): Set
         { sight.open(null) },
         actions = { IconButton(DittoIcons.Code, "Write it as text", { sight.isText = !isText }, on = isText, enabled = form != null) },
     ) {
-        if (isText || form == null) RuleText(design, rule, ::set) else PropertyRows { RuleFields(design, form) { set(it.rule) } }
+        if (isText || form == null) RuleText(design, rule, { set(it) }) else PropertyRows { RuleFields(design, form) { set(it.rule) } }
     }
 }
 

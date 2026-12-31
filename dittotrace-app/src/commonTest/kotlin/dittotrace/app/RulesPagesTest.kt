@@ -1,18 +1,28 @@
 package dittotrace.app
 
+import dittotrace.board.TrackSegment
 import dittotrace.board.Zone
 import dittotrace.board.ZoneJoin
 import dittotrace.board.editing.StackPresets
 import dittotrace.board.editing.StackSettings
+import dittotrace.board.rules.LeastSizes
 import dittotrace.geometry.Point
 import dittotrace.geometry.Polygon
 import dittotrace.geometry.Polyline
+import dittotrace.model.Layer
 import dittotrace.model.LayerSet
 import dittotrace.model.Uuid
 import dittotrace.model.copperStack
 import dittotrace.nets.NetClass
 import dittotrace.nets.NetPattern
 import dittotrace.project.Project
+import dittotrace.routing.RouteMode
+import dittotrace.routing.Router
+import dittotrace.routing.RoutingSettings
+import dittotrace.routing.SizeChoices
+import dittotrace.routing.at
+import dittotrace.routing.sizes
+import dittotrace.routing.startTrack
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -70,6 +80,45 @@ class RulesPagesTest {
         choice.remove()
         assertEquals(2, copper)
         assertNull(choice.asked)
+    }
+
+    @Test
+    fun theSmallestSizesGoBackToTheUsualOnes() {
+        val usual = LeastSizes()
+        edits.change("As usual", edits.settings.withUsualSizes())
+        edits.set("Track", "${RulesEdits.DESIGN}.rules.min_track_width", 130_000)
+        edits.set("Via", "${RulesEdits.DESIGN}.rules.min_via_diameter", 450_000)
+        fun least() = OpenBoard.of(document.project, assertNotNull(document.board)).rules.settings.least
+        assertEquals(usual.copy(trackWidth = 130_000, viaDiameter = 450_000), least())
+        edits.change("Restore", edits.settings.withUsualSizes())
+        assertEquals(usual, least())
+    }
+
+    @Test
+    fun aGroupIsRenamedUnlessTheNameIsTaken() {
+        edits.change("Add", edits.classes.with(NetClass("One")).with(NetClass("Two")))
+        edits.rename(edits.classes.classes.getValue("One"), " Two ")
+        assertEquals(setOf("One", "Two"), edits.classes.classes.keys)
+        edits.rename(edits.classes.classes.getValue("One"), "Three")
+        assertEquals(setOf("Three", "Two"), edits.classes.classes.keys)
+        assertEquals("Three", document.rules.group)
+    }
+
+    @Test
+    fun aGroupSaysWhetherTracksAreNarrowAtPads() {
+        fun widths(isNarrow: Boolean?): Set<Int> {
+            edits.change("Default", edits.classes.with(edits.classes.default.copy(trackWidth = 2_000_000, narrowsAtPads = isNarrow)))
+            val rules = OpenBoard.of(document.project, assertNotNull(document.board)).rules
+            val router = Router(rules, RoutingSettings(RouteMode.WALK_AROUND, narrowsAtPads = isNarrow == false))
+            val (from, to) = listOf(SmallDesign.LEFT, SmallDesign.RIGHT).map { Point(it, SmallDesign.MIDDLE) }
+            val pad = router.at(from).first { it.net > 0 }
+            assertNull(router.startTrack(from, pad, Layer.FRONT_COPPER, router.sizes(SizeChoices(), pad, Layer.FRONT_COPPER, from)))
+            router.move(to)
+            router.fix(to, isLast = true)
+            return router.commit().all<TrackSegment>().map { it.width }.toSet()
+        }
+        assertEquals(setOf(2_000_000), widths(isNarrow = false))
+        assertEquals(setOf(1_000_000, 2_000_000), widths(isNarrow = true))
     }
 
     @Test

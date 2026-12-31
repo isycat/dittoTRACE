@@ -95,6 +95,8 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         }
         OverBoard(document, open?.view)
         TouchQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
+        WorkTold(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
+        FootprintAsked(document, Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
         document.inStep.Told(Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
         document.toPlace.KeptUp()
         if (open != null) {
@@ -105,7 +107,9 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
                 margins = PaddingValues(16.dp, 16.dp, 16.dp, BELOW_PANELS),
                 oneOff = job?.let { { it.Panel() } },
             )
-            ActionBar(document.tools.bar(), document.tools.place, Modifier.fillMaxSize())
+            val tools = document.tools
+            val isAny = tools.isFree && tools.choice.items.isNotEmpty()
+            ActionBar(ActionButtons.beside(tools.bar(), isAny, tools.edits::delete), document.tools.place, Modifier.fillMaxSize())
         }
     }
 }
@@ -121,10 +125,13 @@ private fun routePanels(document: DesignDocument, open: OpenBoard): List<PanelSp
     )
 }
 
+/** The board as a job would leave it, or else the [open] one. */
+private fun DesignDocument.boardShown(open: OpenBoard): Board = (tools.job?.shown ?: open).view.board
+
 /** The panels over a board, but for that of a job. */
 private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
     val panels = listOf(
-        PanelSpec(LAYERS, "Layers", onRename = null) { Layers(open.view.board, document.sight) },
+        PanelSpec(LAYERS, "Layers", onRename = null) { Layers(document.boardShown(open), document.sight) },
         PanelSpec(BOARD_NETS, "Nets", onRename = null, actions = {
             IconButton(PartIcons.AutoTrace, "Auto trace all of these", { document.tools.jobs.auto(isOfChosen = false) })
         }) { BoardNets(open, document.tools.choice, document.tools.menus::onNets) },
@@ -219,10 +226,10 @@ private fun inWords(document: DesignDocument, items: Set<Int>): String =
 @Composable
 internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
     val project = document.project
-    LaunchedEffect(project, board) {
+    LaunchedEffect(project, board, document.filling.asked) {
         val read = document.openBoard?.takeIf { it.project === project && it.board.file == board.file }
-            ?: withContext(Dispatchers.Default) { OpenBoard.of(project, board) }.also { document.take(it, project) }
-        withContext(Dispatchers.Default) { read.filled() }?.let { document.take(it, project) }
+            ?: withContext(Dispatchers.Default) { OpenBoard.of(project, board).withAreasReady() }.also { document.take(it, project) }
+        document.filling.run { stop, progress -> fillBeside(read, stop, progress) }?.let { document.take(it, project) }
     }
     val rules = document.openBoard?.rules ?: return
     LaunchedEffect(rules) { document.tools.route?.sync(rules) }

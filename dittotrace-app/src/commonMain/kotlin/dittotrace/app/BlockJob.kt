@@ -1,11 +1,8 @@
 package dittotrace.app
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +20,7 @@ import com.isycat.compose.ditto.NoticeAction
 import com.isycat.compose.ditto.NoticeBar
 import com.isycat.compose.ditto.OneOffPanel
 import com.isycat.compose.ditto.PropertyRows
+import com.isycat.compose.ditto.ScrollColumn
 import com.isycat.compose.ditto.SearchField
 import com.isycat.compose.ditto.SwitchRow
 import dittotrace.board.ItemKey
@@ -110,7 +108,7 @@ internal class BlockJob(private val document: DesignDocument, private val open: 
         if (found.isEmpty()) {
             EmptyState("Nothing found", Modifier.fillMaxWidth().padding(vertical = 12.dp))
         } else {
-            Box(Modifier.fillMaxWidth().heightIn(max = RESULTS).verticalScroll(rememberScrollState())) {
+            ScrollColumn(Modifier.fillMaxWidth().heightIn(max = RESULTS)) {
                 ItemList(
                     found.map { ListItem(it.id, it.id.name, icon = ToolIcons.Block, about = it.inWords) },
                     block?.id,

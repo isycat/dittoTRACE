@@ -1,0 +1,24 @@
+format: dittotrace
+version: 1
+kind: project
+name: Small controller
+schematic:
+  - file: schematic/main.dittotrace
+    name: Sheet 1
+boards:
+  - name: Board
+    file: boards/board.dittotrace
+bus names in sheets: true
+used references:
+  - '#PWR1-11'
+  - '#PWR'
+  - C1
+  - C
+  - D1
+  - D
+  - J1-3
+  - J
+  - R1
+  - R
+  - U1
+  - U

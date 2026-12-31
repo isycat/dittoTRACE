@@ -1,0 +1,273 @@
+format: dittotrace
+version: 1
+kind: sheet
+id: 507c3fb4-d074-42cd-a882-69753e4c068d
+symbols:
+  - symbol: '#PWR01'
+    id: 267cf27c-f234-4dfc-96c6-c7a4d293c7e7
+    from: power:+5V
+    symbol file: 5v_e825
+    at: 106.68,60.96
+    fields:
+      Value: +5V
+    auto texts: true
+    texts:
+      Value: 0,-3.81
+  - symbol: '#PWR02'
+    id: c1e63aac-5c1f-49fd-afd8-212b40e2b2af
+    from: power:GND
+    symbol file: gnd_3a93
+    at: 106.68,93.98
+    fields:
+      Value: GND
+    auto texts: true
+    texts:
+      Value: 0,3.81
+  - symbol: '#PWR03'
+    id: 7b0fa424-ef6a-497e-b2e3-ad0fa24c9ccf
+    from: power:+5V
+    symbol file: 5v_e825
+    at: 129.54,60.96
+    fields:
+      Value: +5V
+    auto texts: true
+    texts:
+      Value: 0,-3.81
+  - symbol: '#PWR04'
+    id: 13544308-47a9-4a8a-8656-1572c53b4c75
+    from: power:GND
+    symbol file: gnd_3a93
+    at: 127,93.98
+    fields:
+      Value: GND
+    auto texts: true
+    texts:
+      Value: 0,3.81
+  - symbol: '#PWR05'
+    id: 7f400784-c40e-4882-a93c-46faa0c03b5a
+    from: power:GND
+    symbol file: gnd_3a93
+    at: 142.24,93.98
+    fields:
+      Value: GND
+    auto texts: true
+    texts:
+      Value: 0,3.81
+  - symbol: '#PWR06'
+    id: 47dc4e0b-7d15-4db5-8279-f8daf7687e0c
+    from: power:GND
+    symbol file: gnd_3a93
+    at: 152.4,93.98
+    fields:
+      Value: GND
+    auto texts: true
+    texts:
+      Value: 0,3.81
+  - symbol: '#PWR07'
+    id: e7760897-656b-4a9e-9d3b-2a12f7fc0270
+    from: power:+5V
+    symbol file: 5v_e825
+    at: 167.64,60.96
+    fields:
+      Value: +5V
+    auto texts: true
+    texts:
+      Value: 0,-3.81
+  - symbol: '#PWR08'
+    id: 8bc584cf-fd3c-49a5-a683-73c5f441e21f
+    from: power:GND
+    symbol file: gnd_3a93
+    at: 167.64,93.98
+    fields:
+      Value: GND
+    auto texts: true
+    texts:
+      Value: 0,3.81
+  - symbol: '#PWR09'
+    id: d102e71b-a25c-4f67-9792-9e264288ba24
+    from: power:+5V
+    symbol file: 5v_e825
+    at: 177.8,60.96
+    fields:
+      Value: +5V
+    auto texts: true
+    texts:
+      Value: 0,-3.81
+  - symbol: '#PWR010'
+    id: a63764c0-bf81-42bc-bf1c-7582efa7780f
+    from: power:GND
+    symbol file: gnd_3a93
+    at: 177.8,93.98
+    fields:
+      Value: GND
+    auto texts: true
+    texts:
+      Value: 0,3.81
+  - symbol: '#PWR011'
+    id: 24a4f413-234f-4e24-a926-082b310ed908
+    from: power:PWR_FLAG
+    symbol file: pwr-flag_2ef9
+    at: 187.96,66.04
+    fields:
+      Value: PWR_FLAG
+    auto texts: true
+    texts:
+      Value: 0,-3.81
+  - symbol: '#PWR012'
+    id: 8cc732fd-7616-424d-abe6-d10395112d0b
+    from: power:PWR_FLAG
+    symbol file: pwr-flag_2ef9
+    at: 187.96,88.9
+    fields:
+      Value: PWR_FLAG
+    auto texts: true
+    texts:
+      Value: 0,-3.81
+  - symbol: C1
+    id: 094f0fff-c3e9-4383-8419-be8dbe58c304
+    from: ditto parts:Capacitor
+    symbol file: capacitor_4b18
+    at: 106.68,87.63
+    fields:
+      Value: 10u
+      Footprint: ditto parts:0805
+    auto texts: true
+    texts:
+      Reference: -3.81,-1.2701 right
+      Value: -3.81,1.2699 right
+  - symbol: C2
+    id: 77dc51d0-b073-40a2-aa5b-b3d9cb80c172
+    from: ditto parts:Capacitor
+    symbol file: capacitor_4b18
+    at: 142.24,82.55
+    fields:
+      Value: 10n
+      Footprint: ditto parts:0603
+    auto texts: true
+    texts:
+      Reference: 3.81,-1.2701 left
+      Value: 3.81,1.2699 left
+  - symbol: C3
+    id: 7e7d20d2-f3c4-4529-af19-cfe9b4566c13
+    from: ditto parts:Capacitor
+    symbol file: capacitor_4b18
+    at: 167.64,77.47
+    fields:
+      Value: 100n
+      Footprint: ditto parts:0603
+    auto texts: true
+    texts:
+      Reference: 3.81,-1.2701 left
+      Value: 3.81,1.2699 left
+  - symbol: D1
+    id: d715e8f1-0239-41e0-859f-9ffed69d30a1
+    from: ditto parts:Light
+    symbol file: light_b4ae
+    at: 152.4,87.63 turned 270
+    fields:
+      Value: Red
+      Footprint: ditto parts:0603
+    auto texts: true
+    texts:
+      Reference: 5.08,-0.6351 turned 90 left
+      Value: 5.08,1.9049 turned 90 left
+  - symbol: J1
+    id: f189f70d-89af-44b6-8c01-cd8656526ec9
+    from: ditto parts:Connector 1x2
+    symbol file: connector-1x2_2d01
+    at: 187.96,76.2
+    fields:
+      Value: 5 V
+      Footprint: ditto parts:Pin header 1x2
+    auto texts: true
+    texts:
+      Reference: 2.54,-0.0001 left
+      Value: 2.54,2.5399 left
+  - symbol: R1
+    id: 8dd70c6f-adf2-4df5-b998-a9d64037deb6
+    from: ditto parts:Resistor
+    symbol file: resistor_9c99
+    at: 106.68,67.31
+    fields:
+      Value: 10k
+      Footprint: ditto parts:0603
+    auto texts: true
+    texts:
+      Reference: 2.54,-1.2701 left
+      Value: 2.54,1.2699 left
+  - symbol: R2
+    id: 91c57c96-38e5-49fd-ad37-b723e200e313
+    from: ditto parts:Resistor
+    symbol file: resistor_9c99
+    at: 106.68,77.47
+    fields:
+      Value: 68k
+      Footprint: ditto parts:0603
+    auto texts: true
+    texts:
+      Reference: 2.54,-1.2701 left
+      Value: 2.54,1.2699 left
+  - symbol: R3
+    id: f3a09434-9551-4acb-8fa7-1a2578a254c2
+    from: ditto parts:Resistor
+    symbol file: resistor_9c99
+    at: 152.4,77.47
+    fields:
+      Value: '330'
+      Footprint: ditto parts:0603
+    auto texts: true
+    texts:
+      Reference: 2.54,-1.2701 left
+      Value: 2.54,1.2699 left
+  - symbol: U1
+    id: a96d4f37-b9d7-44eb-98ea-62f5e53a0e65
+    from: ditto parts:Timer 555
+    symbol file: timer-555_db58
+    at: 127,76.2
+    fields:
+      Value: NE555
+      Footprint: ditto parts:SOIC-8
+    auto texts: true
+    texts:
+      Reference: 2.2195,10.16 left
+      Value: 2.2195,12.7 left
+wires:
+  - 106.68,60.96 106.68,63.5
+  - 106.68,71.12 106.68,73.66 116.84,73.66
+  - 106.68,83.82 106.68,81.28 114.3,81.28 114.3,78.74
+  - 106.68,91.44 106.68,93.98
+  - 114.3,78.74 114.3,76.2 116.84,76.2
+  - 114.3,78.74 116.84,78.74
+  - 124.46,66.04 124.46,63.5 129.54,63.5
+  - 127,86.36 127,93.98
+  - 129.54,60.96 129.54,63.5
+  - 129.54,63.5 129.54,66.04
+  - 137.16,73.66 152.4,73.66
+  - 137.16,78.74 142.24,78.74
+  - 142.24,86.36 142.24,93.98
+  - 152.4,81.28 152.4,83.82
+  - 152.4,91.44 152.4,93.98
+  - 167.64,60.96 167.64,73.66
+  - 167.64,81.28 167.64,93.98
+  - 177.8,60.96 177.8,66.04
+  - 177.8,66.04 177.8,76.2 182.88,76.2
+  - 177.8,66.04 187.96,66.04
+  - 177.8,88.9 177.8,78.74 182.88,78.74
+  - 177.8,88.9 177.8,93.98
+  - 177.8,88.9 187.96,88.9
+junctions:
+  - 106.68,73.66
+  - 106.68,81.28
+  - 114.3,78.74
+  - 129.54,63.5
+  - 177.8,66.04
+  - 177.8,88.9
+labels:
+  - label: CHARGE
+    at: 106.68,81.28 right middle
+  - label: DISCHARGE
+    at: 106.68,73.66 right middle
+  - label: LIGHT
+    at: 142.24,73.66 right middle
+  - label: STEADY
+    at: 137.16,78.74 right middle

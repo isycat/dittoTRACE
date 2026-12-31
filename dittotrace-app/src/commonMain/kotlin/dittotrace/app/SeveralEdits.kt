@@ -128,7 +128,7 @@ internal class SeveralEdits(private val document: DesignDocument, private val ch
     }
 }
 
-private val Footprint.padNumbers: Set<String> get() = pads.mapNotNullTo(HashSet()) { pad -> pad.number.takeIf { it.isNotEmpty() } }
+internal val Footprint.padNumbers: Set<String> get() = pads.mapNotNullTo(HashSet()) { pad -> pad.number.takeIf { it.isNotEmpty() } }
 
 /** Names the symbol that a part on the board has at [path], which leaves out the first step. */
 internal fun Schematic.keyOf(path: UuidPath): PartKey? {

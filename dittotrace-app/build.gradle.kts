@@ -3,6 +3,47 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+/** Puts the designs in samples/, each a project directory, into the app as texts, which every target can read alike. */
+abstract class SampleSources : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val samples: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val sources: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val designs = samples.get().asFile.listFiles().orEmpty().filter { it.isDirectory }.sortedBy { it.name }
+        val text = designs.joinToString(
+            "\n",
+            "@file:Suppress(\"ktlint\")\n\npackage dittotrace.app\n\ninternal object SampleFiles {\n",
+            "}\n",
+        ) { design ->
+            val files = design.walkTopDown().filter { it.isFile }.sortedBy { it.path }.toList()
+            val name = design.name.replace('-', '_').uppercase()
+            files.joinToString("", "    val $name: Map<String, String> get() = mapOf(\n", "    )\n") { file ->
+                // No constant of the JVM is longer than 64 KB.
+                val parts = file.readText().chunked(PART).joinToString(", ") { "\"${escaped(it)}\"" }
+                "        \"${file.relativeTo(design).invariantSeparatorsPath}\" to listOf($parts).joinToString(\"\"),\n"
+            }
+        }
+        sources.file("SampleFiles.kt").get().asFile.writeText(text)
+    }
+
+    private fun escaped(text: String) =
+        text.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$").replace("\r", "").replace("\n", "\\n")
+
+    private companion object {
+        const val PART = 16_000
+    }
+}
+
+val sampleSources by tasks.registering(SampleSources::class) {
+    samples = layout.projectDirectory.dir("samples")
+    sources = layout.buildDirectory.dir("generated/samples")
+}
+
 kotlin {
     // The JVM and the native programs draw alike, and a page in its own way.
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
@@ -15,6 +56,7 @@ kotlin {
         }
     }
     sourceSets {
+        commonMain { kotlin.srcDir(sampleSources) }
         commonMain.dependencies {
             api(libs.editor.frame)
             api("dittoTRACE-kernel:dittotrace-project")
@@ -33,11 +75,14 @@ kotlin {
             implementation("dittoTRACE-kernel:dittotrace-board-sync")
             implementation("dittoTRACE-kernel:dittotrace-board-tables")
             implementation("dittoTRACE-kernel:dittotrace-board-zones")
+            implementation("dittoTRACE-kernel:dittotrace-drawing-files")
+            implementation("dittoTRACE-kernel:dittotrace-export")
             implementation("dittoTRACE-kernel:dittotrace-footprint-checks")
             implementation("dittoTRACE-kernel:dittotrace-footprint-libraries")
             implementation("dittoTRACE-kernel:dittotrace-footprints")
             implementation("dittoTRACE-kernel:dittotrace-library-search")
             implementation("dittoTRACE-kernel:dittotrace-netlist")
+            implementation("dittoTRACE-kernel:dittotrace-pdf")
             implementation("dittoTRACE-kernel:dittotrace-routing")
             implementation("dittoTRACE-kernel:dittotrace-schematic-checks")
             implementation("dittoTRACE-kernel:dittotrace-schematic-connectivity")

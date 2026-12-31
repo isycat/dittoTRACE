@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
@@ -30,6 +33,7 @@ import com.isycat.compose.ditto.Section
 import com.isycat.compose.ditto.SettingsAside
 import com.isycat.compose.ditto.SettingsPage
 import com.isycat.compose.ditto.SettingsSection
+import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Text
 import dittotrace.nets.NetClass
 import dittotrace.nets.NetClassFinder
@@ -110,6 +114,14 @@ internal fun NetClasses.with(group: NetClass, old: String = group.name): NetClas
     )
 }
 
+/** Calls [group] what was [typed], unless another group has that name. */
+internal fun RulesEdits.rename(group: NetClass, typed: String) {
+    val name = typed.trim()
+    if (name.isEmpty() || name == NetClass.DEFAULT_NAME || name in classes.classes) return
+    change("Rename ${group.name}", classes.with(group.copy(name = name), group.name))
+    design.rules.group = name
+}
+
 internal fun NetClasses.without(group: NetClass): NetClasses =
     copy(classes = classes - group.name, patterns = patterns.filter { it.className != group.name })
 
@@ -122,23 +134,31 @@ private fun ColumnScope.GroupList(design: DesignDocument, edits: RulesEdits, gro
         Text("Track", Modifier.width(TRACK_WIDE), color = quiet, align = TextAlign.End)
         Text("Via and drill", Modifier.width(VIA_WIDE), color = quiet, align = TextAlign.End)
     }
+    var renaming by remember { mutableStateOf<String?>(null) }
     ItemList(
         groups.map { of ->
             ListItem(of.group.name, of.title, icon = TraceIcons.Swatch, color = of.group.ink, trail = { Sizes(of) })
         },
         design.rules.group,
         { design.rules.group = it },
+        Modifier.renameKey(design.rules.group.let { it != null && it != edits.classes.default.name }) { renaming = design.rules.group },
         menu = { name ->
             val group = groups.first { it.group.name == name }.group
             if (group.isDefault) {
                 emptyList()
             } else {
                 listOf(
+                    MenuItem("Rename", DittoIcons.Edit, keys = "F2") { renaming = name },
                     MenuItem("Remove", DittoIcons.Delete, deletes = true) {
                         edits.change("Remove $name", edits.classes.without(group))
                     },
                 )
             }
+        },
+        naming = renaming,
+        onName = { name, new ->
+            renaming = null
+            edits.classes.classes[name]?.let { edits.rename(it, new.orEmpty()) }
         },
     )
 }
@@ -170,13 +190,7 @@ private fun GroupSettings(design: DesignDocument, edits: RulesEdits, of: NetGrou
     PropertyRows {
         if (!group.isDefault) {
             PropertyRow("Name") {
-                Field(group.name, { typed ->
-                    val name = typed.trim()
-                    if (name.isNotEmpty() && name != NetClass.DEFAULT_NAME && name !in edits.classes.classes) {
-                        set(group.copy(name = name))
-                        design.rules.group = name
-                    }
-                }, "Name", Modifier.weight(1f))
+                Field(group.name, { edits.rename(group, it) }, "Name", Modifier.weight(1f))
             }
         }
         PropertyRow("Colour") {
@@ -194,6 +208,13 @@ private fun GroupSettings(design: DesignDocument, edits: RulesEdits, of: NetGrou
             RuleLength("Laser via", sizes.microviaDiameter, null) { set(group.copy(microviaDiameter = it)) }
             RuleLength("Drill of a laser via", sizes.microviaDrill, null) { set(group.copy(microviaDrill = it)) }
         }
+        PropertyRow("Buried via") {
+            RuleLength("Buried via", sizes.buriedViaDiameter ?: sizes.viaDiameter, null) { set(group.copy(buriedViaDiameter = it)) }
+            RuleLength("Drill of a buried via", sizes.buriedViaDrill ?: sizes.viaDrill, null) { set(group.copy(buriedViaDrill = it)) }
+        }
+        SwitchRow("Narrow at small pads", sizes.narrowsAtPads ?: design.wishes[Wishes.Wish.NARROW], {
+            set(group.copy(narrowsAtPads = it))
+        })
     }
     Section("Pair") {
         PropertyRow("Track") { RuleLength("Track of a pair", sizes.pairWidth, null) { set(group.copy(pairWidth = it)) } }

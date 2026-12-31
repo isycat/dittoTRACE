@@ -44,7 +44,6 @@ import dittotrace.painting.SolidPainting
 import dittotrace.painting.SolidPart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.pow
 
 /** From where a board is looked at in space, which is no part of the design and not undone. */
 internal class SolidSight {
@@ -58,6 +57,11 @@ internal class HiddenParts {
 
     fun show(parts: Set<Int>, isShown: Boolean) {
         handles = if (isShown) handles - parts else handles + parts
+    }
+
+    /** Hides [all] but [parts], or shows all again where nothing else is shown already. */
+    fun isolate(parts: Set<Int>, all: Set<Int>) {
+        handles = if (handles == all - parts) emptySet() else all - parts
     }
 }
 
@@ -153,7 +157,7 @@ private fun SolidSight.follow(event: PointerEvent) {
     val eye = eye ?: return
     val buttons = event.buttons
     if (event.type == PointerEventType.Scroll) {
-        this.eye = eye.zoomed(CLOSER_PER_STEP.pow(-change.scrollDelta.y.toDouble()), change.position)
+        this.eye = eye.zoomed(change.closer, change.position)
         change.consume()
     } else if (event.type == PointerEventType.Move && (buttons.isTertiaryPressed || buttons.isSecondaryPressed)) {
         val way = change.positionChange()
@@ -162,8 +166,6 @@ private fun SolidSight.follow(event: PointerEvent) {
         change.consume()
     }
 }
-
-private const val CLOSER_PER_STEP = 1.2
 
 /** The first of these parts that [ray] meets. */
 internal fun List<SolidPart>.hitBy(ray: Ray): SolidPart? =

@@ -33,13 +33,13 @@ internal class ChosenPart(
     /** Its symbol as the sheet has it. */
     val drawn: LibrarySymbol?,
 ) {
-    private val makers = placed.fields.find { field -> MAKERS.any { it.equals(field.name, ignoreCase = true) } }
+    private val makers = placed.fields.find { field -> PartFact.MAKER.isCalled(field.name) }
     val value: String = placed.field(FieldKind.VALUE)?.text.orEmpty()
     val symbol: LibraryId = placed.source
     val footprint: String = placed.field(FieldKind.FOOTPRINT)?.text.orEmpty()
 
     /** The name of the field that says who makes it. */
-    val makerField: String = makers?.name ?: MAKERS.first()
+    val makerField: String = makers?.name ?: PartFact.MAKER.names.first()
     val maker: String = makers?.text.orEmpty()
 
     /** The address of its datasheet, or null where it names none on the web. */
@@ -103,6 +103,3 @@ internal fun Schematic.withPart(
     val shared = setOf(SharedByUnits.VALUE, SharedByUnits.FIELDS, SharedByUnits.ATTRIBUTES)
     return (SyncUnits(key.sheet, placed.symbol.id, shared = shared).applyTo(own) as? Outcome.Done)?.design
 }
-
-/** What the field for the maker of a part is called, the usual name first. */
-private val MAKERS = listOf("Manufacturer", "Manufacturer_Name", "Mfr", "Maker")

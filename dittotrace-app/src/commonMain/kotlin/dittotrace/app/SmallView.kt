@@ -58,6 +58,10 @@ internal class SmallView {
     }
 }
 
+/** Where the small view stands beside a long panel, clear of the bar with the tools. */
+private val ASIDE_END = 322.dp
+private val ASIDE_BOTTOM = 80.dp
+
 /** The side of [document] that isn't in the main view, small over it. What is chosen there is chosen in both. */
 @Composable
 internal fun BoxScope.SmallView(document: DesignDocument) {
@@ -65,6 +69,8 @@ internal fun BoxScope.SmallView(document: DesignDocument) {
     if (!small.isOpen || document.board == null) return
     val main = document.side
     val shown = small.side.takeIf { it != main } ?: if (main == Side.BOARD) Side.SCHEMATIC else Side.BOARD
+
+    val isAside = document.tools.job?.isLong == true && small.offset == DpOffset.Zero
 
     fun swap() {
         small.side = main
@@ -75,9 +81,9 @@ internal fun BoxScope.SmallView(document: DesignDocument) {
         onClose = { small.isOpen = false },
         modifier = Modifier.align(Alignment.BottomEnd)
             .offset(small.offset.x, small.offset.y)
-            .padding(end = 16.dp, bottom = 56.dp)
+            .padding(end = if (isAside) ASIDE_END else 16.dp, bottom = if (isAside) ASIDE_BOTTOM else 56.dp)
             .size(small.size),
-        onSwap = ::swap,
+        onSwap = { swap() },
         onDrag = small::move,
         onSize = small::grow,
         tabs = Side.entries.map { it.words },

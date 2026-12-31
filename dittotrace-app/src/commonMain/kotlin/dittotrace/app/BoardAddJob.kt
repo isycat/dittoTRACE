@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -25,13 +26,20 @@ import dittotrace.board.Track
 import dittotrace.board.Via
 import dittotrace.board.sync.BoardScope
 import dittotrace.project.BoardCopy
+import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
 import dittotrace.project.withChanged
 import dittotrace.project.withCopy
 import dittotrace.project.withNewBoard
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withContext
 
 /** Adds one more board to [document] for the same schematic, empty or as a copy of another. */
 internal class BoardAddJob(private val document: DesignDocument) : BoardJob {
+    /** What the board is made of: the board it is a copy [of], or null for an empty one, and the variant it is for. */
+    private data class Origin(val of: ProjectBoard?, val copy: BoardCopy, val variant: String)
+
     private val project = document.project
     val boards: List<ProjectBoard> = project.head.boards
     var name: String by mutableStateOf("")
@@ -47,12 +55,15 @@ internal class BoardAddJob(private val document: DesignDocument) : BoardJob {
         private set
 
     /** What is said against the name, or null where it can be taken. */
-    val refusal: String? get() = "There is a board ${name.trim()}".takeIf { boards.any { it.name.equals(name.trim(), ignoreCase = true) } }
+    val refusal: String? get() = document.nameProblem(name)
 
     val content: Board? get() = original?.let(project::readBoard)
 
     override val isOfDesign: Boolean get() = true
-    override val shown: OpenBoard? get() = null
+
+    /** The new board as it would be. */
+    override var shown: OpenBoard? by mutableStateOf(null)
+        private set
     override val status: List<String>
         get() = listOf(if (boards.size == 1) "A second board for the same schematic" else "One more board for the same schematic")
 
@@ -70,14 +81,31 @@ internal class BoardAddJob(private val document: DesignDocument) : BoardJob {
             if (on) copy.copy(rules = true, drawings = true) else BoardCopy(parts = false, copper = false, drawings = false, rules = false)
     }
 
-    override suspend fun work() = Unit
+    override suspend fun work() = snapshotFlow { Origin(original.takeIf { isCopy }, copy, variant) }.collectLatest { origin ->
+        val open = withContext(Dispatchers.Default) {
+            val changed = made(freeName(), origin)
+            OpenBoard.of(changed, changed.head.boards.last())
+        }
+        shown = open
+        withContext(Dispatchers.Default) { open.filled() }?.let { shown = it }
+    }
 
-    fun apply() {
-        val name = name.trim()
-        val from = original.takeIf { isCopy }
+    private fun freeName() = generateSequence(1) {
+        it + 1
+    }.map { "Board $it" }.first { name -> boards.none { it.name.equals(name, ignoreCase = true) } }
+
+    /** The project with the new board, which is the last one, called [name]. */
+    private fun made(name: String, origin: Origin): Project {
+        val (from, copy, variant) = origin
         var changed = if (from == null) project.withNewBoard(name, scope = BoardScope(variant)) else project.withCopy(from, name, copy)
         val board = changed.head.boards.last()
         if (board.scope.variant != variant) changed = changed.withChanged(board.copy(scope = board.scope.copy(variant = variant)))
+        return changed
+    }
+
+    fun apply() {
+        val name = name.trim()
+        val changed = made(name, Origin(original.takeIf { isCopy }, copy, variant))
         document.change("Add the board $name", changed)
         document.show(changed.head.boards.last())
         cancel()

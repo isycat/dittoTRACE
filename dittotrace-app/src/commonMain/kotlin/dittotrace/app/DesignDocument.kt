@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Edge
 import com.isycat.compose.ditto.PanelPlaces
 import com.isycat.editormodule.extension.DocumentContext
@@ -24,6 +25,9 @@ import dittotrace.project.ProjectBoard
 import dittotrace.project.ProjectHead
 import dittotrace.project.withNewBoard
 import toolkit.appshell.keys.KeyAction
+import toolkit.appshell.keys.KeyChord
+import toolkit.appshell.keys.KeyCodes
+import toolkit.appshell.keys.KeyContext
 import toolkit.files.FilePath
 import toolkit.files.FileStore
 import toolkit.ui.MenuItem
@@ -105,6 +109,12 @@ class DesignDocument(
     internal val tools = BoardTools(this)
     internal val problems = BoardProblems(this)
 
+    internal val filling = BoardWork("Filling copper", "The copper was not filled", "Fill again") { ToolIcons.Area }
+
+    /** Whether something else is asked or told over the board. */
+    internal val isAsking: Boolean
+        get() = listOf(boardJoins.asked, footprintQuestion.asked).any { it != null } || filling.isTelling || problems.work.isTelling
+
     /** What parts can be taken from. */
     internal val shelf = PartShelf(this)
     internal val sheetTools = SheetTools(this)
@@ -112,6 +122,7 @@ class DesignDocument(
     internal val sheetJoins = SheetJoins(this)
     internal val boardJoins = BoardJoins(this)
     internal val toPlace = WaitingParts(this)
+    internal val footprintQuestion = FootprintQuestion(this)
     internal val inStep = InStep(this)
     internal val drawings = Drawings(this)
     internal val variants = Variants(this)
@@ -125,18 +136,53 @@ class DesignDocument(
     internal val sheetPanels =
         places.panels("schematic", listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
 
-    override val title: String get() = project.head.name
+    override val title: String get() = if (file.name ==
+        ProjectHead.FILE
+    ) {
+        file.parent?.name ?: project.head.name
+    } else {
+        file.nameWithoutExtension
+    }
     override val dirty: Boolean get() = project !== saved
     override val undo: UndoStack = UndoStack()
-    override val keyActions: List<KeyAction> = listOf(sight.turnOver) + tools.keyActions + sheetTools.keyActions
+    override val keyActions: List<KeyAction> =
+        listOf(sight.turnOver, exportKey(this), printKey(this)) + tools.keyActions + sheetTools.keyActions
 
     /** The rules of this design, whose tab closes with this one. */
     internal val rules = RulesDocument(this)
 
+    /** The table of its parts, whose tab closes with this one too. */
+    internal val partsTable = PartsDocument(this)
+
     /** The parts that are worked on in tabs of their own. */
     internal var parts: List<PartDocument> by mutableStateOf(emptyList())
 
-    override fun commands(): List<MenuItem> = listOf(MenuItem("Rules", icon = TraceIcons.Rules) { showRules() })
+    override fun commands(): List<MenuItem> = listOfNotNull(
+        MenuItem(SAVE_AS_PROJECT, icon = DittoIcons.AccountTree) { newDirectory = NewDirectory(this) }.takeIf {
+            file.name !=
+                ProjectHead.FILE
+        },
+        MenuItem(EXPORT, exportKey(this).defaults.first().text(), ExportIcons.Export) { export() },
+        MenuItem(PRINTING, printKey(this).defaults.first().text(), PaperIcons.Print) { print() },
+        MenuItem("All parts", icon = PartIcons.Table) { showParts() },
+        MenuItem(BoardAddJob.TITLE, icon = DittoIcons.Add) { addBoard() },
+        MenuItem("Rules", icon = TraceIcons.Rules) { showRules() },
+    )
+
+    /** What is asked about before the design is exported, or null while that is not wanted. */
+    internal var exporting: Exporting? by mutableStateOf(null)
+
+    internal fun export() {
+        exporting = Exporting(this, if (context == null) ExportChoices() else ExportChoices.OF_COMPUTER)
+    }
+
+    /** What is asked about before the design is printed, or null while that is not wanted. */
+    internal var printing: Exporting? by mutableStateOf(null)
+
+    /** Asks how the side in the view is printed. */
+    internal fun print() {
+        printing = toPrint(this)
+    }
 
     /** Shows the rules in their tab, at [page] where one is given. */
     internal fun showRules(page: RulesPage? = null) {
@@ -144,14 +190,29 @@ class DesignDocument(
         context?.show(rules)
     }
 
+    /** Shows all parts in their tab. */
+    internal fun showParts() {
+        context?.show(partsTable)
+    }
+
     override fun close() {
         context?.close(rules)
+        context?.close(partsTable)
         // One that is not saved stays, so that nothing is lost.
         parts.filter { !it.dirty }.forEach { context?.close(it) }
     }
 
-    /** Null for a design in a directory, which is written file by file and not as one. */
-    override fun snapshot(): DocumentSnapshot? = if (file.name == ProjectHead.FILE) null else OneFile(project)
+    override fun snapshot(): DocumentSnapshot = DesignSnapshot(project, saved.takeUnless { untitled }, file) { written, taken ->
+        file = written
+        untitled = false
+        saved = taken
+    }
+
+    /** What did not come along from KiCad, until the person was told. */
+    internal var leftBehind: LeftBehind? by mutableStateOf(null)
+
+    /** Asks for the directory that this design becomes a project in. */
+    internal var newDirectory: NewDirectory? by mutableStateOf(null)
 
     @Composable
     override fun Content(modifier: Modifier) {
@@ -159,6 +220,10 @@ class DesignDocument(
             val isNarrow = maxWidth < NARROW
             inStep.KeptUp()
             KeepPlaces()
+            leftBehind?.let { left -> LaunchedEffect(left) { left.tell(this@DesignDocument) } }
+            newDirectory?.let { SaveAsProject(it) }
+            exporting?.let { ExportDialog(it) }
+            printing?.let { PrintDialog(it) }
             tools.job?.let { job -> LaunchedEffect(job) { job.work() } }
             when (side) {
                 Side.SCHEMATIC -> SchematicScreen(this@DesignDocument, Modifier)
@@ -217,21 +282,35 @@ class DesignDocument(
     private companion object {
         const val FIRST_BOARD = "Board"
     }
-
-    /** A design as one file. */
-    private inner class OneFile(private val taken: Project) : DocumentSnapshot {
-        override suspend fun write(files: FileStore, file: FilePath) = files.write(file, taken.toFile())
-
-        override fun savedAs(file: FilePath) {
-            this@DesignDocument.file = file
-            untitled = false
-            saved = taken
-        }
-    }
 }
+
+/** The key that asks what the design is exported as, whichever of its sides is seen. */
+private fun exportKey(design: DesignDocument) = KeyAction(
+    id = "dittotrace.export",
+    title = "Export",
+    explains = "Asks what the design is exported as",
+    context = KeyContext("dittotrace.design", "Design"),
+    defaults = listOf(KeyChord(KeyCodes.E, control = true)),
+    run = { design.export() },
+)
+
+/** The key that asks how the design is printed, whichever of its sides is seen. */
+private fun printKey(design: DesignDocument) = KeyAction(
+    id = "dittotrace.print",
+    title = "Print",
+    explains = "Asks how the design is printed",
+    context = KeyContext("dittotrace.design", "Design"),
+    defaults = listOf(KeyChord(KeyCodes.P, control = true)),
+    run = { design.print() },
+)
 
 /** Right of the panels at the left, with 16 on both sides of them. */
 internal val PanelPlaces.besideLeft: Dp get() = width(Edge.Left) + 32.dp
+
+/** What stands beside Save in the menu. */
+internal const val SAVE_AS_PROJECT = "Save as project…"
+internal const val EXPORT = "Export…"
+internal const val PRINTING = "Print…"
 
 /** The panels, by the names their places are kept under. */
 internal const val LAYERS = "layers"

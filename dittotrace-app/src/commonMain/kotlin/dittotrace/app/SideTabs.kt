@@ -48,6 +48,7 @@ import dittotrace.model.Layer
 import dittotrace.project.ProjectBoard
 import dittotrace.project.withChanged
 import dittotrace.project.withoutBoard
+import toolkit.ui.OverWindow
 import kotlin.math.roundToInt
 import dittotrace.geometry.Box as Extent
 
@@ -62,6 +63,7 @@ internal fun SideTabs(document: DesignDocument) {
     }
     var isOpen by remember { mutableStateOf(false) }
     val removing = remember { mutableStateOf<ProjectBoard?>(null) }
+    val naming = remember { mutableStateOf<ProjectBoard?>(null) }
     // The shared choice of modes has no menu in it, so this is drawn as that is.
     Row(Modifier.floating(Floating.Bar).height(BAR).padding(horizontal = 6.dp), Arrangement.spacedBy(2.dp)) {
         FloatingContent {
@@ -70,23 +72,34 @@ internal fun SideTabs(document: DesignDocument) {
                 Tab("Board, ${board.name}", side == Side.BOARD, hasMenu = true) {
                     if (side == Side.BOARD) isOpen = true else document.side = Side.BOARD
                 }
-                if (isOpen) Menu({ isOpen = false }, least = LIST) { boardList(document, removing::value::set) { isOpen = false } }
+                if (isOpen) {
+                    Menu({ isOpen = false }, least = LIST) {
+                        boardList(document, naming::value::set, removing::value::set) {
+                            isOpen =
+                                false
+                        }
+                    }
+                }
             }
         }
     }
-    removing.value?.let { gone ->
-        Dialog(
-            "Remove the board ${gone.name}?",
-            "Remove",
-            {
-                removing.value = null
-                document.change("Remove the board ${gone.name}", document.project.withoutBoard(gone))
-            },
-            { removing.value = null },
-            about = "Its parts stay on the schematic",
-            deletes = true,
-        )
-    }
+    naming.value?.let { board -> Naming(document, board) { naming.value = null } }
+    removing.value?.let { gone -> Removing(document, gone) { removing.value = null } }
+}
+
+@Composable
+private fun Removing(document: DesignDocument, gone: ProjectBoard, onClose: () -> Unit) = OverWindow {
+    Dialog(
+        "Remove the board ${gone.name}?",
+        "Remove",
+        {
+            onClose()
+            document.change("Remove the board ${gone.name}", document.project.withoutBoard(gone))
+        },
+        onClose,
+        about = "Its parts stay on the schematic",
+        deletes = true,
+    )
 }
 
 @Composable
@@ -114,7 +127,12 @@ private fun Tab(word: String, isLit: Boolean, hasMenu: Boolean, onPress: () -> U
 }
 
 /** The boards, and what can be done to the one in the view. */
-private fun boardList(document: DesignDocument, onRemove: (ProjectBoard?) -> Unit, onClose: () -> Unit): List<MenuEntry> {
+private fun boardList(
+    document: DesignDocument,
+    onRename: (ProjectBoard?) -> Unit,
+    onRemove: (ProjectBoard?) -> Unit,
+    onClose: () -> Unit,
+): List<MenuEntry> {
     val rows = document.project.head.boards.map { board ->
         MenuPart {
             BoardRow(document, board) {
@@ -125,6 +143,7 @@ private fun boardList(document: DesignDocument, onRemove: (ProjectBoard?) -> Uni
     }
     val shown = document.board ?: return rows
     return rows + MenuLine + listOf(
+        MenuItem("Rename ${shown.name}", DittoIcons.Edit) { onRename(shown) },
         MenuItem(if (shown.isLocked) "Unlock ${shown.name}" else "Lock ${shown.name} as made", DittoIcons.Lock) {
             val step = if (shown.isLocked) "Unlock" else "Lock"
             document.change("$step the board ${shown.name}", document.project.withChanged(shown.copy(isLocked = !shown.isLocked)))
@@ -135,9 +154,40 @@ private fun boardList(document: DesignDocument, onRemove: (ProjectBoard?) -> Uni
     )
 }
 
-internal fun addBoard(document: DesignDocument) = MenuItem(BoardAddJob.TITLE, DittoIcons.Add) {
-    document.tools.putAway()
-    document.tools.jobs.now = BoardAddJob(document)
+/** What is said against calling [board] by [name], or null where it can be. */
+internal fun DesignDocument.nameProblem(name: String, board: ProjectBoard? = null): String? = "There is a board ${name.trim()}".takeIf {
+    project.head.boards.any { it.file != board?.file && it.name.equals(name.trim(), ignoreCase = true) }
+}
+
+/** Calls [board] by another [name]. Its file stays where it is. */
+internal fun DesignDocument.rename(board: ProjectBoard, name: String) {
+    if (name.trim() != board.name) change("Rename the board ${board.name}", project.withChanged(board.copy(name = name.trim())))
+}
+
+@Composable
+private fun Naming(document: DesignDocument, board: ProjectBoard, onClose: () -> Unit) {
+    var draft by remember { mutableStateOf(board.name) }
+    val problem = document.nameProblem(draft, board)
+    val canRename = draft.isNotBlank() && problem == null
+
+    fun rename() {
+        if (!canRename) return
+        document.rename(board, draft)
+        onClose()
+    }
+    OverWindow {
+        Dialog("Rename the board", "Rename", { rename() }, onClose, enabled = canRename) {
+            NewName(draft, problem, { rename() }) { draft = it }
+        }
+    }
+}
+
+internal fun addBoard(document: DesignDocument) = MenuItem(BoardAddJob.TITLE, DittoIcons.Add) { document.addBoard() }
+
+/** Opens the panel that adds a board of the same schematic. */
+internal fun DesignDocument.addBoard() {
+    tools.putAway()
+    tools.jobs.now = BoardAddJob(this)
 }
 
 /** A board with its size, and whether it is as the schematic says. */

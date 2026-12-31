@@ -27,8 +27,10 @@ internal class BoardProblems(private val document: DesignDocument) {
     var asked: Int by mutableStateOf(0)
         private set
 
-    var isChecking: Boolean by mutableStateOf(false)
-        private set
+    /** The check that is under way, as far as it is. */
+    val work = BoardWork("Checking the board", "The check was stopped", "Check again") { TraceIcons.Rules }
+
+    val isChecking: Boolean get() = work.done != null
 
     /** The errors and then the warnings that nobody has allowed. */
     val all: List<Violation> get() = known
@@ -49,6 +51,9 @@ internal class BoardProblems(private val document: DesignDocument) {
 
     fun check() {
         report = null
+        // Copper that was stopped from being filled is needed now.
+        if (document.filling.isStopped) document.filling.again()
+        work.again()
         asked++
     }
 
@@ -56,18 +61,15 @@ internal class BoardProblems(private val document: DesignDocument) {
     suspend fun checkOn(open: OpenBoard) {
         // Areas that still have the copper of before would be at fault.
         if (asked == 0 || !open.project.hasCopper(open.board)) return
-        isChecking = true
-        try {
-            val before = report
-            val found = off { stop -> before?.after(open.rules, stop) ?: BoardReport.of(open.rules, stop = stop) } ?: return
-            report = found
-            known = withContext(Dispatchers.Default) {
-                found.violations.filter { !it.isExcluded && it.severity in SHOWN }.sortedByDescending { it.severity == Severity.ERROR }
-            }
-            chosen = chosen?.let { old -> known.find { it.isLike(old) } }
-        } finally {
-            isChecking = false
+        val before = report
+        val found = work.run { stop, progress ->
+            checkBeside(open, before, stop, progress)
+        } ?: return
+        report = found
+        known = withContext(Dispatchers.Default) {
+            found.violations.filter { !it.isExcluded && it.severity in SHOWN }.sortedByDescending { it.severity == Severity.ERROR }
         }
+        chosen = chosen?.let { old -> known.find { it.isLike(old) } }
     }
 
     suspend fun findFix() {

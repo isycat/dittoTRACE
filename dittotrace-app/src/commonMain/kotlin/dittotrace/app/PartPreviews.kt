@@ -61,7 +61,7 @@ private fun Drawn(drawing: Drawing, units: Double) = FlatView(
 ) { width, height -> FlatEye.around(drawing.box, width, height, units = units) }
 
 /** Does nothing. */
-private object StillHand : FlatHand {
+internal object StillHand : FlatHand {
     override fun press(at: Point, how: Pressing) = Unit
 }
 

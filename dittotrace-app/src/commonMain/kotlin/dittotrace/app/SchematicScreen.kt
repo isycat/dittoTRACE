@@ -134,7 +134,7 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         PanelSpec(SHEETS, "Sheets", onRename = null, actions = {
             IconButton(DittoIcons.Add, "Add a sheet", { tools.take(SheetKind.SHEET) }, size = IconSize.Small, bare = true)
         }) {
-            Sheets(open, tools, place, problems)
+            Sheets(document.title, open, tools, place, problems)
         },
         PanelSpec(NETS, "Nets", onRename = null) { Nets(open, document.sheets) },
     ) + listOfNotNull(problemList(open, problems) { scope.launch { problems.look(open) } })
@@ -165,7 +165,11 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
             else -> null
         },
     )
-    ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
+    ActionBar(
+        ActionButtons.beside(tools.bar(), tools.pen == null && tools.choice.items.isNotEmpty(), tools.edits::delete),
+        tools.place,
+        Modifier.fillMaxSize(),
+    )
 }
 
 /** What is chosen: a part by its name, which the board shows too, and else how many things there are. */
@@ -203,8 +207,14 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
             tools.adder.outline?.let { drawOutline(it, eye, accent) }
             tools.choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
-    ) { width, height -> FlatEye.around(sheet.area, width, height, units = FlatEye.SHEET_UNITS) }
+    ) { width, height ->
+        val eye = FlatEye.around(sheet.area, width, height, units = FlatEye.SHEET_UNITS)
+        // One begins on an empty sheet at its true size.
+        if (takesTools && sheet.view.file.items.handles.asList().isEmpty()) eye.copy(scale = FlatEye.TRUE_SIZE / PERCENT) else eye
+    }
 }
+
+private const val PERCENT = 100
 
 /** In the small view a press chooses, and nothing else is done. */
 private class SmallSheetHand(private val document: DesignDocument, private val eyes: FlatSight) : FlatHand {

@@ -158,6 +158,39 @@ class InStepTest {
     }
 
     @Test
+    fun aNewBoardIsSeenBeforeItIsAdded() = runTest {
+        val before = document.project
+        val job = BoardAddJob(document)
+        val work = launch { job.work() }
+        suspend fun seen(isDone: (OpenBoard?) -> Boolean) = withContext(Dispatchers.Default) {
+            repeat(TRIES) {
+                Snapshot.sendApplyNotifications()
+                if (isDone(job.shown)) return@withContext assertNotNull(job.shown).view.board
+                delay(SHORT)
+            }
+            error("It takes too long")
+        }
+        val whole = document.project.readBoard(assertNotNull(document.board))
+        assertEquals(whole.layers.copperCount, seen { it != null }.layers.copperCount)
+        job.isCopy = false
+        assertTrue(seen { shown -> shown != null && shown.view.board.items.handles.none() }.all<Footprint>().none())
+        assertEquals(before, document.project)
+        work.cancel()
+    }
+
+    @Test
+    fun aBoardCanHaveAnotherName() {
+        val first = assertNotNull(document.board)
+        document.rename(first, " Rev B ")
+        assertEquals("Rev B", document.board?.name)
+        assertEquals(first.file, document.board?.file)
+        assertNull(document.nameProblem("rev b", document.board))
+        assertEquals("There is a board rev b", document.nameProblem("rev b"))
+        document.undo.undo()
+        assertEquals(first.name, document.board?.name)
+    }
+
+    @Test
     fun aVariantIsTheSameOnBothSides() {
         matching { apply() }
         val variants = document.variants

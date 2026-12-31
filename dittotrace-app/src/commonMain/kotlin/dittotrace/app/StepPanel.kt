@@ -1,11 +1,8 @@
 package dittotrace.app
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -17,6 +14,7 @@ import com.isycat.compose.ditto.ListItem
 import com.isycat.compose.ditto.LoadingMark
 import com.isycat.compose.ditto.NoticeBar
 import com.isycat.compose.ditto.OneOffPanel
+import com.isycat.compose.ditto.ScrollColumn
 import com.isycat.compose.ditto.Section
 import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.Tone
@@ -69,7 +67,7 @@ private fun BoardsToMatch(job: StepJob) = ItemList(
 @Composable
 private fun Changes(job: StepJob) {
     if (job.rows.isEmpty()) return EmptyState("Nothing to change", Modifier.fillMaxWidth().padding(vertical = 12.dp))
-    Box(Modifier.fillMaxWidth().heightIn(max = CHANGES).verticalScroll(rememberScrollState())) {
+    ScrollColumn(Modifier.fillMaxWidth().heightIn(max = CHANGES)) {
         ItemList(
             job.rows.map { row ->
                 ListItem(row.title, row.title, about = row.about, picture = { Checkbox(job.isOn(row), { job.turn(row, it) }, row.title) })

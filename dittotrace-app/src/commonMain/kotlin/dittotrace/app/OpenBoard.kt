@@ -1,6 +1,7 @@
 package dittotrace.app
 
 import dittotrace.board.Board
+import dittotrace.board.Zone
 import dittotrace.board.lengths.NetList
 import dittotrace.board.rules.RuleBook
 import dittotrace.board.tables.withTablesUpdated
@@ -15,6 +16,9 @@ import dittotrace.project.ProjectBoard
 import dittotrace.project.withBoard
 import dittotrace.project.withSchematic
 import dittotrace.schematic.Schematic
+import dittotrace.work.Progress
+import dittotrace.work.StopSign
+import dittotrace.work.mapInParallel
 
 /** A [board] of a [project], ready to be looked at and worked on under its [rules]. It doesn't change: work on it gives another. */
 internal class OpenBoard private constructor(
@@ -74,11 +78,22 @@ internal class OpenBoard private constructor(
     fun inProject(project: Project): OpenBoard = OpenBoard(project, board, rules, netsKnown)
 
     /** This with the copper of its areas and with what its tables say, or null where that is there. */
-    fun filled(): OpenBoard? {
+    fun filled(stop: StopSign = StopSign.NEVER, progress: Progress = Progress.NONE): OpenBoard? {
         if (project.hasCopper(board)) return null
-        val poured: Board = ZoneFiller(rules).fill().board
+        return filledAs(ZoneFiller(rules, stop, progress).fill().board)
+    }
+
+    /** This with its copper as [poured] has it, which is this board filled. */
+    fun filledAs(poured: Board): OpenBoard {
         val content = if (board.isLocked) poured else rules.after(poured).facts.withTablesUpdated()
         return OpenBoard(project.withBoard(board, content), board, rules.after(content), netsKnown)
+    }
+
+    /** This, with the triangles of its copper areas made, which takes too long to do it while a picture is drawn. */
+    fun withAreasReady(): OpenBoard {
+        val fills = view.board.all<Zone>().flatMap { it.fills.values }
+        mapInParallel(fills.size) { fills[it].polygons.triangles }
+        return this
     }
 
     companion object {

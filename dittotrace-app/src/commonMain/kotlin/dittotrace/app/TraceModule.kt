@@ -22,7 +22,7 @@ class TraceModule : EditorExtension {
         host.files(DesignType)
         host.preferences(wishesPage(Wishes.OF_COMPUTER))
         // The keys are those of every design, so an empty one tells them.
-        host.keys(DesignType.untitled().keyActions)
+        host.keys(DesignType.untitled().keyActions + BRING_IN)
     }
 }
 
@@ -36,12 +36,10 @@ object DesignType : FileDocumentType {
 
     /** A KiCad project is brought in as a new design, and its own files stay as they are. */
     override suspend fun open(context: DocumentContext, file: FilePath): EditorDocument = if (file.extension == KICAD_ENDING) {
-        DesignDocument(
-            file.sibling("${file.nameWithoutExtension}.$DESIGN_ENDING"),
-            readKicad(context.files, file).project,
-            untitled = true,
-            context,
-        )
+        val read = readKicad(context.files, file)
+        DesignDocument(file.sibling("${file.nameWithoutExtension}.$DESIGN_ENDING"), read.project, untitled = true, context).also {
+            it.leftBehind = LeftBehind.by(read, context.files)
+        }
     } else {
         DesignDocument(file, readDesign(context.files, file), untitled = false, context)
     }

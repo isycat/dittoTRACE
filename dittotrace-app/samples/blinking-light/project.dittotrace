@@ -1,0 +1,24 @@
+format: dittotrace
+version: 1
+kind: project
+name: Blinking light
+schematic:
+  - file: schematic/main.dittotrace
+    name: Sheet 1
+boards:
+  - name: Board
+    file: boards/board.dittotrace
+bus names in sheets: true
+used references:
+  - '#PWR1-12'
+  - '#PWR'
+  - C1-3
+  - C
+  - D1
+  - D
+  - J1
+  - J
+  - R1-3
+  - R
+  - U1
+  - U
