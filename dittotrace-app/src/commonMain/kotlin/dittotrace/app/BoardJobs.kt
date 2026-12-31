@@ -40,6 +40,7 @@ internal class BoardJobs(private val document: DesignDocument, private val tools
         val open = document.openBoard ?: return
         val nets = if (isOfChosen) tools.edits.nets else emptySet()
         tools.putAway()
+        document.sight.showTracks(open.painting.copper)
         now = AutoJob(document, open, nets).also { it.isInArea = isInArea }
     }
 
@@ -48,7 +49,12 @@ internal class BoardJobs(private val document: DesignDocument, private val tools
         val open = document.openBoard ?: return
         val nets = tools.edits.nets.toList()
         tools.putAway()
-        if (nets.size < 2) tools.choice.refusal = "Select two or more nets first" else now = LengthJob(document, open, nets)
+        if (nets.size < 2) {
+            tools.choice.refusal = "Select two or more nets first"
+        } else {
+            document.sight.showTracks(emptyList())
+            now = LengthJob(document, open, nets)
+        }
     }
 
     /** Opens the panel that swaps gates or pins of the chosen part, or else of the first that has some. */

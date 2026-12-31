@@ -28,7 +28,6 @@ import dittotrace.schematic.editing.TextSpot
 import dittotrace.schematic.editing.find
 import dittotrace.schematic.extent
 import dittotrace.schematic.fieldExtent
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** What a text on a sheet is. */
@@ -102,7 +101,7 @@ internal class SheetReplace(private val document: DesignDocument) {
         val sheet = document.sheets.shown?.view?.path?.takeIf { !isOnAll }
         val query = TextQuery(wanted)
         val kind = kind
-        val (new, boxes) = withContext(Dispatchers.Default) {
+        val (new, boxes) = withContext(Background) {
             val found = if (query.text.isEmpty()) emptyList() else schematic.find(query, SearchScope(sheet, findsHiddenFields = false))
             val texts = found.mapNotNull { one -> schematic.kindOf(one)?.takeIf { kind == null || it == kind }?.let { one to it } }
             schematic.rowsOf(texts) to schematic.marksOf(texts.map { it.first })

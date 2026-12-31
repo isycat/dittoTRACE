@@ -8,21 +8,27 @@ import dittotrace.board.BoardShape
 import dittotrace.board.LayerItem
 import dittotrace.board.constraints.asBoard
 import dittotrace.board.constraints.madeOf
+import dittotrace.board.project.BoardDefaults
 import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
+import dittotrace.model.Layer
 import dittotrace.model.Uuid
+import dittotrace.painting.BoardType
 import dittotrace.painting.FlatEye
 import dittotrace.snapping.EvenGrid
 
 /** The board of [document], to sketch on. */
 internal class BoardGround(private val document: DesignDocument) : SketchGround {
     override val board: Board? get() = document.openBoard?.view?.board
+    override val defaults: BoardDefaults? get() = document.openBoard?.defaults
     override val pixel: Double get() = document.sight.eye?.run { scale * units } ?: 0.0
 
     override val chosen: Set<Uuid>
         get() = document.tools.choice.items.mapNotNullTo(LinkedHashSet()) { board?.items?.find(it)?.id }
 
-    override fun isSeen(item: BoardItem): Boolean = item !is LayerItem || item.layer !in document.sight.showing.hidden
+    override fun isSeen(item: BoardItem): Boolean = item !is LayerItem || document.sight.showing.run {
+        item.layer !in hidden && (item !is BoardShape || item.layer == Layer.EDGE_CUTS || shows(BoardType.DRAWINGS))
+    }
 
     override fun free(at: Point): Point =
         document.openBoard?.view?.placeNear(at, pixel, document.sight.snaps, document.sight.snaps.evenGrid) ?: at
@@ -47,6 +53,7 @@ internal class BoardGround(private val document: DesignDocument) : SketchGround 
 /** The footprint that [tools] change, to sketch on as if it were a board. */
 internal class FootprintGround(private val tools: FootprintTools) : SketchGround {
     override val board: Board by derivedStateOf { tools.document.footprint.asBoard() }
+    override val defaults: BoardDefaults? get() = null
     override val pixel: Double get() = (tools.sight.eye?.scale ?: 0.0) * FlatEye.BOARD_UNITS
 
     override val chosen: Set<Uuid> get() = tools.chosen

@@ -1,16 +1,25 @@
 package dittotrace.app
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.isycat.compose.ditto.ButtonGroup
+import com.isycat.compose.ditto.Choice
 import com.isycat.compose.ditto.Measure
 import com.isycat.compose.ditto.NumberField
+import com.isycat.compose.ditto.Option
+import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.Setting
+import com.isycat.compose.ditto.Switch
 import com.isycat.compose.ditto.Tone
+import com.isycat.compose.ditto.asSettingWide
 import dittotrace.board.Board
+import dittotrace.board.BoardSetup
 import dittotrace.files.Json
 import dittotrace.files.netClasses
 import dittotrace.files.toJson
@@ -60,6 +69,9 @@ internal class RulesEdits(val design: DesignDocument, private val of: ProjectBoa
         return isLocked
     }
 
+    /** Puts [changed] in the place of what the board says of all of it. */
+    fun change(name: String, changed: BoardSetup) = board?.let { change(name, it.copy(setup = changed)) }
+
     /** Puts [changed] in the place of the board and [settings] in that of its settings, as one step. */
     fun change(name: String, changed: Board, settings: Json.Object) {
         val of = of ?: return
@@ -80,26 +92,81 @@ internal class RulesEdits(val design: DesignDocument, private val of: ProjectBoa
     }
 }
 
-/** A field for a [length] in nanometres. */
+/** A field for a [length] in nanometres. What is typed counts where it is in the [range]. */
 @Composable
-internal fun RowScope.RuleLength(name: String, length: Int?, width: Dp? = LENGTH, least: Int = 1, word: String = "", onSet: (Int) -> Unit) =
-    NumberField(
-        length?.let { it / FlatEye.BOARD_UNITS },
-        { value -> (value * FlatEye.BOARD_UNITS).roundToInt().let { if (it >= least) onSet(it) } },
-        name,
-        if (width == null) Modifier.weight(1f) else Modifier.width(width),
-        unit = Measure.Millimetres,
-        step = STEP,
-        decimals = DECIMALS,
-        word = word,
-    )
+internal fun RowScope.RuleLength(
+    name: String,
+    length: Int?,
+    width: Dp? = LENGTH,
+    range: IntRange = ABOVE_ZERO,
+    word: String = "",
+    onSet: (Int) -> Unit,
+) = NumberField(
+    length?.let { it / FlatEye.BOARD_UNITS },
+    { value -> (value * FlatEye.BOARD_UNITS).roundToInt().let { if (it in range) onSet(it) } },
+    name,
+    if (width == null) Modifier.weight(1f) else Modifier.width(width),
+    unit = Measure.Millimetres,
+    step = STEP,
+    decimals = DECIMALS,
+    word = word,
+)
+
+/** The lengths that a thing can have, those that a gap can have, and those that one side can reach over another. */
+internal val ABOVE_ZERO = 1..Int.MAX_VALUE
+internal val FROM_ZERO = 0..Int.MAX_VALUE
+internal val ANY_LENGTH = Int.MIN_VALUE..Int.MAX_VALUE
+
+/** The fields of a setting, which are together as wide as those of all settings. */
+@Composable
+internal fun SettingFields(fields: @Composable RowScope.() -> Unit) =
+    Row(Modifier.asSettingWide(), Arrangement.spacedBy(4.dp), content = fields)
 
 /** A setting that is a [length], and [usual] until someone changes it. */
-internal fun lengthSetting(name: String, length: Int, usual: Int, least: Int = 1, onSet: (Int) -> Unit) = Setting(
+internal fun lengthSetting(name: String, length: Int, usual: Int, range: IntRange = ABOVE_ZERO, onSet: (Int) -> Unit) = Setting(
     name,
     default = inWords(usual).takeIf { length != usual },
     onDefault = { onSet(usual) },
-) { RuleLength(name, length, least = least, onSet = onSet) }
+) { SettingFields { RuleLength(name, length, null, range, onSet = onSet) } }
+
+/** A setting of two lengths that belong together, which the [words] tell apart: the [first] and the [second], each with its usual one. */
+internal fun lengthsSetting(
+    name: String,
+    words: Pair<String, String>,
+    first: Pair<Int, Int>,
+    second: Pair<Int, Int>,
+    onSet: (Int, Int) -> Unit,
+) = Setting(
+    name,
+    default = inWords(first.second, second.second).takeIf { first.first != first.second || second.first != second.second },
+    onDefault = { onSet(first.second, second.second) },
+) {
+    SettingFields {
+        RuleLength("$name ${words.first}", first.first, null, word = words.first) { onSet(it, second.first) }
+        RuleLength("$name ${words.second}", second.first, null, word = words.second) { onSet(first.first, it) }
+    }
+}
+
+/** A setting that is on or off, and as [usual] until someone changes it. */
+internal fun switchSetting(name: String, isOn: Boolean, usual: Boolean = false, onSet: (Boolean) -> Unit) = Setting(
+    name,
+    default = (if (usual) "On" else "Off").takeIf { isOn != usual },
+    onDefault = { onSet(usual) },
+) { Switch(isOn, onSet, name) }
+
+/** A setting that is one of a few [choices] beside each other, and [usual] until someone changes it. */
+internal fun <T> choiceSetting(name: String, choices: List<Choice<T>>, chosen: T, usual: T, onSet: (T) -> Unit) = Setting(
+    name,
+    default = choices.find { it.value == usual }?.name.takeIf { chosen != usual },
+    onDefault = { onSet(usual) },
+) { ButtonGroup(choices, chosen, onSet) }
+
+/** A setting that is one of a list of [options], and [usual] until someone changes it. */
+internal fun <T> optionSetting(name: String, options: List<Option<T>>, chosen: T, usual: T, onSet: (T) -> Unit) = Setting(
+    name,
+    default = options.find { it.value == usual }?.name.takeIf { chosen != usual },
+    onDefault = { onSet(usual) },
+) { SelectField(options, chosen, onSet, name, Modifier.asSettingWide()) }
 
 /** Some [lengths] in nanometres as "0.5 / 0.3 mm". */
 internal fun inWords(vararg lengths: Int): String =

@@ -38,8 +38,13 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
         { document.sheets.netsChosen },
     ) { choice.refusal = it }
 
-    /** Whether there are nets that the keys can act on. */
-    private fun hasNets() = pen == null && document.sheets.netsChosen.isNotEmpty()
+    /** Whether the list of sheets has the many parts of one type in one row. */
+    val groupsByType: Boolean get() = document.wishes.groupsByType
+
+    /** Whether nets are chosen by their names, which then are what the keys act on. */
+    private val hasNets: Boolean get() = document.sheets.netsChosen.isNotEmpty()
+
+    private fun canGroup() = pen == null && (hasNets || choice.items.isNotEmpty())
 
     /** What a right press on the list of nets offers for those that are chosen in it. */
     fun onNets(): List<MenuEntry> =
@@ -83,8 +88,11 @@ internal class SheetTools(private val document: DesignDocument) : FlatHand {
         }) { if (adder.hangs) adder.turn() else edits.turn() },
         edit("part.edit", EDIT_PART, "Opens the symbol of the selected part in a tab of its own", KeyCodes.E) { edits.editPart() },
         edit("lock", "Lock", "Keeps what is selected where it is, or lets it go again", KeyCodes.L) { edits.lock(!edits.isLocked) },
-        action("nets.group", "Group nets", GROUPS, KeyCodes.G, ::hasNets, ctrl = true) { grouping.group() },
-        action("nets.ungroup", "Ungroup nets", UNGROUPS, KeyCodes.G, ::hasNets, shift = true, ctrl = true) { grouping.ungroup() },
+        // One key each for nets and for things: a key runs only one action.
+        action("nets.group", "Group", GROUPS, KeyCodes.G, ::canGroup, ctrl = true) { if (hasNets) grouping.group() else order.group() },
+        action("nets.ungroup", "Ungroup", UNGROUPS, KeyCodes.G, ::canGroup, shift = true, ctrl = true) {
+            if (hasNets) grouping.ungroup() else order.ungroup()
+        },
     ) + copying.keys { id, (title, explains), key, enabled, run -> action(id, title, explains, key, enabled, ctrl = true, run = run) }
 
     fun bar(): List<List<Tool>> = listOf(

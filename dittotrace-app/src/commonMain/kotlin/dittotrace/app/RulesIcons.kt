@@ -3,10 +3,16 @@ package dittotrace.app
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.isycat.compose.ditto.DittoIcons
 
-/** The symbols of the rules' pages and of libraries. */
+/** The symbols of the pages of the rules and of the board's setup, and of libraries. */
 internal object RulesIcons {
     /** The layers of a board. */
     val Layers: ImageVector by lazy { DittoIcons.symbol(LAYERS_PATH) }
+
+    /** What the outside of a board is finished with. */
+    val Finish: ImageVector by lazy { DittoIcons.symbol(FINISH_PATH) }
+
+    /** What texts and lines are like that are added. */
+    val Defaults: ImageVector by lazy { DittoIcons.symbol(DEFAULTS_PATH) }
 
     /** Libraries of parts. */
     val Libraries: ImageVector by lazy { DittoIcons.symbol(LIBRARIES_PATH) }
@@ -22,6 +28,19 @@ internal object RulesIcons {
             "95 12.38 23.49Q821-395 809-386L517-159q-16.5 13-36.75 13T443-159L151-386Zm292 75L181-515q-23-17.88-23-46.94T181-609l" +
             "262-204q16.5-13 36.75-13T517-813l262 204q23 17.88 23 46.94T779-515L517-311q-16.5 13-36.75 13T443-311Zm37-47 262-204-" +
             "262-204-262 204 262 204Zm0-204Z"
+    private const val FINISH_PATH =
+        "M583-40H440q-14.45 0-24.23-9.78Q406-59.55 406-74v-250q0-14.45 9.77-24.23Q425.55-358 440-358h41v-133H140q-24.75 0-42." +
+            "37-17.63Q80-526.25 80-551v-193q0-24.75 17.63-42.38Q115.25-804 140-804h83v-42q0-14.45 9.77-24.22Q242.55-880 257-880h5" +
+            "09q14.45 0 24.22 9.78Q800-860.45 800-846v152q0 14.45-9.78 24.22Q780.45-660 766-660H257q-14.45 0-24.23-9.78Q223-679.5" +
+            "5 223-694v-50h-83v193h341q24.75 0 42.38 17.62Q541-515.75 541-491v133h42q14.45 0 24.22 9.77Q617-338.45 617-324v250q0 " +
+            "14.45-9.78 24.22Q597.45-40 583-40Zm-117-60h91v-198h-91v198ZM283-720h457v-100H283v100Zm183 620h91-91ZM283-720v-100 10" +
+            "0Z"
+    private const val DEFAULTS_PATH =
+        "M304.5-174.58Q290-189.17 290-210v-490H130q-20.83 0-35.42-14.62Q80-729.24 80-750.12 80-771 94.58-785.5 109.17-800 130" +
+            "-800h420q20.83 0 35.42 14.62Q600-770.76 600-749.88q0 20.88-14.58 35.38Q570.83-700 550-700H390v490q0 20.83-14.62 35.4" +
+            "2Q360.76-160 339.88-160q-20.88 0-35.38-14.58Zm360 0Q650-189.17 650-210v-290h-80q-20.83 0-35.42-14.62Q520-529.24 520-" +
+            "550.12q0-20.88 14.58-35.38Q549.17-600 570-600h260q20.83 0 35.42 14.62Q880-570.76 880-549.88q0 20.88-14.58 35.38Q850." +
+            "83-500 830-500h-80v290q0 20.83-14.62 35.42Q720.76-160 699.88-160q-20.88 0-35.38-14.58Z"
     private const val LIBRARIES_PATH =
         "M180-80q-24.75 0-42.37-17.63Q120-115.25 120-140v-483q-17-6-28.5-21.39T80-680v-140q0-24.75 17.63-42.38Q115.25-880 140" +
             "-880h680q24.75 0 42.38 17.62Q880-844.75 880-820v140q0 20.22-11.5 35.61T840-623v483q0 24.75-17.62 42.37Q804.75-80 780" +

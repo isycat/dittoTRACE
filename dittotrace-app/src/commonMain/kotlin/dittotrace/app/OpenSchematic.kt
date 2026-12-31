@@ -37,6 +37,13 @@ internal class OpenSchematic private constructor(val schematic: Schematic, priva
     /** The parts on each sheet, by its path, in the order that a person would sort them. Symbols for power are none. */
     val parts: Map<UuidPath, List<SheetPart>> = partsOf(schematic)
 
+    /** The groups on each sheet that have parts in them, by its path. */
+    val groups: Map<UuidPath, List<SheetGroup>> =
+        schematic.hierarchy.places.associate { it.path to schematic.fileAt(it)?.groupsOf(it.path, parts[it.path].orEmpty()).orEmpty() }
+
+    /** The group [key] with all that is in it, by their handles. */
+    fun wholeGroup(key: GroupKey): Set<Int> = schematic.hierarchy[key.sheet]?.let(schematic::fileAt)?.wholeGroup(key.item).orEmpty()
+
     /** What [key] names, or null where that is gone. */
     fun part(key: PartKey): ChosenPart? = schematic.part(key, nets)
 

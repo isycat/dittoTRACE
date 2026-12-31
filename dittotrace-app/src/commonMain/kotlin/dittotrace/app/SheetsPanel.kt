@@ -2,6 +2,7 @@ package dittotrace.app
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,9 +18,10 @@ import dittotrace.schematic.SheetPlace
 /** The parts of one [kind] on a sheet, which stand in a row of their own. */
 internal data class PartGroup(val sheet: UuidPath, val kind: String)
 
-/** All sheets with their parts under the [title] of the design, and what is found by a search. */
+/** All sheets of [document] with their parts under its title, and what is found by a search. [onLight] hears the parts under the pointer. */
 @Composable
-internal fun Sheets(title: String, open: OpenSchematic, tools: SheetTools, shown: SheetPlace, problems: SheetProblems) {
+internal fun Sheets(document: DesignDocument, open: OpenSchematic, shown: SheetPlace, onLight: (Set<PartKey>) -> Unit) {
+    val (tools, problems) = document.sheetTools to document.sheetProblems
     val sights = tools.sights
     var search by remember { mutableStateOf("") }
     // Sheets begin unfolded and groups of parts folded: this holds those that are the other way round.
@@ -29,22 +31,25 @@ internal fun Sheets(title: String, open: OpenSchematic, tools: SheetTools, shown
     val counts = remember(problems.found, problems.isOn) {
         problems.found.takeIf { problems.isOn }.orEmpty().groupingBy { it.sheet }.eachCount()
     }
-    val items = remember(open, title, wanted, turned, counts) {
-        if (wanted.isEmpty()) open.rowsUnder(title, turned, counts) else open.rowsFor(wanted)
+    val folding = Folding(turned, tools.groupsByType)
+    val items = remember(open, document.title, wanted, turned, folding.isByType, counts) {
+        if (wanted.isEmpty()) open.rowsUnder(document.title, folding, counts) else open.rowsFor(wanted)
     }
+    val lit = open.rowsOf(shown.path, sights[shown.path].chosen)
+    DisposableEffect(Unit) { onDispose { onLight(emptySet()) } }
     Box(Modifier.escapeLeaves(sights[shown.path].chosen.isNotEmpty()) { sights[shown.path].choose(emptySet(), emptyList()) }) {
         Tree(
             items = items,
-            chosen = open.partsIn(shown.path, sights[shown.path].chosen).ifEmpty { setOf(shown.path) },
+            chosen = lit.ifEmpty { setOf(shown.path) },
             onChoose = { chosen ->
-                val parts = chosen.filterIsInstance<PartKey>()
+                val parts = open.withoutLeft(chosen, lit).filter { it is PartKey || it is GroupKey }
                 val nets = chosen.filterIsInstance<String>()
                 when (val key = chosen.firstOrNull()) {
                     null -> sights[shown.path].choose(emptySet(), emptyList())
                     is UuidPath if parts.isEmpty() -> sights.path = key
                     WholeDesign -> open.schematic.hierarchy.places.firstOrNull()?.let { sights.path = it.path }
                     is PartGroup if parts.isEmpty() -> turned = if (key in turned) turned - key else turned + key
-                    else -> if (parts.isEmpty()) sights.chooseNets(open, nets.toSet()) else sights.chooseParts(open, parts)
+                    else -> if (parts.isEmpty()) sights.chooseNets(open, nets.toSet()) else sights.chooseRows(open, parts)
                 }
             },
             onRename = tools.rows::name,
@@ -52,19 +57,57 @@ internal fun Sheets(title: String, open: OpenSchematic, tools: SheetTools, shown
             onOpen = { key, isOpen -> turned = if (isOpen == (key is UuidPath || key == WholeDesign)) turned - key else turned + key },
             ordered = false,
             letters = false,
+            onLight = { onLight(open.partsOf(it)) },
         )
     }
 }
 
-/** The rows of those of the [items] on the sheet at [path] that are parts. */
-private fun OpenSchematic.partsIn(path: UuidPath, items: Set<Int>): Set<Any> =
-    if (items.isEmpty()) emptySet() else parts[path].orEmpty().map { it.key }.filterTo(LinkedHashSet()) { it.item in items }
+/** The parts that a [row] stands for: itself, or those of a group that someone made. */
+private fun OpenSchematic.partsOf(row: Any?): Set<PartKey> = when (row) {
+    is PartKey -> setOf(row)
+    is GroupKey -> wholeGroup(row).let { all -> parts[row.sheet].orEmpty().map { it.key }.filterTo(HashSet()) { it.item in all } }
+    else -> emptySet()
+}
 
-/** Chooses [parts], all of one sheet: that of the last of them. */
-private fun SheetSights.chooseParts(open: OpenSchematic, parts: List<PartKey>) {
-    val sheet = parts.last().sheet
+/** The rows of those of the [items] on the sheet at [path] that are groups or parts. */
+private fun OpenSchematic.rowsOf(path: UuidPath, items: Set<Int>): Set<Any> {
+    if (items.isEmpty()) return emptySet()
+    val found = LinkedHashSet<Any>()
+    fun look(groups: List<SheetGroup>): Unit = groups.forEach {
+        if (it.key.item in items) found += it.key
+        look(it.groups)
+    }
+    look(groups[path].orEmpty())
+    return parts[path].orEmpty().map { it.key }.filterTo(found) { it.item in items }
+}
+
+/**
+ * The rows that are [chosen] now, where those [before] were. A group is lit with all its parts, so where one row alone was taken out, a
+ * group leaves with its parts, and a part with the groups that it is in.
+ */
+internal fun OpenSchematic.withoutLeft(chosen: Set<Any>, before: Set<Any>): Set<Any> {
+    val left = (before - chosen).singleOrNull()?.takeIf { before.size > 2 && chosen.size == before.size - 1 } ?: return chosen
+    return when (left) {
+        is GroupKey -> wholeGroup(left).let { all -> chosen.filterNotTo(LinkedHashSet()) { it.handle in all } }
+        is PartKey -> chosen.filterNotTo(LinkedHashSet()) { it is GroupKey && left.item in wholeGroup(it) }
+        else -> chosen
+    }
+}
+
+private val Any.handle: Int? get() = (this as? PartKey)?.item ?: (this as? GroupKey)?.item
+
+/** Chooses the parts and groups that [rows] stand for, all of one sheet: that of the last of them. */
+private fun SheetSights.chooseRows(open: OpenSchematic, rows: List<Any>) {
+    val sheet = rows.last().let { (it as? PartKey)?.sheet ?: (it as GroupKey).sheet }
     path = sheet
-    this[sheet].choose(parts.filter { it.sheet == sheet }.mapTo(LinkedHashSet()) { it.item }, open.parts[sheet].orEmpty())
+    val items = rows.flatMapTo(LinkedHashSet()) { row ->
+        when (row) {
+            is PartKey if row.sheet == sheet -> setOf(row.item)
+            is GroupKey if row.sheet == sheet -> open.wholeGroup(row)
+            else -> emptySet()
+        }
+    }
+    this[sheet].choose(items, open.parts[sheet].orEmpty())
 }
 
 /** Chooses what is drawn of the nets [names] on the sheet in the view, or on the first sheet that has any of them. */
@@ -79,30 +122,47 @@ internal fun SheetSights.chooseNets(open: OpenSchematic, names: Set<String>) {
 /** The row at the top, under which all sheets are. */
 private object WholeDesign
 
-private fun OpenSchematic.rowsUnder(title: String, turned: Set<Any>, problems: Map<UuidPath, Int>): List<TreeItem<Any>> {
-    val isOpen = WholeDesign !in turned
+/** Which rows are [turned] the other way than they began, and whether the many parts of one type stand in one row. */
+internal class Folding(val turned: Set<Any>, val isByType: Boolean)
+
+private fun OpenSchematic.rowsUnder(title: String, folding: Folding, problems: Map<UuidPath, Int>): List<TreeItem<Any>> {
+    val isOpen = WholeDesign !in folding.turned
     val row = TreeItem<Any>(WholeDesign, title, icon = DittoIcons.AccountTree, open = isOpen)
-    return listOf(row) + if (isOpen) sheetRows(turned, problems) else emptyList()
+    return listOf(row) + if (isOpen) sheetRows(folding, problems) else emptyList()
 }
 
-private fun OpenSchematic.sheetRows(turned: Set<Any>, problems: Map<UuidPath, Int>): List<TreeItem<Any>> {
+private fun OpenSchematic.sheetRows(folding: Folding, problems: Map<UuidPath, Int>): List<TreeItem<Any>> {
+    val turned = folding.turned
     val unfolded = inTree(schematic.hierarchy.places).filter { place -> place.upward.drop(1).none { it.path in turned } }
     return unfolded.flatMap { place ->
         val level = place.upward.count()
         val isOpen = place.path !in turned
         val about = problems[place.path]?.let { if (it == 1) "1 problem" else "$it problems" } ?: "page ${place.page}"
         val row = TreeItem<Any>(place.path, place.name, level, DittoIcons.Description, detail = about, open = isOpen)
-        listOf(row) + if (isOpen) partRows(place.path, parts[place.path].orEmpty(), level + 1, turned) else emptyList()
+        if (!isOpen) return@flatMap listOf(row)
+        val groups = groups[place.path].orEmpty()
+        val grouped = groups.flatMapTo(HashSet()) { it.all }
+        val single = parts[place.path].orEmpty().filter { it !in grouped }
+        listOf(row) + groups.flatMap { groupRows(it, level + 1, turned) } + partRows(place.path, single, level + 1, folding)
     }
 }
 
-/** A row for each of the [parts], those of a kind that has many in a row of their own, after the others. */
-internal fun partRows(sheet: UuidPath, parts: List<SheetPart>, level: Int, turned: Set<Any>): List<TreeItem<Any>> {
+/** The row of a [group] that someone made and, where it is open, those of what is in it. */
+internal fun groupRows(group: SheetGroup, level: Int, turned: Set<Any>): List<TreeItem<Any>> {
+    val isOpen = group.key in turned
+    val row = TreeItem<Any>(group.key, group.title, level, SheetIcons.Group, detail = group.all.size.toString(), open = isOpen)
+    if (!isOpen) return listOf(row)
+    return listOf(row) + group.groups.flatMap { groupRows(it, level + 1, turned) } + group.parts.map { it.row(level + 1) }
+}
+
+/** A row for each of the [parts], those of a type that has many in a row of their own, after the others, where the [folding] says so. */
+internal fun partRows(sheet: UuidPath, parts: List<SheetPart>, level: Int, folding: Folding): List<TreeItem<Any>> {
+    if (!folding.isByType) return parts.map { it.row(level) }
     val many = parts.groupBy { KINDS[it.reference.takeWhile(Char::isLetter)] }.filter { it.key != null && it.value.size >= MANY }
     val grouped = many.values.flatten().toSet()
     return parts.filter { it !in grouped }.map { it.row(level) } + many.flatMap { (kind, those) ->
         val key = PartGroup(sheet, kind.orEmpty())
-        val isOpen = key in turned
+        val isOpen = key in folding.turned
         val row = TreeItem<Any>(key, key.kind, level, SheetIcons.Part, detail = those.size.toString(), open = isOpen)
         listOf(row) + if (isOpen) those.map { it.row(level + 1) } else emptyList()
     }

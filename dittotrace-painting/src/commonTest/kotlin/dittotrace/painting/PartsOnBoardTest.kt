@@ -32,18 +32,68 @@ class PartsOnBoardTest {
 
     private fun FlatMesh.colours(): Set<Rgb> = corners().toList().chunked(NUMBERS).mapTo(HashSet(), ::colourOf)
 
+    private fun track(y: Int, layer: String) = """(segment (start 2 $y) (end 8 $y) (width 1) (layer "$layer") (net 0))"""
+
     @Test
-    fun aPartIsShownByItsBodyElseByItsRoom() {
+    fun copperOfTheOtherSideIsFainterButWhatIsChosenIsNot() {
+        val painting = BoardPainting(viewOf(track(5, "F.Cu"), track(8, "B.Cu"), track(11, "B.Cu")))
+        val back = LayerColours()[Layer.BACK_COPPER]
+        val showing = Showing(otherCopper = 40)
+        assertTrue(back in painting.triangles(Showing()).colours())
+        assertTrue(showing.colourOf(Layer.BACK_COPPER) in painting.triangles(showing).colours())
+        assertTrue(LayerColours()[Layer.BACK_COPPER] in painting.triangles(showing.turnedOver()).colours())
+
+        val chosen = setOf(2)
+        // Dimmed to 45 hundredths, it stays at its 40.
+        assertTrue(showing.colourOf(Layer.BACK_COPPER) in painting.triangles(showing, chosen).colours())
+        val without = painting.triangles(showing.copy(otherCopper = 0, dims = false), chosen).colours()
+        val front = LayerColours()[Layer.FRONT_COPPER]
+        assertEquals(setOf(front, SheetColours.CHOSEN), without)
+    }
+
+    @Test
+    fun whatIsUnderAnOpenMaskShinesThrough() {
+        val mesh = BoardPainting(viewOf(part(10, ""))).triangles(Showing(hidden = emptySet()))
+        val mask = mesh.corners().toList().chunked(NUMBERS).filter { colourOf(it) == 0xC74A9B }
+        assertEquals(setOf(0.7f), mask.mapTo(HashSet()) { it.last() })
+    }
+
+    @Test
+    fun aPartIsShownByItsBodyAndNeverByItsRoom() {
         val view = viewOf(part(10, line("B.Fab") + line("B.CrtYd")), part(20, line("B.CrtYd") + line("Dwgs.User")))
-        assertEquals(listOf(Layer.BACK_FABRICATION, Layer.BACK_COURTYARD), view.bodies(PartSide.BACK).flatMap { it.layers })
+        assertEquals(listOf(Layer.BACK_FABRICATION), view.bodies(PartSide.BACK).flatMap { it.layers })
         assertTrue(view.bodies(PartSide.FRONT).isEmpty())
+        val room = LayerColours()[Layer.BACK_COURTYARD]
+        assertTrue(room !in BoardPainting(view).triangles(Showing()).colours())
+        assertTrue(room in BoardPainting(view).triangles(Showing(hiddenTypes = emptySet())).colours())
+    }
+
+    @Test
+    fun aHiddenTypeIsNotDrawnButForWhatIsChosenOrKept() {
+        val painting = BoardPainting(viewOf(track(5, "F.Cu"), part(10, line("B.Fab")), line("Dwgs.User").replace("fp_line", "gr_line")))
+        val all = painting.triangles(Showing()).colours()
+        val colours = LayerColours()
+        fun lost(type: BoardType, kept: Kept = Kept.NOTHING) =
+            all - painting.triangles(Showing(hiddenTypes = setOf(BoardType.COURTYARDS, type), kept = kept)).colours()
+        val track = BoardPainting(viewOf(track(5, "F.Cu")))
+        assertTrue(track.triangles(Showing(hiddenTypes = setOf(BoardType.TRACKS))).corners().isEmpty())
+        assertTrue(lost(BoardType.PADS).containsAll(listOf(LayerColours.HOLE, LayerColours.RIM, LayerColours.RING)))
+        assertEquals(setOf(LayerColours.FAR_BODY), lost(BoardType.PART_OUTLINES))
+        assertEquals(setOf(LayerColours.FAR_NAME), lost(BoardType.PART_NAMES))
+        assertEquals(setOf(colours[Layer.DRAWINGS]), lost(BoardType.DRAWINGS))
+        for (type in listOf(BoardType.TRACKS, BoardType.PADS, BoardType.PART_OUTLINES)) {
+            assertTrue(lost(type, Kept(handles = setOf(0, 1, 2, 3))).isEmpty(), "$type")
+        }
     }
 
     @Test
     fun partsOfTheOtherSideAreSeenWithTheirNames() {
         val colours = BoardPainting(viewOf(part(10, line("B.Fab")))).triangles(Showing()).colours()
         assertTrue(LayerColours.FAR_BODY in colours && LayerColours.FAR_NAME in colours)
-        assertTrue(LayerColours.FAR_NAME !in BoardPainting(viewOf(part(10, ""))).triangles(Showing(hasPartNames = false)).colours())
+        assertTrue(
+            LayerColours.FAR_NAME !in
+                BoardPainting(viewOf(part(10, ""))).triangles(Showing(hiddenTypes = setOf(BoardType.PART_NAMES))).colours(),
+        )
     }
 
     @Test

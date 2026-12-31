@@ -17,7 +17,6 @@ import dittotrace.export.zipped
 import dittotrace.work.StopSign
 import dittotrace.work.Stopped
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -147,7 +146,7 @@ internal class ExportRun(private val design: DesignDocument, private val set: Ex
 
     private companion object {
         /** Exports go on while another tab is in front. */
-        val SCOPE = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val SCOPE = CoroutineScope(SupervisorJob() + Background)
         const val A_FRAME = 20L
     }
 }

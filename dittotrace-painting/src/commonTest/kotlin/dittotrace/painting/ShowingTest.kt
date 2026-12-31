@@ -15,4 +15,12 @@ class ShowingTest {
 
     @Test
     fun hiddenCopperStaysHidden() = assertTrue(Layer.FRONT_COPPER in Showing(hidden = setOf(Layer.FRONT_COPPER)).turnedOver().hidden)
+
+    @Test
+    fun onlyTheOuterCopperOfTheOtherSideIsFainter() {
+        val front = Showing(otherCopper = 40)
+        assertEquals(listOf(100, 100, 40), copperLayers(3).map(front::strengthOf))
+        assertEquals(listOf(40, 100, 100), copperLayers(3).map(front.turnedOver()::strengthOf))
+        assertTrue(front.shows(Layer.BACK_COPPER) && !front.copy(otherCopper = 0).shows(Layer.BACK_COPPER))
+    }
 }

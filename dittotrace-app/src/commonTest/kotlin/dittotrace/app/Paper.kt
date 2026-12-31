@@ -27,6 +27,8 @@ internal class Paper : SketchGround {
     /** So that a place is caught from 0.8 mm off. */
     override val pixel = 100_000.0
 
+    override val defaults = null
+
     override fun isSeen(item: BoardItem) = true
 
     override fun free(at: Point) = at

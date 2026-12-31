@@ -16,6 +16,7 @@ import dittotrace.footprints.footprint
 import dittotrace.footprints.renumbered
 import dittotrace.model.Layer
 import dittotrace.model.compareNatural
+import dittotrace.painting.BoardType
 import dittotrace.painting.FlatEye
 
 /** The menus over the footprint of the part in [document], and that which a right press opens on it. */
@@ -28,20 +29,20 @@ internal class FootprintMenus(private val document: PartDocument, private val to
         FloatingMenu("Check", TraceIcons.Rules, entries = ::check),
     )
 
-    fun onChosen(): List<MenuEntry> = arrange() + listOf(choose(), beginRow(), MenuLine) + tools.copying.onChosen(tools::keysOf) +
-        MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { tools.delete() }
+    fun onChosen(): List<MenuEntry> =
+        arrange() + listOf(choose(), beginRow(), MenuLine) + tools.copying.onChosen(tools::keysOf) + MenuLine +
+            MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { tools.delete() }
 
     /** What the eye opens. */
     fun view(): List<MenuEntry> = listOf(
         shows("Print", Layer.FRONT_SILK),
         shows("Outline of the part", Layer.FRONT_FABRICATION),
-        MenuItem("Courtyard", checked = tools.showing.hasCourtyards) {
-            tools.showing = tools.showing.copy(hasCourtyards = !tools.showing.hasCourtyards)
+        MenuItem("Courtyard", checked = tools.showing.shows(BoardType.COURTYARDS)) {
+            tools.showing = tools.showing.run { with(BoardType.COURTYARDS, !shows(BoardType.COURTYARDS)) }
         },
         shows("Mask", Layer.FRONT_MASK),
         shows("Paste", Layer.FRONT_PASTE),
         MenuItem("Distances", checked = tools.hasDistances) { tools.hasDistances = !tools.hasDistances },
-        MenuLine,
         document.frameKey.item(),
     )
 
@@ -54,7 +55,7 @@ internal class FootprintMenus(private val document: PartDocument, private val to
 
     private fun add(): List<MenuEntry> = FootprintPen.entries.filter { it != FootprintPen.MEASURE }.map { kind ->
         MenuItem(kind.title, kind.icon, tools.keysOf(kind).firstOrNull().orEmpty()) { tools.take(kind) }
-    } + listOf(MenuLine, usual())
+    } + usual()
 
     /** The usual packages, by their families, to begin with instead of what is there. */
     private fun usual() = MenuItem("Usual package", PartIcons.Part, submenu = {

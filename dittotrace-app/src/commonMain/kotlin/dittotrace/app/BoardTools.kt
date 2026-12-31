@@ -12,6 +12,7 @@ import dittotrace.board.rules.RuleBook
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
 import dittotrace.model.Uuid
+import dittotrace.painting.Kept
 import dittotrace.routing.RouteMode
 import dittotrace.routing.RoutingSettings
 import dittotrace.snapping.EvenGrid
@@ -145,19 +146,21 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             document.openChosenFootprint()
         },
         edit("net", "Select the whole net", "Selects all tracks of the net that is selected", KeyCodes.U) { trackEdits.chooseNets() },
-        action("nets.group", "Group nets", GROUPS, KeyCodes.G, { isFree && choice.nets.isNotEmpty() }, ctrl = true) {
-            grouping.group()
+        action("nets.group", "Group", GROUPS, KeyCodes.G, ::canGroup, ctrl = true) {
+            if (choice.nets.isEmpty()) several.group() else grouping.group()
         },
         action(
             "nets.ungroup",
-            "Ungroup nets",
+            "Ungroup",
             UNGROUPS,
             KeyCodes.G,
-            { isFree && choice.nets.isNotEmpty() },
+            ::canGroup,
             shift = true,
             ctrl = true,
-        ) { grouping.ungroup() },
+        ) { if (choice.nets.isEmpty()) several.ungroup() else grouping.ungroup() },
     ) + copying.keys { id, (title, explains), key, enabled, run -> action(id, title, explains, key, enabled, ctrl = true, run = run) }
+
+    private fun canGroup() = isFree && (choice.nets.isNotEmpty() || choice.items.isNotEmpty())
 
     /** A part begins on the schematic, and then waits there to be placed. */
     private fun addPart() {
@@ -239,6 +242,8 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         val family = FAMILIES.find { kind in it }.orEmpty()
         lastPut = lastPut - family.toSet() + kind
         put = PutTool(kind)
+        document.openBoard?.let { NewThings(it, document.sight.layer, null).drawnBy(kind) }
+            ?.let { (types, layers) -> document.sight.showDrawn(types, layers) }
         sketcher.take(kind.sketch)
     }
 
@@ -286,11 +291,16 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
         val chosen = open.placed(choice.items)
         putAway()
         this.way = way
+        document.sight.showTracks(listOf(document.sight.layer).filter { it.isCopper })
         route = RouteTool(open.rules, way, chosen, choice.nets).also {
             it.change(routing)
             it.change(together)
         }
     }
+
+    /** What is drawn although its type is hidden: what is chosen, and the things that the chosen problem is about. */
+    val kept: Kept
+        get() = Kept(choice.items + document.problems.chosen?.items.orEmpty().map { it.handle }, choice.nets)
 
     /** Takes the tool that routes a track, which starts on what is under the pointer where it can. */
     private fun routeFromPointer() {
@@ -375,7 +385,10 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             return
         }
         val made = tool.press(at, reach, document.sight.layer)
-        tool.sketch?.let { document.sight.layer = it.layer }
+        tool.sketch?.let {
+            if (it.layer != document.sight.layer) document.sight.show(listOf(it.layer), isShown = true)
+            document.sight.layer = it.layer
+        }
         if (made == null) return
         keep(made)
         letGoOfNets(tool)

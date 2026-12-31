@@ -14,14 +14,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Ditto
 import dittotrace.board.Board
+import dittotrace.board.BoardShape
 import dittotrace.board.Footprint
 import dittotrace.board.FootprintField
 import dittotrace.board.view.BoardTexts
 import dittotrace.board.view.BoardView
 import dittotrace.geometry.Point
 import dittotrace.geometry.Transform
+import dittotrace.model.Layer
 import dittotrace.model.Table
 import dittotrace.painting.BoardPainting
+import dittotrace.painting.BoardType
 import dittotrace.painting.FlatEye
 import dittotrace.painting.FlatMesh
 import dittotrace.painting.FlatPainting
@@ -73,11 +76,16 @@ private fun LibrarySymbol.drawn(): Drawing? {
     return Drawing(sheet.painting, sheet.painting.triangles(), sheet.painting.box)
 }
 
+private val ASSEMBLY = setOf(Layer.FRONT_FABRICATION, Layer.BACK_FABRICATION)
+
 /** This footprint alone on a board, [called] so. */
 private fun Footprint.drawn(called: String): Drawing {
     val named = fields.map { if (it.name == FootprintField.REFERENCE) it.withValue(called) else it }
     val view = BoardView(BoardTexts(Board(Table.of(listOf(copy(transform = Transform(), fields = named)))), ComputerClock))
+    val showing = Showing(colours = LayerTints.OF_COMPUTER.colours)
+    // Without lines for assembly, the room it needs tells most of its size.
+    val hasBody = drawings.any { (it as? BoardShape)?.layer in ASSEMBLY }
     return BoardPainting(view).let {
-        Drawing(it, it.triangles(Showing(colours = LayerTints.OF_COMPUTER.colours)), view.box)
+        Drawing(it, it.triangles(showing.with(BoardType.COURTYARDS, isShown = !hasBody)), view.box)
     }
 }

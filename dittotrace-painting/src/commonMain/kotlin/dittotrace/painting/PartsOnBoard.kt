@@ -13,9 +13,9 @@ import dittotrace.geometry.PolygonSet
 import dittotrace.model.Layer
 
 /** The layers on one side of a board that say what a part looks like. */
-internal enum class PartSide(val assembly: Layer, val room: Layer, val print: Layer) {
-    FRONT(Layer.FRONT_FABRICATION, Layer.FRONT_COURTYARD, Layer.FRONT_SILK),
-    BACK(Layer.BACK_FABRICATION, Layer.BACK_COURTYARD, Layer.BACK_SILK),
+internal enum class PartSide(val assembly: Layer, val print: Layer) {
+    FRONT(Layer.FRONT_FABRICATION, Layer.FRONT_SILK),
+    BACK(Layer.BACK_FABRICATION, Layer.BACK_SILK),
     ;
 
     /** Where the name of a part can be. */
@@ -23,12 +23,12 @@ internal enum class PartSide(val assembly: Layer, val room: Layer, val print: La
 }
 
 /**
- * The lines that show the shape of each part on this [side]: those for assembly, which are its body. A part without them shows the
- * room it needs, and one without that its print.
+ * The lines that show the shape of each part on this [side]: those for assembly, which are its body, or else its print. The room it needs
+ * is not its shape and is shown as a courtyard alone.
  */
 internal fun BoardView.bodies(side: PartSide): List<PlacedItem> = board.items.handles.flatMap { handle ->
     val lines = (this[ItemKey(handle)] as? FootprintItem)?.parts.orEmpty().filter { it is DrawnItem && it.item is BoardShape }
-    listOf(side.assembly, side.room, side.print).firstNotNullOfOrNull { layer ->
+    listOf(side.assembly, side.print).firstNotNullOfOrNull { layer ->
         lines.filter { layer in it.layers }.ifEmpty { null }
     }.orEmpty()
 }

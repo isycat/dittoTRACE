@@ -31,7 +31,6 @@ import dittotrace.drawing.Figure
 import dittotrace.drawing.Graphic
 import dittotrace.drawing.Stroke
 import dittotrace.drawing.StyledText
-import dittotrace.drawing.TextFormat
 import dittotrace.geometry.Point
 import dittotrace.geometry.Polygon
 import dittotrace.geometry.Polyline
@@ -41,6 +40,7 @@ import dittotrace.model.LayerSet
 import dittotrace.model.LibraryId
 import dittotrace.model.Uuid
 import dittotrace.model.copperStack
+import dittotrace.painting.BoardType
 import dittotrace.project.boardSettings
 import dittotrace.routing.Router
 import dittotrace.routing.RoutingSettings
@@ -89,8 +89,8 @@ internal class NewThings(
             PutKind.STITCHES -> stitches(points)
             PutKind.COPPER -> with(area(points).copy(net = netOfArea(points)).let { it.withStyle(it.style) })
             PutKind.KEEP_OUT -> with(area(points).copy(rule = RuleArea(forbidsFills = true)))
-            PutKind.TEXT -> with(BoardText(Uuid.random(), StyledText("Text", format()), at, print))
-            PutKind.BARCODE -> with(Barcode(Uuid.random(), at, print, board.titleOrName(), size = Point(CODE, CODE), textHeight = TEXT))
+            PutKind.TEXT -> with(BoardText(Uuid.random(), StyledText("Text", open.defaults.text(print).format(isOnBack)), at, print))
+            PutKind.BARCODE -> with(barcode(at))
             PutKind.HOLE -> with(hole(at))
             PutKind.HOLE_TABLE -> table(GeneratedTable.Holes(hasTotals = false), at)
             PutKind.LAYER_TABLE -> table(GeneratedTable.Stack, at)
@@ -99,7 +99,19 @@ internal class NewThings(
         }
     }
 
-    private fun Board.titleOrName() = open.board.name
+    /** The types of what a tool for [kind] draws, and the layers it draws on. */
+    fun drawnBy(kind: PutKind): Pair<List<BoardType>, List<Layer>> = when (kind) {
+        PutKind.VIA, PutKind.LASER_VIA, PutKind.VIA_STACK, PutKind.STITCHES -> listOf(BoardType.VIAS) to listOf(poured)
+        PutKind.COPPER, PutKind.KEEP_OUT -> listOf(BoardType.COPPER_AREAS) to listOf(poured)
+        PutKind.HOLE -> listOf(BoardType.PADS) to emptyList()
+        PutKind.HOLE_TABLE, PutKind.LAYER_TABLE -> listOf(BoardType.DRAWINGS) to listOf(Layer.DRAWINGS)
+        PutKind.DIMENSION -> listOf(BoardType.DRAWINGS) to listOf(Layer.DRAWINGS)
+        PutKind.TEXT, PutKind.BARCODE -> listOf(BoardType.DRAWINGS) to listOf(print)
+        else -> if (layer == Layer.EDGE_CUTS) emptyList<BoardType>() to listOf(layer) else listOf(BoardType.DRAWINGS) to listOf(print)
+    }
+
+    private fun barcode(at: Point) =
+        Barcode(Uuid.random(), at, print, open.board.name, size = Point(CODE, CODE), textHeight = open.defaults.text(print).size.y)
 
     private fun with(item: BoardItem) = with(listOf(item))
 
@@ -197,11 +209,9 @@ internal class NewThings(
 
     /** [figure] on the outline of the board where that is worked on, and else on the print. */
     fun drawn(figure: Figure): BoardShape {
-        val isOutline = layer == Layer.EDGE_CUTS
-        return BoardShape(Uuid.random(), Graphic(figure, Stroke(if (isOutline) OUTLINE else LINE)), if (isOutline) layer else print)
+        val on = if (layer == Layer.EDGE_CUTS) layer else print
+        return BoardShape(Uuid.random(), Graphic(figure, Stroke(open.defaults.line(on))), on)
     }
-
-    private fun format() = TextFormat(Point(TEXT, TEXT), thickness = LINE, isMirrored = isOnBack)
 
     /** A hole for a screw of 3 mm, which the schematic doesn't have. */
     private fun hole(at: Point): Footprint {
@@ -256,8 +266,5 @@ internal class NewThings(
         private const val LASER_DRILL = 100_000
         private const val SCREW = 3_200_000
         private const val CODE = 8_000_000
-        private const val TEXT = 1_000_000
-        private const val OUTLINE = 50_000
-        private const val LINE = 150_000
     }
 }

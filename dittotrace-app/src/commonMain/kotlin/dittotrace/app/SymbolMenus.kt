@@ -22,11 +22,11 @@ private val HIDDEN = listOf(FieldKind.REFERENCE to "Show the letter", FieldKind.
 internal class SymbolMenus(private val document: PartDocument, private val tools: SymbolTools) {
     fun overView(): List<FloatingMenu> = listOf(
         FloatingMenu("Add", ToolIcons.Add, entries = ::add),
-        FloatingMenu("Arrange", DittoIcons.GridView) { arrange() + listOf(MenuLine, grid()) },
+        FloatingMenu("Arrange", DittoIcons.GridView) { arrange() + grid() },
         FloatingMenu("Check", TraceIcons.Rules, entries = ::check),
     )
 
-    fun onChosen(): List<MenuEntry> = arrange() + MenuLine + tools.copying.onChosen(tools::keysOf) +
+    fun onChosen(): List<MenuEntry> = arrange() + MenuLine + tools.copying.onChosen(tools::keysOf) + MenuLine +
         MenuItem("Delete", DittoIcons.Delete, tools.keysOf("delete"), deletes = true) { tools.delete() }
 
     /** What the eye opens. */
@@ -39,7 +39,6 @@ internal class SymbolMenus(private val document: PartDocument, private val tools
             MenuItem("Pin numbers", checked = symbol.showsPinNumbers) {
                 document.change("Pin numbers", symbol.copy(showsPinNumbers = !symbol.showsPinNumbers))
             },
-            MenuLine,
             document.frameKey.item(),
         )
     }

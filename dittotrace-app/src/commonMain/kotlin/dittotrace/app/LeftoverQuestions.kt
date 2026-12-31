@@ -20,7 +20,6 @@ import dittotrace.board.sync.QuestionId
 import dittotrace.geometry.Point
 import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dittotrace.board.sync.Answer as Reply
 
@@ -153,7 +152,7 @@ internal class LeftoverQuestions(val document: DesignDocument) {
         val now = given ?: return
         try {
             val source = document.toPlace.source() ?: return
-            val made = withContext(Dispatchers.Default) { now.make(document.inStep.follower(now.of, source)) }
+            val made = withContext(Background) { now.make(document.inStep.follower(now.of, source)) }
             if (document.project !== now.of) return
             val before = all.mapTo(HashSet()) { it.key }
             document.change(now.name, made)

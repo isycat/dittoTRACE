@@ -14,7 +14,6 @@ import dittotrace.model.LibraryId
 import dittotrace.model.Table
 import dittotrace.project.Project
 import dittotrace.project.withLibraries
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import toolkit.files.FileKind
 import toolkit.files.FilePath
@@ -84,7 +83,7 @@ internal class PartShelf(private val document: DesignDocument) {
             val parts = read.getOrPut(address) { readAt(name, address) }
             PartLibrary(name, PartLibrary.Kind.COMPUTER, parts ?: NO_PARTS, address, isFound = parts != null)
         }
-        val (found, together) = withContext(Dispatchers.Default) {
+        val (found, together) = withContext(Background) {
             val used = Board(Table.of(project.head.boards.flatMap { project.readBoard(it).all<Footprint>() }))
             val own =
                 PartLibrary(
@@ -98,7 +97,7 @@ internal class PartShelf(private val document: DesignDocument) {
         }
         all = together
         libraries = found
-        val now = withContext(Dispatchers.Default) { KnownParts(newest).takeIf { !it.isLike(known) } }
+        val now = withContext(Background) { KnownParts(newest).takeIf { !it.isLike(known) } }
         if (now != null) known = now
     }
 
@@ -168,7 +167,7 @@ internal class PartShelf(private val document: DesignDocument) {
             FileKind.FILE -> contents[place.name] = files.read(place)
             else -> gather(place, "", DEPTH, contents)
         }
-        return withContext(Dispatchers.Default) { PartLibraries.read(contents) { it.nameInPath.ifEmpty { name } } }
+        return withContext(Background) { PartLibraries.read(contents) { it.nameInPath.ifEmpty { name } } }
     }
 
     private suspend fun gather(directory: FilePath, path: String, depth: Int, into: MutableMap<String, ByteArray>) {

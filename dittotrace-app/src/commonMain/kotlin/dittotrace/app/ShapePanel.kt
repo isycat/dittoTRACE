@@ -194,7 +194,7 @@ private fun OfRectangle(figure: Figure.Rectangle, edits: ShapeEdits) {
     val box = figure.box
     val (width, height) = box.width.toInt() to box.height.toInt()
     LengthsRow("Size", WIDE_AND_HIGH, length(width) { edits.resize(it, height) }, length(height) { edits.resize(width, it) })
-    PropertyRow("Corners") { RuleLength("Corners", figure.cornerRadius, null, least = 0) { edits.round(it) } }
+    PropertyRow("Corners") { RuleLength("Corners", figure.cornerRadius, null, range = FROM_ZERO) { edits.round(it) } }
     PropertyRow("Ties") { TieMenu(edits) }
 }
 

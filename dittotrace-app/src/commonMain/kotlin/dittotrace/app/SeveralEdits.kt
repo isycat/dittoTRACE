@@ -11,6 +11,7 @@ import dittotrace.board.editing.GroupItems
 import dittotrace.board.editing.SetFields
 import dittotrace.board.editing.TurnItems
 import dittotrace.board.editing.UngroupItems
+import dittotrace.board.project.styledBy
 import dittotrace.geometry.Angle
 import dittotrace.model.Command
 import dittotrace.model.LibraryId
@@ -71,7 +72,7 @@ internal class SeveralEdits(private val document: DesignDocument, private val ch
     }
 
     fun setFootprint(id: LibraryId) {
-        val library = document.shelf.newest.footprints[id]
+        val library = document.shelf.newest.footprints[id]?.let { open?.defaults?.let(it::styledBy) ?: it }
             ?: open?.view?.board?.all<Footprint>()?.find { it.source == id }
             ?: return
         changeParts("Change footprint", mapOf(FieldKind.FOOTPRINT.fixedName!! to "$id")) { parts ->
@@ -88,9 +89,16 @@ internal class SeveralEdits(private val document: DesignDocument, private val ch
             return board.groupsOf(first).lastOrNull { board.membersOf(it) == choice.items }
         }
 
-    fun group() = choice.edit(GroupItems(choice.items, Uuid.random()))
+    fun group() = when {
+        choice.items.size < 2 -> choice.refusal = TWO_FIRST
+        group != null -> choice.refusal = GROUP_ALREADY
+        else -> choice.edit(GroupItems(choice.items, Uuid.random()))
+    }
 
-    fun ungroup() = group?.let { choice.edit(UngroupItems(setOf(it))) }
+    fun ungroup() {
+        val group = group
+        if (group == null) choice.refusal = GROUP_FIRST else choice.edit(UngroupItems(setOf(group)))
+    }
 
     /** Makes [commands] of the chosen parts, and brings the symbols of the parts along where [texts] or [attributes] are given for them. */
     private fun changeParts(

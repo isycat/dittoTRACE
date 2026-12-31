@@ -41,7 +41,6 @@ import com.isycat.compose.ditto.TreeItem
 import dittotrace.library.search.LibraryEntry
 import dittotrace.model.LibraryId
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import toolkit.files.FilePath
@@ -78,7 +77,7 @@ internal fun librariesPage(design: DesignDocument): SettingsPage {
     if (isOpen) shelf.Kept()
     val libraries = shelf.libraries
     val newer by produceState(emptyList<NewerPart>(), libraries, isOpen) {
-        if (isOpen && libraries != null) value = withContext(Dispatchers.Default) { NewerPart.of(design.project, shelf.newest) }
+        if (isOpen && libraries != null) value = withContext(Background) { NewerPart.of(design.project, shelf.newest) }
     }
     val open = libraries?.find { it.key == sight.library }
     val finder = Finder(shelf, rememberCoroutineScope(), directoryAsked()) { design.context?.tell(Notice(it, tone = Tone.Warning)) }

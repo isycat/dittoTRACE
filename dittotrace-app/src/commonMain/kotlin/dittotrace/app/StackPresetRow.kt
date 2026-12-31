@@ -1,6 +1,7 @@
 package dittotrace.app
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -13,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Dialog
+import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.Option
@@ -122,7 +124,7 @@ internal fun StackPresetRow(choice: StackChoice) {
     val name = choice.name
     val isShipped = name == null || choice.presets.isShipped(name)
     Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Preset", Modifier.weight(1f))
+        Text("Preset", Modifier.padding(end = 13.dp), color = Ditto.colors.onSurfaceVariant)
         SelectField(
             options(choice),
             if (choice.isChanged) CHANGED else name,
@@ -131,6 +133,7 @@ internal fun StackPresetRow(choice: StackChoice) {
             Modifier.width(280.dp),
             placeholder = "None",
         )
+        Spacer(Modifier.width(4.dp))
         IconButton(DittoIcons.ContentCopy, "Save this stack as a preset of your own", choice::copy)
         IconButton(DittoIcons.Edit, "Rename", {
             choice.isNaming = true

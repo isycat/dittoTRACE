@@ -16,11 +16,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.Icon
 import dittotrace.geometry.Box
+import dittotrace.painting.BoardType
 import dittotrace.painting.FlatEye
 import dittotrace.painting.FlatPainting
 import dittotrace.painting.Showing
 import dittotrace.project.Project
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -36,7 +36,7 @@ internal object DesignPictures {
     private val turn = Mutex()
 
     /** That of the design in [file], or null where it can't be read or is empty. */
-    suspend fun of(files: FileStore, file: FilePath): ImageBitmap? = withContext(Dispatchers.Default) {
+    suspend fun of(files: FileStore, file: FilePath): ImageBitmap? = withContext(Background) {
         // One after the other, so that the page can be used meanwhile.
         turn.withLock {
             yield()
@@ -55,7 +55,9 @@ internal object DesignPictures {
         val open = OpenBoard.of(project, board)
         return drawn(
             open.painting,
-            open.painting.triangles(Showing(colours = LayerTints.OF_COMPUTER.colours, hasPartNames = false)).corners(),
+            open.painting.triangles(
+                Showing(colours = LayerTints.OF_COMPUTER.colours, hiddenTypes = setOf(BoardType.PART_NAMES, BoardType.COURTYARDS)),
+            ).corners(),
             open.view.box,
             FlatEye.BOARD_UNITS,
         )
