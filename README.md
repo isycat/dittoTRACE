@@ -1,6 +1,6 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/title-dark.svg"><img alt="dittoTRACE, experimental" src="docs/readme/title-light.svg" width="838"></picture></p>
 
-<h3 align="center">The PCB editor that remembers what you changed.<br>It opens your KiCad projects, and auto trace is built in.</h3>
+<h3 align="center">The PCB editor that remembers what you change.<br>It keeps boards up to date with schematic changes,<br>opens your KiCad projects, and has auto trace built in.</h3>
 
 <p align="center">
   <a href="https://github.com/isycat/dittoTRACE/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/button-download-dark.svg"><img alt="Download" src="docs/readme/button-download-light.svg"></picture></a>
@@ -10,8 +10,8 @@
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/app-dark.webp"><img alt="A board in dittoTRACE, which asks which value to keep for a part that changed in two places" src="docs/readme/app-light.webp" width="838"></picture></p>
 
-**It knows which side changed.** dittoTRACE remembers what the schematic said when it last matched the board. Edit the schematic and the
-board follows a moment later, but what you changed on the board stays. If both changed, it asks you which to keep.
+**It knows which side changed.** dittoTRACE remembers what the schematic said when it last matched the board. It keeps
+the board up to date with schematic changes, and what you change on the board stays. If both changed, it asks you which to keep.
 
 **Nothing is left behind quietly.** If a change leaves a track on a pin that now belongs to another net, that track waits in Problems until you
 keep it or remove it.
