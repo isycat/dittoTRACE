@@ -4,12 +4,14 @@ import dittotrace.board.Board
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.board.constraints.AddConstraint
+import dittotrace.board.constraints.PlacesMove
 import dittotrace.board.constraints.ShapesMove
 import dittotrace.board.constraints.anchorPoints
 import dittotrace.board.constraints.repeats
 import dittotrace.board.edited
 import dittotrace.board.handles.HandleDrag
 import dittotrace.board.handles.handles
+import dittotrace.board.handles.isConstrained
 import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
 import dittotrace.geometry.Segment
@@ -171,12 +173,29 @@ internal class ShapesPull private constructor(before: Board, ids: Set<Uuid>, ove
     }
 }
 
-/** Moves the one [shape], which nothing is tied to, held at [from]. */
-internal class LoosePull(before: Board, private val shape: BoardShape, override val from: Point) : SketchPull(before) {
+/** Moves the shapes [whole] and the [places] on others together, held at [from], as far as what holds them lets them. */
+internal class PlacesPull(
+    before: Board,
+    private val whole: Set<Uuid>,
+    private val places: Set<Constraint.Member>,
+    override val from: Point,
+) : SketchPull(before) {
     override val name = "Move"
-    override val moving = setOf(shape.id)
+    override val moving = before.tiedTo(whole + places.map { it.id })
+    private val move = PlacesMove.of(before, whole, places)
+
+    /** What nothing holds goes all the way. */
+    private val loose = before.all<BoardShape>().filter { it.id in moving && !it.isLocked && !before.isConstrained(it.id) }
 
     override fun pull(to: Caught) {
-        now = before.edited { set(before.handles.getValue(shape.id), shape.copy(graphic = shape.graphic.moved(to.at - from))) }
+        val way = to.at - from
+        val held = if (move == null) before else move.moveBy(way)?.board ?: return
+        now = if (loose.isEmpty()) held else held.edited { for (shape in loose) set(before.handles.getValue(shape.id), shape.gone(way)) }
+    }
+
+    private fun BoardShape.gone(way: Point): BoardShape {
+        if (id in whole) return copy(graphic = graphic.moved(way))
+        val ends = anchorPoints().filter { it.of(this) in places }.mapNotNull { end -> HandlePull.placesOf(this).find { it.at == end.at } }
+        return ends.fold(this) { shape, end -> shape.handles()?.moved(end.id, end.at + way) as? BoardShape ?: shape }
     }
 }

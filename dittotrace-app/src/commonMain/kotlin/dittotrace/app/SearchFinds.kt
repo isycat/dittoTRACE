@@ -51,17 +51,17 @@ internal fun netsFound(design: DesignDocument): List<SearchResult> {
         val name = start.removePrefix("/").trimEnd('_', '-')
         val together = "${members.size} nets"
         listOf(
-            SearchResult(name, together, SearchKind.ENTITY, TraceIcons.Net, verb = "choose", what = "Net group") {
+            SearchResult(name, together, SearchKind.ENTITY, TraceIcons.Net, verb = "select", what = "Net group") {
                 design.chooseNets(members)
             },
-            SearchResult("Choose all $together of $name", "", SearchKind.COMMAND, TraceIcons.Net, leads = false) {
+            SearchResult("Select all $together of $name", "", SearchKind.COMMAND, TraceIcons.Net, leads = false) {
                 design.chooseNets(members)
             },
         )
     }
     val single = nets.map { name ->
         val lines = left[name]?.takeIf { it > 0 }?.let { "${many(it, "line")} left to route" }.orEmpty()
-        SearchResult(name.removePrefix("/"), lines, SearchKind.ENTITY, TraceIcons.Tracks, verb = "choose", what = "Net", leads = false) {
+        SearchResult(name.removePrefix("/"), lines, SearchKind.ENTITY, TraceIcons.Tracks, verb = "select", what = "Net", leads = false) {
             design.chooseNets(listOf(name))
         }
     }

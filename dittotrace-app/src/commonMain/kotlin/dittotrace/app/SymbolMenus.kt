@@ -58,14 +58,14 @@ internal class SymbolMenus(private val document: PartDocument, private val tools
         val stacked = document.symbol.withPinsStacked(tools.chosen.filterTo(HashSet()) { it >= 0 })
         val unstacked = tools.chosen.singleOrNull()?.takeIf { it >= 0 }?.let(document.symbol::withPinUnstacked)
         return listOf(
-            turning("Turn", "turn", SymbolOrientation.TURN_90),
+            turning("Rotate", "turn", SymbolOrientation.TURN_90),
             turning("Mirror", "mirror", SymbolOrientation.MIRROR_Y),
             MenuLine,
-            MenuItem("Stack the pins", enabled = stacked != null, why = "Choose pins that are at one place") {
-                stacked?.let { document.change("Stack the pins", it) }
+            MenuItem("Stack pins", enabled = stacked != null, why = "Select pins that are at one place") {
+                stacked?.let { document.change("Stack pins", it) }
             },
-            MenuItem("Take the stack apart", enabled = unstacked != null, why = "Choose a pin with several numbers") {
-                unstacked?.let { document.change("Take the stack apart", it) }
+            MenuItem("Unstack pins", enabled = unstacked != null, why = "Select a pin with several numbers") {
+                unstacked?.let { document.change("Unstack pins", it) }
             },
         )
     }
@@ -75,7 +75,7 @@ internal class SymbolMenus(private val document: PartDocument, private val tools
         if (turn == SymbolOrientation.TURN_90) TraceIcons.Turn else SheetIcons.Mirror,
         tools.keysOf(key),
         enabled = tools.chosen.isNotEmpty(),
-        why = "Nothing is chosen",
+        why = "Nothing is selected",
     ) { tools.turn(turn, name) }
 
     private fun grid() = MenuItem("Grid", submenu = {

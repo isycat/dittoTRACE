@@ -118,15 +118,25 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
     }
 }
 
-/** What is asked and told over the panels, where a narrow window has no room beside them. One below the other, as work can go on meanwhile. */
+/**
+ * What is asked and told over the panels, where a narrow window has no room beside them. One question at a time, in the order in which they
+ * came up; that of a sketch stands in the view itself. What is told waits until nothing is asked.
+ */
 @Composable
 private fun Asked(document: DesignDocument, modifier: Modifier) =
     Column(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-        document.tools.job?.asks?.let { Prompt(it.text, it.answers, about = it.about, icon = it.icon) }
-        TouchQuestion(document, Modifier)
-        FootprintAsked(document, Modifier)
-        WorkTold(document, Modifier)
-        document.inStep.Told(Modifier)
+        val asks = document.tools.job?.asks
+        when (document.questions.now) {
+            is NetTouch -> TouchQuestion(document, Modifier)
+            QuestionQueue.Footprints -> FootprintAsked(document, Modifier)
+            is LeftoverQuestions.Waiting -> LeftoverQuestion(document, Modifier)
+            else -> if (asks != null) {
+                Prompt(asks.text, asks.answers, about = asks.about, icon = asks.icon)
+            } else {
+                WorkTold(document, Modifier)
+                document.inStep.Told(Modifier)
+            }
+        }
     }
 
 private fun gapPanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> = if (document.tools.asksGap) {
@@ -158,20 +168,23 @@ private fun placePanel(part: Footprint, document: DesignDocument) = PanelSpec(PL
 }
 
 /** The panels over a board, but for that of a job. */
-private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
-    val panels = listOf(
-        PanelSpec(LAYERS, "Layers", onRename = null) { Layers(document.boardShown(open).view.board, document.sight) },
-        PanelSpec(BOARD_NETS, "Nets", onRename = null, actions = {
-            IconButton(PartIcons.AutoTrace, "Auto trace all of these", { document.tools.jobs.auto(isOfChosen = false) })
-        }) {
-            BoardNets(
-                document.boardShown(open),
-                (document.tools.job as? AutoJob)?.left,
-                document.tools.choice,
-                document.tools.menus::onNets,
-            )
-        },
-    )
+private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> = boardPanels(document, open, listPanels(document, open))
+
+private fun listPanels(document: DesignDocument, open: OpenBoard) = listOf(
+    PanelSpec(LAYERS, "Layers", onRename = null) { Layers(document.boardShown(open).view.board, document.sight) },
+    PanelSpec(BOARD_NETS, "Nets", onRename = null, actions = {
+        IconButton(PartIcons.AutoTrace, "Auto trace all of these", { document.tools.jobs.auto(isOfChosen = false) })
+    }) {
+        BoardNets(
+            document,
+            document.boardShown(open),
+            (document.tools.job as? AutoJob)?.left,
+            document.tools.menus::onNets,
+        )
+    },
+)
+
+private fun boardPanels(document: DesignDocument, open: OpenBoard, panels: List<PanelSpec>): List<PanelSpec> {
     val route = document.tools.route
     val gap = gapPanels(document, open)
     val part = document.tools.edits.part.takeIf { route == null && gap.isEmpty() && !document.tools.isBusy }
@@ -331,9 +344,9 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
     }
     val nets = document.tools.choice.nets
     fun said(items: Set<Int>) = document.drawings.chosen?.title
-        ?: nameOf(document, items).let { if (document.tools.areas.area != null) it else "$it chosen" }
+        ?: nameOf(document, items).let { if (document.tools.areas.area != null) it else "$it selected" }
     val chosen = when {
-        nets.isNotEmpty() -> "${netsInWords(document, nets)} chosen"
+        nets.isNotEmpty() -> "${netsInWords(document, nets)} selected"
         document.tools.choice.pad != null -> document.tools.choice.chosenPad?.name
         else -> document.tools.choice.items.takeIf { it.isNotEmpty() }?.let(::said)
     }
@@ -349,6 +362,8 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
         carried != null -> carried
         document.problems.isChecking -> listOf("Checking the board")
         chosen == null && pointed != null -> listOf("$pointed under the pointer")
+        chosen == null && document.leftovers.all.isNotEmpty() ->
+            listOf(many(document.leftovers.all.size + document.problems.all.size, "problem"))
         chosen == null && document.problems.all.isNotEmpty() -> listOfNotNull(document.problems.inWords())
         else -> restingFacts(document, layers, chosen)
     }

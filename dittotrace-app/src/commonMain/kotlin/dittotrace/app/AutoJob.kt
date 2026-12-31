@@ -226,7 +226,7 @@ private fun inWords(job: AutoJob): String {
             progress == null -> "Auto tracing"
             else -> "Auto tracing · ${progress.wanted - progress.open} of ${progress.wanted} lines"
         }
-        AutoOutcome.DONE -> "All $nets traced"
+        AutoOutcome.DONE -> if (job.netCount == 1) "$nets traced" else "All $nets traced"
         AutoOutcome.FAULTS -> "All $nets connected · ${many(job.problems.size, "problem")}"
         AutoOutcome.STOPPED -> "Stopped · ${many(left, "net")} not connected"
         AutoOutcome.STUCK -> "Possible dead end · ${many(left, "net")} not connected"

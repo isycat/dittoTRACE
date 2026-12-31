@@ -11,7 +11,7 @@ import dittotrace.geometry.Point
 internal enum class PutKind(val title: String, private val symbol: () -> ImageVector, val sketch: SketchKind? = null) {
     VIA("Through via", { ToolIcons.Via }),
     LASER_VIA("Laser via", { ToolIcons.Laser }),
-    VIA_STACK("Stack of vias", { ToolIcons.Stack }),
+    VIA_STACK("Stacked vias", { ToolIcons.Stack }),
     STITCHES("Stitch an area", { ToolIcons.Stitch }, SketchKind.AREA),
     COPPER("Copper area", { ToolIcons.Area }, SketchKind.AREA),
     KEEP_OUT("Keep-out area", { DittoIcons.Block }, SketchKind.AREA),

@@ -119,26 +119,20 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     /** The one thing that is chosen, or null. */
     val one: BoardItem? get() = chosen.singleOrNull()?.let { id -> footprint.things.find { it.id == id } }
 
-    val keyActions: List<KeyAction> = sketchKeys(TOOLS, { sketcher.kind != null || isInSketch }) { kind ->
-        // The key of the tool in the hand puts that away.
-        FootprintPen.DRAWN.find { it.sketch == kind && it != pen }?.let(::take) ?: putAway()
+    val keyActions: List<KeyAction> = sketchKeys(TOOLS, { sketcher.kind != null }) { kind ->
+        FootprintPen.DRAWN.find { it.sketch == kind }?.let(::take)
     } + listOf(
         action("pad", "Add a pad", "Puts a pad where you press", KeyCodes.P) { take(FootprintPen.PAD) },
         action("hole", "Add a hole", "Puts a hole without copper where you press", KeyCodes.H) { take(FootprintPen.HOLE) },
         action("draw", "Draw a line", "Starts a line with the next press", KeyCodes.D) { take(FootprintPen.LINE) },
         action("measure", "Measure", "Shows how far two places are apart", KeyCodes.M) { take(FootprintPen.MEASURE) },
         action("drop", "Stop", "Drops what is under way, then puts the tool away", KeyCodes.ESCAPE, {
-            pen != null || chosen.isNotEmpty() || sketcher.open.ids != null || frame.ends != null || sketcher.puller.pull != null
+            pen != null || chosen.isNotEmpty() || frame.ends != null || sketcher.puller.pull != null
         }) { stop() },
-        action("delete", "Delete", "Takes what is chosen out of the footprint", KeyCodes.DELETE, {
-            pen == null && if (isInSketch) sketcher.open.picks.all.isNotEmpty() else chosen.isNotEmpty()
-        }) { if (isInSketch) sketcher.open.delete() else delete() },
-        edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { turn() },
-        edit("mirror", "Mirror", "Swaps left and right of what is chosen", KeyCodes.X) { mirror() },
+        edit("delete", "Delete", "Takes what is selected out of the footprint", KeyCodes.DELETE) { delete() },
+        edit("turn", "Rotate", "Rotates what is selected by a quarter", KeyCodes.R) { turn() },
+        edit("mirror", "Mirror", "Swaps left and right of what is selected", KeyCodes.X) { mirror() },
     ) + copying.keys { id, (title, explains), key, enabled, run -> action(id, title, explains, key, enabled, ctrl = true, run = run) }
-
-    /** Whether a sketch is open, so that only what is of it is chosen and changed. */
-    private val isInSketch: Boolean get() = sketcher.open.ids != null
 
     fun bar(): List<List<Tool>> = listOf(
         listOf(Tool("Select", TraceIcons.Select, keys = listOf("Esc"), on = pen == null) { putAway() }),
@@ -163,7 +157,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
         FootprintPen.HOLE -> listOf(keysOf("hole"))
         FootprintPen.LINE -> listOf(keysOf("draw"))
         FootprintPen.MEASURE -> listOf(keysOf("measure"))
-        else -> sketchKeyOf(kind.sketch, sketcher.kind != null || isInSketch)
+        else -> sketchKeyOf(kind.sketch, sketcher.kind != null)
     }
 
     /** The first key of the action [id], as a menu writes it. */
@@ -171,7 +165,6 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
 
     fun take(kind: FootprintPen) {
         if (kind.sketch == null || sketcher.goesInto != kind.sketch) putAway()
-        if (kind.sketch == null) sketcher.open.close()
         chosen = emptySet()
         pen = kind
         sketcher.take(kind.sketch)
@@ -190,10 +183,8 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
             carried != null -> carried = null
             sketcher.drop() -> Unit
             measure.drop() -> Unit
-            isInSketch && sketcher.open.letGo() -> Unit
             pen != null -> putAway()
-            chosen.isNotEmpty() -> chosen = emptySet()
-            else -> sketcher.open.close()
+            else -> chosen = emptySet()
         }
     }
 
@@ -206,7 +197,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     override fun press(at: Point, how: Pressing) {
         val next = near(at)
         when (pen) {
-            null -> if (isInSketch) sketcher.open.press(at, how) else choose(at, how)
+            null -> choose(at, how)
             FootprintPen.PAD -> add("Add a pad", listOf(NewInFootprint.pad(footprint, next)))
             FootprintPen.HOLE -> add("Add a hole", listOf(NewInFootprint.hole(next)))
             FootprintPen.TEXT -> add("Text", listOf(NewInFootprint.text(next)))
@@ -216,14 +207,13 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     }
 
     private fun choose(at: Point, how: Pressing) {
+        sketcher.shown.asked = null
         val hits = hits(at)
         val now = chosen.singleOrNull()?.let(hits::indexOf) ?: -1
         val hit = if (how.next && hits.isNotEmpty()) hits[(now + 1) % hits.size] else hits.firstOrNull()
         val line = footprint.drawings.find { it.id == hit }?.takeIf { how.isDouble } as? BoardShape
         chosen = when {
-            line != null -> emptySet<Uuid>().also {
-                sketcher.open.open(line.joined(footprint.drawings.filterIsInstance<BoardShape>()))
-            }
+            line != null -> line.joined(footprint.drawings.filterIsInstance<BoardShape>())
             hit == null -> if (how.adds) chosen else emptySet()
             !how.adds -> setOf(hit)
             hit in chosen -> chosen - hit
@@ -233,7 +223,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
 
     private fun hits(at: Point): List<Uuid> = drawing.at(at, (REACH * (sight.eye?.scale ?: 0.0) * FlatEye.BOARD_UNITS).toInt(), showing)
 
-    override fun under(at: Point): List<Under> = if (pen != null || isInSketch) {
+    override fun under(at: Point): List<Under> = if (pen != null) {
         emptyList()
     } else {
         hits(at).map { id ->
@@ -255,7 +245,6 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     }
 
     override fun lift(at: Point): Boolean {
-        if (pen == null && isInSketch) return sketcher.open.lift(at)
         val hits = if (pen == null) hits(at) else emptyList()
         if (hits.isEmpty()) {
             if (pen == null) frame.begin(at)
@@ -281,7 +270,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     }
 
     override fun letGo(how: Pressing) {
-        if (sketcher.isDragging) return sketcher.letGo(how.adds)
+        if (sketcher.isDragging) return sketcher.letGo()
         val inside = frame.take(footprint.things.map { it.id }) { footprint.boxOf(setOf(it)) }
         if (inside != null) chosen = if (how.adds) chosen + inside else inside
         val by = carried ?: return
@@ -310,7 +299,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     /** The point of the grid in the middle of what is chosen, which that is turned about. */
     private fun middle(): Point = one?.let { NewInFootprint.anchorOf(it) } ?: near(footprint.boxOf(chosen).center)
 
-    fun turn() = middle().let { middle -> document.change("Turn", footprint.mapped(chosen) { it.rotated(middle, Angle.QUARTER) }) }
+    fun turn() = middle().let { middle -> document.change("Rotate", footprint.mapped(chosen) { it.rotated(middle, Angle.QUARTER) }) }
 
     fun mirror() {
         val middle = middle()
@@ -327,7 +316,7 @@ internal class FootprintTools(val document: PartDocument) : FlatHand {
     fun edit(name: String, change: (BoardItem) -> BoardItem) = document.change(name, footprint.mapped(chosen, change))
 
     private fun edit(id: String, title: String, explains: String, key: Int, run: () -> Unit) =
-        action(id, title, explains, key, { pen == null && !isInSketch && chosen.isNotEmpty() }, run = run)
+        action(id, title, explains, key, { pen == null && chosen.isNotEmpty() }, run = run)
 
     private fun action(
         id: String,

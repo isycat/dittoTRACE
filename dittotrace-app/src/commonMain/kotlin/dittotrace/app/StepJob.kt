@@ -20,6 +20,7 @@ import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
 import dittotrace.project.updated
 import dittotrace.project.withBoards
+import dittotrace.project.withMatched
 import dittotrace.project.withSchematic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -81,7 +82,7 @@ internal class StepJob(private val document: DesignDocument) : BoardJob {
 
     /** What stands under the name of [board]. */
     fun about(board: ProjectBoard): String = when {
-        board.isLocked -> "Locked, stays as made"
+        board.isLocked -> "Locked"
         else -> when (val count = steps?.get(board.file)?.rows?.size) {
             null -> ""
             0 -> "In step"
@@ -108,9 +109,9 @@ internal class StepJob(private val document: DesignDocument) : BoardJob {
         wishes = wishes.copy(off = if (on) wishes.off - row.title else wishes.off + row.title)
     }
 
-    /** Every board that is behind follows, but nothing is taken off one unasked. */
+    /** Every board that is behind follows, but nothing is taken off one unasked, and no nets become one. */
     private fun toBoardsAtFirst(steps: Map<String, BoardStep>): Wishes {
-        val off = steps.values.flatMap { it.rows }.filter { it.takesOff }.mapTo(HashSet()) { it.title }
+        val off = steps.values.flatMap { it.rows }.filter { it.takesOff || it.joins }.mapTo(HashSet()) { it.title }
         return Wishes(isToBoards = true, steps.filterValues { it.rows.isNotEmpty() }.keys, off)
     }
 
@@ -163,7 +164,9 @@ internal class StepJob(private val document: DesignDocument) : BoardJob {
         val rows = step.words.toSchematic(step.source.updatedFrom(step.content, options).notes.changes())
         val left = rows.filter { it.title in wishes.off }.flatMapTo(HashSet()) { it.ids }
         val after = step.source.updatedFrom(step.content, options) { it !in left }
-        return rows to Made(wishes, project.withSchematic(after.schematic), null)
+        val followed = project.withSchematic(after.schematic)
+        // What the schematic has taken is no longer the board's alone.
+        return rows to Made(wishes, followed.withMatched(sourceOf(after.schematic), boards.filter { it.file in wishes.ticked }), null)
     }
 
     fun apply() {
@@ -208,10 +211,10 @@ internal class StepJob(private val document: DesignDocument) : BoardJob {
     }
 }
 
-private fun BoardView.boxOf(handle: Int): Box = this[ItemKey(handle)]?.box ?: Box.EMPTY
+internal fun BoardView.boxOf(handle: Int): Box = this[ItemKey(handle)]?.box ?: Box.EMPTY
 
 /** This with the new [parts] in rows, all of them under what else is on it. */
-private fun Board.under(parts: List<Int>, boxOf: (Int) -> Box): Board {
+internal fun Board.under(parts: List<Int>, boxOf: (Int) -> Box): Board {
     val at = (items.find(parts.first()) as Footprint).at
     val rows = inRows(parts, at, boxOf)
 

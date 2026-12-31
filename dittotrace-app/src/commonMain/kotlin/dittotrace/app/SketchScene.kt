@@ -1,12 +1,14 @@
 package dittotrace.app
 
-import dittotrace.app.sketch.SketchConstraintKind
-import dittotrace.app.sketch.SketchState
+import com.isycat.compose.ditto.SketchConstraintKind
+import com.isycat.compose.ditto.SketchState
 import dittotrace.board.Board
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Kind
 import dittotrace.board.constraints.ConstraintDiagnoser
+import dittotrace.board.constraints.ConstraintDiagnosis
+import dittotrace.board.constraints.Motions
 import dittotrace.board.constraints.anchorPoints
 import dittotrace.board.constraints.motions
 import dittotrace.drawing.Figure
@@ -14,24 +16,29 @@ import dittotrace.geometry.Point
 import dittotrace.model.Uuid
 import dittotrace.solver.Way
 
-/** A curve of an open sketch along [path]. */
-internal class SceneCurve(val id: Uuid, val path: List<Point>, val state: SketchState)
+/** A curve of what is drawn along [path]. */
+internal class SceneCurve(val id: Uuid, val path: List<Point>, val state: SketchState, val isConstruction: Boolean)
 
-/** A point of an open sketch, which all of [members] are, and the [ways] in which it can still go. */
+/** A point of what is drawn, which all of [members] are, and the [ways] in which it can still go. */
 internal class ScenePoint(val at: Point, val members: Set<Constraint.Member>, val ways: List<Way>)
 
 /** The sign of the constraint [tie] at one of the things that it holds. */
 internal class SceneMark(val tie: Constraint, val kind: SketchConstraintKind, val at: Point, val isConflict: Boolean)
 
-/** What an open sketch shows: the shapes [ids] of [board], with all their points, constraints and sizes. */
+/** What is drawn, as it shows: the shapes [ids] of [board], with all their points, constraints and sizes. */
 internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
     val shapes: List<BoardShape> = ids.mapNotNull { id -> board.handles[id]?.let(board.items::find) as? BoardShape }
     val ties: List<Constraint> = board.all<Constraint>().filter { tie -> tie.members.isNotEmpty() && tie.members.any { it.id in ids } }
-    private val motions = board.motions(ids)
+
+    /** Whether it is worked out what can still go where and what conflicts. That of very many constraints would take too long. */
+    private val isWorkedOut = !board.isMuchTied(ids)
+    private val motions = if (isWorkedOut) board.motions(ids) else shapes.loose()
 
     /** The circles and arcs whose radius can still change. */
     val rounds: Set<Uuid> get() = motions.rounds
-    private val conflicts: Set<Uuid> = if (ties.isEmpty()) emptySet() else ConstraintDiagnoser().diagnose(board).conflicting.toSet()
+
+    private val diagnosis = if (ties.isEmpty() || !isWorkedOut) ConstraintDiagnosis() else ConstraintDiagnoser().diagnose(board)
+    val conflicts: Set<Uuid> = diagnosis.conflicting.toSet()
 
     val points: List<ScenePoint> = shapes.flatMap { shape -> shape.anchorPoints().map { it.at to it.of(shape) } }
         .groupBy({ it.first }, { it.second })
@@ -43,7 +50,7 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
             shape.id in motions.rounds || pointsOf(shape.id).any { it.ways.isNotEmpty() } -> SketchState.FREE
             else -> SketchState.DEFINED
         }
-        SceneCurve(shape.id, shape.figure.path(), state)
+        SceneCurve(shape.id, shape.figure.path(), state, shape.isConstruction)
     }
 
     val marks: List<SceneMark> = ties.flatMap { tie ->
@@ -60,8 +67,13 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
 
     fun shape(id: Uuid): BoardShape? = shapes.find { it.id == id }
 
+    /** What the constraints [ties] are about. */
+    fun heldBy(ties: Set<Uuid>): Set<Constraint.Member> = this.ties.filter { it.id in ties }.flatMapTo(HashSet()) { it.members }
+
     /** The sign of [tie]. Ends that are together are one point and have none, but the centre of something round is a point of its own. */
     private fun signOf(tie: Constraint): SketchConstraintKind? {
+        val isAtOrigin = tie.members.any { it.id == Constraint.ORIGIN }
+        if (tie.kind == Kind.COINCIDENT && isAtOrigin) return SketchConstraintKind.COINCIDENT
         val centres = tie.members.count { it.anchor == Constraint.Anchor.CENTER }
         val isOnOrigin = tie.kind == Kind.FIXED_POSITION && placesOf(tie).all { it == board.origin }
         if (tie.kind != Kind.COINCIDENT && !isOnOrigin) return tie.kind.sign
@@ -72,7 +84,8 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
         }
     }
 
-    private fun placeOf(member: Constraint.Member): Point? = points.find { member in it.members }?.at
+    fun placeOf(member: Constraint.Member): Point? =
+        if (member.id == Constraint.ORIGIN) board.origin else points.find { member in it.members }?.at
 
     /** Where the signs of [tie] stand: at a point, where two curves touch, or on each of the curves. */
     private fun placesOf(tie: Constraint): List<Point> = when (tie.kind) {
@@ -97,9 +110,30 @@ internal class SketchScene(val board: Board, val ids: Set<Uuid>) {
     }
 }
 
+/** Whether [ids] are tied to each other and to others by very many constraints, on and on. */
+private fun Board.isMuchTied(ids: Set<Uuid>): Boolean {
+    val byMember = HashMap<Uuid, MutableList<Constraint>>()
+    for (tie in all<Constraint>()) for (id in tie.members.mapTo(HashSet()) { it.id }) byMember.getOrPut(id, ::ArrayList) += tie
+    val open = ArrayDeque(ids)
+    val found = HashSet<Uuid>()
+    while (open.isNotEmpty() && found.size <= MOST_TIES) {
+        for (tie in byMember.remove(open.removeFirst()).orEmpty()) {
+            if (found.add(tie.id)) tie.members.mapTo(open) { it.id }
+        }
+    }
+    return found.size > MOST_TIES
+}
+
+/** These as if all of them could go anywhere. */
+private fun List<BoardShape>.loose() = Motions(
+    flatMap { shape -> shape.anchorPoints().map { it.of(shape) } }.associateWith { listOf(Way(1.0, 0.0), Way(0.0, 1.0)) },
+    filter { it.figure.middle != null }.mapTo(HashSet()) { it.id },
+    0,
+)
+
 private val ScenePoint.isMiddle: Boolean get() = members.all { it.anchor == Constraint.Anchor.CENTER }
 
-/** The point that drill and placement files count from, where the axes of a sketch cross. */
+/** The point that drill and placement files count from, where its axes cross. */
 internal val Board.origin: Point get() = setup.origin
 
 /** The centre of a circle or an arc. */
@@ -125,6 +159,10 @@ private val Kind.sign: SketchConstraintKind?
         Kind.MIDPOINT -> SketchConstraintKind.MIDDLE
         Kind.FIXED_POSITION -> SketchConstraintKind.FIXED
         Kind.COINCIDENT, Kind.FIXED_LENGTH, Kind.FIXED_RADIUS, Kind.ANGULAR_DIMENSION, Kind.ARC_ANGLE -> null
+        Kind.HORIZONTAL_DISTANCE, Kind.VERTICAL_DISTANCE, Kind.OFFSET -> null
     }
 
 private const val QUARTER = 4
+
+/** So many take about a quarter of a second. */
+private const val MOST_TIES = 100

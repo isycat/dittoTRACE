@@ -18,6 +18,8 @@ import com.isycat.compose.ditto.Mode
 import com.isycat.compose.ditto.ModeSelector
 import dittotrace.app.DesignDocument.Side
 import dittotrace.board.Board
+import dittotrace.board.Zone
+import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
 import dittotrace.project.withChanged
 import dittotrace.project.withoutBoard
@@ -60,7 +62,7 @@ private fun Removing(document: DesignDocument, gone: ProjectBoard, onClose: () -
     )
 }
 
-/** The boards, and what can be done to the one in the view. */
+/** The boards. What can be done to one is in the menu of its row. */
 private fun boardList(
     document: DesignDocument,
     warning: Color,
@@ -68,20 +70,33 @@ private fun boardList(
     onRemove: (ProjectBoard?) -> Unit,
 ): List<MenuEntry> {
     val rows = document.project.head.boards.map { board ->
-        document.rowOf(board, warning) { document.show(board) }
+        document.rowOf(board, warning, { document.menuOf(board, onRename, onRemove) }) { document.show(board) }
     }
-    val shown = document.board ?: return rows
-    return rows + MenuLine + listOf(
-        MenuItem("Rename ${shown.name}", DittoIcons.Edit) { onRename(shown) },
-        MenuItem(if (shown.isLocked) "Unlock ${shown.name}" else "Lock ${shown.name} as made", DittoIcons.Lock) {
-            val step = if (shown.isLocked) "Unlock" else "Lock"
-            document.change("$step the board ${shown.name}", document.project.withChanged(shown.copy(isLocked = !shown.isLocked)))
-        },
-        MenuItem("Remove ${shown.name}", DittoIcons.Delete, deletes = true) { onRemove(shown) },
-        MenuLine,
-        addBoard(document),
-    )
+    return rows + MenuLine + addBoard(document)
 }
+
+/** What can be done to [board], in the view or not. */
+internal fun DesignDocument.menuOf(
+    board: ProjectBoard,
+    onRename: (ProjectBoard?) -> Unit,
+    onRemove: (ProjectBoard?) -> Unit,
+): List<MenuEntry> = listOf(
+    MenuItem("Rename", DittoIcons.Edit) { onRename(board) },
+    MenuItem(
+        if (board.isLocked) "Unlock" else "Lock board",
+        DittoIcons.Lock,
+        enabled = board.isLocked || project.isFilled(board),
+        why = "Copper areas not filled. Open board to fix",
+    ) {
+        val step = if (board.isLocked) "Unlock" else "Lock"
+        change("$step the board ${board.name}", project.withChanged(board.copy(isLocked = !board.isLocked)))
+    },
+    MenuItem("Remove", DittoIcons.Delete, deletes = true) { onRemove(board) },
+)
+
+/** Whether the areas of [board] have their copper. Only the board in the view is filled, and one is not locked without. */
+private fun Project.isFilled(board: ProjectBoard) =
+    hasCopper(board) || readBoard(board).all<Zone>().none { it.rule == null && it.isOnCopper }
 
 /** What is said against calling [board] by [name], or null where it can be. */
 internal fun DesignDocument.nameProblem(name: String, board: ProjectBoard? = null): String? = "There is a board ${name.trim()}".takeIf {
@@ -120,11 +135,11 @@ internal fun DesignDocument.addBoard() {
 }
 
 /** A [board] with its size, and whether it is as the schematic says. */
-private fun DesignDocument.rowOf(board: ProjectBoard, warning: Color, onPress: () -> Unit): MenuItem {
+private fun DesignDocument.rowOf(board: ProjectBoard, warning: Color, menu: () -> List<MenuEntry>, onPress: () -> Unit): MenuItem {
     val changes = inStep.countOf(board)
     val isBehind = !board.isLocked && changes != null && changes > 0
     val state = when {
-        board.isLocked -> "as made"
+        board.isLocked -> "locked"
         changes == null -> null
         isBehind -> many(changes, "change")
         else -> "in step"
@@ -141,6 +156,7 @@ private fun DesignDocument.rowOf(board: ProjectBoard, warning: Color, onPress: (
         iconColor = if (isBehind) warning else Color.Unspecified,
         checked = board.file == this.board?.file,
         detail = listOfNotNull(project.readBoard(board).sizeInWords, state).joinToString(", "),
+        menu = menu,
         onClick = onPress,
     )
 }

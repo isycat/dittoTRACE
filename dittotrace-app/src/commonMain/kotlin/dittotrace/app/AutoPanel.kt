@@ -45,7 +45,7 @@ private fun Bounds(job: AutoJob) = PropertyRows {
         PanelChoice(
             listOf(
                 Choice(false, "All nets"),
-                Choice(true, "Chosen nets", enabled = job.canBeOfChosen, tip = "Choose nets in the list first"),
+                Choice(true, "Selected nets", enabled = job.canBeOfChosen, tip = "Select nets in the list first"),
             ),
             job.isOfChosen,
             { job.isOfChosen = it },

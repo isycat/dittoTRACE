@@ -45,14 +45,8 @@ internal interface SketchGround {
     /** Takes the corners around an area. */
     fun take(corners: List<Point>)
 
-    /** What of the drawn shapes is chosen. */
+    /** What of the drawn shapes is chosen, in the order in which that was done. */
     val chosen: Set<Uuid>
-
-    /** Chooses the things [ids] and nothing else. */
-    fun choose(ids: Set<Uuid>)
-
-    /** Whether it is seen from the back, where left and right are swapped. */
-    val isFromBack: Boolean get() = false
 
     fun refuse(why: String)
 
@@ -61,7 +55,7 @@ internal interface SketchGround {
 }
 
 /**
- * Draws on a [ground] as in a sketch of dittoCAD: places come to ends, middles, centres and edges, and stay on them; sizes show while
+ * Draws on a [ground] as dittoCAD does: places come to ends, middles, centres and edges, and stay on them; sizes show while
  * drawing and can be typed; what is drawn is pulled into shape by its ends, corners and sides.
  */
 internal class Sketcher(private val ground: SketchGround) {
@@ -84,8 +78,11 @@ internal class Sketcher(private val ground: SketchGround) {
     /** Pulls what is drawn already. */
     val puller = SketchPuller(ground)
 
-    /** What is open as a sketch, which takes in what is drawn. */
-    val open = OpenSketch(ground, puller)
+    /** The lines whose points, constraints and sizes show. */
+    val shown = DrawnScene(ground, puller) { kind }
+
+    /** Whether something is drawn or pulled just now. */
+    val isBusy: Boolean get() = places.isNotEmpty() || puller.pull != null
 
     /** Puts dimensions down, and asks how long they are. */
     val measure = SketchMeasure(ground)
@@ -105,7 +102,9 @@ internal class Sketcher(private val ground: SketchGround) {
     }
 
     /** Where the next place is, by the pointer and what was typed. */
-    val next: Caught? by derivedStateOf { if (kind == null) puller.to else pointer?.let(::placed) }
+    val next: Caught? by derivedStateOf {
+        if (kind == null) puller.to else pointer?.let(::placed)
+    }
 
     /** What is drawn so far, with the pointer as its last place. */
     val figures: List<Figure> by derivedStateOf {
@@ -139,8 +138,8 @@ internal class Sketcher(private val ground: SketchGround) {
     fun take(kind: SketchKind?) {
         val end = places.lastOrNull()?.takeIf { kind != null && goesInto == kind }
         drop()
+        shown.clear()
         this.kind = kind
-        if (kind != null && kind != SketchKind.AREA) open.open(emptySet())
         places = listOfNotNull(end)
         pointer = null
     }
@@ -152,8 +151,7 @@ internal class Sketcher(private val ground: SketchGround) {
     /** Lets go of what is begun. Whether there was anything. */
     fun drop(): Boolean {
         val hadPull = puller.drop()
-        val hadFrame = open.picks.drop()
-        val had = measure.drop() || hadPull || hadFrame || isBegun
+        val had = measure.drop() || hadPull || isBegun
         places = emptyList()
         if (isBending) kind = SketchKind.LINE
         isBending = false
@@ -179,9 +177,9 @@ internal class Sketcher(private val ground: SketchGround) {
         for ((index, value) in values) type(index, value)
     }
 
-    /** What of the open sketch the pointer is on, while no tool is in the hand and nothing is pulled. */
+    /** The point or line that shows which the pointer is on, while nothing is pulled. */
     val pointed: SketchPick? by derivedStateOf {
-        pointer?.takeIf { kind == null && !isDragging }?.let { open.under(it) }
+        pointer?.takeIf { !isDragging }?.let { shown.scene?.at(it, SKETCH_REACH * ground.pixel) }
     }
 
     /** Places the next one as it was typed. */
@@ -245,12 +243,12 @@ internal class Sketcher(private val ground: SketchGround) {
             places = all.dropLast(1)
             return ground.refuse(kind.whyNot)
         }
-        val sizes = kept + if (kind in GOING_ON || kind == SketchKind.SLOT) typed.filterKeys { it == 0 } else typed
+        val sizes = kept + if (kind == SketchKind.TANGENT_ARC || kind == SketchKind.SLOT) typed.filterKeys { it == 0 } else typed
         val made = board.withSketched(kind, shapes, all, sizes)
         places = emptyList()
         forget()
-        open.add(shapes.mapTo(HashSet()) { it.id })
-        ground.keep(kind.step, made, emptySet())
+        shown.add(shapes)
+        ground.keep(kind.step, made, if (kind in GOING_ON) emptySet() else shapes.mapTo(HashSet()) { it.id })
         // Lines and tangent arcs go on until one ends on something that is drawn.
         if (kind in GOING_ON && all.last().by == CaughtBy.NOTHING) {
             // It may have been levelled.
@@ -315,22 +313,16 @@ internal class Sketcher(private val ground: SketchGround) {
     }
 
     /** Whether something is dragged: a part of what is drawn, or an arc. */
-    val isDragging: Boolean get() = puller.pull != null || open.picks.frame != null || isBending
+    val isDragging: Boolean get() = puller.pull != null || isBending
 
     fun carry(to: Point) {
-        when {
-            isBending -> pointer = to
-            open.picks.frame != null -> open.picks.stretch(to)
-            else -> puller.carry(to) { caught(it) }
-        }
+        if (isBending) pointer = to else puller.carry(to) { caught(it) }
     }
 
-    /** Lets go of what is dragged. What a frame takes then [adds] to what is picked, or else takes its place. */
-    fun letGo(adds: Boolean = false) {
+    /** Lets go of what is dragged. */
+    fun letGo() {
         if (isBending) {
             pointer?.let(::bend)
-        } else if (open.picks.frame != null) {
-            open.picks.end(adds)
         } else if (puller.letGo()) {
             step++
         }

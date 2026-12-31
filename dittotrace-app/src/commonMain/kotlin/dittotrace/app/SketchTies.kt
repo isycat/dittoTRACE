@@ -29,7 +29,8 @@ internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, plac
         shapes.forEach { add(it) }
         ties.forEach { add(it) }
     }
-    if (kind == SketchKind.LINE) return drawn.levelled(shapes.single())
+    // A line is as slanted as was typed, though that be little.
+    if (kind == SketchKind.LINE) return if ((typed[1] ?: 0.0).mod(HALF_CIRCLE) != 0.0) drawn else drawn.levelled(shapes.single())
     val rectangle = shapes.singleOrNull()?.takeIf { it.figure is Figure.Rectangle } ?: return drawn
     val held = setOfNotNull(
         ShapeTie.WIDTH.takeIf { 0 in typed },
@@ -38,6 +39,8 @@ internal fun Board.withSketched(kind: SketchKind, shapes: List<BoardShape>, plac
     )
     return drawn.withTies(rectangle, held)
 }
+
+private const val HALF_CIRCLE = 180.0
 
 /** This board with the new [line] held level or upright where it is nearly so, though its ends were caught, if what they are on allows it. */
 private fun Board.levelled(line: BoardShape): Board {
@@ -67,19 +70,24 @@ private class SketchTies(
         when (kind) {
             SketchKind.LINE -> line()
             SketchKind.ARC -> arc()
-            SketchKind.ARC_THROUGH -> round(typed[0])
+            SketchKind.ARC_THROUGH -> round()
             SketchKind.TANGENT_ARC -> tangent()
-            SketchKind.CIRCLE -> round(typed[0])
+            SketchKind.CIRCLE -> round()
             SketchKind.SLOT -> slot()
-            SketchKind.RECTANGLE -> rectangle()
-            SketchKind.MIDDLE_RECTANGLE -> joinEnds(shapes)
+            SketchKind.RECTANGLE, SketchKind.MIDDLE_RECTANGLE -> joinEnds(shapes)
             SketchKind.AREA, SketchKind.DIMENSION -> Unit
         }
         return found
     }
 
-    private fun tie(kind: Kind, vararg members: Constraint.Member, value: Double? = null) {
-        val new = Constraint(Uuid.random(), kind, members.toList(), value)
+    private fun tie(kind: Kind, vararg members: Constraint.Member) = keep(Constraint(Uuid.random(), kind, members.toList()))
+
+    /** Holds [members] at what was typed at [index], if anything was. */
+    private fun size(index: Int, kind: Kind, vararg members: Constraint.Member) {
+        typed[index]?.let { keep(Constraint(Uuid.random(), kind, members.toList(), it)) }
+    }
+
+    private fun keep(new: Constraint) {
         if (found.none(new::repeats)) found += new
     }
 
@@ -89,16 +97,16 @@ private class SketchTies(
         val figure = shape.figure as Figure.Segment
         if (figure.start.y == figure.end.y) tie(Kind.HORIZONTAL, Constraint.Member(shape.id))
         if (figure.start.x == figure.end.x) tie(Kind.VERTICAL, Constraint.Member(shape.id))
-        typed[0]?.let { tie(Kind.FIXED_LENGTH, Constraint.Member(shape.id), value = it) }
+        size(0, Kind.FIXED_LENGTH, Constraint.Member(shape.id))
     }
 
-    private fun round(radius: Double?) {
+    private fun round() {
         val shape = shapes.single()
         joinEnds(shapes)
         // A place on the round itself, which is no end of it.
         val on = places.last().on?.takeIf { places.last().by == CaughtBy.END || places.last().by == CaughtBy.CENTRE }
         if (on != null) tie(Kind.POINT_ON_LINE, on, Constraint.Member(shape.id))
-        radius?.let { tie(Kind.FIXED_RADIUS, Constraint.Member(shape.id), value = it) }
+        size(0, Kind.FIXED_RADIUS, Constraint.Member(shape.id))
     }
 
     private fun arc() {
@@ -107,7 +115,7 @@ private class SketchTies(
         // A curve through three places has its centre a hair beside where it was put.
         val center = shape.anchorPoints().first { it.anchor == Anchor.CENTER }.of(shape)
         places.first().tieFor(center)?.let { (kind, on) -> tie(kind, center, on) }
-        typed[0]?.let { tie(Kind.FIXED_RADIUS, Constraint.Member(shape.id), value = it) }
+        size(0, Kind.FIXED_RADIUS, Constraint.Member(shape.id))
     }
 
     private fun tangent() {
@@ -115,24 +123,6 @@ private class SketchTies(
         joinEnds(shapes)
         places.first().on?.let { tie(Kind.TANGENT, Constraint.Member(it.id), Constraint.Member(shape.id)) }
     }
-
-    /** Four lines that hold together, two of them level and two upright. */
-    private fun rectangle() {
-        joinEnds(shapes)
-        fun end(side: Int, anchor: Anchor) = Constraint.Member(shapes[side].id, anchor)
-        for (side in shapes.indices) {
-            tie(Kind.COINCIDENT, end(side, Anchor.END), end((side + 1) % shapes.size, Anchor.START))
-            tie(if (side % 2 == 0) Kind.HORIZONTAL else Kind.VERTICAL, Constraint.Member(shapes[side].id))
-        }
-        for (side in 0..1) {
-            val shown = if (typed.size > 1) shapes.indexOf(outermost(side)) else side
-            typed[side]?.let { tie(Kind.FIXED_LENGTH, end(shown, Anchor.START), end(shown, Anchor.END), value = it) }
-        }
-    }
-
-    /** The lower of a rectangle's level sides, or the right one of its upright sides: typed both, its sizes are theirs. */
-    private fun outermost(side: Int): BoardShape = listOf(shapes[side], shapes[side + 2])
-        .maxBy { shape -> (shape.figure as Figure.Segment).start.let { if (side == 0) it.y else it.x } }
 
     private fun slot() {
         val (left, right, near, far) = shapes.takeIf { it.size == PARTS_OF_SLOT } ?: return
@@ -147,8 +137,8 @@ private class SketchTies(
         val line = left.figure as Figure.Segment
         if (line.start.y == line.end.y) tie(Kind.HORIZONTAL, Constraint.Member(left.id))
         if (line.start.x == line.end.x) tie(Kind.VERTICAL, Constraint.Member(left.id))
-        typed[LENGTH_OF_SLOT]?.let { tie(Kind.FIXED_LENGTH, Constraint.Member(left.id), value = it) }
-        typed[0]?.let { tie(Kind.FIXED_RADIUS, Constraint.Member(near.id), value = it / 2) }
+        size(LENGTH_OF_SLOT, Kind.FIXED_LENGTH, Constraint.Member(left.id))
+        typed[0]?.let { keep(Constraint(Uuid.random(), Kind.FIXED_RADIUS, listOf(Constraint.Member(near.id)), it / 2)) }
     }
 
     /** Ties the ends, corners and middles of [shapes] to what the places are on that they lie at. */
@@ -197,6 +187,9 @@ internal val Kind.words: String
         Kind.FIXED_RADIUS -> "Radius"
         Kind.ANGULAR_DIMENSION, Kind.ARC_ANGLE -> "Angle"
         Kind.TANGENT -> "Touching"
+        Kind.HORIZONTAL_DISTANCE -> "Across"
+        Kind.VERTICAL_DISTANCE -> "Up"
+        Kind.OFFSET -> "Offset"
     }
 
 /** Those of the constraints of this board that are about the shape [id]. */

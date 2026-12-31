@@ -1,22 +1,15 @@
 package dittotrace.app
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import dittotrace.board.Board
-import dittotrace.board.BoardItem
-import dittotrace.board.BoardSetup
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
 import dittotrace.board.Constraint.Kind
 import dittotrace.board.Dimension
 import dittotrace.board.edited
 import dittotrace.drawing.Figure
-import dittotrace.drawing.Graphic
-import dittotrace.drawing.Stroke
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
-import dittotrace.model.Uuid
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,46 +19,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SketcherTest {
-    private class Paper : SketchGround {
-        override var board by mutableStateOf(Board(setup = BoardSetup(origin = Point(-500 * MM, 0))))
-        val steps = ArrayList<String>()
-        var area: List<Point>? = null
-        var refusal: String? = null
-        var isPutAway = false
-
-        /** So that a place is caught from 0.8 mm off. */
-        override val pixel = 100_000.0
-
-        override fun isSeen(item: BoardItem) = true
-
-        override fun free(at: Point) = at
-
-        override fun shapeOf(figure: Figure) = BoardShape(Uuid.random(), Graphic(figure, Stroke(50_000)), Layer.EDGE_CUTS)
-
-        override fun keep(name: String, board: Board, chosen: Set<Uuid>) {
-            this.board = board
-            steps += name
-        }
-
-        override fun take(corners: List<Point>) {
-            area = corners
-        }
-
-        override var chosen: Set<Uuid> = emptySet()
-
-        override fun choose(ids: Set<Uuid>) {
-            chosen = ids
-        }
-
-        override fun refuse(why: String) {
-            refusal = why
-        }
-
-        override fun putAway() {
-            isPutAway = true
-        }
-    }
-
     private val paper = Paper()
     private val sketcher = Sketcher(paper)
     private val shapes get() = paper.board.all<BoardShape>()
@@ -87,12 +40,6 @@ class SketcherTest {
     }
 
     private fun assertNear(wanted: Point, found: Point) = assertTrue(wanted.distance(found) < 2_000, "$found is not at $wanted")
-
-    /** The left, top, right and bottom of what lines there are, in millimetres. */
-    private fun sides(): List<Double> {
-        val ends = shapes.mapNotNull { it.figure as? Figure.Segment }.flatMap { listOf(it.start, it.end) }
-        return listOf(ends.minOf { it.x }, ends.minOf { it.y }, ends.maxOf { it.x }, ends.maxOf { it.y }).map { it.toDouble() / MM }
-    }
 
     /** A rectangle of four lines, each drawn a little askew. */
     private fun fourLines() = draw(
@@ -163,20 +110,12 @@ class SketcherTest {
         sketcher.pointer = mm(-20.0, 10.0)
         sketcher.type(0, 30.0)
         sketcher.press(mm(-20.0, 10.0))
-        assertEquals(listOf(-30.0, 0.0, 0.0, 10.0), sides())
-        assertEquals(
-            listOf(4, 2, 2, 1),
-            listOf(Kind.COINCIDENT, Kind.HORIZONTAL, Kind.VERTICAL, Kind.FIXED_LENGTH).map { kind ->
-                ties.count {
-                    it ==
-                        kind
-                }
-            },
-        )
-        pull(mm(-15.0, 10.0), mm(-15.0, 18.0), shapes[2])
-        val (left, top, right, bottom) = sides()
-        assertEquals(30.0, right - left, 0.01)
-        assertEquals(18.0, bottom - top, 0.01)
+        val shape = shapes.single()
+        assertEquals(mm(-30.0, 0.0) to mm(0.0, 10.0), (shape.figure as Figure.Rectangle).run { start to end })
+        assertEquals(setOf(ShapeTie.WIDTH), paper.board.tiesOf(shape))
+        pull(mm(-15.0, 10.0), mm(-15.0, 18.0))
+        val box = (shapes.single().figure as Figure.Rectangle).box
+        assertEquals(30L * MM to 18L * MM, box.width.toLong() to box.height.toLong())
     }
 
     @Test
@@ -253,8 +192,8 @@ class SketcherTest {
     @Test
     fun whatIsLockedIsNotPulled() {
         draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(30.0, 20.0)))
-        val shape = shapes.first()
-        paper.board = paper.board.edited { shapes.forEach { set(paper.board.handles.getValue(it.id), it.copy(isLocked = true)) } }
+        val shape = shapes.single()
+        paper.board = paper.board.edited { set(paper.board.handles.getValue(shape.id), shape.copy(isLocked = true)) }
         sketcher.take(null)
         assertTrue(!sketcher.puller.lift(mm(0.0, 0.0), shapes, setOf(shape.id)))
     }
@@ -325,8 +264,8 @@ class SketcherTest {
     @Test
     fun aSideIsPulledAnywhereAndACircleByItsEdge() {
         draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(30.0, 20.0)))
-        pull(mm(30.3, 4.0), mm(34.3, 4.0), shapes[1])
-        assertEquals(34.0, sides()[2], 0.01)
+        pull(mm(30.3, 4.0), mm(34.3, 9.0))
+        assertEquals(mm(34.0, 20.0), (shapes.single().figure as Figure.Rectangle).end)
         draw(SketchKind.CIRCLE, listOf(mm(60.0, 0.0), mm(65.0, 0.0)))
         pull(mm(60.0, 5.0), mm(60.0, 8.0))
         val circle = shapes.map { it.figure }.filterIsInstance<Figure.Circle>().single()
@@ -349,65 +288,70 @@ class SketcherTest {
         shapes.map { it.figure as Figure.Segment }.zipWithNext { a, b -> assertNear(a.end, b.start) }
     }
 
-    private fun drag(from: Point, to: Point, adds: Boolean = false): Boolean {
-        sketcher.take(null)
-        if (!sketcher.open.lift(from)) return false
-        sketcher.carry(from.halfwayTo(to))
-        sketcher.carry(to)
-        sketcher.letGo(adds)
-        return true
-    }
-
-    private fun press(at: Point, adds: Boolean = false, isDouble: Boolean = false) =
-        sketcher.open.press(at, Pressing(adds = adds, next = false, isDouble = isDouble))
-
-    @Test
-    fun aDragInASketchLeavesWhatIsPicked() {
-        draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(30.0, 20.0)))
-        sketcher.take(null)
-        press(mm(15.0, 0.0))
-        val picked = sketcher.open.picks.all
-        assertEquals(listOf<SketchPick>(SketchPick.Curve(shapes[0].id)), picked)
-        assertTrue(drag(mm(30.0, 20.0), mm(40.0, 25.0)))
-        assertEquals(listOf(0.0, 0.0, 40.0, 25.0), sides())
-        assertEquals(picked, sketcher.open.picks.all)
-        assertTrue(drag(mm(40.0, 10.0), mm(35.0, 10.0)))
-        assertEquals(35.0, sides()[2], 0.01)
-    }
-
-    @Test
-    fun aFrameToTheLeftTakesWhatItCrosses() {
-        draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(30.0, 20.0)))
-        assertTrue(drag(mm(20.0, -5.0), mm(35.0, 5.0)))
-        assertEquals(1, sketcher.open.picks.all.size, "Only the corner is inside")
-        assertTrue(drag(mm(35.0, 5.0), mm(20.0, -5.0)))
-        assertEquals(3, sketcher.open.picks.all.size, "Two sides and their corner")
-        press(mm(0.0, 10.0), adds = true)
-        assertEquals(4, sketcher.open.picks.all.size)
-        press(mm(0.0, 10.0), isDouble = true)
-        assertEquals(8, sketcher.open.picks.all.size, "All that is connected")
-        press(mm(15.0, 10.0), isDouble = true)
-        assertNull(sketcher.open.ids, "On nothing it is finished")
-    }
-
-    @Test
-    fun aPointThatIsDeletedTakesItsCurves() {
-        draw(SketchKind.RECTANGLE, listOf(mm(0.0, 0.0), mm(30.0, 20.0)))
-        sketcher.take(null)
-        press(mm(0.0, 0.0))
-        sketcher.open.delete()
-        assertEquals(2, shapes.size)
-        assertTrue(sketcher.open.picks.all.isEmpty())
-    }
-
     @Test
     fun theEndOfAChainClosesOnItsStart() {
         draw(SketchKind.LINE, listOf(mm(0.0, 0.0), mm(30.0, 1.0), mm(20.0, 20.0), mm(3.0, 9.0)))
-        assertTrue(drag(mm(3.0, 9.0), mm(0.3, 0.3)))
+        pull(mm(3.0, 9.0), mm(0.3, 0.3))
         val lines = shapes.map { it.figure as Figure.Segment }
         lines.zipWithNext { a, b -> assertNear(a.end, b.start) }
         assertNear(lines[0].start, lines[2].end)
         assertEquals(3, ties.count { it == Constraint.Kind.COINCIDENT })
+    }
+
+    @Test
+    fun theSizesOfWhatIsDrawnOrChosenShowAndNothingElse() {
+        draw(SketchKind.LINE, listOf(mm(0.0, 0.0), mm(30.0, 0.0), mm(30.0, 20.0)))
+        assertEquals(setOf(30.0, 20.0), sketcher.shown.sizes.mapTo(HashSet()) { it.value }, "What is drawn now")
+        sketcher.take(null)
+        assertNull(sketcher.shown.scene, "Nothing is chosen")
+        paper.chosen = setOf(shapes.first().id)
+        assertEquals(shapes.mapTo(HashSet()) { it.id }, sketcher.shown.scene?.ids, "The chosen line with what is joined to it")
+        sketcher.shown.answer(checkNotNull(sketcher.shown.sizes.first { it.value == 30.0 }.key), 40.0)
+        assertEquals(40.0, shapes.first().figure.let { it as Figure.Segment }.run { start.distance(end) } / MM, 0.001)
+        assertEquals(setOf(shapes.first().id), paper.chosen, "It stays chosen")
+        draw(SketchKind.CIRCLE, listOf(mm(60.0, 0.0), mm(65.0, 0.0)))
+        sketcher.take(null)
+        assertEquals(setOf(shapes.last().id), sketcher.shown.scene?.ids, "What was drawn is chosen")
+        paper.chosen = shapes.mapTo(HashSet()) { it.id }
+        assertNull(sketcher.shown.scene, "Two drawings")
+    }
+
+    @Test
+    fun aTypedSizeCanBeASumOfWhichTheResultIsKept() {
+        sketcher.take(SketchKind.LINE)
+        sketcher.press(mm(0.0, 0.0))
+        sketcher.pointer = mm(10.0, 0.0)
+        val typing = SizeTyping(sketcher)
+        typing.open()
+        typing.edit("1in/2")
+        assertEquals((12.7 * MM).toInt(), sketcher.next?.at?.x)
+        typing.edit("20+")
+        assertTrue(typing.isWrong)
+        typing.edit("20+4")
+        sketcher.apply()
+        assertEquals(24.0, sketcher.shown.sizes.single().value)
+        assertTrue(paper.board.all<Constraint>().all { it.properties.isEmpty() })
+    }
+
+    @Test
+    fun aTypedAngleSlantsTheLineAndIsNotHeld() {
+        sketcher.take(SketchKind.LINE)
+        sketcher.press(mm(0.0, 0.0))
+        sketcher.pointer = mm(10.0, -1.0)
+        sketcher.typeAll(mapOf(0 to 24.0, 1 to 1.0))
+        sketcher.apply()
+        val line = shapes.single().figure as Figure.Segment
+        assertTrue(line.end.y < 0, "It is not levelled")
+        assertEquals(listOf(Constraint.Kind.FIXED_LENGTH), ties)
+    }
+
+    @Test
+    fun constructionLinesCanBeHadBack() {
+        draw(SketchKind.LINE, listOf(mm(0.0, 0.0), mm(30.0, 0.0)))
+        val line = shapes.single()
+        val made = paper.board.withConstruction(setOf(line.id))
+        assertEquals(Layer.COMMENTS, made.all<BoardShape>().single().layer)
+        assertEquals(line, made.withConstruction(setOf(line.id)).all<BoardShape>().single())
     }
 
     private companion object {

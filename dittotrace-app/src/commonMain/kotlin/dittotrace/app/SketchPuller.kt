@@ -6,7 +6,9 @@ import androidx.compose.runtime.setValue
 import dittotrace.board.Board
 import dittotrace.board.BoardShape
 import dittotrace.board.Constraint
+import dittotrace.drawing.Figure
 import dittotrace.geometry.Point
+import dittotrace.handles.Handle
 import dittotrace.model.Uuid
 
 /** Pulls what is drawn on a [ground] into shape by its ends, corners and sides, or moves it with what is tied to it. */
@@ -37,6 +39,7 @@ internal class SketchPuller(private val ground: SketchGround) {
         val hold = shapes.filter { !it.isLocked && whole.size <= 1 }.firstNotNullOfOrNull { shape ->
             HandlePull.handleAt(shape, at, SKETCH_REACH * ground.pixel)?.let { shape to it }
         }
+        if (whole.size <= 1 && grabs(board, shapes, hold, at)) return true
         val (joined, ties) = board.withEndsHeld(hold?.let { (shape, _) -> setOf(shape.id) } ?: whole)
         val new = if (hold != null) {
             // What is held is the edge itself, though it was pressed a little beside.
@@ -50,9 +53,31 @@ internal class SketchPuller(private val ground: SketchGround) {
         return new != null
     }
 
-    /** Begins to pull [pick] of the open sketch [scene], pressed at [at]. Whether anything of it can move. */
+    /**
+     * Begins to pull a line, a circle or an arc among [shapes] of [board] by what of it is at [at], which is what [hold] says or else a line
+     * itself. All that is joined to it comes along as far as what holds that lets it. Whether anything of it can move.
+     */
+    private fun grabs(board: Board, shapes: List<BoardShape>, hold: Pair<BoardShape, Handle>?, at: Point): Boolean {
+        val shape = hold?.first ?: shapes.find { shape ->
+            !shape.isLocked && shape.figure is Figure.Segment &&
+                shape.figure.nearest(at)?.let { it.distance(at) <= SKETCH_REACH * ground.pixel } == true
+        } ?: return false
+        if (shape.figure !is Figure.Segment && shape.figure.middle == null) return false
+        val scene = SketchScene(board, shape.joined(board.all<BoardShape>().toList()) + shape.id)
+        val place = hold?.second?.takeIf { it in HandlePull.placesOf(shape) }
+        val pick = if (place == null) SketchPick.Curve(shape.id) else scene.points.find { it.at == place.at }?.pick
+        return pick != null && grab(scene, pick, at)
+    }
+
+    /** Begins to pull [pick] of [scene], pressed at [at]. Whether anything of it can move. */
     fun grab(scene: SketchScene, pick: SketchPick, at: Point): Boolean {
-        val new = scene.pullOf(pick, at) ?: return false
+        return begin(scene, scene.pullOf(pick, at) ?: return false, at)
+    }
+
+    /** Begins to pull all of [picks] of [scene] together, pressed at [at]. Whether anything of them can move. */
+    fun grab(scene: SketchScene, picks: List<SketchPick>, at: Point): Boolean = begin(scene, scene.pullOf(picks, at) ?: return false, at)
+
+    private fun begin(scene: SketchScene, new: SketchPull, at: Point): Boolean {
         val old = scene.board.handles
         held = new.before.all<Constraint>().filter { it.id !in old }.map { it.id }
         pressed = at

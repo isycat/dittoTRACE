@@ -128,7 +128,7 @@ private fun chosenInWords(document: PartDocument): String? {
     return when {
         one is LibraryPin -> "Pin ${one.number}"
         chosen.isEmpty() -> null
-        else -> if (chosen.size == 1) "1 thing chosen" else "${chosen.size} things chosen"
+        else -> if (chosen.size == 1) "1 thing selected" else "${chosen.size} things selected"
     }
 }
 

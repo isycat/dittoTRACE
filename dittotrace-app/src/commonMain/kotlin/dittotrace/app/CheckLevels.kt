@@ -93,7 +93,7 @@ internal val BOARD_CHECKS = listOf(
         listOf(
             CheckRow.board("Missing", "Pads of one net that no copper joins yet", BoardCheck.UNCONNECTED),
             CheckRow.board("Shorted", "Copper of two nets that touches", BoardCheck.SHORT, BoardCheck.TRACKS_CROSSING),
-            CheckRow.board("Loose ends", "Tracks and vias that lead nowhere", BoardCheck.DANGLING_TRACK, BoardCheck.DANGLING_VIA),
+            CheckRow.board("Loose ends", "Tracks and vias with an unconnected end", BoardCheck.DANGLING_TRACK, BoardCheck.DANGLING_VIA),
         ),
     ),
     CheckGroup(
@@ -152,7 +152,7 @@ internal val BOARD_CHECKS = listOf(
             CheckRow.board("Overlap", "Parts that stand in each other's room", BoardCheck.COURTYARDS_OVERLAP),
             CheckRow.board(
                 "Courtyard",
-                "Parts whose room is drawn wrong, or has a hole in it",
+                "Courtyards with an open or crossing outline, or with another part's hole inside",
                 BoardCheck.MALFORMED_COURTYARD,
                 BoardCheck.PLATED_HOLE_IN_COURTYARD,
                 BoardCheck.BARE_HOLE_IN_COURTYARD,

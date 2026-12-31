@@ -78,7 +78,7 @@ internal fun WordsPanel(item: BoardItem, document: DesignDocument) = PropertyRow
             RuleLength("Height", item.content.format.size.y, null) { change("Change height", item.asHighAs(it)) }
         }
         TurnRow(item.content.format.angle) {
-            change("Turn", item.copy(content = item.content.copy(format = item.content.format.copy(angle = it))))
+            change("Rotate", item.copy(content = item.content.copy(format = item.content.format.copy(angle = it))))
         }
     }
     if (item is Barcode) {
@@ -96,7 +96,7 @@ internal fun WordsPanel(item: BoardItem, document: DesignDocument) = PropertyRow
             PropertyRow("Size") { RuleLength("Size", item.size.x, null) { change("Change size", item.copy(size = Point(it, it))) } }
         }
         SwitchRow("Text below", item.showsText, { change("Text below", item.copy(showsText = it)) })
-        TurnRow(item.angle) { change("Turn", item.copy(angle = it)) }
+        TurnRow(item.angle) { change("Rotate", item.copy(angle = it)) }
     }
     if (item is LayerItem) OnLayer(item.layer, document) { change("Change layer", item.movedTo(it)) }
     SwitchRow("Locked", item.isLocked, { document.tools.edits.lock(it) })

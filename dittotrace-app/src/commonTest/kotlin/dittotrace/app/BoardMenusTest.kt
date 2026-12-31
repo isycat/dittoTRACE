@@ -33,7 +33,7 @@ class BoardMenusTest {
         assertTrue(tools.choice.pointAt(left, REACH))
         val names = tools.menus.onChosen().filterIsInstance<MenuItem>().map { it.text }
         assertEquals(
-            listOf("Move", "Turn", "Turn to the back", "Auto trace its nets", "Fan out its pins", "Choose all like this", EDIT_PART) +
+            listOf("Move", "Rotate", "Flip to the back", "Auto trace its nets", "Fan out its pins", "Select all like this", EDIT_PART) +
                 listOf(
                     "Update from the library",
                     "Compare with the library",
@@ -76,10 +76,10 @@ class BoardMenusTest {
         document.side = DesignDocument.Side.SOLID
         val handle = checkNotNull(document.openBoard).view.board.items.run { handles.asList().first { get(it) is Footprint } }
         val names = tools.menus.onPart(handle).filterIsInstance<MenuItem>().map { it.text }
-        assertEquals("Turn", names.first())
+        assertEquals("Rotate", names.first())
         assertEquals(setOf(handle), tools.choice.items)
         assertFalse(tools.keyActions.first { it.title == "Drag" }.enabled())
-        assertTrue(tools.keyActions.first { it.title == "Turn" }.enabled())
+        assertTrue(tools.keyActions.first { it.title == "Rotate" }.enabled())
     }
 
     @Test

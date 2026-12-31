@@ -160,7 +160,7 @@ private fun PartsDocument.menuOf(part: TablePart): List<MenuEntry> {
     val alike = parts.filter { it.group == part.group && it.value == part.value }
     return listOf(
         MenuItem("Show on the schematic", TraceIcons.Net) { design.showPart(part) },
-        MenuItem("Choose all like this", SheetIcons.Group, enabled = alike.size > 1, why = "No other part has this value") {
+        MenuItem("Select all like this", SheetIcons.Group, enabled = alike.size > 1, why = "No other part has this value") {
             picked = alike.mapTo(HashSet()) { it.key }
         },
     )

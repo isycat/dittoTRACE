@@ -74,16 +74,15 @@ private fun FootprintTools.chosenInWords(): String? {
     return when {
         pad != null -> pad.inFootprint
         chosen.isEmpty() -> null
-        else -> if (chosen.size == 1) "1 thing chosen" else "${chosen.size} things chosen"
+        else -> if (chosen.size == 1) "1 thing selected" else "${chosen.size} things selected"
     }
 }
 
 @Composable
 private fun FlatFootprint(tools: FootprintTools) {
     val drawing = tools.drawing
-    val sketched = tools.sketcher.open.ids.orEmpty()
-    val triangles = remember(drawing, tools.chosen, tools.showing, sketched) {
-        drawing.triangles(tools.chosen, tools.showing, sketched)
+    val triangles = remember(drawing, tools.chosen, tools.showing) {
+        drawing.triangles(tools.chosen, tools.showing)
     }
     val shown = tools.shown
     val spans = remember(shown, tools.hasDistances) { if (tools.hasDistances) shown.spans() else emptyList() }

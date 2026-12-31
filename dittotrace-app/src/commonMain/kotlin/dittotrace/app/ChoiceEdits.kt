@@ -74,10 +74,10 @@ internal class ChoiceEdits(private val document: DesignDocument, private val cho
     fun lock(isLocked: Boolean) =
         choice.edit(ChangeItems(placed.associate { it.key to it.item.locked(isLocked) }, if (isLocked) "Lock" else "Unlock"))
 
-    fun lineUp(edge: Edge) = open?.run { choice.keep("Line up", view.withAligned(choice.items.map { ItemKey(it) }, edge)) }
+    fun lineUp(edge: Edge) = open?.run { choice.keep("Align", view.withAligned(choice.items.map { ItemKey(it) }, edge)) }
 
     fun space(isAcross: Boolean) =
-        open?.run { choice.keep("Space evenly", view.withSpread(choice.items.map { ItemKey(it) }, isAcross, Spread.GAPS)) }
+        open?.run { choice.keep("Distribute", view.withSpread(choice.items.map { ItemKey(it) }, isAcross, Spread.GAPS)) }
 
     /** The part that alone is chosen, or null. */
     val part: Footprint? get() = footprints.singleOrNull().takeIf { choice.items.size == 1 }

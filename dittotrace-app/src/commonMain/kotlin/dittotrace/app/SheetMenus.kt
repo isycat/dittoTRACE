@@ -46,7 +46,7 @@ internal class SheetMenus(private val document: DesignDocument) {
                 why = "This design has no board yet",
             ) { document.inStep.open() },
             MenuItem(
-                "Tell of allowed ones again",
+                "Show allowed problems again",
                 DittoIcons.RestartAlt,
                 enabled = document.project.head.accepted.isNotEmpty(),
                 why = "No problem is allowed",
@@ -75,10 +75,10 @@ internal class SheetMenus(private val document: DesignDocument) {
 
     /** How far the chosen names reach. */
     private fun reaches() = MenuItem(
-        "Where the name counts",
+        "Scope",
         TraceIcons.Net,
         enabled = naming.labels.isNotEmpty(),
-        why = "Choose a name first",
+        why = "Select a name first",
         submenu = {
             val kinds = naming.labels.mapTo(HashSet()) { it.kind }
             REACHES.map { (kind, name) -> MenuItem(name, checked = kinds.singleOrNull() == kind.first) { naming.change(kind.second) } }
@@ -89,24 +89,24 @@ internal class SheetMenus(private val document: DesignDocument) {
         val count = choice.items.size
         val groups = order.groups
         return listOf(
-            MenuItem("Line up", DittoIcons.AlignHorizontalLeft, enabled = count > 1, why = "Choose two or more things first", submenu = {
+            MenuItem("Align", DittoIcons.AlignHorizontalLeft, enabled = count > 1, why = "Select two or more things first", submenu = {
                 EDGES.map { (edge, name) -> MenuItem(name) { order.lineUp(edge) } }
             }),
-            MenuItem("Space evenly", TraceIcons.Space, enabled = count > 2, why = "Choose three or more things first", submenu = {
+            MenuItem("Distribute", TraceIcons.Space, enabled = count > 2, why = "Select three or more things first", submenu = {
                 listOf(MenuItem("Across") { order.space(isAcross = true) }, MenuItem("Down") { order.space(isAcross = false) })
             }),
-            MenuItem("Bring onto the grid", SheetIcons.OnGrid, enabled = count > 0, why = FIRST) { order.bringToGrid() },
+            MenuItem("Align to grid", SheetIcons.OnGrid, enabled = count > 0, why = FIRST) { order.bringToGrid() },
             turn(),
             flip(),
             if (groups.isEmpty()) {
-                MenuItem("Group", SheetIcons.Group, enabled = count > 1, why = "Choose two or more things first") { order.group() }
+                MenuItem("Group", SheetIcons.Group, enabled = count > 1, why = "Select two or more things first") { order.group() }
             } else {
                 MenuItem("Ungroup", SheetIcons.Group) { order.ungroup() }
             },
         )
     }
 
-    private fun turn() = MenuItem("Turn", TraceIcons.Turn, tools.keysOf("turn"), enabled = choice.items.isNotEmpty(), why = FIRST) {
+    private fun turn() = MenuItem("Rotate", TraceIcons.Turn, tools.keysOf("turn"), enabled = choice.items.isNotEmpty(), why = FIRST) {
         edits.turn()
     }
 
@@ -157,18 +157,18 @@ internal class SheetMenus(private val document: DesignDocument) {
 
     private fun texts() = MenuItem("Place its texts", SheetIcons.TidyTexts) { edits.placeTexts() }
 
-    private fun alike() = MenuItem("Choose all like this", TraceIcons.Alike, submenu = {
+    private fun alike() = MenuItem("Select all like this", TraceIcons.Alike, submenu = {
         order.traits.mapNotNull { trait -> ALIKE[trait]?.let { MenuItem(it) { order.chooseAlike(trait) } } }
     })
 
     private companion object {
-        const val FIRST = "Choose something first"
+        const val FIRST = "Select something first"
         val EDGES = listOf(
             Alignment.LEFT to "Left edges",
-            Alignment.CENTER to "Middles, across",
+            Alignment.CENTER to "Horizontal centres",
             Alignment.RIGHT to "Right edges",
             Alignment.TOP to "Top edges",
-            Alignment.MIDDLE to "Middles, down",
+            Alignment.MIDDLE to "Vertical centres",
             Alignment.BOTTOM to "Bottom edges",
         )
         val REACHES = listOf(

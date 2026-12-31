@@ -20,7 +20,7 @@ internal class BoardGround(private val document: DesignDocument) : SketchGround 
     override val pixel: Double get() = document.sight.eye?.run { scale * units } ?: 0.0
 
     override val chosen: Set<Uuid>
-        get() = document.tools.choice.items.mapNotNullTo(HashSet()) { board?.items?.find(it)?.id }
+        get() = document.tools.choice.items.mapNotNullTo(LinkedHashSet()) { board?.items?.find(it)?.id }
 
     override fun isSeen(item: BoardItem): Boolean = item !is LayerItem || item.layer !in document.sight.showing.hidden
 
@@ -36,10 +36,6 @@ internal class BoardGround(private val document: DesignDocument) : SketchGround 
     }
 
     override fun take(corners: List<Point>) = document.tools.putArea(corners)
-
-    override val isFromBack: Boolean get() = document.sight.eye?.isFromBack == true
-
-    override fun choose(ids: Set<Uuid>) = document.tools.choice.choose(ids.mapNotNullTo(HashSet()) { board?.handles?.get(it) })
 
     override fun refuse(why: String) {
         document.tools.choice.refusal = why
@@ -67,10 +63,6 @@ internal class FootprintGround(private val tools: FootprintTools) : SketchGround
     }
 
     override fun take(corners: List<Point>) = Unit
-
-    override fun choose(ids: Set<Uuid>) {
-        tools.chosen = ids
-    }
 
     override fun refuse(why: String) = Unit
 

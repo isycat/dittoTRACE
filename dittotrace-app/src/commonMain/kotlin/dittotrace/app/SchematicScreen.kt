@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +34,6 @@ import com.isycat.compose.ditto.MenuLine
 import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.SearchField
-import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
@@ -116,13 +116,17 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val tools = document.sheetTools
     ShownSheet(open, place, document, sight, takesTools = true)
     EyeBeside(document.sheetPanels) { listOf(document.frameKey.item(), MenuLine) + sheetViewMenu(document) }
-    val facts = sheetFacts(document, sight, "${place.name}, page ${place.number} of ${places.size}")
+    val waiting = document.leftovers.all.size
+    val boards = if (document.project.head.boards.size > 1) "boards" else "board"
+    val facts = listOfNotNull("${many(waiting, "problem")} on the $boards".takeIf { waiting > 0 }) +
+        sheetFacts(document, sight, "${place.name}, page ${place.number} of ${places.size}")
     val problems = document.sheetProblems
     LookForProblems(open, problems, document.project.head.accepted, document.shelf.known)
     val problem = problems.chosen?.takeIf { problems.isOn && it.sheet == place.path }
     sight.eye?.let { eye -> if (problem != null) ProblemMark(open, problem, eye) }
     ViewStatus(withProblems(problems, facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
     JoinQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = BELOW_BAR).underNotices())
+    LeftoversAsked(document, Modifier.align(Alignment.TopCenter).padding(top = BELOW_BAR).underNotices())
     val scope = rememberCoroutineScope()
     val part = remember(open, sight.part) { sight.part?.let(open::part) }
     val panels = listOf(
@@ -131,8 +135,8 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         }) {
             Sheets(document.title, open, tools, place, problems)
         },
-        PanelSpec(NETS, "Nets", onRename = null) { Nets(open, document.sheets) },
-    ) + listOfNotNull(problemList(open, problems) { scope.launch { problems.look(open) } })
+        PanelSpec(NETS, "Nets", onRename = null) { Nets(open, document) },
+    ) + listOfNotNull(problemList(open, problems, document) { scope.launch { problems.look(open) } })
     val right = chosenPanel(open, part, document)
     val adds = tools.pen?.kind == SheetKind.PART
     val job = document.tools.job?.takeIf { it.isOfDesign }
@@ -158,6 +162,28 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         tools.place,
         Modifier.fillMaxSize(),
     )
+}
+
+/** What is asked about the board, which the small view shows as long as that is asked. */
+@Composable
+private fun LeftoversAsked(document: DesignDocument, modifier: Modifier) {
+    val small = document.small
+    val first = document.leftovers.asked.firstOrNull()
+    if (first != null) {
+        DisposableEffect(document) {
+            val before = small.isOpen to small.place.tab
+            val board = document.board
+            small.place.tab = DesignDocument.Side.BOARD.ordinal
+            small.isOpen = true
+            onDispose {
+                small.isOpen = before.first
+                small.place.tab = before.second
+                document.project.head.boards.find { it.file == board?.file }?.let { document.show(it, onlySeen = true) }
+            }
+        }
+        LaunchedEffect(first.key, document.openBoard?.board?.file) { document.leftovers.placeOf(first)?.let(small.board::lookAt) }
+    }
+    LeftoverQuestion(document, modifier)
 }
 
 /** The panel of what is chosen, of which [part] is the only one where it is a part. */
@@ -190,15 +216,15 @@ private fun chosenPanel(open: OpenSchematic, part: ChosenPart?, document: Design
 private fun chosenInWords(document: DesignDocument, sight: SheetSight): String? {
     val part = sight.chosenPart
     return when {
-        part != null -> if (document.board == null) "$part chosen" else "$part chosen, lit on the board too"
+        part != null -> if (document.board == null) "$part selected" else "$part selected, lit on the board too"
         sight.chosen.isEmpty() -> null
-        else -> if (sight.chosen.size == 1) "${document.sheetTools.names.said} chosen" else "${sight.chosen.size} things chosen"
+        else -> if (sight.chosen.size == 1) "${document.sheetTools.names.said} selected" else "${sight.chosen.size} things selected"
     }
 }
 
 /** A sheet seen straight on, with what is being drawn on it. */
 @Composable
-private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSight, takesTools: Boolean) {
+private fun BoxScope.FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSight, takesTools: Boolean) {
     val sight = document.sheets[sheet.view.path]
     val showing = document.sheets.showing
     val triangles = remember(sheet, sight.chosen, showing) {
@@ -219,6 +245,7 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
             }?.let { drawRing(at(it.at, eye), fault) }
             tools.replace.marksOn(sheet.view.path).forEach { (box, isLit) -> drawFound(box, isLit, eye, accent) }
             tools.adder.outline?.let { drawOutline(it, eye, accent) }
+            if (takesTools) drawSwap(tools.choice.swap, eye, accent)
             tools.choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
         grid = Grid(PITCH, document.wishes.gridOpacity),
@@ -229,6 +256,7 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
         // One begins on an empty sheet at its true size.
         if (takesTools && sheet.view.file.items.handles.asList().isEmpty()) eye.copy(scale = FlatEye.TRUE_SIZE / PERCENT) else eye
     }
+    if (takesTools) SwapLabel(tools.choice, eyes)
 }
 
 private const val PERCENT = 100
@@ -283,24 +311,46 @@ private fun DrawScope.drawWay(pen: SheetPen, eye: FlatEye, accent: Color) {
     places.lastOrNull()?.let { drawCircle(accent, 4.dp.toPx(), it) }
 }
 
+/** The nets of the schematic. Lines that are chosen on the sheet light theirs. */
 @Composable
-private fun Nets(open: OpenSchematic, sights: SheetSights) {
+private fun Nets(open: OpenSchematic, document: DesignDocument) {
+    val sights = document.sheets
     var search by remember { mutableStateOf("") }
+    var unfolded by remember { mutableStateOf(emptySet<NetRow>()) }
     SearchField(search, { search = it }, "Find a net")
-    val found = remember(open, search) { open.netNames.filter { it.contains(search.trim(), ignoreCase = true) } }
-    val path = sights.shown?.view?.path
-    val items = path?.let { sights[it].chosen }.orEmpty()
-    val chosen = remember(open, path, items) {
-        val symbols = path?.let { open.parts[it] }.orEmpty().mapTo(HashSet()) { it.key.item }
-        if (path == null) emptySet() else items.filter { it !in symbols }.flatMapTo(HashSet()) { open.netsOf(path, it) }
+    val groups = remember(open, document.project) {
+        NetGroups.of(RulesEdits(document, null).classes, open.netNames).filter { !it.group.isDefault }
     }
-    Tree(
-        items = found.map { TreeItem(it, it.removePrefix("/")) },
-        chosen = chosen,
-        onChoose = { sights.chooseNets(open, it) },
-        ordered = false,
-        letters = false,
+    val rows = remember(open, groups, search, unfolded) { netRows(open.netNames, search.trim(), unfolded, groups) }
+    val path = sights.shown?.view?.path
+    val sight = path?.let { sights[it] }
+    val items = sight?.chosen.orEmpty()
+    val byName = sight?.nets.orEmpty()
+    val chosen = remember(open, path, items, byName) {
+        val symbols = path?.let { open.parts[it] }.orEmpty().mapTo(HashSet()) { it.key.item }
+        when {
+            path == null || byName.isNotEmpty() -> byName
+            else -> items.filter { it !in symbols }.flatMapTo(HashSet()) { open.netsOf(path, it) }
+        }
+    }
+    val picks = NetPicks(chosen, byName, { row -> if (row is NetRow.OfRules) groups.netsOf(row) else setOf((row as NetRow.One).name) }) {
+        sights.chooseNets(open, it)
+    }
+    NetTree(
+        rows,
+        picks,
+        { row, isOpen -> unfolded = if (isOpen) unfolded + row else unfolded - row },
+        document.sheetTools.grouping,
+        document.sheetTools::onNets,
     )
+}
+
+/** The rows for the nets with these [names]: first the [groups] of the rules, then the nets in none of them, with [search] in their names. */
+internal fun netRows(names: List<String>, search: String, unfolded: Set<NetRow>, groups: List<NetGroup>): List<TreeItem<NetRow>> {
+    fun row(name: String, level: Int) = TreeItem<NetRow>(NetRow.One(name), name.removePrefix("/"), level)
+    val grouped = groups.flatMapTo(HashSet()) { it.nets }
+    return groupRows(names, { it }, NetsSought(groups, search, unfolded), { many(it.size, "net") }, ::row) +
+        names.filter { it !in grouped && it.contains(search, ignoreCase = true) }.map { row(it, 0) }
 }
 
 /** Keeps the status text clear of the panels. */

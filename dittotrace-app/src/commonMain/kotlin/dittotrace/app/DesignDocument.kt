@@ -76,11 +76,47 @@ class DesignDocument(
 
     internal val boardsBefore = BoardsBefore()
 
-    /** Puts [changed] in the place of the project, as one step that can be undone by that [name]. */
-    internal fun change(name: String, changed: Project) = undo.perform(DesignEdit(name, project, changed))
+    /** The edit that made the project what it is, or null where it is as it was opened. */
+    private var last: DesignEdit? = null
 
-    /** Has [board] in the view from now on. */
-    internal fun show(board: ProjectBoard) {
+    /** The project as it was before boards followed it in a step of their own that was undone. They are left as they are then. */
+    private var leftBehindOnPurpose: Project? = null
+
+    /** Stands for the edit that made the project what it is. What boards follow it with is a part of it. */
+    internal val lastEdit: Any? get() = last
+
+    /** Whether the boards are not to follow the schematic until something else is done. */
+    internal val isLeftBehind: Boolean get() = project === leftBehindOnPurpose
+
+    private val labelClasses = LabelClasses()
+
+    /**
+     * Puts [changed] in the place of the project, as one step that can be undone by that [name]. The classes that labels give to nets
+     * are a part of that step.
+     */
+    internal fun change(name: String, changed: Project) =
+        undo.perform(DesignEdit(name, project, labelClasses.after(project, changed), last))
+
+    /** Has the boards as [followed] says. That belongs to the edit it follows from, and is a step of its own where there was none. */
+    internal fun follow(followed: Project) {
+        val edit = last ?: return undo.perform(DesignEdit("Match the schematic", project, followed, null, isFollowing = true))
+        edit.after = followed
+        project = followed
+        board = board?.let { followed.head.board(it.file) }
+    }
+
+    /** Whether a dialog about the design is open. */
+    internal val hasDialog: Boolean get() = exporting != null || printing != null || newDirectory != null || leftBehind != null
+
+    /** Whether nothing is being dragged, drawn or asked for in a panel, so that the boards can be compared and changed. */
+    internal val isFree: Boolean
+        get() = tools.job == null && tools.route == null && tools.put == null && !tools.sketcher.isBusy &&
+            !tools.choice.isInHand && tools.choice.carrying == null &&
+            sheetTools.pen == null && sheetTools.choice.carried == null
+
+    /** Has [board] in the view from now on. What was put off about it is asked again then, unless it is [onlySeen] for a question. */
+    internal fun show(board: ProjectBoard, onlySeen: Boolean = false) {
+        if (!onlySeen) leftovers.opened(board)
         if (board.file == this.board?.file) return
         tools.putAway()
         tools.jobs.drop()
@@ -93,7 +129,9 @@ class DesignDocument(
     internal fun change(name: String, worked: OpenBoard) {
         if (board?.isLocked == true) return tools.choice.refuseLocked()
         change(name, worked.project)
-        openBoard = worked.also(boardsBefore::keep)
+        openBoard = worked
+        // Where labels changed the classes of nets, the board is read again under its new rules.
+        if (project === worked.project) boardsBefore.keep(worked)
     }
 
     /** Adds the first board, whose outline is drawn before anything else. */
@@ -108,6 +146,8 @@ class DesignDocument(
     internal fun take(read: OpenBoard, of: Project) {
         if (project !== of) return
         if (saved === project) saved = read.project
+        if (leftBehindOnPurpose === project) leftBehindOnPurpose = read.project
+        last?.takeIf { it.after === project }?.after = read.project
         project = read.project
         openBoard = read.also(boardsBefore::keep)
         tools.choice.keepIn(read.view.board)
@@ -133,7 +173,7 @@ class DesignDocument(
 
     /** Whether something else is asked or told over the board. */
     internal val isAsking: Boolean
-        get() = listOf(boardJoins.asked, footprintQuestion.asked).any { it != null } || filling.isTelling || problems.work.isTelling
+        get() = questions.isAsking || filling.isTelling || problems.work.isTelling
 
     /** What parts can be taken from. */
     internal val shelf = PartShelf(this)
@@ -144,6 +184,8 @@ class DesignDocument(
     internal val toPlace = WaitingParts(this)
     internal val footprintQuestion = FootprintQuestion(this)
     internal val inStep = InStep(this)
+    internal val leftovers = LeftoverQuestions(this)
+    internal val questions = QuestionQueue(this)
     internal val drawings = Drawings(this)
     internal val variants = Variants(this)
     internal val boardPanels =
@@ -242,6 +284,8 @@ class DesignDocument(
         BoxWithConstraints(modifier.answers(this).focusable()) {
             val wide = maxWidth
             inStep.KeptUp()
+            leftovers.Worked()
+            questions.KeptUp()
             KeepPlaces()
             leftBehind?.let { left -> LaunchedEffect(left) { left.tell(this@DesignDocument) } }
             newDirectory?.let { SaveAsProject(it) }
@@ -269,10 +313,24 @@ class DesignDocument(
         }
     }
 
-    private inner class DesignEdit(override val name: String, private val before: Project, private val after: Project) : Edit {
-        override fun apply() = show(after)
+    private inner class DesignEdit(
+        override val name: String,
+        private val before: Project,
+        var after: Project,
+        private val previous: DesignEdit?,
+        private val isFollowing: Boolean = false,
+    ) : Edit {
+        override fun apply() {
+            show(after)
+            last = this
+        }
 
-        override fun revert() = show(before)
+        override fun revert() {
+            // The edit before can have become more since, as boards followed it.
+            show(previous?.after ?: before)
+            last = previous
+            if (isFollowing) leftBehindOnPurpose = project
+        }
 
         private fun show(state: Project) {
             tools.jobs.drop()

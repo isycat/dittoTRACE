@@ -225,7 +225,7 @@ class BoardJobTest {
         val tracks = listOf(track("/A", FIRST_ROW, LONG), track("/B", SECOND_ROW, LONG - DIFFERENCE))
         tools.choice.keep("Tracks", board.edited { tracks.forEach { add(it) } })
         tools.jobs.matchLengths()
-        assertEquals("Choose two or more nets first", tools.choice.refusal)
+        assertEquals("Select two or more nets first", tools.choice.refusal)
         tools.choice.nets = tracks.mapTo(HashSet()) { it.net }
         tools.jobs.matchLengths()
         val job = tools.job as LengthJob

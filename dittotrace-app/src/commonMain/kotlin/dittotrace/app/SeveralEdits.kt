@@ -52,7 +52,7 @@ internal class SeveralEdits(private val document: DesignDocument, private val ch
     }
 
     /** Turns each part around its own place until it stands at [angle]. */
-    fun turnTo(angle: Angle) = changeParts("Turn") { parts ->
+    fun turnTo(angle: Angle) = changeParts("Rotate") { parts ->
         parts.map { (handle, part) -> TurnItems(setOf(handle), part.at, angle - part.transform.rotation) }
     }
 

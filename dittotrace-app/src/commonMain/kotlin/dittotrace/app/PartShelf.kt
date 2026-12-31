@@ -142,7 +142,7 @@ internal class PartShelf(private val document: DesignDocument) {
     }
 
     /** Lets go of [library]. What the design uses of it stays. */
-    fun remove(library: PartLibrary) = change("Take out ${library.name}") { _, rows ->
+    fun remove(library: PartLibrary) = change("Remove ${library.name}") { _, rows ->
         rows.filter { it.name != library.name || it.isInProject }
     }
 

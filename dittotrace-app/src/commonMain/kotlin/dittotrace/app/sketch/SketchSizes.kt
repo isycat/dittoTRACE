@@ -1,4 +1,4 @@
-// Until compose-lib-ditto has it: a copy, to be changed there alone.
+// A copy until compose-lib-ditto's own draws a size's unit smaller than its number: change nothing else here.
 @file:Suppress("CyclomaticComplexMethod", "LongMethod", "ReturnCount")
 
 package dittotrace.app.sketch
@@ -302,10 +302,11 @@ private fun Written(size: SketchSize, style: Style, modifier: Modifier) {
 @Composable
 private fun OutlinedText(text: String, style: TextStyle) {
     val width = with(LocalDensity.current) { OUTLINE.toPx() * 2 }
+    val words = remember(text) { sizeWords(text) }
     Box {
         // The outline is no text of its own: the words are read once.
-        Text(text, Modifier.clearAndSetSemantics {}, style.copy(drawStyle = Stroke(width, join = StrokeJoin.Round)), Color.Black)
-        Text(text, style = style.copy(shadow = Shadow.None), color = style.color)
+        Text(words, Modifier.clearAndSetSemantics {}, style.copy(drawStyle = Stroke(width, join = StrokeJoin.Round)), Color.Black)
+        Text(words, style = style.copy(shadow = Shadow.None), color = style.color)
     }
 }
 
@@ -334,7 +335,7 @@ private class Style(val line: Color, val text: TextStyle, val measurer: TextMeas
         if (measured.isNotEmpty()) measured.keys.retainAll(labels)
     }
 
-    fun layout(label: String): TextLayoutResult = measured.getOrPut(label) { measurer.measure(label, text) }
+    fun layout(label: String): TextLayoutResult = measured.getOrPut(label) { measurer.measure(sizeWords(label), text) }
 
     fun size(label: String): IntSize = layout(label).size
 }

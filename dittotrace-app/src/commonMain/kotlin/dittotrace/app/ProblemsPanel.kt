@@ -42,16 +42,20 @@ import dittotrace.painting.FlatEye
 /** The list of problems and what is known of the chosen one. There is neither while there are none. */
 internal fun problemPanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
     val problems = document.problems
-    if (problems.all.isEmpty()) return emptyList()
+    val waiting = document.leftovers.all.size
+    if (problems.all.size + waiting == 0) return emptyList()
     val list = PanelSpec(
         PROBLEMS,
         "Problems",
         onRename = null,
         actions = {
-            CountBadge(problems.all.size, asks = problems.errors > 0)
+            CountBadge(problems.all.size + waiting, asks = problems.errors > 0)
             IconButton(DittoIcons.Refresh, "Check again", problems::check, enabled = !problems.isChecking, why = "it is being checked")
         },
-    ) { ProblemList(problems, open) }
+    ) {
+        LeftoverRows(document)
+        if (problems.all.isNotEmpty()) ProblemList(problems, open)
+    }
     val chosen = problems.chosen ?: return listOf(list)
     val one = PanelSpec(PROBLEM, chosen.check.words, onRename = null, icon = chosen.icon) { ProblemPanel(chosen, document, open) }
     return listOf(list, one)
@@ -92,7 +96,7 @@ private fun ProblemPanel(problem: Violation, document: DesignDocument, open: Ope
             problem.items.distinct().take(2).forEachIndexed { i, key ->
                 PropertyRow(if (i == 0) "First" else "Second") {
                     Text(board.nameOf(key, ", "), Modifier.weight(1f))
-                    Button("Choose", { document.tools.choice.choose(setOf(key.handle)) }, kind = ButtonKind.Text)
+                    Button("Select", { document.tools.choice.choose(setOf(key.handle)) }, kind = ButtonKind.Text)
                 }
             }
             problems.fix?.let { fix ->
@@ -115,11 +119,6 @@ internal fun BoxScope.OnTheBoard(document: DesignDocument) {
     if (job == null) {
         ProblemMark(document)
         SketchOnView(document.tools.sketcher, eye, document.panelsShown)
-        if (document.tools.sketcher.open.ids ==
-            null
-        ) {
-            for ((at, text) in document.tools.shapes.labels()) LabelAt(at, eye, text, ViewLabelKind.Name, 20.dp)
-        }
         return
     }
     if (job is SwapJob) for ((at, text) in job.labels()) LabelAt(at, eye, text, ViewLabelKind.Name)

@@ -29,7 +29,7 @@ class SheetProblemsTest {
         val problem = assertNotNull(find(Check.PIN_NOT_CONNECTED))
         val pin = look().schematic.involvedIn(problem).single()
         assertEquals("H1 pin 1, Lamp", pin.words)
-        assertEquals("Pin 1 goes nowhere", inPlace(problem, pin.pin))
+        assertEquals("Pin 1 not connected", inPlace(problem, pin.pin))
         problems.choose(problem)
         problems.markUnused()
         assertTrue(look().schematic.run { fileAt(hierarchy.places.first())!!.items.items.any { it is NoConnect } })
@@ -107,7 +107,7 @@ class SheetProblemsTest {
         val joins = document.sheetJoins
         joins.look(assertNotNull(joins.drag))
         assertEquals(setOf("GND", "+3V3"), joins.joined?.nets?.toSet())
-        joins.putBack()
+        joins.takeBack()
         assertNull(joins.joined)
         val symbols = look().schematic.run { fileAt(hierarchy.places.first())!! }.items.items.filterIsInstance<Symbol>()
         assertEquals(1, symbols.count { it.at == at(4, 4) })

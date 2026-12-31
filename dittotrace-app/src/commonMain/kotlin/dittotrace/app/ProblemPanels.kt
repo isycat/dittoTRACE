@@ -45,18 +45,21 @@ internal fun LookForProblems(open: OpenSchematic, problems: SheetProblems, accep
 }
 
 /** The list of what is wrong, or null where nothing is. */
-internal fun problemList(open: OpenSchematic, problems: SheetProblems, again: () -> Unit): PanelSpec? {
-    val found = problems.found
-    if (!problems.isOn || found.isEmpty()) return null
+internal fun problemList(open: OpenSchematic, problems: SheetProblems, document: DesignDocument, again: () -> Unit): PanelSpec? {
+    val found = if (problems.isOn) problems.found else emptyList()
+    val waiting = document.leftovers.all.size
+    if (found.size + waiting == 0) return null
     return PanelSpec(
         PROBLEMS,
         "Problems",
         onRename = null,
         actions = {
-            CountBadge(found.size, asks = problems.errors > 0)
+            CountBadge(found.size + waiting, asks = problems.errors > 0)
             IconButton(DittoIcons.Refresh, "Check again", again)
         },
     ) {
+        LeftoverRows(document)
+        if (found.isEmpty()) return@PanelSpec
         val rows = remember(found, open) {
             found.map { one ->
                 ProblemRow(one.check.words, open.schematic.involvedIn(one).joinToString(", ") { it.words }, problems.isError(one))
@@ -85,7 +88,7 @@ internal fun problemPanel(open: OpenSchematic, problems: SheetProblems, problem:
             }
             PropertyRow(name) {
                 ReadValue(one.words, Modifier.weight(1f))
-                Button("Choose", { problems.chooseItem(one.id) })
+                Button("Select", { problems.chooseItem(one.id) })
             }
         }
         involved.singleOrNull()?.pin?.let { pin ->
@@ -94,7 +97,7 @@ internal fun problemPanel(open: OpenSchematic, problems: SheetProblems, problem:
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         Button("Allow this one", problems::allow)
-        if (problem.check == Check.PIN_NOT_CONNECTED) Button("Mark as unused", problems::markUnused)
+        if (problem.check == Check.PIN_NOT_CONNECTED) Button("Mark as not connected", problems::markUnused)
     }
 }
 
@@ -150,7 +153,7 @@ private val PinType.words: String get() = when (this) {
     PinType.TRI_STATE -> "Three states"
     PinType.PASSIVE -> "Passive"
     PinType.FREE -> "Free"
-    PinType.UNSPECIFIED -> "Not said"
+    PinType.UNSPECIFIED -> "Unspecified"
     PinType.POWER_INPUT -> "Power in"
     PinType.POWER_OUTPUT -> "Power out"
     PinType.OPEN_COLLECTOR -> "Open collector"

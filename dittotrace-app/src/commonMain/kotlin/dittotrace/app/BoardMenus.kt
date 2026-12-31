@@ -5,6 +5,7 @@ import com.isycat.compose.ditto.FloatingMenu
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.MenuLine
+import dittotrace.board.NetItem
 import dittotrace.board.Track
 import dittotrace.board.editing.Edge
 import dittotrace.board.editing.Trait
@@ -67,7 +68,7 @@ internal class BoardMenus(private val document: DesignDocument) {
                 "Width",
                 TraceIcons.Width,
                 enabled = chosen.isNotEmpty(),
-                why = "Choose a track first",
+                why = "Select a track first",
                 submenu = { widths(chosen) },
             ),
             MenuItem("Push tracks aside", DittoIcons.SwapVert, tools.keysOf("push"), checked = tools.routing.pushes) {
@@ -89,7 +90,7 @@ internal class BoardMenus(private val document: DesignDocument) {
     private fun takeOut(): List<MenuEntry> {
         val nets = edits.nets
         return listOf(
-            MenuItem("Of the chosen nets", enabled = nets.isNotEmpty(), why = "Choose something of a net first", deletes = true) {
+            MenuItem("Of the selected nets", enabled = nets.isNotEmpty(), why = "Select something of a net first", deletes = true) {
                 trackEdits.takeOut(nets)
             },
             MenuItem("All tracks and vias", deletes = true) { trackEdits.takeOut(null) },
@@ -101,14 +102,14 @@ internal class BoardMenus(private val document: DesignDocument) {
     private fun arrange(): List<MenuEntry> {
         val several = choice.items.size > 1
         return listOf(
-            MenuItem("Line up", DittoIcons.AlignHorizontalLeft, enabled = several, why = "Choose two or more things first", submenu = {
+            MenuItem("Align", DittoIcons.AlignHorizontalLeft, enabled = several, why = "Select two or more things first", submenu = {
                 EDGES.map { (edge, name) -> MenuItem(name) { edits.lineUp(edge) } }
             }),
             MenuItem(
-                "Space evenly",
+                "Distribute",
                 TraceIcons.Space,
                 enabled = choice.items.size > 2,
-                why = "Choose three or more things first",
+                why = "Select three or more things first",
                 submenu = {
                     listOf(
                         MenuItem("Across") { edits.space(isAcross = true) },
@@ -120,7 +121,7 @@ internal class BoardMenus(private val document: DesignDocument) {
                 "Repeat a layout",
                 DittoIcons.GridView,
                 enabled = several && document.openBoard?.placed(choice.items).orEmpty().any { it is FootprintItem },
-                why = "Choose parts with their tracks, or several parts, first",
+                why = "Select parts with their tracks, or several parts, first",
             ) { trackEdits.repeatLayout() },
             MenuItem("Swap pins and gates", DittoIcons.SwapHoriz) { tools.jobs.swap() },
             MenuItem("Number the parts", TraceIcons.Number) { document.numberParts() },
@@ -129,11 +130,11 @@ internal class BoardMenus(private val document: DesignDocument) {
     }
 
     private fun turnToBack() = MenuItem(
-        if (edits.isOnBack) "Turn to the front" else "Turn to the back",
+        if (edits.isOnBack) "Flip to the front" else "Flip to the back",
         TraceIcons.Flip,
         tools.keysOf("flip"),
         enabled = choice.items.isNotEmpty(),
-        why = "Choose something first",
+        why = "Select something first",
     ) { edits.flip() }
 
     /** What a right press offers for what is chosen, which is what it was on. */
@@ -164,9 +165,10 @@ internal class BoardMenus(private val document: DesignDocument) {
             MenuItem("Route by hand", TraceIcons.Tracks, tools.keysOf("route")) {
                 tools.takeRoute(if (count == 1) RouteWay.SINGLE else RouteWay.SEVERAL)
             },
-            MenuItem("Match lengths", PartIcons.Lengths, enabled = count > 1, why = "Choose two or more nets first") {
+            MenuItem("Match lengths", PartIcons.Lengths, enabled = count > 1, why = "Select two or more nets first") {
                 tools.jobs.matchLengths()
             },
+        ) + tools.grouping.menu(tools.keysOf("nets.group"), tools.keysOf("nets.ungroup")) + listOf(
             MenuItem(if (count == 1) "Rules for this net" else "Rules for these nets", TraceIcons.Rules) {
                 document.showRules(RulesPage.NET_GROUPS)
             },
@@ -178,16 +180,16 @@ internal class BoardMenus(private val document: DesignDocument) {
         val move = MenuItem("Move", TraceIcons.Move, tools.keysOf("drag")) { choice.takeInHand() }
         return listOfNotNull(
             move.takeIf { document.side == DesignDocument.Side.BOARD },
-            MenuItem("Turn", TraceIcons.Turn, tools.keysOf("turn")) { edits.turn() },
+            MenuItem("Rotate", TraceIcons.Turn, tools.keysOf("turn")) { edits.turn() },
             turnToBack(),
             MenuItem("Auto trace its nets", PartIcons.AutoTrace, tools.keysOf("auto")) { tools.jobs.auto() },
             MenuItem("Fan out its pins", TraceIcons.FanOut) { trackEdits.fanOut() },
-            MenuItem("Choose all like this", TraceIcons.Alike, submenu = ::alike),
-            MenuItem(EDIT_PART, DittoIcons.Edit, tools.keysOf("footprint.open"), enabled = edits.part != null, why = "Choose one part") {
+            MenuItem("Select all like this", TraceIcons.Alike, submenu = ::alike),
+            MenuItem(EDIT_PART, DittoIcons.Edit, tools.keysOf("footprint.open"), enabled = edits.part != null, why = "Select one part") {
                 document.openChosenFootprint()
             }.takeUnless { edits.part?.isHole == true },
             MenuItem(LibraryJob.UPDATE, RulesIcons.Update) { tools.jobs.library(isUpdate = true) },
-            MenuItem(LibraryJob.COMPARE, RulesIcons.Compare, enabled = choice.items.size == 1, why = "Choose one part") {
+            MenuItem(LibraryJob.COMPARE, RulesIcons.Compare, enabled = choice.items.size == 1, why = "Select one part") {
                 tools.jobs.library(isUpdate = false)
             },
             saveBlock(document),
@@ -201,11 +203,14 @@ internal class BoardMenus(private val document: DesignDocument) {
         val other = if (on == Layer.BACK_COPPER) Layer.FRONT_COPPER else Layer.BACK_COPPER
         val name = if (other == Layer.BACK_COPPER) "back" else "front"
         val move = MenuItem("Move to $name copper", DittoIcons.SwapVert) { trackEdits.moveTo(other) }
+        val net = (item.item as? NetItem)?.net?.let { document.openBoard?.view?.board?.nets?.name(it) }
+        val leftover = document.leftovers.all.find { it.board.file == document.board?.file && it.net == net }
         return listOfNotNull(
             MenuItem("Drag", TraceIcons.Move, tools.keysOf("drag")) { choice.takeInHand() },
             move.takeIf { on != null && copper.size > 1 },
-            MenuItem("Choose the whole net", TraceIcons.Net, tools.keysOf("net")) { trackEdits.chooseNets() },
-            MenuItem("Choose all like this", TraceIcons.Alike, submenu = ::alike),
+            document.leftovers.menuOf(leftover).singleOrNull(),
+            MenuItem("Select the whole net", TraceIcons.Net, tools.keysOf("net")) { trackEdits.chooseNets() },
+            MenuItem("Select all like this", TraceIcons.Alike, submenu = ::alike),
             MenuItem("Rules for this net", TraceIcons.Rules) { document.showRules(RulesPage.NET_GROUPS) },
         )
     }
@@ -217,10 +222,10 @@ internal class BoardMenus(private val document: DesignDocument) {
     private companion object {
         val EDGES = listOf(
             Edge.LEFT to "Left edges",
-            Edge.CENTER to "Middles, across",
+            Edge.CENTER to "Horizontal centres",
             Edge.RIGHT to "Right edges",
             Edge.TOP to "Top edges",
-            Edge.MIDDLE to "Middles, down",
+            Edge.MIDDLE to "Vertical centres",
             Edge.BOTTOM to "Bottom edges",
         )
         val ALIKE = mapOf(
@@ -243,7 +248,7 @@ internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sigh
         MenuItem("Lines still to route", submenu = {
             listOf(
                 switch("All nets", links == LinksShown.ALL) { links = if (it) LinksShown.ALL else LinksShown.NONE },
-                switch("Only the chosen part", links == LinksShown.CHOSEN) { links = if (it) LinksShown.CHOSEN else LinksShown.NONE },
+                switch("Only the selected part", links == LinksShown.CHOSEN) { links = if (it) LinksShown.CHOSEN else LinksShown.NONE },
                 switch("Net groups\u2019 colours", hasGroupColours) { hasGroupColours = it },
                 switch("Ground and power", hasPowerLinks) { hasPowerLinks = it },
             )
@@ -252,8 +257,8 @@ internal fun viewMenu(document: DesignDocument): List<MenuEntry> = document.sigh
         switch("Net names on tracks", hasNetNames) { hasNetNames = it },
         switch("Part names", showing.hasPartNames) { change(showing.copy(hasPartNames = it)) },
         switch("Courtyards", showing.hasCourtyards) { change(showing.copy(hasCourtyards = it)) },
-        switch("Dim what isn\u2019t chosen", showing.dims) { change(showing.copy(dims = it)) },
-        switch("What clicks choose", !tools.choice.picker.kinds.isEverything || tools.choice.picker.kinds.isAsked) {
+        switch("Dim what isn\u2019t selected", showing.dims) { change(showing.copy(dims = it)) },
+        switch("Selection filter", !tools.choice.picker.kinds.isEverything || tools.choice.picker.kinds.isAsked) {
             tools.choice.picker.kinds.isAsked = it
             if (!it) tools.choice.picker.kinds.chooseEverything()
         },
