@@ -30,7 +30,6 @@ import dittotrace.project.ProjectBoard
 import dittotrace.project.withChanged
 import dittotrace.project.withCopy
 import dittotrace.project.withNewBoard
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
@@ -81,12 +80,12 @@ internal class BoardAddJob(private val document: DesignDocument) : BoardJob {
     }
 
     override suspend fun work() = snapshotFlow { Origin(original.takeIf { isCopy }, copy, variant) }.collectLatest { origin ->
-        val open = withContext(Dispatchers.Default) {
+        val open = withContext(Background) {
             val changed = made(freeName(), origin)
             OpenBoard.of(changed, changed.head.boards.last())
         }
         shown = open
-        withContext(Dispatchers.Default) { open.filled() }?.let { shown = it }
+        withContext(Background) { open.filled() }?.let { shown = it }
     }
 
     private fun freeName() = generateSequence(1) {

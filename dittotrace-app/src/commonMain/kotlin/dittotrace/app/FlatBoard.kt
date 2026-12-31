@@ -42,7 +42,6 @@ import dittotrace.painting.FlatEye
 import dittotrace.painting.FlatMesh
 import dittotrace.painting.Showing
 import dittotrace.painting.ground
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dittotrace.geometry.Box as Extent
 
@@ -119,7 +118,7 @@ private fun OpenBoard.linksShown(document: DesignDocument, left: StillToRoute?):
     val hasAll = sight.hasAllLinks || (document.tools.job as? AutoJob)?.isOfChosen == false
     val nets = choice.nets + document.tools.route?.takeIf { it.sketch != null }?.nets.orEmpty()
     // The last lines stay until the next ones are there, so that nothing flickers.
-    val missing by produceState(emptyList<MissingLink>(), this) { value = withContext(Dispatchers.Default) { this@linksShown.missing } }
+    val missing by produceState(emptyList<MissingLink>(), this) { value = withContext(Background) { this@linksShown.missing } }
     val links = left?.links ?: missing
     val (signals, power) = sight.signalLinks to sight.powerLinks
     fun strengthOf(net: Int) = if (net in powerNets) power else signals

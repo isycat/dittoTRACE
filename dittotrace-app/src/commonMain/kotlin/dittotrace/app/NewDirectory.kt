@@ -9,7 +9,6 @@ import dittotrace.project.ProjectDirectory
 import dittotrace.project.ProjectHead
 import dittotrace.project.canTakeProject
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import toolkit.files.FileKind
 import toolkit.files.FilePath
@@ -73,7 +72,7 @@ internal class NewDirectory(val design: DesignDocument) {
 
     private suspend fun saveIn(directory: FilePath) {
         val snapshot = design.snapshot()
-        withContext(Dispatchers.Default) { snapshot.write(files, directory) }
+        withContext(Background) { snapshot.write(files, directory) }
         snapshot.savedAs(directory)
         design.newDirectory = null
         // It is open already, so this only has the program remember where it is now.

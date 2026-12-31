@@ -45,7 +45,6 @@ import dittotrace.model.Layer
 import dittotrace.painting.copperLayers
 import dittotrace.project.ProjectBoard
 import dittotrace.routing.RouteMode
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.key as keyed
 
@@ -273,7 +272,7 @@ internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
         val shown = document.openBoard?.takeIf { it.project === project && it.board.file == board.file }
         val read = shown
             ?: document.boardsBefore.of(project, board)
-            ?: withContext(Dispatchers.Default) { OpenBoard.of(project, board).readyToSee() }
+            ?: withContext(Background) { OpenBoard.of(project, board).readyToSee() }
         if (shown == null) {
             // What was said was of another state.
             document.tools.choice.refusal = null

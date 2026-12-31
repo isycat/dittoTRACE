@@ -31,7 +31,6 @@ import dittotrace.geometry.Point
 import dittotrace.model.Layer
 import dittotrace.painting.FlatEye
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -97,9 +96,9 @@ internal class DrawingJob(private val document: DesignDocument, private val file
     /** Takes from the drawing what the person [wish]es. */
     suspend fun take(wish: DrawingWish) {
         val text = text ?: attemptReading { file.text() }?.also { text = it } ?: return
-        val read = attemptReading { withContext(Dispatchers.Default) { file.shapes(text, onSheet(wish)) } } ?: return
+        val read = attemptReading { withContext(Background) { file.shapes(text, onSheet(wish)) } } ?: return
         layers = read.layers
-        val now = withContext(Dispatchers.Default) { DrawingTaken(file.name, read, wish, middle) }
+        val now = withContext(Background) { DrawingTaken(file.name, read, wish, middle) }
         show(now)
         notices = read.notices.map(::inWords) + listOfNotNull(NOTHING.takeIf { now.graphics.isEmpty() })
     }
@@ -114,9 +113,9 @@ internal class DrawingJob(private val document: DesignDocument, private val file
     private suspend fun show(now: DrawingTaken) {
         val board = open
         if (board != null) {
-            placed = withContext(Dispatchers.Default) { now.on(board) }
+            placed = withContext(Background) { now.on(board) }
         } else {
-            val with = withContext(Dispatchers.Default) { schematicWith(now) }
+            val with = withContext(Background) { schematicWith(now) }
             document.sheets.trial = with?.let { document.sheets.read?.with(it) }
         }
         taken = now

@@ -26,7 +26,6 @@ import dittotrace.board.Group
 import dittotrace.model.LibraryId
 import dittotrace.schematic.Sheet
 import dittotrace.schematic.Symbol
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import toolkit.ui.Notice
@@ -56,8 +55,8 @@ internal class BlockSaveJob(private val document: DesignDocument, name: String, 
     override val status: List<String> get() = listOfNotNull(name.ifBlank { null }, inWords)
 
     override suspend fun work() {
-        val made = withContext(Dispatchers.Default) { source() }
-        inWords = withContext(Dispatchers.Default) { PartBlock(SOME, made.files(SOME.name, "")).inWords }
+        val made = withContext(Background) { source() }
+        inWords = withContext(Background) { PartBlock(SOME, made.files(SOME.name, "")).inWords }
         this.made = made
     }
 
@@ -66,7 +65,7 @@ internal class BlockSaveJob(private val document: DesignDocument, name: String, 
         val made = made ?: return
         if (isSaving) return
         isSaving = true
-        refusal = saver.save(id, withContext(Dispatchers.Default) { made.files(id.name, about.trim()) }, home)
+        refusal = saver.save(id, withContext(Background) { made.files(id.name, about.trim()) }, home)
         isSaving = false
         if (refusal != null) return
         cancel()

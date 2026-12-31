@@ -25,7 +25,6 @@ import com.isycat.compose.ditto.SearchField
 import com.isycat.compose.ditto.SwitchRow
 import dittotrace.board.ItemKey
 import dittotrace.geometry.Point
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -62,7 +61,7 @@ internal class BlockJob(private val document: DesignDocument, private val open: 
 
     override suspend fun work() = snapshotFlow { Triple(block, keepsTracks, follows) }.collectLatest { (block, keepsTracks, follows) ->
         val placer = BlockPlacer(open, document.sheets.shown?.view?.place?.file, document.shelf.all.footprints)
-        val made = block?.let { withContext(Dispatchers.Default) { placer.with(it, middle, keepsTracks, follows) } }
+        val made = block?.let { withContext(Background) { placer.with(it, middle, keepsTracks, follows) } }
         placed = made
         isEmpty = block != null && made == null
     }
