@@ -3,6 +3,7 @@ package dittotrace.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.isycat.editormodule.extension.DocumentContext
 import com.isycat.editormodule.host.systemHost
 import dittotrace.project.Project
 import dittotrace.project.ProjectDirectory
@@ -17,8 +18,8 @@ import toolkit.files.shown
 import toolkit.files.systemFiles
 
 /** Turns [design] into a project directory. The file it came from stays as it is. */
-internal class NewDirectory(val design: DesignDocument) {
-    private val files: FileStore get() = design.context?.files ?: systemFiles
+internal class NewDirectory(val design: DesignDocument, private val context: DocumentContext? = design.context) {
+    private val files: FileStore get() = context?.files ?: systemFiles
 
     /** The directory it becomes, as typed. */
     var path: String by mutableStateOf(startOf(design).shown)
@@ -76,7 +77,9 @@ internal class NewDirectory(val design: DesignDocument) {
         snapshot.savedAs(directory)
         design.newDirectory = null
         // It is open already, so this only has the program remember where it is now.
-        design.context?.open(directory)
+        context?.open(directory)
+        // Not the host's own save, so it is told: a design opened again after a crash would else stay unsaved, with its copy.
+        context?.saved(design)
     }
 
     private suspend fun whyNot(directory: FilePath): String? = when (files.kind(directory)) {

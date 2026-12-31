@@ -1,5 +1,7 @@
 package dittotrace.app
 
+import com.isycat.editormodule.extension.DocumentContext
+import com.isycat.editormodule.extension.EditorDocument
 import dittotrace.project.ProjectHead
 import dittotrace.project.withNewBoard
 import kotlinx.coroutines.test.runTest
@@ -7,6 +9,7 @@ import toolkit.files.FilePath
 import toolkit.files.FileProblem
 import toolkit.files.FileStore
 import toolkit.files.systemFiles
+import kotlin.reflect.KClass
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,6 +41,18 @@ class SavingTest {
         design.undo.undo()
         design.snapshot().write(files, head)
         assertTrue(readDesign(files, head).head.boards.isEmpty())
+    }
+
+    @Test
+    fun theHostHearsOfADesignThatBecameAProject() = runTest {
+        val told = Told()
+        val design = saved("small", told)
+        assertEquals(listOf<EditorDocument>(design), told.saved)
+        val again = NewDirectory(design, told)
+        again.moveTo(design.file.text)
+        again.save()
+        assertNotNull(again.problem)
+        assertEquals(1, told.saved.size, "Nothing was saved")
     }
 
     @Test
@@ -101,16 +116,34 @@ class SavingTest {
         assertNotNull(readDesign(files, file))
     }
 
-    private suspend fun saved(name: String): DesignDocument {
+    private suspend fun saved(name: String, context: DocumentContext? = null): DesignDocument {
         if (!::place.isInitialized) place = files.temporaryDirectory("saving")
         val design = DesignType.untitled()
-        val asked = NewDirectory(design)
+        val asked = NewDirectory(design, context)
         design.newDirectory = asked
         asked.moveTo(place.resolve(name).text)
         asked.save()
         assertNull(asked.problem)
         assertEquals(place.resolve(name), design.file)
         return design
+    }
+
+    /** Keeps which documents it was told are saved. */
+    private class Told : DocumentContext {
+        val saved = mutableListOf<EditorDocument>()
+
+        override val log get() = error("Not asked for")
+        override val scope get() = error("Not asked for")
+
+        override fun <T : Any> shared(type: KClass<T>, make: () -> T): T = make()
+
+        override fun show(document: EditorDocument) = Unit
+
+        override fun close(document: EditorDocument) = Unit
+
+        override fun saved(document: EditorDocument) {
+            saved += document
+        }
     }
 
     @AfterTest
