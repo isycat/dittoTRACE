@@ -7,7 +7,9 @@ import dittotrace.routing.RouteMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class RouteToolTest {
@@ -119,6 +121,19 @@ class RouteToolTest {
         press(above)
         tool.move(right, REACH)
         assertTrue(assertNotNull(tool.sketch).length > near)
+    }
+
+    @Test
+    fun aPointerThatRestsMakesNoNewSketch() {
+        press(left)
+        tool.move(above, REACH)
+        val sketch = assertNotNull(tool.sketch)
+        tool.move(above, REACH)
+        assertSame(sketch, tool.sketch)
+        tool.putVia()
+        val withVia = tool.sketch
+        tool.move(above, REACH)
+        assertNotSame(withVia, tool.sketch)
     }
 
     @Test
