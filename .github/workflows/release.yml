@@ -65,101 +65,17 @@ jobs:
       actions: read
     uses: ./.github/workflows/web.yml
 
-  # The last link needs about 12 GB. GitHub's Linux machines have 16 for a public repository, and a Mac has 7 and swaps.
-  program:
-    name: ${{ matrix.system }}
+  programs:
     needs: commit
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - system: linux
-            task: singleFileReleaseLinux
-            file: releaseExecutable/dittoTRACE
-          - system: windows
-            task: singleFileReleaseWindows
-            file: releaseShared/dittoTRACE.exe
-          - system: macos
-            task: appReleaseMacos -Pkotlin.native.disableCompilerDaemon=true
-            file: releaseExecutable/dittoTRACE-macos-arm64.zip
-    runs-on: ${{ matrix.system == 'macos' && 'macos-15' || 'ubuntu-24.04' }}
-    timeout-minutes: 180
     permissions:
       contents: read
-    defaults:
-      run:
-        shell: bash
-    env:
-      FILE: dittotrace-desktop/build/distributions/${{ matrix.file }}
-      VERSION: ${{ needs.commit.outputs.version }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          submodules: recursive
-          persist-credentials: false
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
-      - name: What the build and the program need of the system
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends binutils-mingw-w64-x86-64 zip libgl1 libegl1 libfontconfig1
-      - name: Build and pack
-        run: ./gradlew -Dorg.gradle.priority=normal -Prelease=true :dittotrace-desktop:${{ matrix.task }}
-      # As a program that updates itself asks its next version whether it starts.
-      - name: Start the packed program
-        if: matrix.system != 'windows'
-        timeout-minutes: 5
-        run: |
-          app="$RUNNER_TEMP/app"
-          mkdir -p "$app"
-          if [ "$RUNNER_OS" = macOS ]; then
-            ditto -x -k "$FILE" "$app"
-            codesign --verify --deep --strict "$app/dittoTRACE.app"
-            program="$app/dittoTRACE.app/Contents/MacOS/dittoTRACE"
-          else
-            program="$app/dittoTRACE"
-            cp "$FILE" "$program"
-            chmod +x "$program"
-          fi
-          TOOLKIT_UPDATE_TRIAL="$app/answer" "$program"
-          [ "$(cat "$app/answer")" = "dittotrace $VERSION" ]
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: program-${{ matrix.system }}
-          path: ${{ env.FILE }}
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
-
-  start-windows:
-    name: windows starts
-    needs: [commit, program]
-    runs-on: windows-2022
-    timeout-minutes: 15
-    permissions: {}
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: program-windows
-      - name: Start the packed program
-        shell: pwsh
-        env:
-          VERSION: ${{ needs.commit.outputs.version }}
-        run: |
-          $env:TOOLKIT_UPDATE_TRIAL = "$pwd\answer"
-          $run = Start-Process ./dittoTRACE.exe -Wait -PassThru
-          if ($run.ExitCode -ne 0) { throw "dittoTRACE ended with $($run.ExitCode)" }
-          if ((Get-Content -Raw answer) -ne "dittotrace $env:VERSION") { throw 'It did not say its version' }
+    uses: ./.github/workflows/programs.yml
 
   # All three files are on the release and signed, or there is no release.
   release:
-    needs: [commit, test, web, program, start-windows]
+    needs: [commit, test, web, programs]
     # The tests are left out if main's run of them has passed.
-    if: ${{ !cancelled() && !failure() && needs.program.result == 'success' && needs.start-windows.result == 'success' && needs.web.result == 'success' }}
+    if: ${{ !cancelled() && !failure() && needs.programs.result == 'success' && needs.web.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
