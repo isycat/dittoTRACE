@@ -26,9 +26,12 @@ import kotlin.math.roundToLong
 
 private enum class NetsShown { UNROUTED, ALL }
 
-/** The nets of a board: those with connections missing, or all of them with the lengths of their tracks. */
+/**
+ * The nets of a board: those with connections missing, or all of them with the lengths of their tracks. While a run is under way they are
+ * as far as that says what is [left].
+ */
 @Composable
-internal fun BoardNets(open: OpenBoard, choice: BoardChoice, menu: () -> List<MenuEntry>) {
+internal fun BoardNets(open: OpenBoard, left: StillToRoute?, choice: BoardChoice, menu: () -> List<MenuEntry>) {
     var shown by remember { mutableStateOf(NetsShown.UNROUTED) }
     var search by remember { mutableStateOf("") }
     var unfolded by remember { mutableStateOf(emptySet<String>()) }
@@ -36,7 +39,8 @@ internal fun BoardNets(open: OpenBoard, choice: BoardChoice, menu: () -> List<Me
     val list by produceState<NetList?>(null, open) { value = withContext(Dispatchers.Default) { open.nets } }
     PanelChoice(listOf(Choice(NetsShown.UNROUTED, "Unrouted"), Choice(NetsShown.ALL, "All")), shown, { shown = it })
     SearchField(search, { search = it }, "Filter nets")
-    val nets = list?.nets ?: return LoadingMark()
+    val known = list?.nets ?: return LoadingMark()
+    val nets = remember(known, left) { left?.netsOf(open) ?: known }
     val rows = remember(nets, shown, search, unfolded) { netRows(nets, shown == NetsShown.UNROUTED, search.trim(), unfolded) }
     if (rows.isEmpty()) {
         EmptyState(if (search.isBlank() && shown == NetsShown.UNROUTED) "Every net is routed" else "No net found")
@@ -120,6 +124,12 @@ private fun lines(count: Int) = if (count == 1) "1 line" else "$count lines"
 /** A length of the board in tenths of a millimetre, as `12.4 mm`. */
 internal fun tenths(length: Double): String = (length / UNITS_IN_TENTH).roundToLong().let { "${it / TEN}.${it % TEN} mm" }
 
+/** How long tracks are together, as `6.55 m`, or in tenths of a millimetre where that is less than a metre. */
+internal fun tracksInWords(length: Double): String =
+    if (length < UNITS_IN_METRE) tenths(length) else millimetres(length / MILLIMETRES_IN_METRE).replace(" mm", " m")
+
+private const val UNITS_IN_METRE = 1e9
+private const val MILLIMETRES_IN_METRE = 1000
 private const val UNITS_IN_TENTH = 100_000.0
 private const val TEN = 10
 

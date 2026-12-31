@@ -29,8 +29,14 @@ internal class AutoNews(
     val open: Int,
     val vias: Int,
     val faults: Int,
-    val copper: NewCopper,
-)
+    private val board: BoardSoFar,
+) {
+    val copper: NewCopper get() = board.copper
+    val left: StillToRoute get() = board.left
+}
+
+/** What a run has done to a board: the [copper] that it has laid, and what is [left] to be routed. */
+internal class BoardSoFar(val copper: NewCopper, val left: StillToRoute)
 
 /** What came of a run, with the board that is [after] it. What the [result] names is on that board. */
 internal class AutoEnd(val after: OpenBoard, val result: AutoRouteResult)
@@ -52,7 +58,8 @@ internal fun traceHere(open: OpenBoard, options: AutoRouteOptions, isStopped: ()
     return AutoEnd(open.withFilled(open.rules.after(result.board)), result)
 }
 
-internal fun AutoRouteStatus.newsSince(before: Board) = AutoNews(stage, wanted, open, vias, faults, board.newCopperSince(before))
+internal fun AutoRouteStatus.newsSince(before: Board, left: StillToRoute) =
+    AutoNews(stage, wanted, open, vias, faults, BoardSoFar(board.newCopperSince(before), left))
 
 /** What of the copper of this board was not on it [before]. */
 private fun Board.newCopperSince(before: Board): NewCopper {

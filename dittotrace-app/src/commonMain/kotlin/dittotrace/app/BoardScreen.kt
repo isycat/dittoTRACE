@@ -25,6 +25,7 @@ import com.isycat.compose.ditto.IconSize
 import com.isycat.compose.ditto.MenuLine
 import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
+import com.isycat.compose.ditto.Prompt
 import com.isycat.compose.ditto.Side
 import com.isycat.compose.ditto.Tone
 import dittotrace.board.Barcode
@@ -92,7 +93,11 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
             DragNumber(millimetres(it), told)
         }
         val panels = open?.let { panelsOf(document, it) }.orEmpty()
-        val isBeside = open != null && (document.tools.job != null || document.boardPanels.docked(Edge.Right, panels.map { it.key }))
+        val isBeside = open != null &&
+            (
+                (document.tools.job != null && document.tools.job?.asks == null) ||
+                    document.boardPanels.docked(Edge.Right, panels.map { it.key })
+                )
         OverBoard(document, open?.view, if (isBeside) document.boardPanels.width(Edge.Right) + BESIDE_PANELS else 8.dp)
         document.toPlace.KeptUp()
         if (open != null) {
@@ -101,22 +106,28 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
                 document.boardPanels,
                 panels,
                 margins = marginsBeside(document),
-                oneOff = job?.let { { it.Panel() } },
+                modifier = Modifier.answersFirst(document),
+                oneOff = job?.takeIf { it.asks == null }?.let { { it.Panel() } },
             )
             val tools = document.tools
             val isAny = tools.isFree && tools.choice.items.isNotEmpty()
             ActionBar(ActionButtons.beside(tools.bar(), isAny, tools.edits::delete), document.tools.place, Modifier.fillMaxSize())
         }
         NoProblems(document.problems, Modifier.align(Alignment.BottomCenter).padding(bottom = TOOLS_HIGH))
-        // Over the panels, where a narrow window has no room beside them. One below the other, as work can go on while something is asked.
-        Column(told, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-            TouchQuestion(document, Modifier)
-            FootprintAsked(document, Modifier)
-            WorkTold(document, Modifier)
-            document.inStep.Told(Modifier)
-        }
+        Asked(document, told)
     }
 }
+
+/** What is asked and told over the panels, where a narrow window has no room beside them. One below the other, as work can go on meanwhile. */
+@Composable
+private fun Asked(document: DesignDocument, modifier: Modifier) =
+    Column(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+        document.tools.job?.asks?.let { Prompt(it.text, it.answers, about = it.about, icon = it.icon) }
+        TouchQuestion(document, Modifier)
+        FootprintAsked(document, Modifier)
+        WorkTold(document, Modifier)
+        document.inStep.Told(Modifier)
+    }
 
 private fun gapPanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> = if (document.tools.asksGap) {
     listOf(PanelSpec(GAP, "Why this gap?", onRename = null, icon = DittoIcons.Help) { GapPanel(open, document) })
@@ -141,7 +152,7 @@ private fun DesignDocument.boardShown(open: OpenBoard): OpenBoard = tools.job?.s
 private fun placePanel(part: Footprint, document: DesignDocument) = PanelSpec(PLACE, part.title, onRename = null, icon = PartIcons.Part) {
     // Fields of their own for each part: those at the same place would share what undo brings back.
     keyed(part.reference) {
-        PlacePanel(part, document.tools) { document.footprintWanted = part }
+        PlacePanel(part, document.tools)
         document.tools.choice.items.singleOrNull()?.let { PartInVariant(document, it) }
     }
 }
@@ -152,11 +163,18 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
         PanelSpec(LAYERS, "Layers", onRename = null) { Layers(document.boardShown(open).view.board, document.sight) },
         PanelSpec(BOARD_NETS, "Nets", onRename = null, actions = {
             IconButton(PartIcons.AutoTrace, "Auto trace all of these", { document.tools.jobs.auto(isOfChosen = false) })
-        }) { BoardNets(document.boardShown(open), document.tools.choice, document.tools.menus::onNets) },
+        }) {
+            BoardNets(
+                document.boardShown(open),
+                (document.tools.job as? AutoJob)?.left,
+                document.tools.choice,
+                document.tools.menus::onNets,
+            )
+        },
     )
     val route = document.tools.route
     val gap = gapPanels(document, open)
-    val part = document.tools.edits.part.takeIf { route == null && gap.isEmpty() && document.tools.job == null }
+    val part = document.tools.edits.part.takeIf { route == null && gap.isEmpty() && !document.tools.isBusy }
     val pad = document.tools.choice.chosenPad.takeIf { part != null }
     val one = listOfNotNull(pad).map {
         PanelSpec(PAD, it.name, onRename = null, icon = SymbolIcons.Pad) {
@@ -170,27 +188,28 @@ private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec>
             val kind = if (it is Barcode) PutKind.BARCODE else PutKind.TEXT
             PanelSpec(WORDS, kind.title, onRename = null, icon = kind.icon) { keyed(it.id) { WordsPanel(it, document) } }
         }
-    val isFree = route == null && gap.isEmpty() && document.tools.job == null
+    val isFree = route == null && gap.isEmpty() && !document.tools.isBusy
     val clicks = listOfNotNull(document.tools.choice.picker.kinds.panel(document.tools.choice.items.size)).filter {
         isFree &&
             document.drawings.chosen == null
     }
-    val toPlace = if (route != null || document.tools.job != null || document.toPlace.waiting.isEmpty()) {
+    val toPlace = if (route != null || document.tools.isBusy || document.toPlace.waiting.isEmpty()) {
         emptyList()
     } else {
         listOf(PanelSpec(TO_PLACE, "Still to place", onRename = null) { StillToPlace(document.toPlace) })
     }
     val table = tablePanel(document).takeIf { isFree }
+    val ofJob = document.tools.job?.panels().orEmpty()
     val variant = variantPanel(document).takeIf { isFree && table == null && document.tools.choice.items.isEmpty() }
     return variantPanels(document) + panels.take(1) + drawingPanels(document) + panels.drop(1) + toPlace + clicks +
-        problemPanels(document, open) +
+        problemPanels(document, open).filter { problem -> ofJob.none { it.key == problem.key } } +
         routePanels(document, open) +
         gap +
         one +
         place +
         words +
         (if (isFree && document.drawings.chosen == null) choicePanels(document) else emptyList()) + listOfNotNull(table, variant) +
-        document.tools.job?.panels().orEmpty()
+        ofJob
 }
 
 /** What is said of several things that are chosen, or of one copper area. */

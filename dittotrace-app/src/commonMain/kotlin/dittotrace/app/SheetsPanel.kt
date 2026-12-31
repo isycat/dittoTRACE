@@ -11,7 +11,6 @@ import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.SearchField
 import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
-import dittotrace.geometry.Point
 import dittotrace.model.UuidPath
 import dittotrace.schematic.SheetPlace
 
@@ -49,7 +48,7 @@ internal fun Sheets(title: String, open: OpenSchematic, tools: SheetTools, shown
                 }
             },
             onRename = tools.rows::name,
-            menu = { key -> if (key is PartKey && key.sheet == shown.path) tools.menus.onChosen(Point.ZERO) else emptyList() },
+            menu = { key -> if (key is PartKey) tools.menus.onPart(open, key) else emptyList() },
             onOpen = { key, isOpen -> turned = if (isOpen == (key is UuidPath || key == WholeDesign)) turned - key else turned + key },
             ordered = false,
             letters = false,

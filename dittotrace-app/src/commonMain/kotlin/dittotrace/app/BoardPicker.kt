@@ -2,6 +2,8 @@ package dittotrace.app
 
 import dittotrace.board.BoardText
 import dittotrace.board.ItemKey
+import dittotrace.board.Track
+import dittotrace.board.Via
 import dittotrace.board.Zone
 import dittotrace.board.view.BoardView
 import dittotrace.board.view.FootprintItem
@@ -49,9 +51,9 @@ internal class BoardPicker(private val document: DesignDocument) {
         fun found(reach: Int) = view.at(at, reach).filter { isHit(it, at, reach) }.let { all ->
             // Without a layer that goes first, it is the smallest thing.
             if (document.wishes[Wishes.Wish.FRONT_FIRST]) {
-                all.sortedWith(compareBy({ it is FootprintItem }, ::depth))
+                all.sortedWith(compareBy({ it is FootprintItem }, ::depth, { it.size }))
             } else {
-                all.sortedWith(compareBy({ it is FootprintItem }, { it.box.width.toDouble() * it.box.height }))
+                all.sortedWith(compareBy({ it is FootprintItem }, { it.size }))
             }
         }
         val exact = found(0)
@@ -73,12 +75,9 @@ internal class BoardPicker(private val document: DesignDocument) {
     }
 
     /**
-     * The copper area whose copper is seen at [at], or null. [at] finds one only by its edge, so that what is dragged on the copper is a
-     * frame and not the area.
+     * The copper areas whose copper is at [at] on a layer that is shown, the nearest first. A press chooses one only by its edge, so
+     * these are for the list of a press held still.
      */
-    fun areaAt(at: Point): Int? = areasAt(at).firstOrNull()
-
-    /** The copper areas whose copper is at [at] on a layer that is shown, the nearest first. */
     fun areasAt(at: Point): List<Int> {
         val view = view ?: return emptyList()
         val painting = painting ?: return emptyList()
@@ -117,6 +116,18 @@ internal class BoardPicker(private val document: DesignDocument) {
     fun padAt(at: Point, part: Int): Int? =
         view?.at(at)?.firstOrNull { it.key.handle == part && it.key.part == ItemKey.Part.PAD }?.key?.index
 
+    /**
+     * The part with the pad that is meant by going into what is at [at] where that alone is [chosen], and which pad: its own, or that
+     * under a track.
+     */
+    fun padUnder(at: Point, reach: Int, chosen: Set<Int>): Pair<Int, Int>? {
+        val found = pieces(at, reach)
+        val first = found.firstOrNull()?.takeIf { it.key.handle == chosen.singleOrNull() } ?: return null
+        padAt(at, first.key.handle)?.let { return first.key.handle to it }
+        val pad = found.takeIf { first.item.isTrackOrVia }?.find { it.key.part == ItemKey.Part.PAD && it.covers(at) }
+        return pad?.run { key.handle to key.index }
+    }
+
     /** What is drawn of a part: the [outline] around it, and its [box]. */
     class Body(val outline: Polyline, val box: Box) {
         companion object {
@@ -141,6 +152,14 @@ internal class BoardPicker(private val document: DesignDocument) {
 
     private companion object {
         const val ACCURACY = 20_000
+
+        /** How large it counts where the smallest goes first. As in KiCad a track is no larger for being long, and a via is its hole. */
+        val PlacedItem.size: Double
+            get() = when (val it = item) {
+                is Track -> it.width.toDouble() * it.width
+                is Via -> (it.stack.drill?.size ?: it.stack.main.size).x.toDouble().let { hole -> hole * hole / 4 }
+                else -> box.width.toDouble() * box.height
+            }
         val NOTES = LayerSet.of(listOf(Layer.COMMENTS, Layer.DRAWINGS, Layer.ECO_1, Layer.ECO_2))
 
         /** Whether the part is found all around this piece of it, too. */

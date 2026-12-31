@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
@@ -57,26 +58,26 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val choice = document.tools.choice
     val sketch = document.tools.route?.sketch
     val whole = choice.carrying?.whole.orEmpty()
-    val auto = (document.tools.job as? AutoJob)?.copper ?: NewCopper.NONE
-    val away = sketch?.away ?: (choice.tracks.second + auto.away)
+    val run = document.tools.job as? AutoJob
+    val away = sketch?.away ?: (choice.tracks.second + run?.copper?.away.orEmpty())
     val hidden = document.drawings.away
     val pulled = document.tools.sketcher.puller.pulled
-    val gone = remember(open, whole, away, hidden, pulled.keys) { whole + open.tracksOf(away) + hidden + pulled.keys }
-    val were = remember(open, gone, sketch?.net) {
-        sketch?.let { open.tracksThatMakeWay(gone, it) }.orEmpty()
-    }
+    val sketched = document.tools.sketcher.open.ids.orEmpty().mapNotNullTo(HashSet()) { open.view.board.handles[it] }
+    val gone = remember(open, whole, away, hidden, sketched, pulled.keys) { whole + open.tracksOf(away) + hidden + sketched + pulled.keys }
+    val were = remember(open, gone, sketch?.net) { sketch?.let { open.tracksThatMakeWay(gone, it) }.orEmpty() }
     val moving = open.groundWhile(document.tools, gone, sight.showing)
     val table = document.drawings.table
     val signs = remember(open, hidden) { open.signs(hidden) }
     val triangles = remember(painting, sight.showing, lit, choice.items, choice.pad, choice.nets, gone, moving != null) {
         val standsOut =
-            open.footprintsOf(lit?.onBoard.orEmpty()) + if (table == null && choice.pad == null) choice.lit(open) else emptySet()
+            open.footprintsOf(lit?.onBoard.orEmpty()) +
+                if (table == null && choice.pad == null && sketched.isEmpty()) choice.lit(open) else emptySet()
         painting.triangles(sight.showing.copy(hasFace = moving == null), standsOut, gone)
     }
     val areas = remember(open, choice.items, choice.pad) { open.edgesOf(choice) }
     val pads = remember(open, choice.nets) { open.padsOn(choice.nets) }
     val carried = remember(painting, sight.showing, whole) { painting.coloured(whole, sight.showing) }
-    val links = open.linksShown(sight, choice)
+    val links = open.linksShown(sight, choice, run?.left)
     val (accent, amber) = VIEW.primary to VIEW.warning
     val (writer, words) = rememberTextMeasurer() to Ditto.type.body
     val netNames = remember(open.view, writer) { NetNames(open.view, writer) }
@@ -87,18 +88,20 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
         hand = remember(document, eyes) { hand(eyes) },
         over = { eye ->
             val way = choice.carried ?: Point.ZERO
-            draw(sketch?.pieces ?: (choice.tracks.first + auto.pieces), sight.layer, eye, sight.showing)
+            draw(sketch?.pieces ?: (choice.tracks.first + run?.copper?.pieces.orEmpty()), sight.layer, eye, sight.showing)
             sketch?.let { drawMadeWay(were, it.wanted, eye) }
             drawTable(document, signs, eye, accent)
             drawVariant(document, eye, amber, accent)
             if (sight.hasNetNames) netNames.draw(this, sight.showing, eye, gone)
             drawWhole(carried, painting, way, eye)
-            for ((colour, ends) in links) drawPoints(ends.map { at(it, eye) }, PointMode.Lines, colour, 1.dp.toPx())
-            if (pulled.isEmpty()) drawEdges(areas, way, eye, accent, isFilled = choice.pad != null)
-            drawHandles(document.tools, eye, accent)
+            val dashes = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx()))
+            for ((colour, ends) in links) {
+                drawPoints(ends.map { at(it, eye) }, PointMode.Lines, colour, 1.dp.toPx(), pathEffect = dashes)
+            }
+            if (sketched.isEmpty()) drawEdges(areas, way, eye, accent, isFilled = choice.pad != null)
             drawEdges(pads, Point.ZERO, eye, accent, isFilled = true)
-            drawUnderWay(document.tools, eye, accent, amber)
-            drawPointed(document.tools.pointing, eye, writer, words)
+            drawUnderWay(document.tools, eye, accent)
+            if (sketched.isEmpty()) drawPointed(document.tools.pointing, eye, writer, words)
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
         grid = gridOf(painting, sight.snaps.pitch, document.wishes.gridOpacity),
@@ -107,11 +110,12 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     ) { width, height -> FlatEye.around(open.shownFirst(), width, height, sight.showing.isFromBack) }
 }
 
-/** The connections that are missing, as they are seen now, with their colours. */
+/** The connections that are missing, as they are seen now, with their colours. While a run is under way they are those [left] by it. */
 @Composable
-private fun OpenBoard.linksShown(sight: BoardSight, choice: BoardChoice): List<Pair<Color, List<Point>>> {
+private fun OpenBoard.linksShown(sight: BoardSight, choice: BoardChoice, left: StillToRoute?): List<Pair<Color, List<Point>>> {
     // The last lines stay until the next ones are there, so that nothing flickers.
-    val links by produceState(emptyList<MissingLink>(), this) { value = withContext(Dispatchers.Default) { this@linksShown.missing } }
+    val missing by produceState(emptyList<MissingLink>(), this) { value = withContext(Dispatchers.Default) { this@linksShown.missing } }
+    val links = left?.links ?: missing
     return remember(this, links, choice.items, choice.carrying, choice.carried, sight.links, sight.hasPowerLinks, sight.hasGroupColours) {
         links.shown(sight.links, choice.items)
             .filter { sight.hasPowerLinks || it.net !in powerNets }
@@ -126,8 +130,11 @@ private fun OpenBoard.groundWhile(tools: BoardTools, gone: Set<Int>, showing: Sh
     val edges = remember(this) { view.board.edges() }
     if (Layer.EDGE_CUTS in showing.hidden || gone.none { it in edges }) return null
     val pulled = tools.sketcher.puller.pulled
-    return remember(this, pulled, gone) {
+    val isSketched = tools.sketcher.open.ids?.any { view.board.handles[it] in edges } == true
+    return remember(this, pulled, gone, isSketched) {
         when {
+            // A sketch that is open is only lines.
+            isSketched -> PolygonSet()
             pulled.isNotEmpty() -> tools.sketcher.puller.pull?.now?.ground()
             gone.containsAll(edges) -> painting.ground
             else -> PolygonSet()
@@ -139,12 +146,6 @@ private fun OpenBoard.groundWhile(tools: BoardTools, gone: Set<Int>, showing: Sh
 @Composable
 private fun faceWhile(painting: BoardPainting, ground: PolygonSet?, carried: Point?, showing: Showing): FlatMesh? =
     remember(painting, ground, carried, showing.colours) { ground?.let { painting.face(it, carried ?: Point.ZERO, showing.colours) } }
-
-/** Draws the points of the one shape that is chosen, while it is not under way. */
-private fun DrawScope.drawHandles(tools: BoardTools, eye: FlatEye, accent: Color) {
-    val shape = tools.shapes.shape ?: return
-    if (tools.choice.carried == null && tools.sketcher.puller.pull == null) drawHandles(shape, eye, accent)
-}
 
 /** The handles of the lines around the board and its cut-outs. */
 private fun Board.edges(): Set<Int> =
@@ -172,10 +173,9 @@ private fun OpenBoard.shownFirst(): Extent =
 private const val ROOM = 100_000_000
 
 /** Draws what the tool in the hand and the job that is open have so far. */
-private fun DrawScope.drawUnderWay(tools: BoardTools, eye: FlatEye, accent: Color, amber: Color) {
+private fun DrawScope.drawUnderWay(tools: BoardTools, eye: FlatEye, accent: Color) {
     drawMeasured(tools, eye)
-    drawSketch(tools.sketcher, eye, accent)
-    (tools.job as? AutoJob)?.let { drawAuto(it, eye, accent, amber) }
+    (tools.job as? AutoJob)?.let { drawAuto(it, eye, accent) }
     tools.job?.outlines.orEmpty().forEach { drawOutline(it, eye, accent) }
 }
 
@@ -217,13 +217,16 @@ private fun OpenBoard.tracksThatMakeWay(gone: Set<Int>, sketch: RouteSketch): Li
 private const val PAD_FILL = 0.6f
 
 /** How a connection that is missing is drawn. */
-private val LINK = Color(0xB3D8D6EA)
+private val LINK = Color(0xFFFFF01F)
+
+/** How strong the colour of a net group is on such a line. */
+private const val GROUP_LINK = 0.7f
 
 /** What a line for the [net] is drawn in: the colour that its net group was given, if those are to be seen. */
 private fun OpenBoard.linkColour(net: Int, isOfGroup: Boolean): Color {
     val own = rules.facts.netClass(net).values.boardColor
     if (!isOfGroup || own.isUnspecified) return LINK
-    return Color(own.red.toFloat(), own.green.toFloat(), own.blue.toFloat(), LINK.alpha)
+    return Color(own.red.toFloat(), own.green.toFloat(), own.blue.toFloat(), GROUP_LINK)
 }
 
 /** The handles of the tracks and vias with these [ids]. */
@@ -304,14 +307,9 @@ private fun DrawScope.drawMeasured(tools: BoardTools, eye: FlatEye) {
     for (end in listOf(from, to)) drawCircle(ON_COPPER, 4.dp.toPx(), at(end, eye))
 }
 
-/** Draws the area that is traced, and the connections that could not be made. */
-private fun DrawScope.drawAuto(job: AutoJob, eye: FlatEye, accent: Color, amber: Color) {
+/** Draws the area that is traced. What is not connected afterwards is only still to route, and drawn as ever. */
+private fun DrawScope.drawAuto(job: AutoJob, eye: FlatEye, accent: Color) {
     if (job.isInArea) job.area?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
-    for (joint in job.missing) {
-        val (from, to) = at(joint.from.at, eye) to at(joint.to.at, eye)
-        drawLine(amber, from, to, 2.dp.toPx(), StrokeCap.Round)
-        for (end in listOf(from, to)) drawCircle(amber, 4.dp.toPx(), end)
-    }
 }
 
 /** Draws the frame around what is to be chosen. */

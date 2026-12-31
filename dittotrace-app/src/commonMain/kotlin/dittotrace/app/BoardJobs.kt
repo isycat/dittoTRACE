@@ -16,7 +16,15 @@ internal class BoardJobs(private val document: DesignDocument, private val tools
     private var from: Point? = null
 
     val autoTool: Tool
-        get() = Tool("Auto trace", PartIcons.AutoTrace, keys = listOf(tools.keysOf("auto")), on = now is AutoJob, family = autos) { auto() }
+        get() = Tool(
+            "Auto trace",
+            PartIcons.AutoTrace,
+            keys = listOf(tools.keysOf("auto")),
+            on = now is AutoJob && now?.asks == null,
+            family = autos,
+        ) {
+            auto()
+        }
 
     private val autos: List<Tool>
         get() = listOf(
@@ -97,4 +105,12 @@ internal class BoardJobs(private val document: DesignDocument, private val tools
     companion object {
         const val TWO_TRACKS = "Choose tracks of two or more nets first"
     }
+}
+
+/** Changes the design by [change] for the job that is open, which stays open, where any other change ends it. */
+internal fun BoardJobs.changeFor(change: () -> Unit) {
+    val job = now
+    now = null
+    change()
+    now = job
 }

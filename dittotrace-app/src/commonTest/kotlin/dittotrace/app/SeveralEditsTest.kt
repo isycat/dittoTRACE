@@ -3,16 +3,19 @@ package dittotrace.app
 import dittotrace.board.Board
 import dittotrace.board.Footprint
 import dittotrace.board.Zone
+import dittotrace.board.ZoneFill
 import dittotrace.board.edited
 import dittotrace.geometry.Angle
 import dittotrace.geometry.Point
 import dittotrace.geometry.Polygon
+import dittotrace.geometry.PolygonSet
 import dittotrace.geometry.Polyline
 import dittotrace.model.Layer
 import dittotrace.model.LayerSet
 import dittotrace.model.Uuid
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -107,6 +110,24 @@ class SeveralEditsTest {
         assertEquals(handles.reversed(), edits.order.map { it.first })
         edits.change("Change layers") { it.copy(layers = LayerSet.of(Layer.BACK_COPPER)) }
         assertEquals(1, edits.order.size)
+    }
+
+    @Test
+    fun aPressChoosesAnAreaOnlyByItsEdge() {
+        val outline = area(30_000_000, 0)
+        val corners = listOf(Point(0, 0), Point(SIZE, 0), Point(SIZE, SIZE), Point(0, SIZE)).map { it + Point(30_000_000, 0) }
+        val copper = PolygonSet(mutableListOf(Polygon(Polyline(corners, closed = true))))
+        val full = outline.copy(fills = mapOf(Layer.FRONT_COPPER to ZoneFill(copper)))
+        choice.keep("Area", board.edited { add(full) })
+        val handle = board.handles.getValue(full.id)
+        val inside = Point(30_000_000 + SIZE / 2, SIZE / 2)
+        choice.press(inside, REACH)
+        assertTrue(choice.items.isEmpty())
+        assertFalse(choice.pointAt(inside, REACH))
+        assertEquals(1, choice.under(document, inside, REACH).size)
+        choice.press(Point(30_000_000, SIZE / 2), REACH)
+        assertEquals(setOf(handle), choice.items)
+        assertTrue(choice.pointAt(inside, REACH))
     }
 
     @Test

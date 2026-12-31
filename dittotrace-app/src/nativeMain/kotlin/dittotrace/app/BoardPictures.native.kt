@@ -38,7 +38,7 @@ internal actual class BoardPictures actual constructor() : AutoCloseable {
         val bitmap = Bitmap()
         bitmap.allocPixels(ImageInfo.makeN32(frame.width, frame.height, ColorAlphaType.OPAQUE))
         bitmap.installPixels(pixels)
-        return bitmap.asComposeImageBitmap()
+        return bitmap.shrunk(picture.finer).asComposeImageBitmap()
     }
 
     actual fun free(drawn: ImageBitmap) = drawn.asSkiaBitmap().close()

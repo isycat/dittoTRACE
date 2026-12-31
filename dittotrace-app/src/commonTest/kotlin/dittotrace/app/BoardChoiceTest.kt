@@ -2,8 +2,11 @@ package dittotrace.app
 
 import dittotrace.board.Footprint
 import dittotrace.board.Track
+import dittotrace.board.TrackSegment
+import dittotrace.board.edited
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
+import dittotrace.model.Uuid
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,6 +31,25 @@ class BoardChoiceTest {
         assertEquals(1, choice.items.size)
         choice.press(empty, REACH)
         assertTrue(choice.items.isEmpty())
+    }
+
+    @Test
+    fun aDoublePressTakesThePadUnderTheEndOfATrack() {
+        choice.press(left, REACH)
+        val part = choice.items
+        val board = checkNotNull(document.openBoard).view.board
+        val net = checkNotNull(board.nets.find("/A"))
+        val track = TrackSegment(Uuid.ofName("track"), left, right, 250_000, Layer.FRONT_COPPER, net = net)
+        choice.keep("Track", board.edited { add(track) })
+        choice.press(left, REACH)
+        val chosen = choice.items
+        assertTrue(chosen != part, "The track lies in the pad and is thinner")
+        choice.press(left, REACH, goesIn = true)
+        assertEquals(part to 0, choice.items to choice.pad)
+        val between = Point(left.x + 3_000_000, left.y)
+        choice.press(between, REACH)
+        choice.press(between, REACH, goesIn = true)
+        assertEquals(chosen to null, choice.items to choice.pad)
     }
 
     @Test
@@ -86,10 +108,11 @@ class BoardChoiceTest {
     }
 
     @Test
-    fun aSecondPressChoosesThePadAndItsPanelChangesIt() {
+    fun aDoublePressChoosesThePadAndItsPanelChangesIt() {
+        choice.press(left, REACH)
         choice.press(left, REACH)
         assertEquals(null, choice.chosenPad)
-        choice.press(left, REACH)
+        choice.press(left, REACH, goesIn = true)
         val chosen = checkNotNull(choice.chosenPad)
         assertEquals(PadSides.FRONT, PadSides.of(chosen.pad))
         choice.changePad(chosen) { on(PadSides.THROUGH) }
@@ -100,6 +123,17 @@ class BoardChoiceTest {
         choice.press(left, REACH)
         assertEquals(null, choice.chosenPad)
         assertEquals(1, choice.items.size)
+    }
+
+    @Test
+    fun pressesWithNextGoThroughWhatLiesThere() {
+        choice.press(left, REACH)
+        val part = choice.items
+        choice.press(left, REACH, next = true)
+        assertEquals(part, choice.items)
+        assertTrue(choice.chosenPad != null)
+        choice.press(left, REACH, next = true)
+        assertEquals(part to null, choice.items to choice.chosenPad)
     }
 
     @Test
@@ -185,7 +219,7 @@ class BoardChoiceTest {
         val put = NewThings(checkNotNull(document.openBoard), Layer.FRONT_COPPER, null).put(PutKind.HOLE, listOf(empty))
         document.keepNew("Hole", checkNotNull(put.board))
         assertEquals("Hole", nameOf(document, choice.items))
-        choice.press(empty, REACH)
+        choice.press(empty, REACH, goesIn = true)
         val wide = 5_000_000
         choice.changePad(checkNotNull(choice.chosenPad)) { drilled(wide) }
         val stack = checkNotNull(choice.chosenPad).pad.stack

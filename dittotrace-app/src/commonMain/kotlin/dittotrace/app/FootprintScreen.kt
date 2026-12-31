@@ -40,7 +40,7 @@ internal fun BoxScope.FootprintScreen(document: PartDocument) {
     val tools = document.footprintTools
     // Until the libraries are read it is not known what there is to see.
     if (document.design.shelf.libraries != null) FlatFootprint(tools)
-    SketchSizes(tools.sketcher, tools.sight.eye)
+    SketchOnView(tools.sketcher, tools.sight.eye, document.footprintPanels)
     EyeBeside(document.footprintPanels) { tools.menus.view() }
     val measured = tools.measure.length?.let { millimetres(it.roundToInt(), FlatEye.BOARD_UNITS) }
     val grid = "grid ${millimetres(tools.step, FlatEye.BOARD_UNITS)}"
@@ -81,8 +81,9 @@ private fun FootprintTools.chosenInWords(): String? {
 @Composable
 private fun FlatFootprint(tools: FootprintTools) {
     val drawing = tools.drawing
-    val triangles = remember(drawing, tools.chosen, tools.showing) {
-        drawing.triangles(tools.chosen, tools.showing)
+    val sketched = tools.sketcher.open.ids.orEmpty()
+    val triangles = remember(drawing, tools.chosen, tools.showing, sketched) {
+        drawing.triangles(tools.chosen, tools.showing, sketched)
     }
     val shown = tools.shown
     val spans = remember(shown, tools.hasDistances) { if (tools.hasDistances) shown.spans() else emptyList() }
@@ -97,10 +98,6 @@ private fun FlatFootprint(tools: FootprintTools) {
         over = { eye ->
             drawOrigin(eye)
             for (span in spans) drawSpan(span, eye, writer, words)
-            (tools.one as? BoardShape)?.takeIf {
-                tools.pen == null && tools.sketcher.puller.pull == null
-            }?.let { drawHandles(it, eye, accent) }
-            drawSketch(tools.sketcher, eye, accent)
             tools.frame.ends?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
             tools.measure.line?.let { (from, to) -> drawLine(ON_COPPER, at(from, eye), at(to, eye), 2.dp.toPx(), StrokeCap.Round) }
         },

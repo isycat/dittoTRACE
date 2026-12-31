@@ -110,12 +110,16 @@ private fun ProblemPanel(problem: Violation, document: DesignDocument, open: Ope
 /** What stands on the board as words: the chosen problem, or what a job there adds. */
 @Composable
 internal fun BoxScope.OnTheBoard(document: DesignDocument) {
-    val job = document.tools.job
+    val job = document.tools.job?.takeIf { document.tools.isBusy }
     val eye = document.sight.eye ?: return
     if (job == null) {
         ProblemMark(document)
-        SketchSizes(document.tools.sketcher, eye)
-        for ((at, text) in document.tools.shapes.labels()) LabelAt(at, eye, text, ViewLabelKind.Name, 20.dp)
+        SketchOnView(document.tools.sketcher, eye, document.panelsShown)
+        if (document.tools.sketcher.open.ids ==
+            null
+        ) {
+            for ((at, text) in document.tools.shapes.labels()) LabelAt(at, eye, text, ViewLabelKind.Name, 20.dp)
+        }
         return
     }
     if (job is SwapJob) for ((at, text) in job.labels()) LabelAt(at, eye, text, ViewLabelKind.Name)

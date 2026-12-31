@@ -12,8 +12,8 @@ import com.isycat.ditto3d.renderer.Overlays
 import com.isycat.ditto3d.renderer.Renderer
 import dittotrace.painting.SolidMesh
 
-/** What ditto3D-renderer is to draw. */
-internal class Picture(val frame: Frame, val overlays: Overlays = Overlays(), val solids: List<Solid> = emptyList())
+/** What ditto3D-renderer is to draw. The [frame] has so many times [finer] pixels each way than it is shown with. */
+internal class Picture(val frame: Frame, val overlays: Overlays = Overlays(), val solids: List<Solid> = emptyList(), val finer: Int = 1)
 
 /** A [mesh] in a picture, by an [id] that no other one there has. One that is [chosen] gets a line around it. */
 internal class Solid(val id: Long, val mesh: SolidMesh, val chosen: Boolean = false)

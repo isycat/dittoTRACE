@@ -20,6 +20,8 @@ internal class PartLibraries(
     val footprints: Map<LibraryId, Footprint>,
     /** The finished blocks. */
     val blocks: Map<LibraryId, PartBlock> = emptyMap(),
+    /** The symbols that stand for power, which are no parts. */
+    val powers: Map<LibraryId, LibrarySymbol> = emptyMap(),
 ) {
     private val entries by lazy {
         symbols.entries.flatMap { (id, symbol) -> LibraryEntry.ofSymbols(id.library, mapOf(id.name to symbol)) } +
@@ -81,7 +83,15 @@ internal class PartLibraries(
                     readable { readFootprint(bytes).value }?.let { footprints[id] = it.copy(source = id) }
                 }
             }
-            return PartLibraries(symbols.filterValues { !it.isPower }, footprints, PartBlock.read(files, nameOf))
+            val (powers, parts) = symbols.entries.partition { it.value.isPower }
+            return PartLibraries(
+                parts.associate {
+                    it.toPair()
+                },
+                footprints,
+                PartBlock.read(files, nameOf),
+                powers.associate { it.toPair() },
+            )
         }
 
         /** Whether a file at [path] holds parts. */
@@ -92,6 +102,7 @@ internal class PartLibraries(
             libraries.asReversed().fold(emptyMap()) { all, each -> all + each.symbols },
             libraries.asReversed().fold(emptyMap()) { all, each -> all + each.footprints },
             libraries.asReversed().fold(emptyMap()) { all, each -> all + each.blocks },
+            libraries.asReversed().fold(emptyMap()) { all, each -> all + each.powers },
         )
 
         private fun symbolsOf(library: String, bytes: ByteArray): Map<LibraryId, LibrarySymbol> {

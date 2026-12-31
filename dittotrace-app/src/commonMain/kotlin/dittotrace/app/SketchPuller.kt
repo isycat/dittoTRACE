@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dittotrace.board.Board
 import dittotrace.board.BoardShape
+import dittotrace.board.Constraint
 import dittotrace.geometry.Point
 import dittotrace.model.Uuid
 
@@ -49,13 +50,27 @@ internal class SketchPuller(private val ground: SketchGround) {
         return new != null
     }
 
+    /** Begins to pull [pick] of the open sketch [scene], pressed at [at]. Whether anything of it can move. */
+    fun grab(scene: SketchScene, pick: SketchPick, at: Point): Boolean {
+        val new = scene.pullOf(pick, at) ?: return false
+        val old = scene.board.handles
+        held = new.before.all<Constraint>().filter { it.id !in old }.map { it.id }
+        pressed = at
+        pull = new
+        return true
+    }
+
     private fun Board.isLocked(id: Uuid) = handles[id]?.let(items::find)?.isLocked == true
 
     /** Pulls on to [at]; a point goes to what is [caught] there. */
     fun carry(at: Point, caught: (Point) -> Caught) {
         val pull = pull ?: return
         // What is no point keeps the place on the grid that it had.
-        val aim = if (pull.isPoint) caught(at) else Caught(pull.from + (ground.free(at) - ground.free(pressed)))
+        val aim = if (pull.isPoint) {
+            caught(at).let { if (it.isFree) Caught(ground.free(at + (pull.from - pressed))) else it }
+        } else {
+            Caught(pull.from + (ground.free(at) - ground.free(pressed)))
+        }
         to = aim.takeIf { pull.isPoint }
         pull.pull(aim)
         pulled = pull.changed
@@ -67,7 +82,7 @@ internal class SketchPuller(private val ground: SketchGround) {
         val isChanged = pulled.isNotEmpty()
         val ties = held
         drop()
-        if (isChanged) ground.keep(done.name, if (ties.isEmpty()) done.now else done.now.without(ties.toSet()), emptySet())
+        if (isChanged) ground.keep(done.name, done.settled().run { if (ties.isEmpty()) this else without(ties.toSet()) }, emptySet())
         return true
     }
 

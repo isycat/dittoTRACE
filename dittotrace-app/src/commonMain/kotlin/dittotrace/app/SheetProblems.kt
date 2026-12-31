@@ -29,14 +29,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** What is wrong with the schematic of [document]. Once it was looked for, every edit looks again. */
+/** What is wrong with the schematic of [document]. Every edit looks again, unless a person switched that off. */
 internal class SheetProblems(private val document: DesignDocument) {
-    private val checks = SchematicChecks(ComputerClock)
+    private var libraries = document.shelf.known
+    private var checks = SchematicChecks(ComputerClock, libraries)
     private val turn = Mutex()
     private var settings = CheckSettings()
 
     /** Whether problems are looked for. */
-    var isOn: Boolean by mutableStateOf(false)
+    var isOn: Boolean by mutableStateOf(true)
 
     /** All problems that are not accepted, errors first. */
     var found: List<Violation> by mutableStateOf(emptyList())
@@ -54,10 +55,20 @@ internal class SheetProblems(private val document: DesignDocument) {
     suspend fun look(open: OpenSchematic) {
         val head = document.project.head
         val new = checkSettings(head.settings).copy(exclusions = head.accepted)
-        val all = withContext(Dispatchers.Default) { turn.withLock { open.check(checks, new) } }
+        val known = document.shelf.known
+        val all = withContext(Dispatchers.Default) { turn.withLock { checksAgainst(known).let { open.check(it, new) } } }
         settings = new
         found = all.filter { !it.isExcluded }.sortedBy { if (new.severityOf(it.check) == Severity.ERROR) 0 else 1 }
         chosen = chosen?.let { last -> found.find { it.check == last.check && it.sheet == last.sheet && it.items == last.items } }
+    }
+
+    /** The checks, which begin anew where [known] are other libraries than before. */
+    private fun checksAgainst(known: KnownParts): SchematicChecks {
+        if (known !== libraries) {
+            libraries = known
+            checks = SchematicChecks(ComputerClock, known)
+        }
+        return checks
     }
 
     /** Goes to the place of [problem], or lets go of the one that was looked at. */

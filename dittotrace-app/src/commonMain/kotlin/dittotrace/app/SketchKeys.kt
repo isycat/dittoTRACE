@@ -6,7 +6,8 @@ import toolkit.appshell.keys.KeyCodes
 import toolkit.appshell.keys.KeyContext
 
 /** A key that changes to another tool while something is drawn, the same one as in a sketch of dittoCAD. */
-private enum class SketchKey(val kind: SketchKind, val title: String, val chord: KeyChord) {
+private enum class SketchKey(val kind: SketchKind?, val title: String, val chord: KeyChord) {
+    SELECT(null, "Select", KeyChord(KeyCodes.S)),
     LINE(SketchKind.LINE, "Line", KeyChord(KeyCodes.L)),
     RECTANGLE(SketchKind.RECTANGLE, "Rectangle", KeyChord(KeyCodes.R)),
     CIRCLE(SketchKind.CIRCLE, "Circle", KeyChord(KeyCodes.C)),
@@ -15,8 +16,8 @@ private enum class SketchKey(val kind: SketchKind, val title: String, val chord:
     DIMENSION(SketchKind.DIMENSION, "Dimension", KeyChord(KeyCodes.D)),
 }
 
-/** The keys of the tools that draw, which [take] one while [isDrawing]. They come before what else the same letters do. */
-internal fun sketchKeys(tools: String, isDrawing: () -> Boolean, take: (SketchKind) -> Unit): List<KeyAction> =
+/** The keys of the tools that draw, which [take] one while [isDrawing], or none. They come before what else the same letters do. */
+internal fun sketchKeys(tools: String, isDrawing: () -> Boolean, take: (SketchKind?) -> Unit): List<KeyAction> =
     SketchKey.entries.map { key ->
         KeyAction(
             id = "$tools.sketch.${key.name.lowercase()}",

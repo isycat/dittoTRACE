@@ -3,6 +3,7 @@ package dittotrace.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.isycat.compose.ditto.BarFill
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.MenuItem
@@ -64,17 +65,25 @@ internal fun <T> Copying.keys(
     action("all", "Choose all" to "Chooses all there is", KeyCodes.A, { true }, ::chooseAll),
 )
 
-/** What a right press on something offers of this. [keysOf] gives the keys of an action. */
-internal fun Copying.onChosen(keysOf: (String) -> String): List<MenuEntry> = listOf(
-    MenuItem("Copy", DittoIcons.ContentCopy, keysOf("copy")) { copy() },
-    MenuItem("Cut", DittoIcons.ContentCut, keysOf("cut")) { cut() },
-)
+/** What a right press on something offers of this, for who wants buttons beside the keys. [keysOf] gives the keys of an action. */
+internal fun Copying.onChosen(keysOf: (String) -> String): List<MenuEntry> = if (ActionButtons.fill == BarFill.Slick) {
+    emptyList()
+} else {
+    listOf(
+        MenuItem("Copy", DittoIcons.ContentCopy, keysOf("copy")) { copy() },
+        MenuItem("Cut", DittoIcons.ContentCut, keysOf("cut")) { cut() },
+    )
+}
 
-/** What a right press beside all things offers of this. */
-internal fun Copying.onNothing(keysOf: (String) -> String): List<MenuEntry> = listOf(
-    MenuItem("Paste", DittoIcons.ContentPaste, keysOf("paste"), enabled = canPaste, why = "Nothing was copied yet") { paste() },
-    MenuItem("Choose all", TraceIcons.Alike, keysOf("all")) { chooseAll() },
-)
+/** What a right press beside all things offers of this, for who wants buttons beside the keys. */
+internal fun Copying.onNothing(keysOf: (String) -> String): List<MenuEntry> = if (ActionButtons.fill == BarFill.Slick) {
+    emptyList()
+} else {
+    listOf(
+        MenuItem("Paste", DittoIcons.ContentPaste, keysOf("paste"), enabled = canPaste, why = "Nothing was copied yet") { paste() },
+        MenuItem("Choose all", TraceIcons.Alike, keysOf("all")) { chooseAll() },
+    )
+}
 
 /** Copies what is chosen on a sheet. */
 internal class SheetCopying(private val document: DesignDocument, private val tools: SheetTools) : Copying {
@@ -102,9 +111,9 @@ internal class SheetCopying(private val document: DesignDocument, private val to
         val (piece, middle) = Copies.ofSheet ?: return
         val path = choice.sheet?.view?.place?.file ?: return
         val before = document.project.loadSchematic() ?: return
-        // What was on the grid stays on it.
+        // What was cut comes back as itself, so that boards still know it. What was on the grid stays on it.
         val by = pointer?.let { SHEET_GRID.nearest(it - middle) } ?: ASIDE
-        when (val outcome = PasteItems(path, piece, by, Uuid.random()).applyTo(before)) {
+        when (val outcome = PasteItems(path, piece, by, Uuid.random(), keepsLost = true).applyTo(before)) {
             is Outcome.Refused -> choice.refusal = outcome.reason
             is Outcome.Done -> choice.choose(choice.keep("Paste", outcome.design))
         }

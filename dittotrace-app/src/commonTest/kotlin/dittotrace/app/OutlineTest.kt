@@ -54,8 +54,21 @@ class OutlineTest {
     fun theFirstBoardStartsWithItsOutline() {
         assertEquals(PutKind.RECTANGLE, tools.put?.kind)
         draw(Point(0, 0), Point(SIDE, SIDE / 2))
-        val shape = assertNotNull(tools.shapes.shape)
-        assertEquals(Layer.EDGE_CUTS, shape.layer)
+        val lines = board.all<BoardShape>().toList()
+        assertEquals(List(4) { Layer.EDGE_CUTS }, lines.map { it.layer })
+        assertEquals(lines.mapTo(HashSet()) { it.id }, tools.sketcher.open.ids, "It is open as a sketch")
+        assertTrue(tools.choice.items.isEmpty())
+    }
+
+    /** Chooses the last thing that was drawn. */
+    private fun chooseLast() = tools.choice.choose(setOf(board.handles.getValue(board.all<BoardShape>().last().id)))
+
+    @Test
+    fun aRectangleFromItsMiddleHasItsSizeInThePanel() {
+        tools.take(PutKind.MIDDLE_RECTANGLE)
+        draw(Point(SIDE / 2, SIDE / 4), Point(SIDE, SIDE / 2))
+        chooseLast()
+        tools.shapes.tie(emptySet())
         assertTrue(tools.shapes.ties.isEmpty(), "It can be pulled until a size is typed")
         tools.shapes.tie(ShapeTie.entries.toSet())
         assertEquals(listOf("60 mm", "30 mm"), tools.shapes.labels().map { it.second })
@@ -76,11 +89,12 @@ class OutlineTest {
         document.sight.layer = Layer.FRONT_COPPER
         tools.take(PutKind.CIRCLE)
         draw(Point(SIDE / 2, SIDE / 2), Point(SIDE / 2 + SIDE / 10, SIDE / 2))
+        chooseLast()
         assertEquals(Layer.FRONT_SILK, tools.shapes.shape?.layer)
         tools.shapes.cut(true)
         assertTrue(tools.shapes.isCut)
         tools.shapes.cut(false)
-        assertEquals(1, board.all<BoardShape>().count { it.layer == Layer.EDGE_CUTS })
+        assertEquals(4, board.all<BoardShape>().count { it.layer == Layer.EDGE_CUTS })
     }
 
     private fun waiting(): List<NetlistPart> {
