@@ -1,6 +1,7 @@
 package dittotrace.app
 
 import com.isycat.compose.ditto.DittoIcons
+import com.isycat.compose.ditto.FloatingMenu
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.MenuLine
@@ -19,10 +20,10 @@ private val HIDDEN = listOf(FieldKind.REFERENCE to "Show the letter", FieldKind.
 
 /** The menus over the symbol of the part in [document], and that which a right press opens on it. */
 internal class SymbolMenus(private val document: PartDocument, private val tools: SymbolTools) {
-    fun overView(): List<ViewMenu> = listOf(
-        ViewMenu("Add", ToolIcons.Add, ::add),
-        ViewMenu("Arrange", DittoIcons.GridView) { arrange() + listOf(MenuLine, grid()) },
-        ViewMenu("Check", TraceIcons.Rules, ::check),
+    fun overView(): List<FloatingMenu> = listOf(
+        FloatingMenu("Add", ToolIcons.Add, entries = ::add),
+        FloatingMenu("Arrange", DittoIcons.GridView) { arrange() + listOf(MenuLine, grid()) },
+        FloatingMenu("Check", TraceIcons.Rules, entries = ::check),
     )
 
     fun onChosen(): List<MenuEntry> = arrange() + MenuLine + tools.copying.onChosen(tools::keysOf) +
@@ -39,7 +40,7 @@ internal class SymbolMenus(private val document: PartDocument, private val tools
                 document.change("Pin numbers", symbol.copy(showsPinNumbers = !symbol.showsPinNumbers))
             },
             MenuLine,
-            MenuItem("Show all of it") { tools.sight.eye = null },
+            document.frameKey.item(),
         )
     }
 

@@ -1,6 +1,7 @@
 package dittotrace.app
 
 import dittotrace.board.checks.BoardReport
+import dittotrace.board.checks.BoardSurroundings
 import dittotrace.board.files.writeBoard
 import dittotrace.board.zones.ZoneFiller
 import dittotrace.work.Progress
@@ -27,7 +28,7 @@ class BoardRunTest {
     @Test
     fun aBoardCheckedBesideThePageHasTheSameFaults() {
         val open = SmallDesign.document(SmallDesign.pair()).project.let { OpenBoard.of(it, it.head.boards.first()) }
-        fun check(board: OpenBoard) = checkHere(board, null, StopSign.NEVER, Progress.NONE)
+        fun check(board: OpenBoard) = checkHere(board, BoardSurroundings(), null, StopSign.NEVER, Progress.NONE)
         val there = check(BoardWire.readOrder(open.board.file, BoardWire.order(open)))
         val known = BoardReport.read(open.rules, there.toText())
         val here = check(open).violations

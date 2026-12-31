@@ -3,7 +3,6 @@ package dittotrace.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -27,19 +26,15 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.ActionBar
-import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
-import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
-import com.isycat.compose.ditto.LoadingMark
+import com.isycat.compose.ditto.MenuLine
 import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.SearchField
-import com.isycat.compose.ditto.StatusLine
 import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
-import com.isycat.compose.ditto.ViewEye
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
 import dittotrace.schematic.SheetPlace
@@ -120,14 +115,14 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val sight = document.sheets[place.path]
     val tools = document.sheetTools
     ShownSheet(open, place, document, sight, takesTools = true)
-    EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { sheetViewMenu(document) }
+    EyeBeside(document.sheetPanels) { listOf(document.frameKey.item(), MenuLine) + sheetViewMenu(document) }
     val facts = sheetFacts(document, sight, "${place.name}, page ${place.number} of ${places.size}")
     val problems = document.sheetProblems
     LookForProblems(open, problems, document.project.head.accepted)
     val problem = problems.chosen?.takeIf { problems.isOn && it.sheet == place.path }
     sight.eye?.let { eye -> if (problem != null) ProblemMark(open, problem, eye) }
     ViewStatus(withProblems(problems, facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
-    JoinQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = BELOW_BAR))
+    JoinQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = BELOW_BAR).underNotices())
     val scope = rememberCoroutineScope()
     val part = remember(open, sight.part) { sight.part?.let(open::part) }
     val panels = listOf(
@@ -228,6 +223,7 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
         },
         grid = Grid(PITCH, document.wishes.gridOpacity),
         corner = document.small.corner(document),
+        hasBackground = document.wishes.hasBackground,
     ) { width, height ->
         val eye = FlatEye.around(sheet.area, width, height, units = FlatEye.SHEET_UNITS)
         // One begins on an empty sheet at its true size.

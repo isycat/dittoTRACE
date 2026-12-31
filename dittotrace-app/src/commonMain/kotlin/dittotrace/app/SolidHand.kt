@@ -48,10 +48,11 @@ internal class SolidHand(private val document: DesignDocument, private val sight
         )
     }
 
-    /** Lists all parts at the pixel [at], also those that are hidden by others or by the board. */
-    private fun hold(at: Offset) {
+    /** Lists all parts at the pixel [at], also those that are hidden by others or by the board. Whether there are any. */
+    private fun hold(at: Offset): Boolean {
         val rows = sight.eye?.ray(at)?.let(parts()::along).orEmpty().map { row(it.handle) }
         held = if (rows.isEmpty()) null else Held(at, rows)
+        return rows.isNotEmpty()
     }
 
     private fun row(part: Int): Under {
@@ -63,7 +64,7 @@ internal class SolidHand(private val document: DesignDocument, private val sight
         ) { adds -> choice.choose(if (adds) choice.items + part else setOf(part)) }
     }
 
-    /** Hears presses of the main button or a finger that don't become drags. */
+    /** Hears presses of the main button or a finger that don't become drags. One that opened a list leaves it to that to choose. */
     suspend fun presses(scope: PointerInputScope) = with(scope) {
         val still = STILL.toPx()
         awaitEachGesture {
@@ -71,14 +72,15 @@ internal class SolidHand(private val document: DesignDocument, private val sight
             if (down.type == PointerType.Mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
             val adds = currentEvent.keyboardModifiers.addsToChoice
             var isPress = true
-            val isOver = follow(down, { hold(down.position) }) { event, change ->
+            var isHeld = false
+            val isOver = follow(down, { isHeld = hold(down.position) }) { event, change ->
                 if (isPress && (event.changes.size > 1 || (change.position - down.position).getDistance() > still)) {
                     isPress = false
                     close()
                 }
                 isPress
             }
-            if (isOver && isPress) press(down.position, adds)
+            if (isOver && isPress && !isHeld) press(down.position, adds)
         }
     }
 }

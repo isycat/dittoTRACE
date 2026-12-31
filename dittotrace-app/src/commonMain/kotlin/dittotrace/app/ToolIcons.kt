@@ -56,6 +56,12 @@ internal object ToolIcons {
     /** Draws a circle, or is one. */
     val Circle: ImageVector by lazy { DittoIcons.symbol(CIRCLE_PATH) }
 
+    /** Draws a rectangle from its middle. */
+    val MiddleRectangle: ImageVector by lazy { DittoIcons.symbol(RECTANGLE_PATH + DOT_PATH) }
+
+    /** Draws a slot. */
+    val Slot: ImageVector by lazy { DittoIcons.symbol(SLOT_PATH) }
+
     /** A finished block of a library. */
     val Block: ImageVector by lazy { DittoIcons.symbol(BLOCK_PATH) }
 
@@ -154,4 +160,9 @@ internal object ToolIcons {
             "150-390h270q12.75 0 21.38 8.62Q450-372.75 450-360v210q0 12.75-8.62 21.37Q432.75-120 420-120H150q-12.75 0-21.37-8.63Q" +
             "120-137.25 120-150Zm60-360h210v-270H180v270Zm390 330h210v-270H570v270Zm0-450h210v-150H570v150ZM180-180h210v-150H180v" +
             "150Zm210-330Zm180-120Zm0 180ZM390-330Z"
+    private const val DOT_PATH =
+        "M430-480q0-21 14.5-35.5T480-530q21 0 35.5 14.5T530-480q0 21-14.5 35.5T480-430q-21 0-35.5-14.5T430-480Z"
+    private const val SLOT_PATH =
+        "M280-280q-83 0-141.5-58.5T80-480q0-83 58.5-141.5T280-680h400q83 0 141.5 58.5T880-480q0 83-58.5 141.5T680-280H280Z" +
+            "m0-60h400q58 0 99-41t41-99q0-58-41-99t-99-41H280q-58 0-99 41t-41 99q0 58 41 99t99 41Z"
 }

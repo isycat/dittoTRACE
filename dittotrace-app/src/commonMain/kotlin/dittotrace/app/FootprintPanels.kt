@@ -28,6 +28,8 @@ import dittotrace.board.BoardText
 import dittotrace.board.FileModel
 import dittotrace.board.Pad
 import dittotrace.board.PadShape
+import dittotrace.board.constraints.asBoard
+import dittotrace.board.constraints.madeOf
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
 import dittotrace.model.LayerSet
@@ -166,6 +168,9 @@ internal fun FootprintShapeRows(shape: BoardShape, tools: FootprintTools) = Prop
                 if (it is BoardShape) it.copy(graphic = it.graphic.copy(stroke = it.graphic.stroke.copy(width = width))) else it
             }
         }
+    }
+    TiesRows(shape, tools.document.footprint.asBoard()) { name, board ->
+        tools.document.change(name, tools.document.footprint.madeOf(board))
     }
 }
 

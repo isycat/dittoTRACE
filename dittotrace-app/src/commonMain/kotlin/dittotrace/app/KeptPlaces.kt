@@ -6,6 +6,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import com.isycat.compose.ditto.BarPlace
+import com.isycat.compose.ditto.CubePlace
+import com.isycat.compose.ditto.CubeSpot
 import com.isycat.compose.ditto.LocalPanelsKept
 import com.isycat.compose.ditto.PanelsKept
 import kotlinx.coroutines.delay
@@ -31,6 +33,12 @@ internal class KeptPlaces(private val store: Preferences? = null) {
     /** The bar called [name], where it stood last. */
     fun bar(name: String) = BarPlace(store?.read(FILE + name + BAR))
 
+    /** The cube of the view called [name], where it stood last, or else at the top right. */
+    fun cube(name: String): CubeSpot {
+        val kept = store?.read(FILE + name + CUBE)
+        return CubeSpot(CubePlace.entries.find { it.name == kept } ?: CubePlace.TopRight) { store?.write(FILE + name + CUBE, it.name) }
+    }
+
     /** Writes down where the [bar] called [name] is, each time it was moved. */
     @Composable
     fun Keep(name: String, bar: BarPlace) {
@@ -45,6 +53,7 @@ internal class KeptPlaces(private val store: Preferences? = null) {
 
     companion object {
         private const val BAR = "-bar"
+        private const val CUBE = "-cube"
         private const val FILE = "dittotrace-places-"
         private const val STILL = 300L
 

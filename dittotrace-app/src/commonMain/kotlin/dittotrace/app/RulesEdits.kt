@@ -98,7 +98,8 @@ internal fun lengthSetting(name: String, length: Int, usual: Int, least: Int = 1
 internal fun inWords(vararg lengths: Int): String =
     lengths.joinToString(" / ", postfix = " mm") { "${it / FlatEye.BOARD_UNITS}".removeSuffix(".0") }
 
-private val LENGTH = 96.dp
+/** How wide a field for a length is. */
+internal val LENGTH = 96.dp
 private const val STEP = 0.01
 
 /** The copper of an inner layer is told to a tenth of a micrometre. */

@@ -3,9 +3,12 @@ package dittotrace.app
 import dittotrace.board.TrackSegment
 import dittotrace.board.Zone
 import dittotrace.board.ZoneJoin
+import dittotrace.board.ZoneStyle
 import dittotrace.board.editing.StackPresets
 import dittotrace.board.editing.StackSettings
 import dittotrace.board.rules.LeastSizes
+import dittotrace.files.Json
+import dittotrace.geometry.Angle
 import dittotrace.geometry.Point
 import dittotrace.geometry.Polygon
 import dittotrace.geometry.Polyline
@@ -167,6 +170,37 @@ class RulesPagesTest {
         assertEquals(130_000, edits.length("${RulesEdits.DESIGN}.rules.min_track_width"))
         val opened = OpenBoard.of(document.project, assertNotNull(document.board))
         assertEquals(130_000, opened.rules.settings.least.trackWidth)
+    }
+
+    @Test
+    fun newAreasAreAsKicadSaysAndOnlyWhatChangesIsWritten() {
+        val zones = "${RulesEdits.DESIGN}.defaults.zones"
+        val said = Json.parse(
+            """{"border_display_style": 3, "border_hatch_pitch": 0.6, "corner_radius": 0.4, "corner_smoothing": 2, "fill_mode": 1,
+            "hatch_gap": 1.6, "hatch_orientation": 45, "hatch_smoothing_level": 2, "hatch_smoothing_value": 0.3, "hatch_thickness": 1.10,
+            "min_clearance": 0.41, "min_island_area": 12.5, "min_thickness": 0.01, "pad_connection": 3, "remove_islands": 2,
+            "thermal_relief_gap": 0.42, "thermal_relief_spoke_width": 0.43, "of_later": 1}""",
+        )
+        val settings = edits.settings.with(zones, said)
+        val style = ZoneStyle(
+            clearance = 410_000,
+            padJoin = ZoneJoin.SPOKES_FOR_HOLES,
+            thermalGap = 420_000,
+            spokeWidth = 430_000,
+            corners = ZoneStyle.Corners.ROUND,
+            cornerRadius = 400_000,
+            islands = ZoneStyle.Islands.REMOVE_SMALL,
+            minIslandArea = 12_500_000_000_000,
+            mode = ZoneStyle.Mode.HATCH,
+            hatch = ZoneStyle.Hatch(1_100_000, 1_600_000, Angle(45.0), smoothing = 2, smoothingValue = 0.3),
+            edge = ZoneStyle.Edge.PLAIN,
+            edgePitch = 600_000,
+        )
+        assertEquals(style, NewAreas.of(settings))
+        assertEquals(settings, NewAreas.put(style, settings))
+        val solid = NewAreas.put(style.copy(padJoin = ZoneJoin.SOLID), settings)
+        assertEquals(settings.with("$zones.pad_connection", Json.of(2)), solid)
+        assertEquals(ZoneStyle(), NewAreas.of(NewAreas.put(ZoneStyle(), settings)))
     }
 
     @Test

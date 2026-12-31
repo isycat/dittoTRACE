@@ -1,9 +1,7 @@
 package dittotrace.app
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,10 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import com.isycat.compose.ditto.Upright
-import com.isycat.compose.ditto.ViewCube
-import com.isycat.ditto3d.renderer.Background
 import com.isycat.ditto3d.renderer.Frame
 import dittotrace.painting.SolidPainting
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +27,16 @@ internal class SolidSight {
 
     /** The board that is seen, or null until it is there. */
     var painting: SolidPainting? by mutableStateOf(null)
+
+    /** Whether the [eye] was last given a board that has no shape yet, and so no size to look at. */
+    private var isBare = false
+
+    /** Looks at [board] in a view of this [size]: as before, or at all of it the first time that there is something to see. */
+    fun fit(board: SolidPainting, size: IntSize) {
+        eye = eye?.takeIf { !isBare }?.copy(width = size.width, height = size.height)
+            ?: SolidEye.around(board.width, board.depth, size.width, size.height)
+        isBare = board.board.isEmpty
+    }
 }
 
 /** The parts of a board that aren't shown in space, by the handles of their footprints. */
@@ -81,22 +85,17 @@ internal fun SolidView(open: OpenBoard, document: DesignDocument, sight: SolidSi
     ) {
         if (size.width == 0 || size.height == 0) return@Box
         LaunchedEffect(sight, painting) { sight.painting = painting }
-        LaunchedEffect(sight, size) {
-            sight.eye = sight.eye?.copy(width = size.width, height = size.height)
-                ?: SolidEye.around(painting.width, painting.depth, size.width, size.height)
-        }
+        LaunchedEffect(sight, size, painting.board.isEmpty) { sight.fit(painting, size) }
         // In the new size at once: a frame without the picture would close its renderer and open another.
         val eye = sight.eye?.copy(width = size.width, height = size.height) ?: return@Box
-        val ground = VIEW.surface
         val accent = VIEW.primary
-        val plain = floatArrayOf(ground.red, ground.green, ground.blue, 1f)
         val line = floatArrayOf(accent.red, accent.green, accent.blue, 1f)
         val solids = remember(painting, shown, choice.items, hand.lit) {
             listOf(Solid(0, painting.board)) +
                 shown.map { Solid(it.handle + 1L, it.mesh, it.handle in choice.items || it.handle == hand.lit) }
         }
         RenderedPicture(
-            Picture(Frame(size.width, size.height, eye.camera(), Background(plain, plain), outline = line), solids = solids),
+            Picture(Frame(size.width, size.height, eye.camera(), groundOf(document.wishes.hasBackground), outline = line), solids = solids),
             Modifier.fillMaxSize(),
         )
         MenuAt(sight, size) { at ->
@@ -105,18 +104,4 @@ internal fun SolidView(open: OpenBoard, document: DesignDocument, sight: SolidSi
         }
         hand.held?.let { HeldList(it, hand::close) }
     }
-}
-
-/** The cube that shows and turns the way [sight] looks. */
-@Composable
-internal fun BoxScope.SolidCube(sight: SolidSight, keys: SolidKeys, modifier: Modifier) {
-    if (sight.eye == null) return
-    ViewCube(
-        turn = { checkNotNull(sight.eye).turn },
-        onTurn = { sight.eye = sight.eye?.copy(turn = it) },
-        onDrag = { sight.eye = sight.eye?.turned(it) },
-        modifier = modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 48.dp),
-        menu = { keys.menu(sight) },
-        upright = Upright.YUp,
-    )
 }

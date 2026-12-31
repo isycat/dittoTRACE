@@ -2,7 +2,6 @@ package dittotrace.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,6 +27,7 @@ import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Edge
 import com.isycat.compose.ditto.Fact
+import com.isycat.compose.ditto.FloatingMenus
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
 import com.isycat.compose.ditto.Mode
@@ -35,9 +35,6 @@ import com.isycat.compose.ditto.ModeSelector
 import com.isycat.compose.ditto.PageButton
 import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
-import com.isycat.compose.ditto.StatusLine
-import com.isycat.compose.ditto.ViewEye
-import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
 import dittotrace.schematic.LibraryPin
 import dittotrace.schematic.LibraryText
@@ -57,7 +54,7 @@ internal fun PartScreen(document: PartDocument, modifier: Modifier) = BoxWithCon
         Arrangement.spacedBy(8.dp),
     ) {
         if (document.hasSymbol) ModeSelector(SIDES, document.side, { document.side = it })
-        ViewMenus(if (isSymbol) document.tools.menus.overView() else document.footprintTools.menus.overView())
+        FloatingMenus(if (isSymbol) document.tools.menus.overView() else document.footprintTools.menus.overView())
     }
     PageButton(
         "Save part",
@@ -74,7 +71,7 @@ private val SIDES = PartDocument.Side.entries.map { Mode(it, it.words) }
 private fun BoxScope.SymbolScreen(document: PartDocument) {
     val tools = document.tools
     FlatSymbol(tools)
-    EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { tools.menus.view() }
+    EyeBeside(document.panels) { tools.menus.view() }
     val facts = listOfNotNull(chosenInWords(document), "grid ${millimetres(tools.step)}", tools.sight.eye?.let { "${it.percent}%" })
     ViewStatus(Fact(facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
     Panels(document)

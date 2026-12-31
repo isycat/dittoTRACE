@@ -51,7 +51,7 @@ private class SolidLooks(private val sight: SolidSight, private val still: Float
     fun follow(event: PointerEvent) {
         val change = event.changes.firstOrNull() ?: return
         when (event.type) {
-            PointerEventType.Scroll -> sight.look(event) { it.zoomed(change.closer, change.position) }
+            PointerEventType.Scroll -> sight.look(event) { it.zoomed(event.closer, change.position) }
             PointerEventType.Press -> if (event.changes.size == 1) {
                 from = change.position
                 isDrag = false

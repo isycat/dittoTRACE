@@ -1,16 +1,15 @@
 package dittotrace.app
 
-import androidx.compose.ui.input.pointer.PointerInputChange
-import kotlin.math.pow
-
-/** How far a wheel scrolls by one notch, in what Compose tells here: a browser counts pixels, a desktop counts notches. */
-internal expect val WHEEL_NOTCH: Float
+import androidx.compose.ui.input.pointer.PointerEvent
+import toolkit.ui.wheelNotches
+import kotlin.math.exp
 
 /** How many times closer a view goes for the turn of the wheel in this. */
-internal val PointerInputChange.closer: Double get() = closerBy(scrollDelta.y / WHEEL_NOTCH)
+internal val PointerEvent.closer: Double get() = closerBy(wheelNotches().y)
 
 /** How many times closer a view goes for [notches] of a wheel. One event never goes further than a hard spin. */
-internal fun closerBy(notches: Float): Double = CLOSER_PER_NOTCH.pow(-notches.coerceIn(-MOST_NOTCHES, MOST_NOTCHES).toDouble())
+internal fun closerBy(notches: Float): Double = exp(-RATE * notches.coerceIn(-MOST_NOTCHES, MOST_NOTCHES))
 
-private const val CLOSER_PER_NOTCH = 1.2
+/** A notch takes a view e to this times farther, as in dittoCAD. */
+private const val RATE = 0.12
 private const val MOST_NOTCHES = 5f

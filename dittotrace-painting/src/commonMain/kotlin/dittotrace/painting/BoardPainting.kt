@@ -10,6 +10,7 @@ import dittotrace.board.view.TableForm
 import dittotrace.board.view.TextBoxForm
 import dittotrace.board.view.ZoneItem
 import dittotrace.geometry.ErrorSide
+import dittotrace.geometry.Point
 import dittotrace.geometry.PolygonSet
 import dittotrace.geometry.Segment
 import dittotrace.geometry.ThickSegment
@@ -34,6 +35,8 @@ data class Showing(
     val hasBodies: Boolean = true,
     /** Whether what footprints have on the layer for drawings is shown. */
     val hasPartNotes: Boolean = false,
+    /** Whether the board itself is shown within its edge. */
+    val hasFace: Boolean = true,
     /** Whether all else is darker while something is chosen. */
     val dims: Boolean = true,
 ) {
@@ -125,7 +128,12 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
 
         val (far, near) = if (showing.isFromBack) PartSide.FRONT to PartSide.BACK else PartSide.BACK to PartSide.FRONT
         val face =
-            listOfNotNull((faceCorners to faint(showing.colours[Layer.EDGE_CUTS], FACE)).takeIf { Layer.EDGE_CUTS !in showing.hidden })
+            listOfNotNull(
+                (faceCorners to faceColour(showing.colours)).takeIf {
+                    showing.hasFace &&
+                        Layer.EDGE_CUTS !in showing.hidden
+                },
+            )
         val rings = listOf(
             plain(Sheet.Plated(showing.isFromBack), shown(LayerColours.RING)),
             plain(Sheet.Rims, shown(LayerColours.RIM)),
@@ -141,6 +149,12 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
                 all(above - openings) + chosen(above - Layer.EDGE_CUTS),
         )
     }
+
+    /** The board itself where it covers [area] moved by [way], while its edge is pulled or carried. */
+    fun face(area: PolygonSet, way: Point, colours: LayerColours): FlatMesh =
+        FlatMesh(listOf(Corners(this, FlatEye.BOARD_UNITS).also { it.add(area.moved(way), Corners.KEPT) }.toCut() to faceColour(colours)))
+
+    private fun faceColour(colours: LayerColours) = faint(colours[Layer.EDGE_CUTS], FACE_PERCENT, LayerColours.HOLE)
 
     /** The shape of the parts on [side], and their names where they aren't printed on a layer that is shown. */
     private fun Showing.partsOn(side: PartSide): List<Pair<Sheet, Rgb>> {
@@ -394,10 +408,10 @@ private class Flat(private val all: List<Piece>) {
 /** [colour] most of the way to the ground, for what isn't chosen while something else is. */
 private fun dimmed(colour: Rgb): Rgb = faint(colour, DIMMED_TO)
 
-/** So many [hundredths] of [colour] over the ground. */
-private fun faint(colour: Rgb, hundredths: Int): Rgb {
+/** So many [hundredths] of [colour] over what is [behind]. */
+private fun faint(colour: Rgb, hundredths: Int, behind: Rgb = LayerColours.GROUND): Rgb {
     fun part(shift: Int): Int {
-        val ground = LayerColours.GROUND shr shift and FULL
+        val ground = behind shr shift and FULL
         return (ground + ((colour shr shift and FULL) - ground) * hundredths / HUNDRED) shl shift
     }
     return part(RED) or part(GREEN) or part(0)
@@ -410,9 +424,6 @@ private const val HUNDRED = 100
 
 /** How many hundredths of a colour are left where it is dimmed. */
 private const val DIMMED_TO = 45
-
-/** How many hundredths of the colour of its edge the board itself has, so that holes and slots are seen to go through it. */
-private const val FACE = 11
 
 /** The copper layers of a board that has [count] of them, the front one first. */
 fun copperLayers(count: Int): List<Layer> = listOf(Layer.FRONT_COPPER) + (1..count - 2).map { Layer(2 * it + 2) } + Layer.BACK_COPPER

@@ -100,6 +100,9 @@ internal class SmallView {
 /** How far from the bottom the small view stands beside a long panel, clear of the bar with the tools. */
 private val ASIDE_BOTTOM = 80.dp
 
+/** Under this width a window has no second view. */
+internal val NARROW = 1100.dp
+
 /** What panels keep clear of: the text below, and at the right the menus and the small view of [document] in its corner. */
 internal fun marginsBeside(document: DesignDocument): (Edge) -> PaddingValues = { edge ->
     val free = document.barRoom.below(document.panelsShown.width(edge))
@@ -166,8 +169,7 @@ private fun BoxScope.SmallBoard(document: DesignDocument) {
     LaunchedEffect(isFromBack) { eyes.eye = eyes.eye?.copy(isFromBack = isFromBack) }
     FlatBoard(open, document, Modifier.fillMaxSize(), eyes) { eye ->
         object : FlatHand {
-            override fun press(at: Point, how: Pressing) =
-                document.tools.choice.press(at, document.tools.reachWith(eye), how.adds, how.next)
+            override fun press(at: Point, how: Pressing) = document.tools.choice.press(at, eye.reach, how.adds, how.next)
         }
     }
     EyeOnView(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 4.dp)) { viewMenu(document) }

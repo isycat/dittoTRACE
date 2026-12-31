@@ -19,5 +19,13 @@ internal fun wishesPage(wishes: Wishes): PreferencesPage = PreferencesPage.of(
                 Setting(wish.title, wish.explains) { Switch(wishes[wish], { wishes[wish] = it }, wish.title) }
             },
         )
-    } + SettingsSection("View", listOf(gridOpacitySetting(wishes.gridOpacity, { wishes.gridOpacity = it })))
+    } + SettingsSection(
+        "View",
+        listOf(
+            gridOpacitySetting(wishes.gridOpacity, { wishes.gridOpacity = it }),
+            Setting(BACKGROUND, "Show a soft light behind the schematic and the board") {
+                Switch(wishes.hasBackground, { wishes.hasBackground = it }, BACKGROUND)
+            },
+        ),
+    )
 }
