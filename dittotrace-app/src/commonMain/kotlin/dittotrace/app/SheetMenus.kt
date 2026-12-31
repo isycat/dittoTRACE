@@ -99,9 +99,9 @@ internal class SheetMenus(private val document: DesignDocument) {
             turn(),
             flip(),
             if (groups.isEmpty()) {
-                MenuItem("Group", SheetIcons.Group, enabled = count > 1, why = "Select two or more things first") { order.group() }
+                MenuItem("Group", SheetIcons.Group, tools.keysOf("nets.group"), enabled = count > 1, why = TWO_FIRST) { order.group() }
             } else {
-                MenuItem("Ungroup", SheetIcons.Group) { order.ungroup() }
+                MenuItem("Ungroup", SheetIcons.Group, tools.keysOf("nets.ungroup")) { order.ungroup() }
             },
         )
     }

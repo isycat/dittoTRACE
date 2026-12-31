@@ -47,6 +47,16 @@ internal class Wishes(private val store: Preferences? = null) {
             store?.write(BACKGROUND, if (value) ON else OFF)
         }
 
+    private var isByType: Boolean by mutableStateOf(store?.read(BY_TYPE)?.trim() != OFF)
+
+    /** Whether the many parts of one type on a sheet stand in one row of the list of sheets. */
+    var groupsByType: Boolean
+        get() = isByType
+        set(value) {
+            isByType = value
+            store?.write(BY_TYPE, if (value) ON else OFF)
+        }
+
     operator fun get(wish: Wish): Boolean = wish !in off
 
     operator fun set(wish: Wish, isOn: Boolean) {
@@ -61,6 +71,7 @@ internal class Wishes(private val store: Preferences? = null) {
         private const val FILE = "dittotrace-drawing"
         private const val GRID = "dittotrace-grid-opacity"
         private const val BACKGROUND = "dittotrace-background"
+        private const val BY_TYPE = "dittotrace-group-by-type"
         private const val ON = "on"
         private const val OFF = "off"
 

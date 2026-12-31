@@ -218,7 +218,9 @@ private fun chosenInWords(document: DesignDocument, sight: SheetSight): String? 
     return when {
         part != null -> if (document.board == null) "$part selected" else "$part selected, lit on the board too"
         sight.chosen.isEmpty() -> null
-        else -> if (sight.chosen.size == 1) "${document.sheetTools.names.said} selected" else "${sight.chosen.size} things selected"
+        sight.chosen.size == 1 -> "${document.sheetTools.names.said} selected"
+        // A group is chosen along with what is in it, and is no thing of its own.
+        else -> "${many(sight.chosen.size - document.sheetTools.order.groups.size, "thing")} selected"
     }
 }
 

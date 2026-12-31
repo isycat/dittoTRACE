@@ -4,6 +4,7 @@ import dittotrace.model.Outcome
 import dittotrace.model.Uuid
 import dittotrace.model.UuidPath
 import dittotrace.schematic.FieldKind
+import dittotrace.schematic.Group
 import dittotrace.schematic.PlacedSymbol
 import dittotrace.schematic.PlacedSymbols
 import dittotrace.schematic.Schematic
@@ -24,6 +25,7 @@ internal class RowNames(private val document: DesignDocument, private val choice
         when (key) {
             is UuidPath -> nameSheet(schematic, key, name)
             is PartKey -> namePart(schematic, key, name)
+            is GroupKey -> nameGroup(schematic, key, name)
             else -> choice.refusal = "This can't be renamed here"
         }
     }
@@ -41,6 +43,13 @@ internal class RowNames(private val document: DesignDocument, private val choice
         val renamed = sheet.copy(fields = sheet.fields.map { if (it.kind == FieldKind.SHEET_NAME) it.withText(name) else it })
         val outcome = ChangeItems(file, mapOf(handle to renamed), Uuid.random()).applyTo(schematic)
         if (outcome is Outcome.Done) choice.keep("Change name", outcome.design)
+    }
+
+    private fun nameGroup(schematic: Schematic, key: GroupKey, name: String) {
+        val place = schematic.hierarchy[key.sheet]
+        val file = place?.file ?: return
+        val group = schematic.fileAt(place)?.items?.find(key.item) as? Group ?: return
+        if (group.name != name) choice.edit("Change name") { ChangeItems(file, mapOf(key.item to group.copy(name = name)), Uuid.random()) }
     }
 
     /** All units of a part get the name, as they are one part. */
