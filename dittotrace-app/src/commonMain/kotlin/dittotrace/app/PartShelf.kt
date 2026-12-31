@@ -14,6 +14,8 @@ import dittotrace.model.LibraryId
 import dittotrace.model.Table
 import dittotrace.project.Project
 import dittotrace.project.withLibraries
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import toolkit.files.FileKind
 import toolkit.files.FilePath
@@ -78,20 +80,30 @@ internal class PartShelf(private val document: DesignDocument) {
     @Composable
     fun Kept() = LaunchedEffect(document.project, looks) { take(document.project) }
 
-    suspend fun take(project: Project) {
+    /** The parts in the files of the design, and the turn of who reads them. */
+    private val ownFiles = PartFiles()
+    private val turn = Mutex()
+
+    /** The design that was taken last, and how often it was asked to [look] by then. */
+    private var taken: Pair<Project, Int>? = null
+
+    /** Reads the libraries of [project]. Several can ask at once, as each panel that needs them does, and it is done once for all of them. */
+    suspend fun take(project: Project) = turn.withLock {
+        val asked = looks
+        if (taken?.first === project && taken?.second == asked) return@withLock
+        read(project)
+        taken = project to asked
+    }
+
+    private suspend fun read(project: Project) {
         val named = placesOf(project).map { (name, address) ->
             val parts = read.getOrPut(address) { readAt(name, address) }
             PartLibrary(name, PartLibrary.Kind.COMPUTER, parts ?: NO_PARTS, address, isFound = parts != null)
         }
         val (found, together) = withContext(Background) {
             val used = Board(Table.of(project.head.boards.flatMap { project.readBoard(it).all<Footprint>() }))
-            val own =
-                PartLibrary(
-                    project.head.name,
-                    PartLibrary.Kind.DESIGN,
-                    PartLibraries.of(project, used),
-                    kept = PartLibraries.ofFiles(project),
-                )
+            val kept = ownFiles.of(project)
+            val own = PartLibrary(project.head.name, PartLibrary.Kind.DESIGN, PartLibraries.of(kept, project, used), kept = kept)
             val app = PartLibrary(DittoParts.NAME, PartLibrary.Kind.APP, DittoParts.libraries)
             (listOf(own, app) + named).let { it to PartLibraries.all(it.map(PartLibrary::parts)) }
         }

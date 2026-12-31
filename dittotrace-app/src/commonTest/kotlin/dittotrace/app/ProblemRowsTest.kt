@@ -22,4 +22,13 @@ class ProblemRowsTest {
         assertEquals(listOf("Overlap 4 0") + List(4) { "Overlap 1 1" }, open.drop(2))
         assertEquals(7, folded(problems, setOf("Overlap")).map { it.key }.distinct().size)
     }
+
+    @Test
+    fun aFoldedRowStandsForAllThatLieInIt() {
+        val problems = listOf(row("Too close", isError = true)) + List(4) { row("Overlap") }
+        val folded = folded(problems, emptySet()).last()
+        assertEquals(listOf(1, 2, 3, 4), placesOf(folded.key, problems))
+        assertEquals(listOf(0), placesOf(0, problems))
+        assertEquals(emptyList(), placesOf(9, problems))
+    }
 }

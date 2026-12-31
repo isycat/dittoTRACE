@@ -114,6 +114,9 @@ internal class RouteTool(
     private var pointer = Point.ZERO
     private var start: Start? = null
 
+    /** Where the pointer was last moved to and how far it reached, while nothing else has changed the track since. */
+    private var lastMove: Pair<Point, Int>? = null
+
     private class Start(val at: Point, val item: RoutedItem?)
 
     /** The rules with the board that the tool works on. */
@@ -157,6 +160,7 @@ internal class RouteTool(
             begin(at, reach, layer)
             return null
         }
+        lastMove = null
         val target = targetAt(at, reach)
         val place = target?.placeNear(at) ?: at
         router.move(place, target)
@@ -168,8 +172,10 @@ internal class RouteTool(
         return null
     }
 
+    /** A pointer that rests is told of again each time the view is laid out, as after each new [sketch]. That must not make another one. */
     fun move(to: Point, reach: Int) {
-        if (!router.isRouting) return
+        if (!router.isRouting || lastMove == to to reach) return
+        lastMove = to to reach
         val target = targetAt(to, reach)
         pointer = target?.placeNear(to) ?: to
         router.move(pointer, target)
@@ -235,6 +241,7 @@ internal class RouteTool(
     }
 
     private fun end() {
+        lastMove = null
         sketch = null
         start = null
         goals = emptyList()
@@ -243,6 +250,7 @@ internal class RouteTool(
 
     private fun follow() {
         if (!router.isRouting) return
+        lastMove = null
         router.move(pointer)
         sketch = sketched()
     }

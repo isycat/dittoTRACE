@@ -2,7 +2,6 @@ package dittotrace.app
 
 import dittotrace.board.Board
 import dittotrace.board.Footprint
-import dittotrace.board.files.readFootprint
 import dittotrace.library.search.LibraryEntry
 import dittotrace.library.search.LibraryIndex
 import dittotrace.model.LibraryId
@@ -10,9 +9,6 @@ import dittotrace.model.compareNatural
 import dittotrace.project.Project
 import dittotrace.schematic.FieldKind
 import dittotrace.schematic.LibrarySymbol
-import dittotrace.schematic.files.readSymbolLibrary
-import dittotrace.schematic.whole
-import dittotrace.syntax.SyntaxError
 
 /** The symbols and footprints that a design has in its own libraries, on its sheets and on its boards. */
 internal class PartLibraries(
@@ -49,13 +45,9 @@ internal class PartLibraries(
     companion object {
         /** The most that a search shows. */
         private const val MOST = 60
-        private const val SYMBOLS = ".kicad_sym"
-        private const val FOOTPRINT = ".kicad_mod"
-        private const val PARTS = "parts/"
 
-        /** The libraries of [project], with what is on its sheets and on [board]. */
-        fun of(project: Project, board: Board?): PartLibraries {
-            val own = ofFiles(project)
+        /** The parts [own] of a [project], with what is on its sheets and on [board]. */
+        fun of(own: PartLibraries, project: Project, board: Board?): PartLibraries {
             val symbols = LinkedHashMap(own.symbols)
             val footprints = LinkedHashMap(own.footprints)
             for (file in project.loadSchematic()?.files?.values.orEmpty()) {
@@ -66,36 +58,14 @@ internal class PartLibraries(
         }
 
         /** The libraries whose files are in [project]. */
-        fun ofFiles(project: Project): PartLibraries {
-            val names = project.head.libraries.flatMap { it.rows }.associate { it.uri.substringAfter("}/") to it.name }
-            return read(project.files.filterKeys { !it.startsWith(PARTS) }) { names[it] ?: it.nameInPath }
-        }
+        fun ofFiles(project: Project): PartLibraries = PartFiles().of(project)
 
         /** What is in [files], by their paths, in the libraries that [nameOf] says for a file of symbols or a directory of footprints. */
-        fun read(files: Map<String, ByteArray>, nameOf: (path: String) -> String): PartLibraries {
-            val symbols = LinkedHashMap<LibraryId, LibrarySymbol>()
-            val footprints = LinkedHashMap<LibraryId, Footprint>()
-            for ((path, bytes) in files) {
-                if (path.endsWith(SYMBOLS)) {
-                    symbols += symbolsOf(nameOf(path), bytes)
-                } else if (path.endsWith(FOOTPRINT)) {
-                    val id = LibraryId(nameOf(path.substringBeforeLast('/', "")), path.substringAfterLast('/').removeSuffix(FOOTPRINT))
-                    readable { readFootprint(bytes).value }?.let { footprints[id] = it.copy(source = id) }
-                }
-            }
-            val (powers, parts) = symbols.entries.partition { it.value.isPower }
-            return PartLibraries(
-                parts.associate {
-                    it.toPair()
-                },
-                footprints,
-                PartBlock.read(files, nameOf),
-                powers.associate { it.toPair() },
-            )
-        }
+        fun read(files: Map<String, ByteArray>, nameOf: (path: String) -> String): PartLibraries = PartFiles().of(files, nameOf = nameOf)
 
         /** Whether a file at [path] holds parts. */
-        fun isOfParts(path: String): Boolean = path.endsWith(SYMBOLS) || path.endsWith(FOOTPRINT) || PartBlock.isOfBlock(path)
+        fun isOfParts(path: String): Boolean =
+            path.endsWith(PartFiles.SYMBOLS) || path.endsWith(PartFiles.FOOTPRINT) || PartBlock.isOfBlock(path)
 
         /** All of [libraries] as one. */
         fun all(libraries: List<PartLibraries>): PartLibraries = PartLibraries(
@@ -104,21 +74,6 @@ internal class PartLibraries(
             libraries.asReversed().fold(emptyMap()) { all, each -> all + each.blocks },
             libraries.asReversed().fold(emptyMap()) { all, each -> all + each.powers },
         )
-
-        private fun symbolsOf(library: String, bytes: ByteArray): Map<LibraryId, LibrarySymbol> {
-            val all = readable { readSymbolLibrary(bytes).symbols }.orEmpty()
-            return all.entries.mapNotNull { (name, symbol) ->
-                val id = LibraryId(library, name)
-                symbol.whole(all::get)?.let { id to it.copy(id = id) }
-            }.toMap()
-        }
-
-        /** What [read] gives, or null where a file breaks the rules of its kind: the others can still be used. */
-        private fun <T> readable(read: () -> T): T? = try {
-            read()
-        } catch (_: SyntaxError) {
-            null
-        }
     }
 }
 

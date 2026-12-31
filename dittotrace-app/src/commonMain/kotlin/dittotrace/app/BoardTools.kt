@@ -300,7 +300,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     /** What is drawn although its type is hidden: what is chosen, and the things that the chosen problem is about. */
     val kept: Kept
-        get() = Kept(choice.items + document.problems.chosen?.items.orEmpty().map { it.handle }, choice.nets)
+        get() = Kept(choice.items + document.problems.chosen?.handles.orEmpty(), choice.nets)
 
     /** Takes the tool that routes a track, which starts on what is under the pointer where it can. */
     private fun routeFromPointer() {

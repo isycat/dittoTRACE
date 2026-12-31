@@ -27,6 +27,7 @@ class TraceModule : EditorExtension {
         host.preferences(layerColoursPage(LayerTints.OF_COMPUTER))
         // The keys are those of every design, so an empty one tells them.
         host.keys(DesignType.untitled().keyActions + BRING_IN)
+        clearPrinted()
     }
 }
 

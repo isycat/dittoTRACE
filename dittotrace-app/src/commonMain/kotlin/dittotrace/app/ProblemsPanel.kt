@@ -38,6 +38,7 @@ import dittotrace.board.checks.Violation
 import dittotrace.geometry.Point
 import dittotrace.model.Severity
 import dittotrace.painting.FlatEye
+import dittotrace.painting.Kept
 
 /** The list of problems and what is known of the chosen one. There is neither while there are none. */
 internal fun problemPanels(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
@@ -54,17 +55,20 @@ internal fun problemPanels(document: DesignDocument, open: OpenBoard): List<Pane
         },
     ) {
         LeftoverRows(document)
-        if (problems.all.isNotEmpty()) ProblemList(problems, open)
+        if (problems.all.isNotEmpty()) ProblemList(problems, open, document.sight)
     }
     val chosen = problems.chosen ?: return listOf(list)
     val one = PanelSpec(PROBLEM, chosen.check.words, onRename = null, icon = chosen.icon) { ProblemPanel(chosen, document, open) }
     return listOf(list, one)
 }
 
+/** The things that this is about, as the board knows them. */
+internal val Violation.handles: List<Int> get() = items.map { it.handle }
+
 private val Violation.icon get() = if (severity == Severity.ERROR) DittoIcons.Error else DittoIcons.Warning
 
 @Composable
-private fun ProblemList(problems: BoardProblems, open: OpenBoard) {
+private fun ProblemList(problems: BoardProblems, open: OpenBoard, sight: BoardSight) {
     val board = open.view.board
     val rows =
         remember(problems.all, board) { problems.all.map { ProblemRow(it.check.words, it.where(board), it.severity == Severity.ERROR) } }
@@ -73,6 +77,7 @@ private fun ProblemList(problems: BoardProblems, open: OpenBoard) {
         problems.all.indexOfFirst {
             it === problems.chosen
         }.takeIf { it >= 0 },
+        onLight = { places -> sight.pointed = Kept(places.flatMapTo(HashSet()) { problems.all.getOrNull(it)?.handles.orEmpty() }) },
     ) { problems.choose(it?.let(problems.all::getOrNull)) }
 }
 

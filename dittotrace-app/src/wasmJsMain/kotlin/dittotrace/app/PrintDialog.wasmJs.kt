@@ -35,3 +35,6 @@ internal actual suspend fun printPdf(name: String, content: ByteArray, onFailure
     printInFrame(content.toInt8Array(), { shown.complete(Unit) }, onFailure)
     shown.await()
 }
+
+/** A page writes no files for that. */
+internal actual fun clearPrinted() = Unit

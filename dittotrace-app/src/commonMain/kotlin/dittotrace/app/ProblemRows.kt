@@ -1,6 +1,7 @@
 package dittotrace.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,9 +32,24 @@ internal fun folded(problems: List<ProblemRow>, open: Set<String>): List<FoldedR
     }
 }
 
-/** The list of [problems], many equal ones folded into one row that says how many. [onChoose] hears the place of the one that is pressed. */
+/** The places of the [problems] that the row with this [key] stands for: one, or all that lie in it. */
+internal fun placesOf(key: Int, problems: List<ProblemRow>): List<Int> {
+    val one = problems.getOrNull(if (key < 0) -key - 1 else key) ?: return emptyList()
+    if (key >= 0) return listOf(key)
+    return problems.indices.filter { problems[it].words == one.words && problems[it].isError == one.isError }
+}
+
+/**
+ * The list of [problems], many equal ones folded into one row that says how many. [onChoose] hears the place of the one that is pressed,
+ * [onLight] the places of those whose row is under the pointer.
+ */
 @Composable
-internal fun ProblemRows(problems: List<ProblemRow>, chosen: Int?, onChoose: (Int?) -> Unit) {
+internal fun ProblemRows(problems: List<ProblemRow>, chosen: Int?, onLight: (List<Int>) -> Unit = {}, onChoose: (Int?) -> Unit) {
+    var lit by remember { mutableStateOf<Int?>(null) }
+    DisposableEffect(lit, problems) {
+        onLight(lit?.let { placesOf(it, problems) }.orEmpty())
+        onDispose { onLight(emptyList()) }
+    }
     var open by remember { mutableStateOf(emptySet<String>()) }
     // The one that is looked at is never folded away.
     val shown = open + listOfNotNull(chosen?.let(problems::getOrNull)?.words)
@@ -58,6 +74,7 @@ internal fun ProblemRows(problems: List<ProblemRow>, chosen: Int?, onChoose: (In
         chosen,
         { key -> if (key != null && key < 0) turn(key) else onChoose(key) },
         onOpen = { key, _ -> turn(key) },
+        onLight = { lit = it },
     )
 }
 
