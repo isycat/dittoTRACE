@@ -49,4 +49,4 @@ internal expect fun RenderedPicture(picture: Picture, modifier: Modifier)
 
 @Composable
 internal fun NothingDrawn(problem: String, modifier: Modifier) =
-    Box(modifier, Alignment.Center) { EmptyState("This can’t be drawn on this computer: $problem") }
+    Box(modifier, Alignment.Center) { ViewEmpty("This can’t be drawn on this computer: $problem", Modifier) }

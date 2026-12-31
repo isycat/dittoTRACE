@@ -25,12 +25,12 @@ import kotlin.math.roundToLong
 @Composable
 internal fun SolidScreen(document: DesignDocument, modifier: Modifier) {
     val board = document.board
-    BoxWithConstraints(modifier.fillMaxSize().background(Ditto.colors.surface)) {
-        if (board == null) return@BoxWithConstraints EmptyState("This design has no board yet", Modifier.align(Alignment.Center))
+    BoxWithConstraints(modifier.fillMaxSize().background(VIEW.surface)) {
+        if (board == null) return@BoxWithConstraints ViewEmpty("This design has no board yet", Modifier.align(Alignment.Center))
         ReadBoard(document, board)
         val open =
             document.openBoard?.takeIf { it.board.file == board.file }
-                ?: return@BoxWithConstraints LoadingMark(Modifier.align(Alignment.Center))
+                ?: return@BoxWithConstraints ViewLoading(Modifier.align(Alignment.Center))
         val tools = document.tools
         // All tools but Select work on the flat board.
         LaunchedEffect(tools.isFree) { if (!tools.isFree) document.side = DesignDocument.Side.BOARD }
@@ -57,14 +57,14 @@ internal fun SolidScreen(document: DesignDocument, modifier: Modifier) {
             ),
         )
         ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
-        ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { viewMenu(document) }
+        EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { viewMenu(document) }
         val facts = listOfNotNull(
             tools.choice.refusal,
             tools.choice.items.takeIf { it.isNotEmpty() }?.let { "${nameOf(document, it)} chosen" },
             solid?.let(::sizeOf),
             "${open.view.board.layers.copperCount} layers",
         )
-        StatusLine(listOf(Fact(facts.joinToString(" · "))), emptyList(), Modifier.align(Alignment.BottomStart), onView = true)
+        ViewStatus(Fact(facts.joinToString(" · ")), Modifier.align(Alignment.BottomStart))
     }
 }
 

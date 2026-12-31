@@ -44,6 +44,65 @@ class BoardChoiceTest {
     }
 
     @Test
+    fun netsThatADragLaysOnEachOtherAreAskedAbout() {
+        val other = Point((SmallDesign.LEFT + SmallDesign.RIGHT) / 2, SmallDesign.MIDDLE)
+        choice.lift(left, REACH)
+        choice.carry(other)
+        choice.letGo()
+        assertEquals("A" to "B", document.boardJoins.asked?.run { own to this.other })
+        assertTrue(left !in places)
+        document.boardJoins.putBack()
+        assertEquals(null, document.boardJoins.asked)
+        assertTrue(
+            left in checkNotNull(OpenBoard.of(document.project, checkNotNull(document.board))).view.board.all<Footprint>().map {
+                it.at
+            },
+        )
+    }
+
+    private fun key(id: String) = document.tools.keyActions.first { it.id.endsWith(".$id") }
+
+    @Test
+    fun keysActOnWhatIsUnderThePointer() {
+        document.tools.hover(empty)
+        assertTrue(!key("turn").enabled())
+        document.tools.hover(left)
+        assertEquals("Part", document.tools.pointing.label?.substringBefore(","))
+        assertTrue(key("turn").enabled())
+        key("lock").run()
+        assertTrue(document.tools.edits.isLocked)
+        assertEquals(1, choice.items.size)
+        document.tools.hover(right)
+        key("route").run()
+        assertTrue(document.tools.route?.sketch != null)
+        assertEquals(null, document.tools.pointing.over)
+    }
+
+    @Test
+    fun keysNeedAChoiceWhereThePointerIsNotAsked() {
+        document.wishes[Wishes.Wish.AT_POINTER] = false
+        document.tools.hover(left)
+        assertTrue(!key("turn").enabled())
+    }
+
+    @Test
+    fun aSecondPressChoosesThePadAndItsPanelChangesIt() {
+        choice.press(left, REACH)
+        assertEquals(null, choice.chosenPad)
+        choice.press(left, REACH)
+        val chosen = checkNotNull(choice.chosenPad)
+        assertEquals(PadSides.FRONT, PadSides.of(chosen.pad))
+        choice.changePad(chosen) { on(PadSides.THROUGH) }
+        val through = checkNotNull(choice.chosenPad).pad
+        assertTrue(through.hasHole && Layer.BACK_COPPER in through.layers)
+        choice.changePad(checkNotNull(choice.chosenPad)) { on(PadSides.FRONT) }
+        assertEquals(chosen.pad.layers, checkNotNull(choice.chosenPad).pad.layers.copper)
+        choice.press(left, REACH)
+        assertEquals(null, choice.chosenPad)
+        assertEquals(1, choice.items.size)
+    }
+
+    @Test
     fun whatIsCarriedMovesInOneStep() {
         val way = Point(0, 3_000_000)
         choice.lift(left, REACH)
@@ -97,7 +156,7 @@ class BoardChoiceTest {
         assertEquals(setOf(left, right), open.missing.single().run { setOf(from, to) })
         choice.lift(left, REACH)
         val ends = open.missing.endsWhile(choice.items, way) { open.rules.facts.connectivity.value }
-        assertEquals(setOf(left + way, right), ends.toSet())
+        assertEquals(setOf(left + way, right), ends.values.single().toSet())
     }
 
     @Test

@@ -3,6 +3,7 @@ package dittotrace.app
 import dittotrace.board.Board
 import dittotrace.board.lengths.NetList
 import dittotrace.board.rules.RuleBook
+import dittotrace.board.tables.withTablesUpdated
 import dittotrace.board.view.BoardView
 import dittotrace.board.view.FootprintItem
 import dittotrace.board.zones.ZoneFiller
@@ -12,6 +13,8 @@ import dittotrace.painting.SolidPainting
 import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
 import dittotrace.project.withBoard
+import dittotrace.project.withSchematic
+import dittotrace.schematic.Schematic
 
 /** A [board] of a [project], ready to be looked at and worked on under its [rules]. It doesn't change: work on it gives another. */
 internal class OpenBoard private constructor(
@@ -33,6 +36,13 @@ internal class OpenBoard private constructor(
     /** How far each net is, which takes a while on a large board when it is first asked for. */
     val nets: NetList by netsKnown
 
+    /** The nets that a part takes its power from, ground too. */
+    val powerNets: Set<Int> by lazy {
+        val nets = HashSet<Int>()
+        view.forEach { item -> (item as? FootprintItem)?.item?.pads?.filter { it.pinType.startsWith("power") }?.mapTo(nets) { it.net } }
+        nets
+    }
+
     /** The connections that no copper makes yet. */
     val missing: List<MissingLink> get() = missingLinks.value
 
@@ -48,12 +58,26 @@ internal class OpenBoard private constructor(
     }
 
     /** This with [rules] for a later state of the board, saved in the project. Areas keep the copper of before until it is [filled]. */
-    fun with(rules: RuleBook): OpenBoard = OpenBoard(project.withBoard(board, rules.facts.board, filled = false), board, rules, netsKnown)
+    fun with(rules: RuleBook): OpenBoard = OpenBoard(saved(rules.facts.board, isFilled = false), board, rules, netsKnown)
 
-    /** This with the copper of its areas, or null where that is there. */
+    /** This with [rules] for a later state of the board, whose areas have the copper that is right for it. */
+    fun withFilled(rules: RuleBook): OpenBoard = OpenBoard(saved(rules.facts.board, isFilled = true), board, rules, netsKnown)
+
+    /** A locked board stays in the project as it is. */
+    private fun saved(content: Board, isFilled: Boolean): Project =
+        if (board.isLocked) project else project.withBoard(board, content, isFilled)
+
+    /** This in the design with another [schematic]. */
+    fun beside(schematic: Schematic): OpenBoard = OpenBoard(project.withSchematic(schematic), board, rules, netsKnown)
+
+    /** This in another state of its [project], in which the board is the same. */
+    fun inProject(project: Project): OpenBoard = OpenBoard(project, board, rules, netsKnown)
+
+    /** This with the copper of its areas and with what its tables say, or null where that is there. */
     fun filled(): OpenBoard? {
         if (project.hasCopper(board)) return null
-        val content: Board = ZoneFiller(rules).fill().board
+        val poured: Board = ZoneFiller(rules).fill().board
+        val content = if (board.isLocked) poured else rules.after(poured).facts.withTablesUpdated()
         return OpenBoard(project.withBoard(board, content), board, rules.after(content), netsKnown)
     }
 

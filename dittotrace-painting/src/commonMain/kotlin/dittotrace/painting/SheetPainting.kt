@@ -45,11 +45,11 @@ data class SheetShowing(
  * The triangles of a sheet of a schematic. What each item is drawn with is worked out once, and put together with what is chosen. One
  * that follows [before], which shows the same sheet, takes what is as it was from there and has the same middle.
  */
-class SheetPainting(
-    private val view: SheetView,
-    private val fonts: FontSource = FontSource.NONE,
-    private val before: SheetPainting? = null,
-) : FlatPainting {
+class SheetPainting(private val view: SheetView, private val fonts: FontSource = FontSource.NONE, before: SheetPainting? = null) :
+    FlatPainting {
+    /** Let go of once what is as it was is taken from there. */
+    private var last: SheetPainting? = before
+
     /** All that is on the sheet. */
     val box: Box by lazy { view.extent }
     override val fromX: Double
@@ -76,10 +76,11 @@ class SheetPainting(
     private val pieces: List<Piece> by lazy {
         val all = ArrayList<Piece>()
         view.file.items.forEach { handle, item ->
-            val drawn = before?.known?.get(handle)?.takeIf { it.first === item }?.second ?: piecesOf(handle)
+            val drawn = last?.known?.get(handle)?.takeIf { it.first === item }?.second ?: piecesOf(handle)
             known[handle] = item to drawn
             all += drawn
         }
+        last = null
         all.sortedBy { it.layer }
     }
 

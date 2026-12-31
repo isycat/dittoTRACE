@@ -3,6 +3,7 @@ package dittotrace.app
 import dittotrace.board.Track
 import dittotrace.geometry.Point
 import dittotrace.model.Layer
+import dittotrace.routing.RouteMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -52,12 +53,51 @@ class RouteToolTest {
     }
 
     @Test
+    fun aPairIsRoutedSideBySide() {
+        val document = SmallDesign.document(SmallDesign.pair())
+        val pair = OpenBoard.of(document.project, checkNotNull(document.board))
+        val both = RouteTool(pair.rules, RouteWay.PAIR)
+        both.press(left, REACH, Layer.FRONT_COPPER)
+        assertNull(both.refusal)
+        assertNotNull(both.sketch)
+        both.move(right, REACH)
+        val made = assertNotNull(both.press(right, REACH, Layer.FRONT_COPPER) ?: both.finish())
+        val nets = made.facts.board.all<Track>().groupBy { it.net }
+        assertTrue(nets.size == 2 && nets.values.all { tracks -> tracks.any { it.end.x - it.start.x != 0 } })
+    }
+
+    @Test
     fun chosenNetsAreRoutedTogether() {
         val nets = open.view.board.nets.run { setOfNotNull(find("/A"), find("/B")) }
         val several = RouteTool(open.rules, RouteWay.SEVERAL, chosenNets = nets)
         several.press(left, REACH, Layer.FRONT_COPPER)
         assertNull(several.refusal)
         assertEquals(2, assertNotNull(several.sketch).count)
+    }
+
+    @Test
+    fun tracksThatAreRoutedTogetherAreSetApart() {
+        val nets = open.view.board.nets.run { setOfNotNull(find("/A"), find("/B")) }
+        val several = RouteTool(open.rules, RouteWay.SEVERAL, chosenNets = nets)
+        several.press(left, REACH, Layer.FRONT_COPPER)
+        fun rows(): List<Int> {
+            several.move(Point(SmallDesign.RIGHT, SmallDesign.MIDDLE - 5_000_000), REACH)
+            return assertNotNull(several.sketch).pieces.flatMap { it.points }.map { it.y }
+        }
+        val close = rows()
+        several.change(Together(gap = 2_000_000))
+        val apart = rows()
+        assertTrue(apart != close, "$close is not $apart")
+    }
+
+    @Test
+    fun aTrackThatGoesRoundStopsAtTheNearestFreePlace() {
+        press(left)
+        val on = Point((SmallDesign.LEFT + SmallDesign.RIGHT) / 2, SmallDesign.MIDDLE)
+        tool.move(on, REACH)
+        assertEquals(on, assertNotNull(tool.sketch).wanted)
+        tool.change(tool.settings.copy(mode = RouteMode.MARK_OBSTACLES, keepsViolations = true))
+        assertNull(assertNotNull(tool.sketch).wanted)
     }
 
     @Test

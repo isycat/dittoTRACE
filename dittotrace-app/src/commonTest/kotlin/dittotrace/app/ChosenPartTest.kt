@@ -1,13 +1,16 @@
 package dittotrace.app
 
+import dittotrace.model.LibraryId
 import dittotrace.project.Project
 import dittotrace.project.withSchematic
+import dittotrace.schematic.LibraryPin
 import dittotrace.schematic.editing.SymbolAttribute
 import dittotrace.schematic.files.loadSchematic
 import toolkit.files.FilePath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ChosenPartTest {
@@ -60,6 +63,27 @@ class ChosenPartTest {
     fun whatChangesNothingIsNoStep() {
         document.changePart(key, "Change value", texts = mapOf("Value" to "10k"))
         assertFalse(document.dirty)
+    }
+
+    @Test
+    fun aPartIsDrawnAsAnotherAndKeepsItsTexts() {
+        assertNull(document.newerSymbol(part))
+        val drawn = checkNotNull(part.drawn)
+        document.drawPart(part, drawn.copy(id = LibraryId("Mine", "Coil")), "Change symbol")
+        assertEquals("Mine:Coil", "${part.symbol}")
+        assertEquals("10k", part.value)
+        assertEquals("R1", part.reference)
+        assertEquals("/IN", part.pins.first().net)
+        document.undo.undo()
+        assertEquals("Device:R", "${part.symbol}")
+    }
+
+    @Test
+    fun itSaysWhatIsOtherInTheLibrary() {
+        val drawn = checkNotNull(part.drawn)
+        assertNull(NewerPart.changeOf(drawn, drawn))
+        val less = drawn.copy(items = drawn.items.filter { (it as? LibraryPin)?.number != "2" })
+        assertTrue(checkNotNull(NewerPart.changeOf(drawn, less)).startsWith("Symbol changed"))
     }
 
     private companion object {

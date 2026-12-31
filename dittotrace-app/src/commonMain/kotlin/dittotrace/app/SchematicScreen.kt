@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -69,12 +70,12 @@ internal fun OpenSchematic.placeShown(sights: SheetSights): SheetPlace? =
 @Composable
 internal fun SchematicScreen(document: DesignDocument, modifier: Modifier) {
     val opened = openSchematic(document)
-    Box(modifier.fillMaxSize().background(Ditto.colors.surface)) {
+    Box(modifier.fillMaxSize().background(VIEW.surface)) {
         val open = opened.value
         when {
             open != null -> Schematic(open, document)
-            opened.isDone -> EmptyState("This design has no schematic yet", Modifier.align(Alignment.Center))
-            else -> LoadingMark(Modifier.align(Alignment.Center))
+            opened.isDone -> ViewEmpty("This design has no schematic yet", Modifier.align(Alignment.Center))
+            else -> ViewLoading(Modifier.align(Alignment.Center))
         }
     }
 }
@@ -93,13 +94,23 @@ internal fun BoxScope.ShownSheet(open: OpenSchematic, place: SheetPlace, documen
     LaunchedEffect(document.project) { sheets.follow(document.project.loadSchematic()) }
     val shown = sheets.shown?.takeIf { it.view.path == place.path }
     if (shown == null) {
-        LoadingMark(Modifier.align(Alignment.Center))
+        ViewLoading(Modifier.align(Alignment.Center))
     } else {
         FlatSheet(shown, document, eyes, takesTools)
     }
     val sight = sheets[place.path]
     val part = remember(open, sight.part) { sight.part?.let(open::part) }
     LaunchedEffect(part) { sheets.lit = part }
+}
+
+/** What the status text says: what is under way, or else what is chosen and [where] that is, and how large it is shown. */
+private fun sheetFacts(document: DesignDocument, sight: SheetSight, where: String): List<String> {
+    val tools = document.sheetTools
+    val chosen = tools.adder.symbol?.name?.takeIf { tools.pen?.kind == SheetKind.PART } ?: chosenInWords(document, sight)
+    val replacing = tools.replace.status?.takeIf { tools.replace.isOpen }
+    val job = document.tools.job?.takeIf { it.isOfDesign }?.status
+    return (replacing?.let(::listOf) ?: job ?: (listOfNotNull(tools.choice.refusal, chosen) + where)) +
+        listOfNotNull(sight.eye?.let { "${it.percent}%" })
 }
 
 @Composable
@@ -109,23 +120,13 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val sight = document.sheets[place.path]
     val tools = document.sheetTools
     ShownSheet(open, place, document, sight, takesTools = true)
-    ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { sheetViewMenu(document) }
-    val what = listOfNotNull(
-        tools.choice.refusal,
-        tools.adder.symbol?.name?.takeIf { tools.pen?.kind == SheetKind.PART } ?: chosenInWords(document, sight),
-    )
-    val where = "${place.name}, page ${place.number} of ${places.size}"
-    val facts = what + where + listOfNotNull(sight.eye?.let { "${it.percent}%" })
+    EyeOnView(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { sheetViewMenu(document) }
+    val facts = sheetFacts(document, sight, "${place.name}, page ${place.number} of ${places.size}")
     val problems = document.sheetProblems
     LookForProblems(open, problems, document.project.head.accepted)
     val problem = problems.chosen?.takeIf { problems.isOn && it.sheet == place.path }
     sight.eye?.let { eye -> if (problem != null) ProblemMark(open, problem, eye) }
-    StatusLine(
-        listOf(withProblems(problems, facts.joinToString(" \u00b7 "))),
-        emptyList(),
-        Modifier.align(Alignment.BottomStart),
-        onView = true,
-    )
+    ViewStatus(withProblems(problems, facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
     JoinQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = BELOW_BAR))
     val scope = rememberCoroutineScope()
     val part = remember(open, sight.part) { sight.part?.let(open::part) }
@@ -133,9 +134,9 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         PanelSpec(SHEETS, "Sheets", onRename = null, actions = {
             IconButton(DittoIcons.Add, "Add a sheet", { tools.take(SheetKind.SHEET) }, size = IconSize.Small, bare = true)
         }) {
-            Sheets(open, document.sheets, place, problems)
+            Sheets(open, tools, place, problems)
         },
-        PanelSpec(NETS, "Nets", onRename = null) { Nets(open.netNames) },
+        PanelSpec(NETS, "Nets", onRename = null) { Nets(open, document.sheets) },
     ) + listOfNotNull(problemList(open, problems) { scope.launch { problems.look(open) } })
     val right = when {
         tools.pen?.kind == SheetKind.POWER -> PanelSpec(POWER, SheetKind.POWER.title, onRename = null) { PowerPanel(tools) }
@@ -146,11 +147,23 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         else -> null
     }
     val adds = tools.pen?.kind == SheetKind.PART
+    val job = document.tools.job?.takeIf { it.isOfDesign }
     PanelArea(
         document.sheetPanels,
-        panels + listOfNotNull(problem?.let { problemPanel(open, problems, it) }, right).filter { !adds },
+        panels +
+            listOfNotNull(
+                problem?.let {
+                    problemPanel(open, problems, it)
+                },
+                right,
+            ).filter { !adds && !tools.replace.isOpen && job == null },
         margins = PaddingValues(EDGE, EDGE, EDGE, BELOW_PANELS),
-        oneOff = if (adds) ({ AddPartPanel(document) }) else null,
+        oneOff = when {
+            adds -> ({ AddPartPanel(document) })
+            tools.replace.isOpen -> ({ ReplacePanel(document) })
+            job != null -> ({ job.Panel() })
+            else -> null
+        },
     )
     ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
 }
@@ -173,8 +186,8 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
     val triangles = remember(sheet, sight.chosen, showing) {
         OverlayVertices(sheet.painting.triangles(sight.chosen, showing), version = nextVersion())
     }
-    val accent = Ditto.colors.primary
-    val fault = Ditto.colors.error
+    val accent = VIEW.primary
+    val fault = VIEW.error
     val tools = document.sheetTools
     FlatView(
         FlatPicture(sheet.painting, triangles),
@@ -186,6 +199,7 @@ private fun FlatSheet(sheet: OpenSheet, document: DesignDocument, eyes: FlatSigh
             document.sheetProblems.chosen?.takeIf {
                 document.sheetProblems.isOn && it.sheet == sheet.view.path
             }?.let { drawRing(at(it.at, eye), fault) }
+            tools.replace.marksOn(sheet.view.path).forEach { (box, isLit) -> drawFound(box, isLit, eye, accent) }
             tools.adder.outline?.let { drawOutline(it, eye, accent) }
             tools.choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
@@ -207,8 +221,22 @@ private val OpenSheet.area: Extent get() = view.extent.takeIf { !it.isEmpty } ?:
 private const val EMPTY_WIDTH = 120 * PITCH
 private const val EMPTY_HEIGHT = 80 * PITCH
 
-/** Draws a dashed line around the part that hangs on the pointer. */
-private fun DrawScope.drawOutline(box: Extent, eye: FlatEye, accent: Color) {
+/** Marks a text that was found, more strongly where its row [isLit]. */
+private fun DrawScope.drawFound(box: Extent, isLit: Boolean, eye: FlatEye, accent: Color) {
+    val room = 3.dp.toPx()
+    val (from, to) = at(box.origin, eye) to at(box.end, eye)
+    val corner = CornerRadius(4.dp.toPx())
+    val start = from - Offset(room, room)
+    val size = Size(to.x - from.x + 2 * room, to.y - from.y + 2 * room)
+    drawRoundRect(accent.copy(alpha = if (isLit) LIT else FOUND), start, size, corner)
+    drawRoundRect(accent, start, size, corner, style = Stroke((if (isLit) 2.dp else 1.dp).toPx()))
+}
+
+private const val FOUND = 0.16f
+private const val LIT = 0.32f
+
+/** Draws a dashed line around [box], as around the part that hangs on the pointer. */
+internal fun DrawScope.drawOutline(box: Extent, eye: FlatEye, accent: Color) {
     val room = 6.dp.toPx()
     val (from, to) = at(box.origin, eye) to at(box.end, eye)
     val dashes = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
@@ -228,17 +256,28 @@ private fun DrawScope.drawWay(pen: SheetPen, eye: FlatEye, accent: Color) {
 }
 
 @Composable
-private fun Nets(names: List<String>) {
+private fun Nets(open: OpenSchematic, sights: SheetSights) {
     var search by remember { mutableStateOf("") }
     SearchField(search, { search = it }, "Find a net")
-    val found = remember(names, search) { names.filter { it.contains(search.trim(), ignoreCase = true) } }
-    Tree(items = found.map { TreeItem(it, it.removePrefix("/")) }, chosen = emptySet(), onChoose = {}, ordered = false)
+    val found = remember(open, search) { open.netNames.filter { it.contains(search.trim(), ignoreCase = true) } }
+    val path = sights.shown?.view?.path
+    val items = path?.let { sights[it].chosen }.orEmpty()
+    val chosen = remember(open, path, items) {
+        val symbols = path?.let { open.parts[it] }.orEmpty().mapTo(HashSet()) { it.key.item }
+        if (path == null) emptySet() else items.filter { it !in symbols }.flatMapTo(HashSet()) { open.netsOf(path, it) }
+    }
+    Tree(
+        items = found.map { TreeItem(it, it.removePrefix("/")) },
+        chosen = chosen,
+        onChoose = { sights.chooseNets(open, it) },
+        ordered = false,
+    )
 }
 
 private val EDGE = 16.dp
 
 /** Keeps the status text clear of the panels. */
-private val BELOW_PANELS = 44.dp
+internal val BELOW_PANELS = 44.dp
 
 /** Keeps a question clear of the menus. */
 private val BELOW_BAR = 72.dp

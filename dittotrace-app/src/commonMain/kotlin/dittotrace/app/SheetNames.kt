@@ -11,6 +11,7 @@ import dittotrace.schematic.Line
 import dittotrace.schematic.Note
 import dittotrace.schematic.SchematicItem
 import dittotrace.schematic.Sheet
+import dittotrace.schematic.SheetPin
 import dittotrace.schematic.Symbol
 import dittotrace.schematic.SymbolOrientation
 import dittotrace.schematic.TextBox
@@ -78,6 +79,34 @@ internal class SheetNames(private val document: DesignDocument, private val choi
         choice.edit(name) { path ->
             ChangeItems(path, items.mapNotNull { handle -> choice.find(handle)?.let { handle to it.saying(text) } }.toMap(), Uuid.random())
         }
+    }
+
+    /** The pins of the sheet that is chosen. */
+    val sheetPins: List<SheetPin> get() = (chosen as? Sheet)?.pins.orEmpty()
+
+    /** Calls the [pin] of the chosen sheet [name]. */
+    fun namePin(pin: SheetPin, name: String) {
+        if (name.isBlank() || name == pin.name) return
+        changePins("Change name") { pins ->
+            pins.map {
+                if (it.id ==
+                    pin.id
+                ) {
+                    it.copy(content = it.content.copy(text = name.trim()))
+                } else {
+                    it
+                }
+            }
+        }
+    }
+
+    /** Takes [pin] off the chosen sheet. */
+    fun removePin(pin: SheetPin) = changePins("Delete a pin") { pins -> pins.filter { it.id != pin.id } }
+
+    private fun changePins(name: String, change: (List<SheetPin>) -> List<SheetPin>) {
+        val handle = items.singleOrNull() ?: return
+        val sheet = chosen as? Sheet ?: return
+        choice.edit(name) { ChangeItems(it, mapOf(handle to sheet.copy(pins = change(sheet.pins))), Uuid.random()) }
     }
 
     /** What a new name at [at] says: that of the net there, or else one that is not on the sheet. */

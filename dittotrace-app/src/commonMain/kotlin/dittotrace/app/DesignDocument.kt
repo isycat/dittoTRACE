@@ -5,28 +5,39 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.isycat.compose.ditto.Mode
-import com.isycat.compose.ditto.ModeSelector
+import com.isycat.compose.ditto.Edge
 import com.isycat.compose.ditto.PanelPlaces
+import com.isycat.editormodule.extension.DocumentContext
 import com.isycat.editormodule.extension.DocumentSnapshot
 import com.isycat.editormodule.extension.EditorDocument
+import dittotrace.model.Layer
 import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
 import dittotrace.project.ProjectHead
+import dittotrace.project.withNewBoard
 import toolkit.appshell.keys.KeyAction
 import toolkit.files.FilePath
 import toolkit.files.FileStore
+import toolkit.ui.MenuItem
 import toolkit.ui.model.Edit
 import toolkit.ui.model.UndoStack
 
 /** A design that is open: its [project], and which of its boards is shown. */
-class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : EditorDocument {
+class DesignDocument(
+    file: FilePath,
+    project: Project,
+    untitled: Boolean,
+    /** What the program has open beside this, or null where it is in none. */
+    internal val context: DocumentContext? = null,
+) : EditorDocument {
     override var file: FilePath by mutableStateOf(file)
         private set
     override var untitled: Boolean by mutableStateOf(untitled)
@@ -47,10 +58,29 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     /** Puts [changed] in the place of the project, as one step that can be undone by that [name]. */
     internal fun change(name: String, changed: Project) = undo.perform(DesignEdit(name, project, changed))
 
-    /** Takes on a board as [name] left it, as one step that can be undone. */
+    /** Has [board] in the view from now on. */
+    internal fun show(board: ProjectBoard) {
+        if (board.file == this.board?.file) return
+        tools.putAway()
+        tools.jobs.drop()
+        tools.choice.choose(emptySet())
+        openBoard = null
+        this.board = project.head.board(board.file) ?: return
+    }
+
+    /** Takes on a board as [name] left it, as one step that can be undone. One that is locked stays as it is. */
     internal fun change(name: String, worked: OpenBoard) {
+        if (board?.isLocked == true) return tools.choice.refuseLocked()
         change(name, worked.project)
         openBoard = worked
+    }
+
+    /** Adds the first board, whose outline is drawn before anything else. */
+    internal fun startBoard() {
+        change("Start the board", project.withNewBoard(FIRST_BOARD))
+        board = project.head.boards.first()
+        sight.layer = Layer.EDGE_CUTS
+        tools.take(PutKind.RECTANGLE)
     }
 
     /** Takes on the board in the view as it was read or filled, which is no edit. */
@@ -70,19 +100,55 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     internal val solidSight = SolidSight()
     internal val hiddenParts = HiddenParts()
     internal val small = SmallView()
+    internal val wishes = if (context == null) Wishes() else Wishes.OF_COMPUTER
+    internal val places = if (context == null) KeptPlaces() else KeptPlaces.OF_COMPUTER
     internal val tools = BoardTools(this)
     internal val problems = BoardProblems(this)
+
+    /** What parts can be taken from. */
+    internal val shelf = PartShelf(this)
     internal val sheetTools = SheetTools(this)
     internal val sheetProblems = SheetProblems(this)
     internal val sheetJoins = SheetJoins(this)
-    internal val boardPanels = PanelPlaces(listOf(LAYERS, PROBLEMS, BOARD_NETS), listOf(ROUTE, PROBLEM, PLACE, WORDS), emptySet())
-    internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE), emptySet())
-    internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
+    internal val boardJoins = BoardJoins(this)
+    internal val toPlace = WaitingParts(this)
+    internal val inStep = InStep(this)
+    internal val drawings = Drawings(this)
+    internal val variants = Variants(this)
+    internal val boardPanels =
+        places.panels(
+            "board",
+            listOf(VARIANTS, LAYERS, DRAWINGS, TO_PLACE, CLICKS, AREA_ORDER, PROBLEMS, BOARD_NETS),
+            listOf(LENGTHS, ROUTE, GAP, PROBLEM, PAD, PLACE, SEVERAL, AREA, SHAPE, WORDS, TABLE, VARIANT),
+        )
+    internal val solidPanels = places.panels("solid", listOf(PARTS), listOf(PLACE))
+    internal val sheetPanels =
+        places.panels("schematic", listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
 
     override val title: String get() = project.head.name
     override val dirty: Boolean get() = project !== saved
     override val undo: UndoStack = UndoStack()
     override val keyActions: List<KeyAction> = listOf(sight.turnOver) + tools.keyActions + sheetTools.keyActions
+
+    /** The rules of this design, whose tab closes with this one. */
+    internal val rules = RulesDocument(this)
+
+    /** The parts that are worked on in tabs of their own. */
+    internal var parts: List<PartDocument> by mutableStateOf(emptyList())
+
+    override fun commands(): List<MenuItem> = listOf(MenuItem("Rules", icon = TraceIcons.Rules) { showRules() })
+
+    /** Shows the rules in their tab, at [page] where one is given. */
+    internal fun showRules(page: RulesPage? = null) {
+        page?.let { rules.page = it }
+        context?.show(rules)
+    }
+
+    override fun close() {
+        context?.close(rules)
+        // One that is not saved stays, so that nothing is lost.
+        parts.filter { !it.dirty }.forEach { context?.close(it) }
+    }
 
     /** Null for a design in a directory, which is written file by file and not as one. */
     override fun snapshot(): DocumentSnapshot? = if (file.name == ProjectHead.FILE) null else OneFile(project)
@@ -91,6 +157,9 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     override fun Content(modifier: Modifier) {
         BoxWithConstraints(modifier) {
             val isNarrow = maxWidth < NARROW
+            inStep.KeptUp()
+            KeepPlaces()
+            tools.job?.let { job -> LaunchedEffect(job) { job.work() } }
             when (side) {
                 Side.SCHEMATIC -> SchematicScreen(this@DesignDocument, Modifier)
                 Side.BOARD -> BoardScreen(this@DesignDocument, Modifier)
@@ -99,8 +168,8 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
             // A part that is added needs the room of its panel.
             val isAddingPart = side == Side.SCHEMATIC && sheetTools.pen?.kind == SheetKind.PART
             if (!isNarrow && !isAddingPart) SmallView(this@DesignDocument)
-            Row(Modifier.padding(start = BESIDE_PANELS, top = 16.dp), Arrangement.spacedBy(8.dp)) {
-                ModeSelector(MODES.map { Mode(it, it.words) }, if (side == Side.SOLID) Side.BOARD else side, { side = it })
+            Row(Modifier.padding(start = panelsShown.besideLeft, top = 16.dp), Arrangement.spacedBy(8.dp)) {
+                SideTabs(this@DesignDocument)
                 if (side != Side.SCHEMATIC && openBoard != null) ViewMenus(tools.menus.overView().fitting(isNarrow))
                 if (side == Side.SCHEMATIC && sheets.shown != null) ViewMenus(sheetTools.menus.overView().fitting(isNarrow))
             }
@@ -113,15 +182,40 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
         override fun revert() = show(before)
 
         private fun show(state: Project) {
+            tools.jobs.drop()
+            boardJoins.leave()
             project = state
             board = board?.let { state.head.board(it.file) } ?: state.head.boards.firstOrNull()
         }
     }
 
-    internal enum class Side(val words: String) { SCHEMATIC("Schematic"), BOARD("Board"), SOLID("3D") }
+    @Composable
+    private fun KeepPlaces() {
+        places.Keep("board", boardPanels, tools.place)
+        places.Keep("solid", solidPanels)
+        places.Keep("schematic", sheetPanels, sheetTools.place)
+    }
+
+    /** The panels over the view that is shown. */
+    private val panelsShown: PanelPlaces
+        get() = when (side) {
+            Side.SCHEMATIC -> sheetPanels
+            Side.BOARD -> boardPanels
+            Side.SOLID -> solidPanels
+        }
+
+    internal enum class Side(val words: String) {
+        SCHEMATIC("Schematic"),
+        BOARD("Board"),
+        SOLID("3D"),
+        ;
+
+        /** Whether the board is seen, flat or in space. */
+        val showsBoard: Boolean get() = this != SCHEMATIC
+    }
 
     private companion object {
-        val MODES = listOf(Side.SCHEMATIC, Side.BOARD)
+        const val FIRST_BOARD = "Board"
     }
 
     /** A design as one file. */
@@ -136,22 +230,37 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
     }
 }
 
-/** Right of the panels at the left, which are 288 wide, with 16 on both sides of them. */
-private val BESIDE_PANELS = 320.dp
+/** Right of the panels at the left, with 16 on both sides of them. */
+internal val PanelPlaces.besideLeft: Dp get() = width(Edge.Left) + 32.dp
 
 /** The panels, by the names their places are kept under. */
 internal const val LAYERS = "layers"
+internal const val DRAWINGS = "drawings"
+internal const val TABLE = "table"
+internal const val VARIANTS = "variants"
+internal const val VARIANT = "variant"
 internal const val BOARD_NETS = "board-nets"
 internal const val PARTS = "parts"
 internal const val ROUTE = "route"
+internal const val GAP = "gap"
+internal const val PAD = "pad"
 internal const val PLACE = "place"
 internal const val WORDS = "words"
+internal const val CLICKS = "clicks"
+internal const val SEVERAL = "several"
+internal const val AREA = "area"
+internal const val SHAPE = "shape"
+internal const val TO_PLACE = "to-place"
+internal const val AREA_ORDER = "area-order"
 internal const val PROBLEMS = "problems"
 internal const val PROBLEM = "problem"
+internal const val LENGTHS = "lengths"
 internal const val SHEETS = "sheets"
 internal const val NETS = "nets"
 internal const val PART = "part"
-internal const val PROBLEMS = "problems"
-internal const val PROBLEM = "problem"
 internal const val POWER = "power"
+internal const val PINS = "pins"
+internal const val PIN = "pin"
+internal const val PADS = "pads"
+internal const val FOOTPRINT = "footprint"
 internal const val SHEET_WORDS = "sheet-words"

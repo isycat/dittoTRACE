@@ -39,6 +39,12 @@ internal class SheetMenus(private val document: DesignDocument) {
                 problems.choose(null)
             },
             MenuItem(
+                "Match schematic and board",
+                RulesIcons.Update,
+                enabled = document.board != null,
+                why = "This design has no board yet",
+            ) { document.inStep.open() },
+            MenuItem(
                 "Tell of allowed ones again",
                 DittoIcons.RestartAlt,
                 enabled = document.project.head.accepted.isNotEmpty(),
@@ -55,6 +61,7 @@ internal class SheetMenus(private val document: DesignDocument) {
         put(SheetKind.NAME_ABOVE),
         MenuLine,
         reaches(),
+        MenuItem("Find and replace", SheetIcons.Replace, tools.keysOf("replace")) { tools.startReplace() },
         MenuItem("Number the parts", TraceIcons.Number, submenu = {
             listOf(
                 MenuItem("Those without a number") {
@@ -110,7 +117,13 @@ internal class SheetMenus(private val document: DesignDocument) {
     fun onChosen(at: Point): List<MenuEntry> {
         val locked = edits.isLocked
         val first = when (val item = choice.chosen.firstOrNull() ?: return emptyList()) {
-            is Symbol -> listOf(turn(), flip(), texts(), alike())
+            is Symbol -> listOf(
+                MenuItem("Edit part", DittoIcons.Edit, tools.keysOf("part.edit")) { edits.editPart() },
+                turn(),
+                flip(),
+                texts(),
+                alike(),
+            )
             is Sheet -> listOf(
                 MenuItem("Open this sheet", SheetIcons.OpenSheet) { edits.enter() },
                 MenuItem("Add its pins", SheetIcons.SheetPin) { edits.addPins() },

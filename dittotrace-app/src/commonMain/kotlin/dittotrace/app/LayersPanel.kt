@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import com.isycat.compose.ditto.DittoIcons
+import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
 import dittotrace.board.Board
@@ -28,7 +30,6 @@ private class LayerRow(
 
 private val FRONT = LayerRow("front", "Front", Showing.ON_FRONT, "print, mask, paste", sides(Showing.ON_FRONT))
 private val BACK = LayerRow("back", "Back", Showing.ON_BACK, "print, mask, paste", sides(Showing.ON_BACK))
-private val DRAWINGS = LayerRow("drawings", "Drawings", listOf(Layer.DRAWINGS))
 private val OUTLINE = LayerRow("outline", "Board outline", listOf(Layer.EDGE_CUTS))
 
 private fun sides(layers: List<Layer>) =
@@ -41,9 +42,7 @@ internal fun Layers(board: Board, sight: BoardSight) {
     val copper = remember(board.layers) {
         copperLayers(board.layers.copperCount).map { LayerRow("${it.id}", nameOf(it), listOf(it), board.useOf(it)) }
     }
-    // Tables and dimensions are there, which nothing is made from.
-    val hasDrawings = remember(board) { board.all<BoardItem>().any { it is LayerItem && it.layer == Layer.DRAWINGS } }
-    val rows = (copper + FRONT + BACK + OUTLINE + listOfNotNull(DRAWINGS.takeIf { hasDrawings })).flatMap { row ->
+    val rows = (copper + FRONT + BACK + OUTLINE).flatMap { row ->
         if (row.key in
             open
         ) {
@@ -66,11 +65,23 @@ internal fun Layers(board: Board, sight: BoardSight) {
                 hidden = row.layers.all { it in sight.showing.hidden },
             )
         },
-        chosen = setOf("${sight.layer.id}"),
+        chosen = rows.filter { it.layers.singleOrNull() == sight.layer }.mapTo(HashSet()) { it.key },
         onChoose = { keys -> keys.firstNotNullOfOrNull { byKey[it]?.layers?.singleOrNull() }?.let { sight.layer = it } },
         onOpen = { key, isOpen -> open = if (isOpen) open + key else open - key },
         onHide = { keys, isHidden -> sight.show(keys.flatMap { byKey[it]?.layers.orEmpty() }, !isHidden) },
         ordered = false,
+        menu = { key ->
+            val own = byKey[key]?.layers.orEmpty()
+            val all = rows.flatMap { it.layers }
+            own.singleOrNull()?.let { sight.layer = it }
+            listOf(
+                MenuItem("Show only this", DittoIcons.Visibility) {
+                    sight.show(all, false)
+                    sight.show(own, true)
+                },
+                MenuItem("Show the usual layers") { sight.showUsual() },
+            )
+        },
     )
 }
 

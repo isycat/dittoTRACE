@@ -25,8 +25,38 @@ class BoardMenusTest {
     fun aRightPressOffersWhatAPartCanDo() {
         assertTrue(tools.choice.pointAt(left, REACH))
         val names = tools.menus.onChosen().filterIsInstance<MenuItem>().map { it.text }
-        assertEquals(listOf("Turn", "Turn to the back", "Fan out its pins", "Choose all like this", "Lock", "Delete"), names)
+        assertEquals(
+            listOf("Move", "Turn", "Turn to the back", "Auto trace its nets", "Fan out its pins", "Choose all like this") +
+                listOf("Update from the library", "Compare with the library", "Lock", "Delete"),
+            names,
+        )
         assertFalse(tools.choice.pointAt(Point(5_000_000, 3_000_000), REACH))
+    }
+
+    @Test
+    fun aRightPressWithAToolOffersToStopIt() {
+        fun offered() = tools.menu(left).filterIsInstance<MenuItem>().map { it.text }
+        tools.take(PutKind.COPPER)
+        assertEquals(listOf("Stop"), offered())
+        for (at in listOf(Point(0, 0), Point(9_000_000, 0), Point(9_000_000, 9_000_000))) tools.put?.press(at, REACH)
+        assertEquals(listOf("Finish", "Stop"), offered())
+        assertEquals(PutKind.COPPER, tools.put?.kind)
+        tools.takeMeasure()
+        assertEquals(listOf("Stop"), offered())
+        (tools.menu(left).single() as MenuItem).onClick()
+        assertTrue(tools.isFree)
+        assertEquals("Move", offered().first())
+    }
+
+    @Test
+    fun inSpaceARightPressChoosesThePartAndDoesNotOfferToMoveIt() {
+        document.side = DesignDocument.Side.SOLID
+        val handle = checkNotNull(document.openBoard).view.board.items.run { handles.asList().first { get(it) is Footprint } }
+        val names = tools.menus.onPart(handle).filterIsInstance<MenuItem>().map { it.text }
+        assertEquals("Turn", names.first())
+        assertEquals(setOf(handle), tools.choice.items)
+        assertFalse(tools.keyActions.first { it.title == "Drag" }.enabled())
+        assertTrue(tools.keyActions.first { it.title == "Turn" }.enabled())
     }
 
     @Test
@@ -77,5 +107,17 @@ class BoardMenusTest {
 
     private companion object {
         const val REACH = 100_000
+    }
+
+    @Test
+    fun theGapBetweenTwoPadsIsToldWithWhatDecidesIt() {
+        val document = SmallDesign.document()
+        val open = OpenBoard.of(document.project, checkNotNull(document.board))
+        val parts = open.view.board.items.run { buildList { forEach { handle, item -> if (item is Footprint) add(handle to item.at.x) } } }
+        val (left, middle) = parts.sortedBy { it.second }.map { it.first }
+        val gap = checkNotNull(Gap.between(open, left, middle))
+        assertEquals(9_000_000, gap.now)
+        assertTrue(checkNotNull(gap.needed) > 0)
+        assertEquals("Net group Default", gap.voices.first().name)
     }
 }

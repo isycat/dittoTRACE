@@ -62,6 +62,16 @@ import kotlin.math.pow
 internal open class FlatSight {
     /** Null until the view has a size to show everything in. */
     var eye: FlatEye? by mutableStateOf(null)
+
+    /** Brings [at] into the middle, large enough to see what is there. */
+    fun lookAt(at: Point) {
+        eye = eye?.run { copy(x = at.x / units, y = at.y / units, scale = minOf(scale, NEAR)) }
+    }
+
+    private companion object {
+        /** The scale at which one place is looked at, where a board is six times as large as it is. */
+        const val NEAR = FlatEye.TRUE_SIZE / 600
+    }
 }
 
 /** The first look at something, which shows all of it in a view of so many pixels. */
@@ -78,6 +88,9 @@ internal interface FlatHand {
     fun press(at: Point, how: Pressing)
 
     fun hover(at: Point) = Unit
+
+    /** The pointer went off the view. */
+    fun leave() = Unit
 
     /** Whether a drag that begins at [at] is one for this hand. */
     fun lift(at: Point): Boolean = false
@@ -113,10 +126,9 @@ internal fun FlatView(
                     val view = IntSize(this.size.width, this.size.height)
                     sight.follow(event, view)
                     val at = event.changes.firstOrNull()?.position ?: continue
-                    if (event.type ==
-                        PointerEventType.Move
-                    ) {
-                        sight.pointAt(at, view)?.let(holder::hover)
+                    when (event.type) {
+                        PointerEventType.Move -> sight.pointAt(at, view)?.let(holder::hover)
+                        PointerEventType.Exit -> holder.leave()
                     }
                 }
             }
@@ -126,17 +138,17 @@ internal fun FlatView(
     ) {
         if (size.width == 0 || size.height == 0) return@Box
         val aside = with(LocalDensity.current) { PANELS.roundToPx() }.takeIf { it < size.width / 3 } ?: 0
-        LaunchedEffect(sight, size) {
+        LaunchedEffect(sight, size, sight.eye == null) {
             if (sight.eye == null) sight.eye = first(size.width - aside, size.height).dragged(aside / 2.0, 0.0)
         }
         val eye = sight.eye ?: return@Box
-        val ground = Ditto.colors.surface
+        val ground = VIEW.surface
         val drawn = remember(eye, size, picture.triangles, ground) {
             Picture(frameOf(eye, size, picture.painting, ground), Overlays(picture.triangles))
         }
         RenderedPicture(drawn, Modifier.fillMaxSize())
         Canvas(Modifier.fillMaxSize()) { over(eye) }
-        MenuAt(sight, size) { holder }
+        MenuAt(sight, size) { at -> sight.pointAt(at, size)?.let(holder::menu).orEmpty() }
     }
 }
 
@@ -251,7 +263,7 @@ private fun frameOf(eye: FlatEye, size: IntSize, painting: FlatPainting, ground:
 /** The view gets darker towards its top, so that what stands there can be read on any copper. It never takes a press. */
 @Composable
 internal fun Shade(modifier: Modifier) {
-    val ground = Ditto.colors.surface
+    val ground = VIEW.surface
     Box(
         modifier.fillMaxWidth().height(240.dp).drawBehind {
             val middle = Offset(size.width * 0.48f, 0f)
@@ -276,9 +288,10 @@ internal fun Shade(modifier: Modifier) {
     )
 }
 
-/** The menu of the [hand] where the right button goes down and up without a drag, which moves the view instead. */
+/** The [menu] of a place where the right button goes down and up without a drag, which moves the view instead: that of [sight], so large. */
 @Composable
-private fun MenuAt(sight: FlatSight, size: IntSize, hand: () -> FlatHand) {
+internal fun MenuAt(sight: Any, size: IntSize, menu: (Offset) -> List<MenuEntry>) {
+    val asked by rememberUpdatedState(menu)
     var open by remember { mutableStateOf<Pair<IntOffset, List<MenuEntry>>?>(null) }
     Box(
         Modifier.fillMaxSize().pointerInput(sight, size) {
@@ -292,7 +305,7 @@ private fun MenuAt(sight: FlatSight, size: IntSize, hand: () -> FlatHand) {
                     } else if (event.type == PointerEventType.Release) {
                         val still = from?.let { start -> at?.takeIf { (it - start).getDistance() <= LIFTS_AFTER.toPx() } }
                         from = null
-                        val entries = still?.let { sight.pointAt(it, size) }?.let(hand()::menu).orEmpty()
+                        val entries = still?.let(asked).orEmpty()
                         if (still != null && entries.isNotEmpty()) open = still.round() to entries
                     }
                 }

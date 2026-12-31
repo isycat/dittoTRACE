@@ -48,7 +48,7 @@ internal class SheetChoice(private val document: DesignDocument) {
     var refusal: String? by mutableStateOf(null)
 
     /** Whether wires stay on what is carried, or let go of it. */
-    var wiresFollow: Boolean by mutableStateOf(true)
+    var wiresFollow: Boolean by mutableStateOf(document.wishes[Wishes.Wish.WIRES_STAY])
 
     private var from = Point.ZERO
     private var grip = Point.ZERO
@@ -109,13 +109,7 @@ internal class SheetChoice(private val document: DesignDocument) {
             val inside = sheet?.view?.hits(Box.ofCorners(start, end), whole = end.x >= start.x)?.toSet().orEmpty()
             choose(if (adds) items + inside else inside)
         } else if (command != null) {
-            val before = document.project.loadSchematic()
-            val on = items.flatMapTo(HashSet(), sights::netsOf)
-            edit("Move", command)
-            val then = document.project.loadSchematic()
-            if (before == null || then == null || before === then) return
-            val what = sheet?.nameOf(items.singleOrNull()) ?: "What you moved"
-            document.sheetJoins.drag = NetDrag(what, on, before to then, document.project)
+            document.sheetJoins.watch { edit("Move", command) }
         }
     }
 

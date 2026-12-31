@@ -3,6 +3,7 @@ package dittotrace.painting
 import dittotrace.board.FootprintField
 import dittotrace.board.ItemKey
 import dittotrace.board.view.BoardView
+import dittotrace.board.view.DimensionForm
 import dittotrace.board.view.DrawnItem
 import dittotrace.board.view.PlacedItem
 import dittotrace.board.view.TableForm
@@ -171,6 +172,10 @@ internal fun PlacedItem.drawTo(into: PolygonSet, layer: Layer, error: Int) {
                 ).addTo(into, error, ErrorSide.INSIDE)
             }
             form.cells.forEach { it.addTextTo(into, 0, error, ErrorSide.INSIDE) }
+        }
+        is DimensionForm -> {
+            form.addTo(into, 0, error, ErrorSide.INSIDE)
+            form.text.addTo(into, 0, error, ErrorSide.INSIDE)
         }
         is TextBoxForm -> if (form.source.isKnockout) addTo(into, layer, 0, error, ErrorSide.INSIDE) else form.drawTo(into, error)
         else -> addTo(into, layer, 0, error, ErrorSide.INSIDE)

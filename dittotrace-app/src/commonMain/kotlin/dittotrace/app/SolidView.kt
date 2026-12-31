@@ -78,7 +78,7 @@ internal fun solidOf(open: OpenBoard): SolidPainting? {
 /** The board of [open] in space, seen by [sight]. A press chooses a part, the middle button turns all, and the right one moves it. */
 @Composable
 internal fun SolidView(open: OpenBoard, document: DesignDocument, sight: SolidSight, modifier: Modifier) = Box(modifier) {
-    val painting = solidOf(open) ?: return@Box LoadingMark(Modifier.align(Alignment.Center))
+    val painting = solidOf(open) ?: return@Box ViewLoading(Modifier.align(Alignment.Center))
     val choice = document.tools.choice
     var size by remember { mutableStateOf(IntSize.Zero) }
     val shown = painting.parts.filter { it.handle !in document.hiddenParts.handles }
@@ -99,8 +99,8 @@ internal fun SolidView(open: OpenBoard, document: DesignDocument, sight: SolidSi
                 ?: SolidEye.around(painting.width, painting.depth, size.width, size.height)
         }
         val eye = sight.eye?.takeIf { it.width == size.width && it.height == size.height } ?: return@Box
-        val ground = Ditto.colors.surface
-        val accent = Ditto.colors.primary
+        val ground = VIEW.surface
+        val accent = VIEW.primary
         val plain = floatArrayOf(ground.red, ground.green, ground.blue, 1f)
         val line = floatArrayOf(accent.red, accent.green, accent.blue, 1f)
         val solids = remember(painting, shown, choice.items) {
@@ -110,6 +110,10 @@ internal fun SolidView(open: OpenBoard, document: DesignDocument, sight: SolidSi
             Picture(Frame(size.width, size.height, eye.camera(), Background(plain, plain), outline = line), solids = solids),
             Modifier.fillMaxSize(),
         )
+        MenuAt(sight, size) { at ->
+            val hit = sight.eye?.ray(at)?.let { ray -> parts.hitBy(ray) }?.handle
+            if (hit != null) document.tools.menus.onPart(hit) else emptyList()
+        }
     }
 }
 

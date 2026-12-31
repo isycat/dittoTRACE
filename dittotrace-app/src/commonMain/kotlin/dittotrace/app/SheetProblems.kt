@@ -97,7 +97,9 @@ internal class SheetProblems(private val document: DesignDocument) {
     fun chooseItem(item: Uuid) {
         val sheet = document.sheets.shown?.view?.file ?: return
         sheet.items.forEach { handle, thing ->
-            val isIt = thing.id == item || (thing is Symbol && thing.pins.any { it.id == item })
+            val isIt = thing.id == item ||
+                (thing is Symbol && thing.pins.any { it.id == item }) ||
+                (thing is Sheet && thing.pins.any { it.id == item })
             if (isIt) document.sheetTools.choice.choose(setOf(handle))
         }
     }
@@ -121,6 +123,7 @@ internal fun Schematic.involvedIn(problem: Violation): List<Involved> {
             when {
                 item is Symbol -> file.involved(item, symbols.reference(PlacedSymbol(place, item), withUnit = false), id)
                 item.id == id -> Involved(id, item.kindInWords())
+                item is Sheet -> item.pins.find { it.id == id }?.let { Involved(id, "${item.name} pin ${it.name}") }
                 else -> null
             }
         }
@@ -133,7 +136,7 @@ private fun SheetFile.involved(symbol: Symbol, name: String, id: Uuid): Involved
     if (symbol.pins.none { it.id == id }) return null
     val pins = librarySymbol(symbol)?.let { library -> symbol.pinsOf(library) { Uuid.NIL } }.orEmpty()
     val pin = pins.find { it.second.id == id }?.first
-    val pinName = pin?.name?.takeIf { it.isNotEmpty() && it != "~" }?.let { ", $it" }.orEmpty()
+    val pinName = pin?.name?.takeIf { it.isNotEmpty() && it != "~" && it != pin.number }?.let { ", $it" }.orEmpty()
     return Involved(id, "$name pin ${pin?.number.orEmpty()}$pinName", pin)
 }
 

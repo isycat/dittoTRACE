@@ -4,8 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dittotrace.board.snapping.SnapTargets
+import dittotrace.geometry.Point
 import dittotrace.model.Layer
 import dittotrace.painting.Showing
+import dittotrace.snapping.EvenGrid
 import toolkit.appshell.keys.KeyAction
 import toolkit.appshell.keys.KeyChord
 import toolkit.appshell.keys.KeyCodes
@@ -18,6 +20,10 @@ internal class BoardSight : FlatSight() {
 
     /** Which of the lines still to route are drawn. */
     var links: LinksShown by mutableStateOf(LinksShown.ALL)
+
+    /** Whether lines of nets for ground and power are drawn too, and whether lines have the colour that their net group has. */
+    var hasPowerLinks: Boolean by mutableStateOf(true)
+    var hasGroupColours: Boolean by mutableStateOf(true)
 
     /** Whether the name of its net is written on a track that is wide enough in the view. */
     var hasNetNames: Boolean by mutableStateOf(true)
@@ -45,6 +51,12 @@ internal class BoardSight : FlatSight() {
         showing = showing.copy(hidden = if (isShown) showing.hidden - layers.toSet() else showing.hidden + layers)
     }
 
+    /** Shows the layers that are there at first, for the side that is looked at. */
+    fun showUsual() {
+        val first = Showing().let { if (showing.isFromBack) it.turnedOver() else it }
+        showing = showing.copy(hidden = first.hidden)
+    }
+
     fun seeOtherSide() {
         eye = eye?.turnedOver()
         showing = showing.turnedOver()
@@ -66,6 +78,16 @@ internal data class Snaps(
     val tracks: Boolean = true,
     val lines: Boolean = true,
     val gaps: Boolean = false,
+    /** How far apart the points of the grid are. */
+    val pitch: Int = GRIDS[1],
 ) {
+    /** The grid, or null where things don't come to it. */
+    val evenGrid: EvenGrid? get() = EvenGrid(Point(pitch, pitch)).takeIf { grid }
+
     fun targets() = SnapTargets(pads = pads, tracks = tracks, graphics = false, curves = false, contacts = lines, layout = gaps)
+
+    companion object {
+        /** The grids to choose from. */
+        val GRIDS = listOf(50_000, 100_000, 250_000, 500_000, 1_000_000, 1_270_000, 2_540_000)
+    }
 }

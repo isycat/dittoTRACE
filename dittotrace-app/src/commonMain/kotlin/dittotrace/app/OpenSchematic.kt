@@ -53,6 +53,15 @@ internal class OpenSchematic private constructor(val schematic: Schematic, priva
         return ids.mapNotNullTo(LinkedHashSet()) { nets.netOf(path, it)?.name?.takeIf(String::isNotEmpty) }
     }
 
+    /** Wires, names and all else but symbols that are on the nets [names], on the sheet at [path]. */
+    fun drawnOf(path: UuidPath, names: Set<String>): Set<Int> {
+        val file = schematic.hierarchy[path]?.let(schematic::fileAt)
+        if (file == null || names.isEmpty()) return emptySet()
+        val found = LinkedHashSet<Int>()
+        file.items.forEach { handle, item -> if (item !is Symbol && netsOf(path, handle).any { it in names }) found += handle }
+        return found
+    }
+
     companion object {
         /** Null for a design without a schematic. */
         fun of(project: Project): OpenSchematic? = project.loadSchematic()?.let(::of)

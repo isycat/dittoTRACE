@@ -20,6 +20,7 @@ class TraceModule : EditorExtension {
 
     override fun install(host: EditorExtensionHost) {
         host.files(DesignType)
+        host.preferences(wishesPage(Wishes.OF_COMPUTER))
         // The keys are those of every design, so an empty one tells them.
         host.keys(DesignType.untitled().keyActions)
     }
@@ -35,21 +36,27 @@ object DesignType : FileDocumentType {
 
     /** A KiCad project is brought in as a new design, and its own files stay as they are. */
     override suspend fun open(context: DocumentContext, file: FilePath): EditorDocument = if (file.extension == KICAD_ENDING) {
-        DesignDocument(file.sibling("${file.nameWithoutExtension}.$DESIGN_ENDING"), readKicad(context.files, file).project, untitled = true)
+        DesignDocument(
+            file.sibling("${file.nameWithoutExtension}.$DESIGN_ENDING"),
+            readKicad(context.files, file).project,
+            untitled = true,
+            context,
+        )
     } else {
-        DesignDocument(file, readDesign(context.files, file), untitled = false)
+        DesignDocument(file, readDesign(context.files, file), untitled = false, context)
     }
 
-    override fun new(context: DocumentContext): EditorDocument = untitled()
+    override fun new(context: DocumentContext): EditorDocument = untitled(context)
 
-    internal fun untitled(): DesignDocument = DesignDocument(
+    internal fun untitled(context: DocumentContext? = null): DesignDocument = DesignDocument(
         FilePath.of("/").resolve("$UNTITLED.$DESIGN_ENDING"),
         Project.empty(UNTITLED).withSchematic(emptySchematic()),
         untitled = true,
+        context,
     )
 
     override suspend fun recover(context: DocumentContext, copy: FilePath, file: FilePath?): EditorDocument =
-        DesignDocument(file ?: copy.sibling("$UNTITLED.$DESIGN_ENDING"), readDesign(context.files, copy), untitled = true)
+        DesignDocument(file ?: copy.sibling("$UNTITLED.$DESIGN_ENDING"), readDesign(context.files, copy), untitled = true, context)
 
     private const val UNTITLED = "Untitled"
 }

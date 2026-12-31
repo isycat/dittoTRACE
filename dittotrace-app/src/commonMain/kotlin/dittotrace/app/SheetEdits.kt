@@ -47,6 +47,13 @@ internal class SheetEdits(private val document: DesignDocument, private val choi
 
     fun delete() = choice.edit("Delete") { DeleteItems(it, items, Uuid.random()) }
 
+    /** Opens the part that is chosen, as it is drawn in the design. */
+    fun editPart() {
+        val part = choice.chosen.firstNotNullOfOrNull { it as? Symbol } ?: return
+        val symbol = open?.view?.file?.librarySymbol(part)?.takeIf { !it.isPower } ?: return
+        PartDocument.open(document, symbol.asOn(part))
+    }
+
     fun turn() = turn("Turn", SymbolOrientation.TURN_90)
 
     /** Swaps left and right, or top and bottom. */
@@ -55,7 +62,9 @@ internal class SheetEdits(private val document: DesignDocument, private val choi
         if (isSideways) SymbolOrientation.MIRROR_Y else SymbolOrientation.MIRROR_X,
     )
 
-    private fun turn(name: String, by: SymbolOrientation) = choice.edit(name) { TurnItems(it, items, by, center(), Uuid.random()) }
+    private fun turn(name: String, by: SymbolOrientation) = document.sheetJoins.watch {
+        choice.edit(name) { TurnItems(it, items, by, center(), Uuid.random()) }
+    }
 
     /** One thing turns about its own place, and several about their middle on the grid. */
     private fun center(): Point {

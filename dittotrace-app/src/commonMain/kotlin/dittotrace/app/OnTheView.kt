@@ -1,0 +1,46 @@
+package dittotrace.app
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.isycat.compose.ditto.Ditto
+import com.isycat.compose.ditto.DittoColors
+import com.isycat.compose.ditto.DittoTheme
+import com.isycat.compose.ditto.EmptyState
+import com.isycat.compose.ditto.Fact
+import com.isycat.compose.ditto.LoadingMark
+import com.isycat.compose.ditto.LocalInk
+import com.isycat.compose.ditto.MenuEntry
+import com.isycat.compose.ditto.Scheme
+import com.isycat.compose.ditto.StatusLine
+import com.isycat.compose.ditto.ViewEye
+
+/** The colours of a view, which is dark in every theme: copper, wires and print have theirs for a dark ground. */
+internal val VIEW: DittoColors = Scheme.Dark.colors
+
+/** What stands on the board, as the flip button and the eye: the standard's grey drowns on bright copper. */
+internal val ON_COPPER = Color(0xFFD8D6EA)
+
+/** Shows [content], which has nothing behind it but the view, in colours that can be read there. */
+@Composable
+private fun OnTheView(modifier: Modifier, content: @Composable () -> Unit) = Box(modifier) {
+    DittoTheme(Scheme.Dark, Ditto.touch, reduceMotion = Ditto.motion.reduced, words = Ditto.words, content = content)
+}
+
+@Composable
+internal fun ViewStatus(fact: Fact, modifier: Modifier) = OnTheView(modifier) { StatusLine(listOf(fact), emptyList(), onView = true) }
+
+@Composable
+internal fun ViewLoading(modifier: Modifier) = OnTheView(modifier) { LoadingMark() }
+
+/** Says why a view has nothing to show, and offers an [action] against that where there is one. */
+@Composable
+internal fun ViewEmpty(words: String, modifier: Modifier, action: String = "", onAction: () -> Unit = {}) =
+    OnTheView(modifier) { EmptyState(words, action = action, onAction = onAction) }
+
+/** The eye of a view with its menu of [entries], which is in the theme of all menus. */
+@Composable
+internal fun EyeOnView(modifier: Modifier, entries: () -> List<MenuEntry>) =
+    CompositionLocalProvider(LocalInk provides ON_COPPER) { ViewEye(modifier, entries = entries) }
