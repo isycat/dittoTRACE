@@ -18,17 +18,31 @@ kotlin {
         commonMain.dependencies {
             api(libs.editor.frame)
             api("dittoTRACE-kernel:dittotrace-project")
+            implementation("dittoTRACE-kernel:dittotrace-autorouting")
+            implementation("dittoTRACE-kernel:dittotrace-board-channels")
+            implementation("dittoTRACE-kernel:dittotrace-board-checks")
             implementation("dittoTRACE-kernel:dittotrace-board-connectivity")
             implementation("dittoTRACE-kernel:dittotrace-board-editing")
+            implementation("dittoTRACE-kernel:dittotrace-board-files")
+            implementation("dittoTRACE-kernel:dittotrace-board-fixes")
+            implementation("dittoTRACE-kernel:dittotrace-board-generators")
             implementation("dittoTRACE-kernel:dittotrace-board-handles")
             implementation("dittoTRACE-kernel:dittotrace-board-lengths")
+            implementation("dittoTRACE-kernel:dittotrace-board-project")
             implementation("dittoTRACE-kernel:dittotrace-board-snapping")
+            implementation("dittoTRACE-kernel:dittotrace-board-tables")
             implementation("dittoTRACE-kernel:dittotrace-board-zones")
+            implementation("dittoTRACE-kernel:dittotrace-library-search")
             implementation("dittoTRACE-kernel:dittotrace-routing")
+            implementation("dittoTRACE-kernel:dittotrace-schematic-checks")
             implementation("dittoTRACE-kernel:dittotrace-schematic-connectivity")
             implementation("dittoTRACE-kernel:dittotrace-schematic-editing")
+            implementation("dittoTRACE-kernel:dittotrace-schematic-files")
             implementation(project(":dittotrace-painting"))
             implementation(libs.renderer)
+        }
+        commonTest.dependencies {
+            implementation(libs.coroutines.test)
         }
         jvmTest.dependencies {
             runtimeOnly(libs.skiko.linux)

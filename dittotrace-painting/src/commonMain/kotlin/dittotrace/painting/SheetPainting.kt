@@ -6,42 +6,119 @@ import dittotrace.drawing.Fill
 import dittotrace.drawing.FontSource
 import dittotrace.drawing.Graphic
 import dittotrace.drawing.LineStyle
+import dittotrace.drawing.TextFormat
+import dittotrace.drawing.VerticalAlign
 import dittotrace.drawing.addTo
 import dittotrace.drawing.dashes
 import dittotrace.drawing.hatching
 import dittotrace.drawing.textShape
 import dittotrace.geometry.Box
 import dittotrace.geometry.ErrorSide
+import dittotrace.geometry.Point
 import dittotrace.geometry.PolygonSet
 import dittotrace.geometry.ThickSegment
+import dittotrace.schematic.FieldKind
+import dittotrace.schematic.SchematicItem
+import dittotrace.schematic.Symbol
 import dittotrace.schematic.view.Drawn
 import dittotrace.schematic.view.Layer
 import dittotrace.schematic.view.SheetView
 import dittotrace.schematic.view.drawn
 import kotlin.math.roundToInt
 
-/** The triangles of a sheet of a schematic. What each item is drawn with is worked out once, and put together with what is chosen. */
-class SheetPainting(private val view: SheetView, private val fonts: FontSource = FontSource.NONE) : FlatPainting {
-    /** All that is on the sheet. */
-    val box: Box = view.extent
-    private val middle = if (box.width < 0) null else box.center
-    override val fromX: Double = (middle?.x ?: 0) / FlatEye.SHEET_UNITS
-    override val fromY: Double = (middle?.y ?: 0) / FlatEye.SHEET_UNITS
+/** Which of the texts on a sheet are shown. */
+data class SheetShowing(
+    val hasPinNumbers: Boolean = true,
+    val hasNetNames: Boolean = true,
+    val hasValues: Boolean = true,
+    val hasFootprintNames: Boolean = false,
+) {
+    internal fun hides(layer: Layer): Boolean = when (layer) {
+        Layer.PIN_NUMBER -> !hasPinNumbers
+        Layer.LOCAL_LABEL, Layer.GLOBAL_LABEL, Layer.HIERARCHICAL_LABEL -> !hasNetNames
+        Layer.VALUE -> !hasValues
+        else -> false
+    }
+}
 
-    private class Piece(val item: Int, val layer: Layer, val corners: FloatArray, val colour: Rgb, val isGround: Boolean)
+/**
+ * The triangles of a sheet of a schematic. What each item is drawn with is worked out once, and put together with what is chosen. One
+ * that follows [before], which shows the same sheet, takes what is as it was from there and has the same middle.
+ */
+class SheetPainting(
+    private val view: SheetView,
+    private val fonts: FontSource = FontSource.NONE,
+    private val before: SheetPainting? = null,
+) : FlatPainting {
+    /** All that is on the sheet. */
+    val box: Box by lazy { view.extent }
+    override val fromX: Double
+    override val fromY: Double
+
+    init {
+        val middle = if (before != null || box.width < 0) null else box.center
+        fromX = before?.fromX ?: ((middle?.x ?: 0) / FlatEye.SHEET_UNITS)
+        fromY = before?.fromY ?: ((middle?.y ?: 0) / FlatEye.SHEET_UNITS)
+    }
+
+    private class Piece(
+        val item: Int,
+        val layer: Layer,
+        val corners: FloatArray,
+        val colour: Rgb,
+        val isGround: Boolean,
+        val isFootprintName: Boolean = false,
+    )
+
+    /** What each item was drawn with last, by its handle. */
+    private val known = HashMap<Int, Pair<SchematicItem, List<Piece>>>()
 
     private val pieces: List<Piece> by lazy {
         val all = ArrayList<Piece>()
-        // Pictures are not triangles, and what is left out of simulations is of no use before there are any.
-        view.file.items.forEach { item, _ ->
-            for (part in view.drawn(item)) if (part.layer != Layer.NOT_SIMULATED) all.add(item, part)
+        view.file.items.forEach { handle, item ->
+            val drawn = before?.known?.get(handle)?.takeIf { it.first === item }?.second ?: piecesOf(handle)
+            known[handle] = item to drawn
+            all += drawn
         }
         all.sortedBy { it.layer }
     }
 
+    private fun piecesOf(handle: Int): List<Piece> {
+        val own = ArrayList<Piece>()
+        // Pictures are not triangles, and what is left out of simulations is of no use before there are any.
+        val footprint = (view.file.items[handle] as? Symbol)?.field(FieldKind.FOOTPRINT)?.takeIf { it.isVisible }?.text
+        for (part in view.drawn(handle)) {
+            when {
+                part.layer == Layer.NOT_SIMULATED -> Unit
+                part is Drawn.Text && part.layer == Layer.FIELD && part.text == footprint ->
+                    own +=
+                        ArrayList<Piece>().also { it.add(handle, part) }.map {
+                            Piece(handle, it.layer, it.corners, it.colour, isGround = false, isFootprintName = true)
+                        }
+                else -> own.add(handle, part)
+            }
+        }
+        return own
+    }
+
+    /** What each part is mounted on, below those that don't say so themselves. */
+    private val footprintNames: List<Piece> by lazy {
+        val all = ArrayList<Piece>()
+        view.file.items.forEach { handle, item ->
+            val field = (item as? Symbol)?.field(FieldKind.FOOTPRINT)?.takeIf { !it.isVisible && it.text.isNotEmpty() } ?: return@forEach
+            val format = TextFormat(field.content.format.size, vertical = VerticalAlign.TOP)
+            val at = view.box(handle).run { Point(center.x, bottom + format.size.y / 2) }
+            all.add(handle, Drawn.Text(Layer.FIELD, field.text.substringAfter(':'), at, format))
+        }
+        all
+    }
+
     /** All triangles, seven numbers a corner for its place and its colour. The items [chosen], by their handles, are lit. */
-    fun triangles(chosen: Set<Int> = emptySet()): FloatArray {
-        val (lit, others) = pieces.partition { it.item in chosen && !it.isGround }
+    fun triangles(chosen: Set<Int> = emptySet(), showing: SheetShowing = SheetShowing()): FloatArray {
+        val shown =
+            pieces.filter { !showing.hides(it.layer) && (showing.hasFootprintNames || !it.isFootprintName) } +
+                if (showing.hasFootprintNames) footprintNames else emptyList()
+        val (lit, others) = shown.partition { it.item in chosen && !it.isGround }
         return coloured(others.map { it.corners to it.colour } + lit.map { it.corners to SheetColours.CHOSEN })
     }
 

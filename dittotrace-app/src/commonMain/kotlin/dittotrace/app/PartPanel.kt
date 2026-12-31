@@ -8,9 +8,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Ditto
+import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Field
+import com.isycat.compose.ditto.IconButton
+import com.isycat.compose.ditto.IconSize
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.ReadValue
@@ -36,6 +40,14 @@ internal fun PartPanel(part: ChosenPart, document: DesignDocument) {
     Section("Pins") {
         for (pin in part.pins) PinRow(pin)
     }
+}
+
+/** Opens the datasheet of [part] in the browser, where it has one. */
+@Composable
+internal fun DatasheetButton(part: ChosenPart) {
+    val address = part.datasheet ?: return
+    val browser = LocalUriHandler.current
+    IconButton(DittoIcons.OpenInNew, "Open the datasheet", { browser.openUri(address) }, size = IconSize.Small, bare = true)
 }
 
 @Composable

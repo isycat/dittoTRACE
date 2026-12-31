@@ -3,16 +3,25 @@ package dittotrace.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dittotrace.model.Uuid
 import dittotrace.model.UuidPath
 import dittotrace.model.compareNatural
 import dittotrace.nets.NetClassFinder
 import dittotrace.painting.SheetPainting
+import dittotrace.painting.SheetShowing
 import dittotrace.project.Project
 import dittotrace.schematic.FieldKind
+import dittotrace.schematic.NetFacts
 import dittotrace.schematic.PlacedSymbol
 import dittotrace.schematic.PlacedSymbols
 import dittotrace.schematic.Schematic
+import dittotrace.schematic.SheetFile
+import dittotrace.schematic.SheetPlace
 import dittotrace.schematic.Symbol
+import dittotrace.schematic.TopSheet
+import dittotrace.schematic.checks.CheckSettings
+import dittotrace.schematic.checks.SchematicChecks
+import dittotrace.schematic.checks.Violation
 import dittotrace.schematic.connectivity.Connectivity
 import dittotrace.schematic.connectivity.Nets
 import dittotrace.schematic.view.SheetView
@@ -32,17 +41,48 @@ internal class OpenSchematic private constructor(val schematic: Schematic, priva
 
     /** The sheet at [path], or null where the schematic has none there. */
     fun sheet(path: UuidPath): OpenSheet? =
-        SheetView(path, ComputerClock, nets = facts).takeIf { it.update(schematic) }?.let { OpenSheet(it, SheetPainting(it)) }
+        SheetView(path, ComputerClock, nets = facts).takeIf { it.update(schematic) }?.let { OpenSheet(it, SheetPainting(it), facts) }
+
+    /** What [checks] find wrong with it. */
+    fun check(checks: SchematicChecks, settings: CheckSettings): List<Violation> = checks.check(schematic, nets, settings)
+
+    /** The nets that are on what [handle] names on the sheet at [path], by their names. */
+    fun netsOf(path: UuidPath, handle: Int): Set<String> {
+        val item = schematic.hierarchy[path]?.let(schematic::fileAt)?.items?.find(handle) ?: return emptySet()
+        val ids = if (item is Symbol) nets.sheet(path)?.wiring?.run { pinsOf(item.id).map { items[it].id } }.orEmpty() else listOf(item.id)
+        return ids.mapNotNullTo(LinkedHashSet()) { nets.netOf(path, it)?.name?.takeIf(String::isNotEmpty) }
+    }
 
     companion object {
         /** Null for a design without a schematic. */
-        fun of(project: Project): OpenSchematic? =
-            project.loadSchematic()?.let { OpenSchematic(it, Connectivity(ComputerClock).update(it)) }
+        fun of(project: Project): OpenSchematic? = project.loadSchematic()?.let(::of)
+
+        fun of(schematic: Schematic): OpenSchematic = OpenSchematic(schematic, Connectivity(ComputerClock).update(schematic))
     }
 }
 
+/** What a new design starts with: one sheet with nothing on it. */
+internal fun emptySchematic(): Schematic {
+    val sheet = SheetFile(Uuid.random())
+    return Schematic(mapOf(FIRST_SHEET to sheet), listOf(TopSheet(sheet.id, FIRST_SHEET, "Sheet 1", "1")))
+}
+
+private const val FIRST_SHEET = "schematic/main.dittotrace"
+
 /** One sheet, ready to be looked at. */
-internal class OpenSheet(val view: SheetView, val painting: SheetPainting)
+internal class OpenSheet(val view: SheetView, val painting: SheetPainting, private val nets: NetFacts) {
+    /** The name of the part that is [handle], or null where that is none. */
+    fun nameOf(handle: Int?): String? {
+        val part = handle?.let { view.file.items[it] } as? Symbol ?: return null
+        val name = part.field(FieldKind.REFERENCE)?.text.orEmpty()
+        return if (name.startsWith('#')) part.words else name
+    }
+
+    /** This sheet in [schematic], a later state of it, or null where that has no such sheet. The nets are those of before. */
+    fun with(schematic: Schematic): OpenSheet? = SheetView(view.path, ComputerClock, nets = nets).takeIf {
+        it.update(schematic)
+    }?.let { OpenSheet(it, SheetPainting(it, before = painting), nets) }
+}
 
 /** Names a part of a design: a symbol by its handle on the [sheet] at that path. */
 internal data class PartKey(val sheet: UuidPath, val item: Int)
@@ -52,16 +92,18 @@ internal class SheetPart(val key: PartKey, val reference: String, val value: Str
 
 private fun partsOf(schematic: Schematic): Map<UuidPath, List<SheetPart>> {
     val symbols = PlacedSymbols(schematic)
-    return schematic.hierarchy.places.associate { place ->
-        val parts = ArrayList<SheetPart>()
-        schematic.fileAt(place)?.items?.forEach { handle, item ->
-            if (item !is Symbol) return@forEach
-            val reference = symbols.reference(PlacedSymbol(place, item))
-            val value = item.fields.find { it.kind == FieldKind.VALUE }?.text.orEmpty()
-            if (!reference.startsWith('#')) parts += SheetPart(PartKey(place.path, handle), reference, value)
-        }
-        place.path to parts.sortedWith { a, b -> compareNatural(a.reference, b.reference) }
+    return schematic.hierarchy.places.associate { it.path to schematic.fileAt(it)?.let { file -> partsAt(symbols, it, file) }.orEmpty() }
+}
+
+private fun partsAt(symbols: PlacedSymbols, place: SheetPlace, file: SheetFile): List<SheetPart> {
+    val parts = ArrayList<SheetPart>()
+    file.items.forEach { handle, item ->
+        if (item !is Symbol) return@forEach
+        val reference = symbols.reference(PlacedSymbol(place, item))
+        val value = item.fields.find { it.kind == FieldKind.VALUE }?.text.orEmpty()
+        if (!reference.startsWith('#')) parts += SheetPart(PartKey(place.path, handle), reference, value)
     }
+    return parts.sortedWith { a, b -> compareNatural(a.reference, b.reference) }
 }
 
 /** Which sheet is looked at, and where each was last looked at from. */
@@ -71,6 +113,37 @@ internal class SheetSights {
 
     /** The sheet in the view, or null for the first one. */
     var path: UuidPath? by mutableStateOf(null)
+
+    /** Which of the texts are shown, on all sheets. */
+    var showing: SheetShowing by mutableStateOf(SheetShowing())
+
+    /** The sheet in the view with its nets, as it was read last. */
+    var read: OpenSheet? by mutableStateOf(null)
+
+    /** The sheet in the view as it is while something is carried, or after an edit until it is read again. */
+    var trial: OpenSheet? by mutableStateOf(null)
+
+    /** The sheet that is in the view, or null before it is read. */
+    val shown: OpenSheet? get() = trial ?: read
+
+    /** Tells the nets of the design, as they were read last. */
+    var nets: OpenSchematic? = null
+
+    /** The names of the nets that the item [handle] of the sheet in the view is on. */
+    fun netsOf(handle: Int): Set<String> = shown?.view?.path?.let { nets?.netsOf(it, handle) }.orEmpty()
+
+    /** Shows [schematic], the design as it is now, until it is read again. Whether it was, by what is given as [read]. */
+    fun follow(schematic: Schematic?) {
+        val last = shown?.view?.schematic
+        trial = if (schematic == null || last === schematic || read?.view?.schematic === schematic) {
+            trial?.takeIf { last === schematic && read?.view?.schematic !== schematic }
+        } else {
+            shown?.with(schematic)
+        }
+    }
+
+    /** The parts on the sheet in the view. */
+    val partsShown: List<SheetPart> get() = shown?.view?.run { partsAt(PlacedSymbols(schematic), place, file) }.orEmpty()
     private val sights = HashMap<UuidPath, SheetSight>()
 
     operator fun get(path: UuidPath): SheetSight = sights.getOrPut(path) { SheetSight() }
@@ -90,10 +163,10 @@ internal class SheetSight : FlatSight() {
     var chosenPart: String? by mutableStateOf(null)
         private set
 
-    /** Chooses the [item] of a sheet with those [parts], or nothing. */
-    fun choose(item: Int?, parts: List<SheetPart>) {
-        val found = parts.find { it.key.item == item }
-        chosen = setOfNotNull(item)
+    /** Chooses the [items] of a sheet with those [parts]. */
+    fun choose(items: Set<Int>, parts: List<SheetPart>) {
+        val found = items.singleOrNull()?.let { item -> parts.find { it.key.item == item } }
+        chosen = items
         part = found?.key
         chosenPart = found?.reference
     }

@@ -38,6 +38,11 @@ internal class ChosenPart(
     /** The name of the field that says who makes it. */
     val makerField: String = makers?.name ?: MAKERS.first()
     val maker: String = makers?.text.orEmpty()
+
+    /** The address of its datasheet, or null where it names none on the web. */
+    val datasheet: String? = placed.field(FieldKind.DATASHEET)?.text?.trim()?.takeIf {
+        it.startsWith("https://") || it.startsWith("http://")
+    }
     val isInPartsList: Boolean = !placed.attributes.isExcludedFromParts
     val isFitted: Boolean = !placed.attributes.isNotFitted
     val isLocked: Boolean = placed.isLocked

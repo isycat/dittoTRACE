@@ -46,7 +46,7 @@ data class FlatEye(val x: Double, val y: Double, val scale: Double, val isFromBa
 
     companion object {
         /** What a pixel shows at true size, in hundredths of a millimetre. */
-        private const val TRUE_SIZE = 25.4 / 96 * 100
+        const val TRUE_SIZE = 25.4 / 96 * 100
 
         /** The units of boards in a millimetre. */
         const val BOARD_UNITS = 1_000_000.0

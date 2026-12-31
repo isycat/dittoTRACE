@@ -1,0 +1,66 @@
+package dittotrace.app
+
+import androidx.compose.ui.geometry.Offset
+import com.isycat.compose.ditto.Vec3
+import dittotrace.painting.SolidMesh
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class SolidViewTest {
+    private val eye = SolidEye.around(40.0, 20.0, 800, 600)
+
+    @Test
+    fun theBoardIsAsLargeAsItsOutline() {
+        val document = SmallDesign.document()
+        val solid = OpenBoard.of(document.project, checkNotNull(document.board)).solid
+        assertEquals(40.0, solid.width, 0.01)
+        assertEquals(20.0, solid.depth, 0.01)
+        assertEquals(1.6, solid.thickness, 0.001)
+        val heights = (1 until solid.board.corners.size step SolidMesh.NUMBERS).map { Float.fromBits(solid.board.corners[it]) }
+        assertTrue(heights.min() in -0.05f..0f && heights.max() in 1.6f..1.65f)
+        assertTrue(solid.board.indices.all { it in 0 until solid.board.corners.size / SolidMesh.NUMBERS })
+    }
+
+    @Test
+    fun whatIsAtAPixelLiesOnItsRay() {
+        val point = Vec3(7.0, 1.6, -4.0)
+        val ray = eye.ray(assertNotNull(eye.at(point)))
+        val way = point - ray.from
+        assertTrue((way - ray.way * (way dot ray.way)).length < 0.01)
+    }
+
+    @Test
+    fun theCameraPutsAPointWhereTheEyeSeesIt() {
+        val point = Vec3(-9.0, 0.5, 6.0)
+        val matrix = eye.camera().viewProjection
+        fun row(i: Int) = matrix[i] * point.x + matrix[4 + i] * point.y + matrix[8 + i] * point.z + matrix[12 + i]
+        val seen = assertNotNull(eye.at(point))
+        assertEquals(seen.x, ((row(0) / row(3) + 1) * 400).toFloat(), 0.1f)
+        assertEquals(seen.y, ((1 - row(1) / row(3)) * 300).toFloat(), 0.1f)
+        assertTrue(abs(row(2) / row(3)) < 1)
+    }
+
+    @Test
+    fun whatIsUnderThePointerStaysThereWhenAllComesCloser() {
+        val pixel = Offset(200f, 420f)
+        val before = eye.ray(pixel)
+        val after = eye.zoomed(1.5, pixel).ray(pixel)
+        assertTrue((before.way - after.way).length < 1e-6)
+    }
+
+    @Test
+    fun theBoardIsNeverTurnedUpsideDown() {
+        val turned = eye.turned(Offset(0f, 2_000f)).turned(Offset(0f, 2_000f))
+        assertTrue(turned.turn.up.y >= 0)
+    }
+
+    @Test
+    fun partsAreListedByTheirKinds() {
+        assertEquals("Chips", kindOf("U4"))
+        assertEquals("Connectors", kindOf("J10"))
+        assertEquals("Others", kindOf("BT1"))
+    }
+}

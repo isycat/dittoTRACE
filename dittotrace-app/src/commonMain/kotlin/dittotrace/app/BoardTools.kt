@@ -33,6 +33,14 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     var measure: MeasureTool? by mutableStateOf(null)
         private set
 
+    /** Puts something new on the board, while that is the tool in the hand. */
+    var put: PutTool? by mutableStateOf(null)
+        private set
+
+    /** What the held tools of the bar show: how tracks were routed last, and what was put on the board last. */
+    private var way: RouteWay by mutableStateOf(RouteWay.SINGLE)
+    private var lastPut: Set<PutKind> by mutableStateOf(emptySet())
+
     /** Where the bar of the tools is. */
     val place = BarPlace()
 
@@ -42,22 +50,30 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     fun reachWith(eyes: FlatSight): Int = (REACH * (eyes.eye?.run { scale * units } ?: 0.0)).toInt()
 
     val keyActions: List<KeyAction> = listOf(
-        action("route", "Route a track", "Starts a track with the next press", KeyCodes.X) { takeRoute() },
-        action("via", "Add a via", "Changes to the other side of the board while a track is routed", KeyCodes.V, {
-            route != null
-        }) { route?.putVia() },
+        action("route", "Route a track", "Starts a track with the next press", KeyCodes.X) { takeRoute(RouteWay.SINGLE) },
+        action("pair", "Pair of tracks", "Routes the two nets of a pair side by side", KeyCodes.X, shift = true) {
+            takeRoute(RouteWay.PAIR)
+        },
+        action("several", "Several at once", "Routes the nets of what is chosen together", KeyCodes.X, alt = true) {
+            takeRoute(RouteWay.SEVERAL)
+        },
+        action("via", "Add a via", "Joins the sides of the board, at the end of the track that is routed or where you press", KeyCodes.V) {
+            route?.takeIf { it.sketch != null }?.putVia() ?: take(PutKind.VIA)
+        },
+        action("area", "Copper area", "Fills what you draw around with copper", KeyCodes.Z) { take(PutKind.COPPER) },
         action("measure", "Measure", "Tells how far two places are apart", KeyCodes.M) { takeMeasure() },
         action("finish", "Finish this track", "Keeps the track up to its last corner", KeyCodes.F, {
-            route != null
+            route != null || put != null
         }, KeyCodes.ENTER) { finish() },
         action("push", "Push tracks aside", "Moves tracks and vias that are in the way of the one being routed", KeyCodes.P) {
             togglePush()
         },
         action("drop", "Stop", "Drops the track under way, then puts the tool away", KeyCodes.ESCAPE, {
-            route != null || measure != null || choice.items.isNotEmpty() || choice.frame != null
+            route != null || measure != null || put != null || choice.items.isNotEmpty() || choice.frame != null ||
+                document.problems.chosen != null
         }) { stop() },
         action("delete", "Delete", "Takes what is chosen off the board", KeyCodes.DELETE, {
-            route == null && choice.items.isNotEmpty()
+            isFree && choice.items.isNotEmpty()
         }) { edits.delete() },
         edit("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R) { edits.turn() },
         edit("flip", "Turn to the back", "Brings what is chosen to the other side of the board", KeyCodes.B) { edits.flip() },
@@ -67,31 +83,93 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     fun bar(): List<List<Tool>> = listOf(
         listOf(
-            Tool("Select", TraceIcons.Select, on = route == null && measure == null) { putAway() },
-            Tool("Route a track", TraceIcons.Route, keys = listOf(keysOf("route")), on = route != null) { takeRoute() },
-            Tool("Measure", TraceIcons.Measure, keys = listOf(keysOf("measure")), on = measure != null) { takeMeasure() },
+            Tool("Select", TraceIcons.Select, on = isFree) { putAway() },
+            Tool(
+                "Route a track",
+                way.icon,
+                keys = listOf(keysOf(way.id)),
+                on = route != null,
+                family = RouteWay.entries.map { one ->
+                    Tool(one.title, one.icon, keys = listOf(keysOf(one.id)), on = route != null && way == one) { takeRoute(one) }
+                },
+            ) { takeRoute(way) },
+            held("Add a via", listOf(PutKind.VIA, PutKind.LASER_VIA, PutKind.VIA_STACK, PutKind.STITCHES)),
+            held("Fill an area with copper", listOf(PutKind.COPPER, PutKind.KEEP_OUT), teardrops),
+            held("Measure", listOf(PutKind.DIMENSION), distance),
+            tool(PutKind.DRAWING),
+            tool(PutKind.TEXT),
         ),
     )
+
+    private val distance
+        get() = Tool("Distance", TraceIcons.Measure, keys = listOf(keysOf("measure")), on = measure != null) { takeMeasure() }
+    private val teardrops get() = Tool("Teardrops", ToolIcons.Teardrops) { edits.switchTeardrops() }
+
+    private fun tool(kind: PutKind) = Tool(kind.title, kind.icon, keys = keysOf(kind), on = put?.kind == kind) { take(kind) }
+
+    private fun keysOf(kind: PutKind) = when (kind) {
+        PutKind.VIA -> listOf(keysOf("via"))
+        PutKind.COPPER -> listOf(keysOf("area"))
+        else -> emptyList()
+    }
+
+    /** The tool [name], held for others of its kind. It is the one of [kinds] that was in the hand last, or else its first one. */
+    private fun held(name: String, kinds: List<PutKind>, other: Tool? = null): Tool {
+        val last = kinds.firstOrNull { it in lastPut }
+        val own = kinds.map(::tool)
+        val family = when {
+            other == null -> own
+            other.name == distance.name -> listOf(other) + own
+            else -> own + other
+        }
+        val shown = family.find { it.name == last?.title } ?: family.first()
+        return Tool(name, shown.icon, keys = shown.keys, on = family.any { it.on }, family = family, onPick = shown.onPick)
+    }
+
+    /** Whether no tool but Select is in the hand. */
+    val isFree: Boolean get() = route == null && measure == null && put == null
+
+    /** Takes the tool that puts something new of [kind] on the board. */
+    fun take(kind: PutKind) {
+        putAway()
+        lastPut = lastPut.filterTo(HashSet()) { it.shape != kind.shape } + kind
+        put = PutTool(kind)
+    }
+
+    private fun putNew(tool: PutTool, points: List<Point>) {
+        val open = document.openBoard ?: return
+        val made = NewThings(open, document.sight.layer, edits.nets.singleOrNull(), routing).put(tool.kind, points)
+        made.board?.let { document.keepNew(tool.kind.title, it) }
+        choice.refusal = made.refusal
+    }
 
     /** One step back: from what is under way, then from the tool, then from what is chosen. */
     private fun stop() {
         val tool = route
         val measuring = measure
+        val putting = put
         when {
             measuring != null -> if (!measuring.drop()) measure = null
+            putting != null -> if (!putting.drop()) put = null
             tool != null -> if (!tool.drop()) route = null
-            !choice.putBack() -> choice.choose(emptySet())
+            choice.putBack() -> Unit
+            choice.items.isNotEmpty() || choice.nets.isNotEmpty() -> choice.choose(emptySet())
+            else -> document.problems.choose(null)
         }
     }
 
-    fun takeRoute() {
+    fun takeRoute(way: RouteWay = this.way) {
         val open = document.openBoard ?: return
-        measure = null
-        if (route == null) route = RouteTool(open.rules).also { it.change(routing) }
+        if (route?.way == way) return
+        val chosen = open.placed(choice.items)
+        putAway()
+        this.way = way
+        route = RouteTool(open.rules, way, chosen, choice.nets).also { it.change(routing) }
     }
 
     fun finish() {
         route?.finish()?.let(::keep)
+        put?.let { tool -> tool.finish()?.let { putNew(tool, it) } }
     }
 
     fun togglePush() = change(routing.withPush(!routing.pushes))
@@ -102,8 +180,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     }
 
     /** What a right press at [at] opens. */
-    override fun menu(at: Point): List<MenuEntry> =
-        if (route == null && measure == null && choice.pointAt(at, reach)) menus.onChosen() else emptyList()
+    override fun menu(at: Point): List<MenuEntry> = if (isFree && choice.pointAt(at, reach)) menus.onChosen() else emptyList()
 
     fun takeMeasure() {
         putAway()
@@ -112,12 +189,17 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     fun putAway() {
         measure = null
+        put = null
         route?.drop()
         route = null
     }
 
     override fun press(at: Point, how: Pressing) {
         measure?.let { return it.press(near(at)) }
+        put?.let { tool ->
+            tool.press(near(at), reach)?.let { putNew(tool, it) }
+            return
+        }
         val tool = route ?: return choice.press(at, reach, how.adds, how.next)
         val made = tool.press(at, reach, document.sight.layer)
         tool.sketch?.let { document.sight.layer = it.layer }
@@ -126,11 +208,11 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     override fun hover(at: Point) {
         measure?.move(near(at))
+        put?.move(near(at))
         route?.move(at, reach)
     }
 
     override fun lift(at: Point): Boolean {
-        val isFree = route == null && measure == null
         if (isFree) choice.lift(at, reach)
         return isFree
     }
@@ -145,7 +227,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
     override fun letGo(how: Pressing) = choice.letGo(how.adds)
 
     private fun keep(rules: RuleBook) {
-        document.openBoard?.let { document.change("Route a track", it.with(rules)) }
+        document.openBoard?.let { document.change(way.title, it.with(rules)) }
     }
 
     /** The first key of the action [id], as a menu writes it. */
@@ -153,7 +235,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
 
     /** A key for what is chosen, while nothing else is under way. */
     private fun edit(id: String, title: String, explains: String, key: Int, run: () -> Unit) =
-        action(id, title, explains, key, { route == null && measure == null && choice.items.isNotEmpty() }, run = run)
+        action(id, title, explains, key, { isFree && choice.items.isNotEmpty() }, run = run)
 
     private fun action(
         id: String,
@@ -164,14 +246,16 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             true
         },
         other: Int? = null,
+        shift: Boolean = false,
+        alt: Boolean = false,
         run: () -> Unit,
     ) = KeyAction(
         id = "$TOOLS.$id",
         title = title,
         explains = explains,
         context = BoardSight.BOARD_KEYS,
-        defaults = listOfNotNull(key, other).map { KeyChord(it) },
-        enabled = enabled,
+        defaults = listOfNotNull(key, other).map { KeyChord(it, shift = shift, alt = alt) },
+        enabled = { document.side == DesignDocument.Side.BOARD && enabled() },
         run = run,
     )
 

@@ -1,7 +1,7 @@
 package dittotrace.app
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -67,30 +67,42 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
 
     internal val sight = BoardSight()
     internal val sheets = SheetSights()
+    internal val solidSight = SolidSight()
+    internal val hiddenParts = HiddenParts()
     internal val small = SmallView()
     internal val tools = BoardTools(this)
-    internal val boardPanels = PanelPlaces(listOf(LAYERS, BOARD_NETS), listOf(ROUTE, PLACE), emptySet())
-    internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS), listOf(PART), setOf(NETS))
+    internal val problems = BoardProblems(this)
+    internal val sheetTools = SheetTools(this)
+    internal val sheetProblems = SheetProblems(this)
+    internal val sheetJoins = SheetJoins(this)
+    internal val boardPanels = PanelPlaces(listOf(LAYERS, PROBLEMS, BOARD_NETS), listOf(ROUTE, PROBLEM, PLACE, WORDS), emptySet())
+    internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE), emptySet())
+    internal val sheetPanels = PanelPlaces(listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, POWER, SHEET_WORDS), setOf(NETS))
 
     override val title: String get() = project.head.name
     override val dirty: Boolean get() = project !== saved
     override val undo: UndoStack = UndoStack()
-    override val keyActions: List<KeyAction> = listOf(sight.turnOver) + tools.keyActions
+    override val keyActions: List<KeyAction> = listOf(sight.turnOver) + tools.keyActions + sheetTools.keyActions
 
     /** Null for a design in a directory, which is written file by file and not as one. */
     override fun snapshot(): DocumentSnapshot? = if (file.name == ProjectHead.FILE) null else OneFile(project)
 
     @Composable
     override fun Content(modifier: Modifier) {
-        Box(modifier) {
+        BoxWithConstraints(modifier) {
+            val isNarrow = maxWidth < NARROW
             when (side) {
                 Side.SCHEMATIC -> SchematicScreen(this@DesignDocument, Modifier)
                 Side.BOARD -> BoardScreen(this@DesignDocument, Modifier)
+                Side.SOLID -> SolidScreen(this@DesignDocument, Modifier)
             }
-            SmallView(this@DesignDocument)
+            // A part that is added needs the room of its panel.
+            val isAddingPart = side == Side.SCHEMATIC && sheetTools.pen?.kind == SheetKind.PART
+            if (!isNarrow && !isAddingPart) SmallView(this@DesignDocument)
             Row(Modifier.padding(start = BESIDE_PANELS, top = 16.dp), Arrangement.spacedBy(8.dp)) {
-                ModeSelector(Side.entries.map { Mode(it, it.words) }, side, { side = it })
-                if (side == Side.BOARD && openBoard != null) ViewMenus(tools.menus.overView())
+                ModeSelector(MODES.map { Mode(it, it.words) }, if (side == Side.SOLID) Side.BOARD else side, { side = it })
+                if (side != Side.SCHEMATIC && openBoard != null) ViewMenus(tools.menus.overView().fitting(isNarrow))
+                if (side == Side.SCHEMATIC && sheets.shown != null) ViewMenus(sheetTools.menus.overView().fitting(isNarrow))
             }
         }
     }
@@ -106,7 +118,11 @@ class DesignDocument(file: FilePath, project: Project, untitled: Boolean) : Edit
         }
     }
 
-    internal enum class Side(val words: String) { SCHEMATIC("Schematic"), BOARD("Board") }
+    internal enum class Side(val words: String) { SCHEMATIC("Schematic"), BOARD("Board"), SOLID("3D") }
+
+    private companion object {
+        val MODES = listOf(Side.SCHEMATIC, Side.BOARD)
+    }
 
     /** A design as one file. */
     private inner class OneFile(private val taken: Project) : DocumentSnapshot {
@@ -126,8 +142,16 @@ private val BESIDE_PANELS = 320.dp
 /** The panels, by the names their places are kept under. */
 internal const val LAYERS = "layers"
 internal const val BOARD_NETS = "board-nets"
+internal const val PARTS = "parts"
 internal const val ROUTE = "route"
 internal const val PLACE = "place"
+internal const val WORDS = "words"
+internal const val PROBLEMS = "problems"
+internal const val PROBLEM = "problem"
 internal const val SHEETS = "sheets"
 internal const val NETS = "nets"
 internal const val PART = "part"
+internal const val PROBLEMS = "problems"
+internal const val PROBLEM = "problem"
+internal const val POWER = "power"
+internal const val SHEET_WORDS = "sheet-words"

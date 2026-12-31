@@ -9,6 +9,7 @@ import com.isycat.editormodule.extension.EditorExtensionHost
 import com.isycat.editormodule.extension.EditorModuleApi
 import com.isycat.editormodule.extension.FileDocumentType
 import dittotrace.project.Project
+import dittotrace.project.withSchematic
 import toolkit.files.FilePath
 
 /** dittoTRACE as a module of any program on the shared host: its own, and dittoCAD. */
@@ -41,8 +42,11 @@ object DesignType : FileDocumentType {
 
     override fun new(context: DocumentContext): EditorDocument = untitled()
 
-    internal fun untitled(): DesignDocument =
-        DesignDocument(FilePath.of("/").resolve("$UNTITLED.$DESIGN_ENDING"), Project.empty(UNTITLED), untitled = true)
+    internal fun untitled(): DesignDocument = DesignDocument(
+        FilePath.of("/").resolve("$UNTITLED.$DESIGN_ENDING"),
+        Project.empty(UNTITLED).withSchematic(emptySchematic()),
+        untitled = true,
+    )
 
     override suspend fun recover(context: DocumentContext, copy: FilePath, file: FilePath?): EditorDocument =
         DesignDocument(file ?: copy.sibling("$UNTITLED.$DESIGN_ENDING"), readDesign(context.files, copy), untitled = true)

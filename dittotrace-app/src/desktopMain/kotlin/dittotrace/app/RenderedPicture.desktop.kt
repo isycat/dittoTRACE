@@ -12,6 +12,6 @@ internal actual fun RenderedPicture(picture: Picture, modifier: Modifier) {
     val pictures = remember { BoardPictures() }
     DisposableEffect(pictures) { onDispose { pictures.close() } }
     pictures.problem?.let { return NothingDrawn(it, modifier) }
-    val drawn = remember(picture) { pictures.draw(picture.frame, picture.overlays) }
+    val drawn = remember(picture) { pictures.draw(picture) }
     drawn?.let { Image(it, contentDescription = null, modifier, contentScale = ContentScale.FillBounds) }
 }

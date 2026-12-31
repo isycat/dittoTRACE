@@ -21,9 +21,25 @@ internal class BoardMenus(private val document: DesignDocument) {
 
     /** What stands beside the choice of the side: each menu with its name and icon. */
     fun overView(): List<ViewMenu> = listOf(
+        ViewMenu("Add", ToolIcons.Add, ::add),
         ViewMenu("Tracks", TraceIcons.Tracks, ::tracks),
         ViewMenu("Arrange", TraceIcons.Arrange, ::arrange),
+        ViewMenu("Check", PartIcons.Check, ::check),
     )
+
+    private fun check(): List<MenuEntry> = listOf(
+        MenuItem(if (document.problems.asked == 0) "Check the board" else "Check again", DittoIcons.Refresh) { document.problems.check() },
+    )
+
+    private fun add(): List<MenuEntry> = listOf(
+        put(PutKind.BARCODE),
+        MenuItem("Table", ToolIcons.Table, submenu = {
+            listOf(PutKind.HOLE_TABLE, PutKind.LAYER_TABLE).map { kind -> MenuItem(kind.title) { tools.take(kind) } }
+        }),
+        put(PutKind.HOLE),
+    )
+
+    private fun put(kind: PutKind) = MenuItem(kind.title, kind.icon) { tools.take(kind) }
 
     private fun tracks(): List<MenuEntry> {
         val route = tools.route

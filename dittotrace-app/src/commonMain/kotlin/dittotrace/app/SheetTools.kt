@@ -1,0 +1,227 @@
+package dittotrace.app
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.isycat.compose.ditto.BarPlace
+import com.isycat.compose.ditto.MenuEntry
+import com.isycat.compose.ditto.Tool
+import dittotrace.geometry.Point
+import dittotrace.painting.FlatEye
+import dittotrace.schematic.Label
+import dittotrace.schematic.Line
+import dittotrace.schematic.Schematic
+import dittotrace.schematic.connectionPoints
+import dittotrace.schematic.isConnectedAt
+import dittotrace.schematic.isWired
+import toolkit.appshell.keys.KeyAction
+import toolkit.appshell.keys.KeyChord
+import toolkit.appshell.keys.KeyCodes
+import toolkit.appshell.keys.KeyContext
+
+/** The tools of the schematic of [document], of which one is in the hand. */
+internal class SheetTools(private val document: DesignDocument) : FlatHand {
+    /** What is chosen, by the tool that is there when no other is in the hand. */
+    val choice = SheetChoice(document)
+    val edits = SheetEdits(document, choice)
+    val order = SheetOrder(choice)
+    val names = SheetNames(document, choice)
+    val menus = SheetMenus(document)
+    val adder = PartAdder(document)
+
+    /** Puts something new on the sheet, while that is the tool in the hand. */
+    var pen: SheetPen? by mutableStateOf(null)
+        private set
+
+    /** What the held tools of the bar show, which is what was put on a sheet last. */
+    private var lastPut: Set<SheetKind> by mutableStateOf(emptySet())
+
+    /** The net that the next symbol for power is for. */
+    var power: String by mutableStateOf(PowerSymbols.USUAL.first())
+
+    /** Where the bar of the tools is. */
+    val place = BarPlace()
+
+    val keyActions: List<KeyAction> = listOf(
+        action("part", "Add a part", "Finds a part and puts it on the sheet", KeyCodes.A) { take(SheetKind.PART) },
+        action("wire", "Draw a wire", "Starts a wire with the next press", KeyCodes.W) { take(SheetKind.WIRE) },
+        action("bus", "Draw a bus", "Starts a bus with the next press", KeyCodes.W, shift = true) { take(SheetKind.BUS) },
+        action("name", "Name a wire", "Puts a name on the wire that you press", KeyCodes.N) { take(SheetKind.NAME) },
+        action("power", "Add power", "Puts a wire on a net for power", KeyCodes.P) { take(SheetKind.POWER) },
+        action("sheet", "Add a sheet", "Draws a sheet within this one", KeyCodes.S) { take(SheetKind.SHEET) },
+        action("finish", "Finish this wire", "Keeps the wire up to its last corner", KeyCodes.F, {
+            pen != null
+        }, KeyCodes.ENTER) { finish() },
+        action("drop", "Stop", "Drops what is under way, then puts the tool away", KeyCodes.ESCAPE, {
+            pen != null || choice.items.isNotEmpty() || choice.frame != null
+        }) { stop() },
+        edit("delete", "Delete", "Takes what is chosen off the sheet", KeyCodes.DELETE) { edits.delete() },
+        action("turn", "Turn", "Turns what is chosen by a quarter", KeyCodes.R, {
+            adder.hangs || (pen == null && choice.items.isNotEmpty())
+        }) { if (adder.hangs) adder.turn() else edits.turn() },
+        edit("lock", "Lock", "Keeps what is chosen where it is, or lets it go again", KeyCodes.L) { edits.lock(!edits.isLocked) },
+    )
+
+    fun bar(): List<List<Tool>> = listOf(
+        listOf(
+            Tool("Select", TraceIcons.Select, on = pen == null) { putAway() },
+            tool(SheetKind.PART),
+            held("Draw a wire", listOf(SheetKind.WIRE, SheetKind.BUS)),
+            tool(SheetKind.NAME),
+            tool(SheetKind.POWER),
+            held("Add a sheet", listOf(SheetKind.SHEET, SheetKind.SHEET_PIN)),
+            tool(SheetKind.NOT_CONNECTED),
+            tool(SheetKind.DRAWING),
+            tool(SheetKind.TEXT),
+        ),
+    )
+
+    private fun tool(kind: SheetKind) = Tool(kind.title, kind.icon, keys = keysOf(kind), on = pen?.kind == kind) { take(kind) }
+
+    private fun keysOf(kind: SheetKind) = when (kind) {
+        SheetKind.PART -> "part"
+        SheetKind.WIRE -> "wire"
+        SheetKind.BUS -> "bus"
+        SheetKind.NAME -> "name"
+        SheetKind.POWER -> "power"
+        SheetKind.SHEET -> "sheet"
+        else -> null
+    }?.let { listOf(keysOf(it)) }.orEmpty()
+
+    /** The tool [name], held for others of its kind. It is the one of [kinds] that was in the hand last, or else its first one. */
+    private fun held(name: String, kinds: List<SheetKind>): Tool {
+        val shown = kinds.firstOrNull { it in lastPut } ?: kinds.first()
+        return Tool(name, shown.icon, keys = keysOf(shown), on = pen?.kind in kinds, family = kinds.map(::tool)) { take(shown) }
+    }
+
+    /** Takes the tool that puts something new of [kind] on a sheet. */
+    fun take(kind: SheetKind) {
+        adder.drop()
+        pen = SheetPen(kind)
+        lastPut = lastPut.filterTo(HashSet()) { it.shape != kind.shape } + kind
+        choice.choose(emptySet())
+    }
+
+    fun putAway() {
+        adder.drop()
+        pen = null
+    }
+
+    /** One step back: from what is under way, then from the tool, then from what is chosen. */
+    private fun stop() {
+        val tool = pen
+        if (tool != null) {
+            if (!adder.drop() && !tool.drop()) pen = null
+        } else if (!choice.putBack()) {
+            choice.choose(emptySet())
+        }
+    }
+
+    fun finish() {
+        pen?.let { tool -> tool.finish()?.let { putNew(tool.kind, it) } }
+    }
+
+    private fun putNew(kind: SheetKind, points: List<Point>) {
+        val schematic = document.project.loadSchematic() ?: return
+        val path = choice.sheet?.view?.place?.file ?: return
+        val name = if (kind == SheetKind.POWER) power else names.nameFor(points.first())
+        val made = NewOnSheet(schematic, path).put(kind, points, name)
+        made.schematic?.let { keepNew(kind, it) }
+        choice.refusal = made.refusal
+    }
+
+    private fun placePart(at: Point) {
+        if (!adder.hangs) return
+        val made = adder.placeAt(at) ?: return
+        choice.keep(SheetKind.PART.title, made)
+        adder.goOn()
+    }
+
+    /** What has words is chosen at once, so that they can be written. */
+    fun keepNew(kind: SheetKind, schematic: Schematic) {
+        val new = choice.keep(kind.title, schematic)
+        if (kind.shape != PenShape.WIRE && kind != SheetKind.POWER) choice.choose(new)
+    }
+
+    override fun press(at: Point, how: Pressing) {
+        val tool = pen ?: return choice.press(at, reach, how.adds, how.next)
+        val place = near(at)
+        if (tool.kind == SheetKind.PART) return placePart(place)
+        tool.press(place, ends = joinsAt(place))?.let { putNew(tool.kind, it) }
+    }
+
+    override fun hover(at: Point) {
+        val tool = pen ?: return
+        if (tool.kind == SheetKind.PART) adder.hangAt(near(at)) else tool.move(near(at))
+    }
+
+    override fun lift(at: Point): Boolean {
+        if (pen == null) choice.lift(at, reach)
+        return pen == null
+    }
+
+    override fun carry(to: Point) = choice.carry(to)
+
+    override fun letGo(how: Pressing) = choice.letGo(how.adds)
+
+    /** What a right press at [at] opens. */
+    override fun menu(at: Point): List<MenuEntry> = if (pen == null && choice.pointAt(at, reach)) menus.onChosen(at) else emptyList()
+
+    private val reach: Int get() {
+        val sheet = choice.sheet ?: return 0
+        return (REACH * (document.sheets[sheet.view.path].eye?.scale ?: 0.0) * FlatEye.SHEET_UNITS).toInt()
+    }
+
+    /** The place nearest to [at] where something can be joined, or else that on the grid. */
+    private fun near(at: Point): Point {
+        val view = (if (pen?.kind == SheetKind.PART) adder.settled() else choice.sheet)?.view ?: return at
+        val places = view.hits(at, reach).flatMap { view.file.connectionPoints(view.file.items[it]) }
+        val nearest = places.minByOrNull { (it - at).run { dot(this) } }
+        return nearest?.takeIf { (it - at).run { dot(this) } <= reach.toLong() * reach } ?: SHEET_GRID.nearest(at)
+    }
+
+    /** Whether a wire that comes to [at] meets a pin there, or another wire. */
+    private fun joinsAt(at: Point): Boolean {
+        val view = choice.sheet?.view ?: return false
+        return view.hits(at, 1).any { handle ->
+            val item = view.file.items[handle]
+            item !is Label && (view.file.isConnectedAt(item, at) || (item is Line && item.isWired))
+        }
+    }
+
+    /** The first key of the action [id], as a menu writes it. */
+    fun keysOf(id: String): String = keyActions.first { it.id == "$TOOLS.$id" }.defaults.first().text()
+
+    /** A key for what is chosen, while nothing else is under way. */
+    private fun edit(id: String, title: String, explains: String, key: Int, run: () -> Unit) =
+        action(id, title, explains, key, { pen == null && choice.items.isNotEmpty() }, run = run)
+
+    private fun action(
+        id: String,
+        title: String,
+        explains: String,
+        key: Int,
+        enabled: () -> Boolean = { true },
+        other: Int? = null,
+        shift: Boolean = false,
+        run: () -> Unit,
+    ) = KeyAction(
+        id = "$TOOLS.$id",
+        title = title,
+        explains = explains,
+        context = SHEET_KEYS,
+        defaults = listOfNotNull(key, other).map { KeyChord(it, shift = shift) },
+        enabled = { document.side == DesignDocument.Side.SCHEMATIC && enabled() },
+        run = run,
+    )
+
+    private companion object {
+        const val TOOLS = "dittotrace.schematic.tools"
+
+        /** Where the keys of a schematic act. */
+        val SHEET_KEYS = KeyContext("dittotrace.schematic", "Schematic")
+
+        /** How many pixels off a thing a press still chooses it. */
+        const val REACH = 6
+    }
+}

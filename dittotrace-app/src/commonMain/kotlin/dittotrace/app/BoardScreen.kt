@@ -30,8 +30,11 @@ import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.Side
 import com.isycat.compose.ditto.StatusLine
+import com.isycat.compose.ditto.Tone
 import com.isycat.compose.ditto.ViewEye
 import com.isycat.ditto3d.renderer.OverlayVertices
+import dittotrace.board.Barcode
+import dittotrace.board.Board
 import dittotrace.board.Footprint
 import dittotrace.board.Track
 import dittotrace.board.Via
@@ -70,6 +73,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         } else {
             FlatBoard(open, document, Modifier.fillMaxSize(), document.sight) { document.tools }
         }
+        if (open != null) ProblemMark(document)
         Shade(Modifier.align(Alignment.TopCenter))
         document.tools.choice.carried?.let {
             DragNumber(wayInWords(it), Modifier.align(Alignment.TopCenter).padding(top = UNDER_THE_SIDES))
@@ -81,7 +85,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         if (open != null) {
             val panels = listOf(
                 PanelSpec(LAYERS, "Layers", onRename = null) { Layers(open.view.board, document.sight) },
-                PanelSpec(BOARD_NETS, "Nets", onRename = null) { BoardNets(open) },
+                PanelSpec(BOARD_NETS, "Nets", onRename = null) { BoardNets(open, document.tools.choice) },
             )
             val route = document.tools.route
             val sketch = route?.sketch
@@ -89,14 +93,18 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
                 emptyList()
             } else {
                 listOf(
-                    PanelSpec(ROUTE, open.view.board.nets.name(sketch.net).removePrefix("/"), onRename = null) {
+                    PanelSpec(ROUTE, headingOf(sketch, open.view.board), onRename = null) {
                         RoutePanel(route, sketch, document.tools::change)
                     },
                 )
             }
             val part = document.tools.edits.part.takeIf { route == null }
             val place = listOfNotNull(part).map { PanelSpec(PLACE, it.reference, onRename = null) { PlacePanel(it, document.tools) } }
-            PanelArea(document.boardPanels, panels + routing + place)
+            val words = listOfNotNull(document.chosenWords().takeIf { route == null })
+                .map {
+                    PanelSpec(WORDS, if (it is Barcode) "Barcode" else "Text", onRename = null) { WordsPanel(it, document.tools.choice) }
+                }
+            PanelArea(document.boardPanels, panels + problemPanels(document, open) + routing + place + words)
             ActionBar(document.tools.bar(), document.tools.place, Modifier.fillMaxSize())
         }
     }
@@ -113,6 +121,7 @@ internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
     }
     val rules = document.openBoard?.rules ?: return
     LaunchedEffect(rules) { document.tools.route?.sync(rules) }
+    LaunchedEffect(document.openBoard, document.problems.asked) { document.openBoard?.let { document.problems.checkOn(it) } }
 }
 
 /** The bare buttons and the status text over the board. */
@@ -134,7 +143,7 @@ private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?) {
     ViewEye(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { viewMenu(document) }
     val layers = view?.board?.layers?.copperCount ?: return
     StatusLine(
-        listOf(Fact(boardFacts(document, layers).joinToString(" · "))),
+        listOf(Fact(boardFacts(document, layers).joinToString(" · "), state = Tone.Failed.takeIf { document.problems.errors > 0 })),
         emptyList(),
         Modifier.align(Alignment.BottomStart),
         onView = true,
@@ -144,9 +153,15 @@ private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?) {
 /** Why the last edit or track was refused, or null while there is nothing to say. */
 private fun refused(document: DesignDocument): String? = document.tools.run { route?.refusal ?: choice.refusal }
 
+/** Over the panel of what is routed: the net, or how many tracks there are. */
+private fun headingOf(sketch: RouteSketch, board: Board) =
+    if (sketch.count > 2) "${sketch.count} tracks" else board.nets.name(sketch.net).removePrefix("/")
+
 /** Which net is being routed, or null while none is. */
 private fun routing(document: DesignDocument): String? {
-    val net = document.tools.route?.sketch?.net ?: return null
+    val sketch = document.tools.route?.sketch ?: return null
+    if (sketch.count > 2) return "Routing ${sketch.count} nets together"
+    val net = sketch.net
     return document.openBoard?.view?.board?.nets?.name(net)?.let { "Routing ${it.removePrefix("/")}" }
 }
 
@@ -156,18 +171,29 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
     val carried = document.tools.choice.carrying?.let { carrying ->
         listOfNotNull("Moving ${nameOf(document, carrying.items)}", "on the grid".takeIf { carrying.isOnGrid })
     }
-    val chosen = document.tools.choice.items.takeIf { it.isNotEmpty() }?.let { "${nameOf(document, it)} chosen" }
+    val nets = document.tools.choice.nets
+    val chosen = when {
+        nets.isNotEmpty() -> "${netsInWords(document, nets)} chosen"
+        else -> document.tools.choice.items.takeIf { it.isNotEmpty() }?.let { "${nameOf(document, it)} chosen" }
+    }
     val open = document.openBoard
     val what = when {
         routing != null -> listOfNotNull(routing, open?.missingKnown?.let { "$it lines left to route" })
         carried != null -> carried
-        else -> listOfNotNull(chosen, document.board?.name, "$layers layers")
+        document.problems.isChecking -> listOf("Checking the board")
+        chosen == null && document.problems.all.isNotEmpty() -> listOfNotNull(document.problems.inWords())
+        else -> listOfNotNull(chosen, document.board?.name, "$layers layers", "no problems".takeIf { document.problems.isClean })
     }
     return listOfNotNull(refused(document)) + what + listOfNotNull(document.sight.eye?.let { "${it.percent}%" })
 }
 
+private fun netsInWords(document: DesignDocument, nets: Set<Int>): String {
+    val names = document.openBoard?.view?.board?.nets
+    return nets.singleOrNull()?.let { names?.name(it)?.removePrefix("/") } ?: "${nets.size} nets"
+}
+
 /** A part by its reference, and else what the one thing is or how many there are. */
-private fun nameOf(document: DesignDocument, items: Set<Int>): String {
+internal fun nameOf(document: DesignDocument, items: Set<Int>): String {
     val item = items.singleOrNull() ?: return "${items.size} things"
     return when (val it = document.openBoard?.placed(setOf(item))?.singleOrNull()?.item) {
         is Footprint -> it.reference

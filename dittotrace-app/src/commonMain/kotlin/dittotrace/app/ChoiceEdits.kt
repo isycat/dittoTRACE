@@ -39,8 +39,11 @@ internal class ChoiceEdits(private val document: DesignDocument, private val cho
     val tracks: Set<Int>
         get() = placed.filter { it.item is Track || it.item is TrackArc }.mapTo(HashSet()) { it.key.handle }
 
-    /** The nets of what is chosen, those of its pads too. */
+    /** The nets that are chosen, or else those of what is chosen, those of its pads too. */
     val nets: Set<Int>
+        get() = choice.nets.ifEmpty { netsOfItems }
+
+    private val netsOfItems: Set<Int>
         get() = placed.flatMapTo(HashSet()) { item ->
             when (val it = item.item) {
                 is Footprint -> it.pads.map { pad -> pad.net }
@@ -54,6 +57,9 @@ internal class ChoiceEdits(private val document: DesignDocument, private val cho
     val isLocked: Boolean get() = placed.run { isNotEmpty() && all { it.item.isLocked } }
 
     fun delete() = choice.edit(DeleteItems(choice.items))
+
+    /** Turns the teardrops of the chosen pads and vias on or off, or all where nothing is chosen. */
+    fun switchTeardrops() = board?.let { choice.keep("Teardrops", NewThings.withTeardrops(it, choice.items)) }
 
     fun turn() = middle?.let { choice.edit(TurnItems(choice.items, turningPoint(it), Angle.QUARTER)) }
 

@@ -40,6 +40,9 @@ internal class BoardChoice(private val document: DesignDocument) {
     /** Why the last edit was refused, or null where it was not. */
     var refusal: String? by mutableStateOf(null)
 
+    /** The nets that were chosen by their names, until something on the board is pressed. */
+    var nets: Set<Int> by mutableStateOf(emptySet())
+
     /** Whether tracks stay on what is carried, or let go of it. */
     var tracksFollow: Boolean by mutableStateOf(true)
 
@@ -47,6 +50,7 @@ internal class BoardChoice(private val document: DesignDocument) {
 
     /** Chooses what is at [at] or, where that is chosen and [adds], no longer. Where it alone was chosen, what lies under it is [next]. */
     fun press(at: Point, reach: Int, adds: Boolean = false, next: Boolean = false) {
+        nets = emptySet()
         val found = found(at, reach)
         val item = if (next) {
             found.getOrNull(
@@ -138,6 +142,7 @@ internal class BoardChoice(private val document: DesignDocument) {
 
     fun choose(items: Set<Int>) {
         this.items = items
+        nets = emptySet()
         refusal = null
     }
 

@@ -34,6 +34,10 @@ internal class SmallView {
     var size: DpSize by mutableStateOf(DpSize(360.dp, 270.dp))
         private set
     val board = FlatSight()
+    val solid = SolidSight()
+
+    /** The side that was asked for last. */
+    var side: Side by mutableStateOf(Side.SCHEMATIC)
     private val sheets = HashMap<UuidPath, FlatSight>()
 
     fun sheet(path: UuidPath): FlatSight = sheets.getOrPut(path) { FlatSight() }
@@ -59,7 +63,13 @@ internal class SmallView {
 internal fun BoxScope.SmallView(document: DesignDocument) {
     val small = document.small
     if (!small.isOpen || document.board == null) return
-    val shown = if (document.side == Side.BOARD) Side.SCHEMATIC else Side.BOARD
+    val main = document.side
+    val shown = small.side.takeIf { it != main } ?: if (main == Side.BOARD) Side.SCHEMATIC else Side.BOARD
+
+    fun swap() {
+        small.side = main
+        document.side = shown
+    }
     SecondView(
         name = "",
         onClose = { small.isOpen = false },
@@ -67,16 +77,18 @@ internal fun BoxScope.SmallView(document: DesignDocument) {
             .offset(small.offset.x, small.offset.y)
             .padding(end = 16.dp, bottom = 56.dp)
             .size(small.size),
-        onSwap = { document.side = shown },
+        onSwap = ::swap,
         onDrag = small::move,
         onSize = small::grow,
         tabs = Side.entries.map { it.words },
         shown = shown.ordinal,
+        onTab = { if (Side.entries[it] == main) swap() else small.side = Side.entries[it] },
     ) {
         CompositionLocalProvider(LocalIsOverPicture provides true) {
             when (shown) {
                 Side.SCHEMATIC -> SmallSheet(document)
                 Side.BOARD -> SmallBoard(document)
+                Side.SOLID -> SmallSolid(document)
             }
         }
     }
@@ -86,7 +98,7 @@ internal fun BoxScope.SmallView(document: DesignDocument) {
 private fun BoxScope.SmallSheet(document: DesignDocument) {
     val open = openSchematic(document)?.value ?: return LoadingMark(Modifier.align(Alignment.Center))
     val place = open.placeShown(document.sheets) ?: return
-    ShownSheet(open, place, document, document.small.sheet(place.path))
+    ShownSheet(open, place, document, document.small.sheet(place.path), takesTools = false)
 }
 
 @Composable
@@ -104,4 +116,12 @@ private fun BoxScope.SmallBoard(document: DesignDocument) {
         }
     }
     ViewEye(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 4.dp)) { viewMenu(document) }
+}
+
+@Composable
+private fun BoxScope.SmallSolid(document: DesignDocument) {
+    val board = document.board ?: return
+    ReadBoard(document, board)
+    val open = document.openBoard?.takeIf { it.board.file == board.file } ?: return LoadingMark(Modifier.align(Alignment.Center))
+    SolidView(open, document, document.small.solid, Modifier.fillMaxSize())
 }
