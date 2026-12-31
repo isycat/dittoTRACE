@@ -22,15 +22,21 @@ class NetRowsTest {
     }
 
     @Test
-    fun netsWithANameOfTheirOwnComeFirst() {
-        val nets = listOf(net("Net-(D1-A)"), net("ROW1"), net("/Power/Net-(D2-A)"), net("CLM1"))
-        assertEquals(listOf("CLM1", "ROW1", "Power/Net-(D2-A)", "Net-(D1-A)"), names(nets, toRoute = false))
+    fun netsWithoutANameOfTheirOwnAreTogetherInTheLastRow() {
+        val nets = listOf(net("Net-(D1-A)", missing = 2), net("ROW1"), net("/Power/Net-(D2-A)", missing = 1), net("CLM1"))
+        fun rows(toRoute: Boolean, search: String = "", vararg unfolded: NetRow) =
+            netRows(nets, toRoute, search, unfolded.toSet()).map { it.name to it.detail }
+        assertEquals(listOf("CLM1" to "0.0 mm", "ROW1" to "0.0 mm", "Unnamed" to "2 nets"), rows(toRoute = false))
+        assertEquals(listOf("Unnamed" to "3 lines"), rows(toRoute = true))
+        val open = listOf("Unnamed" to "3 lines", "Power/Net-(D2-A)" to "1 line", "Net-(D1-A)" to "2 lines")
+        assertEquals(open, rows(toRoute = true, unfolded = arrayOf(NetRow.Unnamed)))
+        assertEquals(listOf("Unnamed" to "1 net", "Net-(D1-A)" to "to route"), rows(toRoute = false, search = "d1"))
     }
 
     @Test
     fun itsPadsAreStillThereToRoute() {
         val nets = listOf(net("GND"), net("unconnected-(U1-GP1-Pad2)", missing = 1))
-        assertEquals(listOf("unconnected-(U1-GP1-Pad2)"), names(nets, toRoute = true))
+        assertEquals(listOf("Unnamed" to "1 line"), netRows(nets, toRoute = true, "").map { it.name to it.detail })
     }
 
     @Test

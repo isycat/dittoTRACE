@@ -18,7 +18,7 @@ interface FlatPainting {
  * The triangles of something flat, the ones that lie lower first. They are kept with how wide each thing is, so that what is thinner
  * than a pixel can be drawn as wide as one: it would be missing between the pixels otherwise.
  */
-class FlatMesh internal constructor(private val pieces: List<Pair<List<Cut>, Rgb>>) {
+class FlatMesh internal constructor(private val pieces: List<Pair<List<Cut>, Coat>>) {
     private val thinnest = pieces.minOfOrNull { (cuts, _) -> cuts.minOfOrNull { it.thinnest } ?: Float.MAX_VALUE } ?: Float.MAX_VALUE
 
     /** The least width to draw with where a pixel shows [pixel] millimetres, in steps, and 0 where nothing is thinner than that. */
@@ -31,7 +31,8 @@ class FlatMesh internal constructor(private val pieces: List<Pair<List<Cut>, Rgb
     fun corners(least: Float = 0f): FloatArray {
         val all = FloatArray(pieces.sumOf { (cuts, _) -> cuts.sumOf { it.numbers.size / IN_CORNER } } * NUMBERS)
         var at = 0
-        for ((cuts, colour) in pieces) {
+        for ((cuts, coat) in pieces) {
+            val colour = coat.colour
             val red = (colour shr 16 and 0xFF) / 255f
             val green = (colour shr 8 and 0xFF) / 255f
             val blue = (colour and 0xFF) / 255f
@@ -45,7 +46,7 @@ class FlatMesh internal constructor(private val pieces: List<Pair<List<Cut>, Rgb
                     all[at++] = red
                     all[at++] = green
                     all[at++] = blue
-                    all[at++] = 1f
+                    all[at++] = coat.opacity
                 }
             }
         }
@@ -59,6 +60,9 @@ class FlatMesh internal constructor(private val pieces: List<Pair<List<Cut>, Rgb
         const val STEPS = 4
     }
 }
+
+/** The [colour] of something flat, and how much it covers of what lies under it, from 0 to 1. */
+data class Coat(val colour: Rgb, val opacity: Float = 1f)
 
 /** Triangles, [IN_CORNER] [numbers] a corner: its place, the way out of its shape, and the width of that. [thinnest] is the least width. */
 internal class Cut(val numbers: FloatArray, val thinnest: Float)

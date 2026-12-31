@@ -39,7 +39,21 @@ data class Showing(
     val hasFace: Boolean = true,
     /** Whether all else is darker while something is chosen. */
     val dims: Boolean = true,
+    /** How many hundredths are left of the colour of the outer copper that is not looked at. With 0 it isn't shown. */
+    val otherCopper: Int = HUNDRED,
 ) {
+    /** The outer copper on the side that is not looked at. */
+    val otherSide: Layer get() = if (isFromBack) Layer.FRONT_COPPER else Layer.BACK_COPPER
+
+    /** How many hundredths are left of the colour of [layer]. */
+    fun strengthOf(layer: Layer): Int = if (layer == otherSide) otherCopper else HUNDRED
+
+    /** The colour that [layer] is seen in while nothing is dimmed. */
+    fun colourOf(layer: Layer): Rgb = faint(colours[layer], strengthOf(layer))
+
+    /** Whether anything on [layer] is seen. */
+    fun shows(layer: Layer): Boolean = layer !in hidden && strengthOf(layer) > 0
+
     /** Seen from the other side, where what was shown of the near side's print, mask and paste is shown of that one's. */
     fun turnedOver(): Showing {
         val others = (ON_FRONT zip ON_BACK).flatMap { (front, back) -> listOf(front to back, back to front) }.toMap()
@@ -105,10 +119,11 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
 
         val isDimmed = showing.dims && lit.isNotEmpty()
 
-        fun shown(colour: Rgb) = if (isDimmed) dimmed(colour) else colour
+        // What is dimmed twice isn't darker than by the stronger of the two.
+        fun shown(colour: Rgb, strength: Int = HUNDRED) = Coat(faint(colour, if (isDimmed) minOf(DIMMED_TO, strength) else strength))
 
         fun all(layers: List<Layer>) = layers.flatMap { layer ->
-            val colour = shown(showing.colours[layer])
+            val colour = shown(showing.colours[layer], showing.strengthOf(layer)).copy(opacity = LayerColours.opacityOf(layer))
             listOfNotNull(
                 flat(Sheet.Of(layer)).without(gone, hasAreas = showing.hasAreas) to colour,
                 (flat(Sheet.NamesOn(layer)).without(gone) to colour).takeIf { showing.hasPartNames },
@@ -118,18 +133,18 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         fun chosen(layers: List<Layer>) = if (lit.isEmpty()) {
             emptyList()
         } else {
-            layers.flatMap { listOf(Sheet.Of(it), Sheet.NamesOn(it)) }.map { flat(it).only(lit - gone) to SheetColours.CHOSEN }
+            layers.flatMap { listOf(Sheet.Of(it), Sheet.NamesOn(it)) }.map { flat(it).only(lit - gone) to Coat(SheetColours.CHOSEN) }
         }
-        fun plain(sheet: Sheet, colour: Rgb) = flat(sheet).without(gone) to colour
+        fun plain(sheet: Sheet, colour: Coat) = flat(sheet).without(gone) to colour
 
-        fun parts(side: PartSide): List<Pair<List<Cut>, Rgb>> = showing.partsOn(side).flatMap { (sheet, colour) ->
-            listOf(plain(sheet, shown(colour)), flat(sheet).only(lit - gone) to SheetColours.CHOSEN)
+        fun parts(side: PartSide): List<Pair<List<Cut>, Coat>> = showing.partsOn(side).flatMap { (sheet, colour) ->
+            listOf(plain(sheet, shown(colour)), flat(sheet).only(lit - gone) to Coat(SheetColours.CHOSEN))
         }
 
         val (far, near) = if (showing.isFromBack) PartSide.FRONT to PartSide.BACK else PartSide.BACK to PartSide.FRONT
         val face =
             listOfNotNull(
-                (faceCorners to faceColour(showing.colours)).takeIf {
+                (faceCorners to Coat(faceColour(showing.colours))).takeIf {
                     showing.hasFace &&
                         Layer.EDGE_CUTS !in showing.hidden
                 },
@@ -140,12 +155,14 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         )
         // Mask and paste of the near side are often open over a hole, which must not hide it.
         val openings = above.filter { it in OPENINGS }
-        val hole = plain(Sheet.Holes, LayerColours.HOLE)
+        val hole = plain(Sheet.Holes, Coat(LayerColours.HOLE))
         val notes = listOfNotNull(
             plain(Sheet.PartNotes, shown(showing.colours[Layer.DRAWINGS])).takeIf { showing.hasPartNotes && Layer.DRAWINGS in above },
         )
         return FlatMesh(
-            face + all(below) + rings + chosen(below.filter { it.isCopper }) + all(openings) + hole + parts(far) + parts(near) + notes +
+            face + all(below) + rings + chosen(showing.full().order().first.filter { it.isCopper }) + all(openings) + hole + parts(far) +
+                parts(near) +
+                notes +
                 all(above - openings) + chosen(above - Layer.EDGE_CUTS),
         )
     }
@@ -157,7 +174,7 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
                 Corners(this, FlatEye.BOARD_UNITS).also {
                     it.add(area.moved(way), Corners.KEPT)
                 }.toCut(),
-            ) to faceColour(colours),
+            ) to Coat(faceColour(colours)),
         ),
     )
 
@@ -180,8 +197,11 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         val rooms = listOf(Layer.BACK_COURTYARD, Layer.FRONT_COURTYARD).filter { hasCourtyards }
         val outlines = if (isFromBack) Layer.BACK_FABRICATION else Layer.FRONT_FABRICATION
         val over = near + listOfNotNull(outlines.takeIf { hasOutlines }) + rooms + Layer.DRAWINGS + Layer.EDGE_CUTS
-        return Pair((far.reversed() + stack).filter { it !in hidden }, over.filter { it !in hidden })
+        return Pair((far.reversed() + stack).filter(::shows), over.filter(::shows))
     }
+
+    /** This with all copper at its full strength, as what is chosen has it. */
+    private fun Showing.full(): Showing = copy(otherCopper = HUNDRED)
 
     /**
      * The layers that [item] is drawn on, the nearest first, and last those that aren't shown but for the shapes and names of parts.
@@ -224,23 +244,26 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
     /** Whether the area has copper on [layer], or keeps things off it. Nothing is drawn of the latter, but it can be found by its edge. */
     private fun ZoneItem.isOn(layer: Layer) = item.rule != null || shape(layer) != null
 
-    /** The shapes of the items with [handles] on each layer that is shown, but for areas, in the order in which they lie over each other. */
-    fun shapes(handles: Set<Int>, showing: Showing): List<Pair<Rgb, PolygonSet>> {
+    /**
+     * The shapes of the items with [handles] on each layer that is shown, but for areas, in the order in which they lie over each other.
+     * They are in the hand, so that they are seen at their full strength on the other side too.
+     */
+    fun shapes(handles: Set<Int>, showing: Showing): List<Pair<Coat, PolygonSet>> {
         val items = handles.mapNotNull { view[ItemKey(it)] }.filter { it !is ZoneItem }
-        val (below, above) = showing.order()
+        val (below, above) = showing.full().order()
         fun of(sheet: Sheet) = PolygonSet().also { set -> on(sheet).filter { it.key.handle in handles }.forEach { sheet.add(it, set) } }
 
         fun on(layers: List<Layer>) = layers.map { layer ->
-            showing.colours[layer] to PolygonSet().also { set ->
+            Coat(showing.colours[layer], LayerColours.opacityOf(layer)) to PolygonSet().also { set ->
                 items.flatMap { (it as? FootprintItem)?.parts ?: listOf(it) }.filter { it.isSeen && layer in it.layers && !it.isNoteInPart }
                     .forEach { it.drawTo(set, layer, ERROR) }
             }
         }
-        val parts = PartSide.entries.flatMap { showing.partsOn(it) }.map { (sheet, colour) -> colour to of(sheet) }
+        val parts = PartSide.entries.flatMap { showing.partsOn(it) }.map { (sheet, colour) -> Coat(colour) to of(sheet) }
         val round = listOf(
-            LayerColours.RING to of(Sheet.Plated(showing.isFromBack)),
-            LayerColours.RIM to of(Sheet.Rims),
-            LayerColours.HOLE to of(Sheet.Holes),
+            Coat(LayerColours.RING) to of(Sheet.Plated(showing.isFromBack)),
+            Coat(LayerColours.RIM) to of(Sheet.Rims),
+            Coat(LayerColours.HOLE) to of(Sheet.Holes),
         )
         return (on(below) + round + parts + on(above)).filter { it.second.isNotEmpty() }
     }
@@ -412,9 +435,6 @@ private class Flat(private val all: List<Piece>) {
     }
 }
 
-/** [colour] most of the way to the ground, for what isn't chosen while something else is. */
-private fun dimmed(colour: Rgb): Rgb = faint(colour, DIMMED_TO)
-
 /** So many [hundredths] of [colour] over what is [behind]. */
 private fun faint(colour: Rgb, hundredths: Int, behind: Rgb = LayerColours.GROUND): Rgb {
     fun part(shift: Int): Int {
@@ -429,7 +449,7 @@ private const val RED = 16
 private const val GREEN = 8
 private const val HUNDRED = 100
 
-/** How many hundredths of a colour are left where it is dimmed. */
+/** How many hundredths of a colour are left where it is dimmed, as what isn't chosen is while something else is. */
 private const val DIMMED_TO = 45
 
 /** The copper layers of a board that has [count] of them, the front one first. */

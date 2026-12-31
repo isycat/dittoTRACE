@@ -77,7 +77,8 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val areas = remember(open, choice.items, choice.pad, asked) { open.edgesOf(choice) + open.edgesOfAreas(asked) }
     val pads = remember(open, choice.nets) { open.padsOn(choice.nets) }
     val carried = remember(painting, sight.showing, whole) { painting.coloured(whole, sight.showing) }
-    val links = open.linksShown(sight, choice, run?.left)
+    val isTrackInHand = remember(open, choice.items) { choice.items.any { open.view.board.items.find(it)?.isTrackOrVia == true } }
+    val links = open.linksShown(document, run?.left)
     val (accent, amber) = VIEW.primary to VIEW.warning
     val (writer, words) = rememberTextMeasurer() to Ditto.type.body
     val netNames = remember(open.view, writer) { NetNames(open.view, writer) }
@@ -88,7 +89,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
         hand = remember(document, eyes) { hand(eyes) },
         over = { eye ->
             val way = choice.carried ?: Point.ZERO
-            draw(sketch?.pieces ?: (choice.tracks.first + run?.copper?.pieces.orEmpty()), sight.layer, eye, sight.showing)
+            drawPieces(document, eye, isTrackInHand)
             sketch?.let { drawMadeWay(were, it.wanted, eye) }
             drawTable(document, signs, eye, accent)
             drawVariant(document, eye, amber, accent)
@@ -112,15 +113,29 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
 
 /** The connections that are missing, as they are seen now, with their colours. While a run is under way they are those [left] by it. */
 @Composable
-private fun OpenBoard.linksShown(sight: BoardSight, choice: BoardChoice, left: StillToRoute?): List<Pair<Color, List<Point>>> {
+private fun OpenBoard.linksShown(document: DesignDocument, left: StillToRoute?): List<Pair<Color, List<Point>>> {
+    val sight = document.sight
+    val choice = document.tools.choice
+    val hasAll = sight.hasAllLinks || (document.tools.job as? AutoJob)?.isOfChosen == false
+    val nets = choice.nets + document.tools.route?.takeIf { it.sketch != null }?.nets.orEmpty()
     // The last lines stay until the next ones are there, so that nothing flickers.
     val missing by produceState(emptyList<MissingLink>(), this) { value = withContext(Dispatchers.Default) { this@linksShown.missing } }
     val links = left?.links ?: missing
-    return remember(this, links, choice.items, choice.carrying, choice.carried, sight.links, sight.hasPowerLinks, sight.hasGroupColours) {
-        links.shown(sight.links, choice.items)
-            .filter { sight.hasPowerLinks || it.net !in powerNets }
+    val (signals, power) = sight.signalLinks to sight.powerLinks
+    fun strengthOf(net: Int) = if (net in powerNets) power else signals
+    val shown = remember(this, links, choice.items, nets, hasAll, signals > 0, power > 0) {
+        when {
+            signals == 0 && power == 0 -> emptyList()
+            hasAll -> links
+            else -> links.of(choice.items, nets)
+        }.filter { strengthOf(it.net) > 0 }
+    }
+    return remember(this, shown, choice.items, choice.carrying, choice.carried, signals, power, sight.hasGroupColours) {
+        shown
             .endsWhile(choice.items, choice.carried) { rules.facts.connectivity.value }
-            .map { (net, points) -> linkColour(net, sight.hasGroupColours) to points }
+            .map { (net, points) ->
+                linkColour(net, sight.hasGroupColours).let { it.copy(alpha = it.alpha * strengthOf(net) / HUNDRED) } to points
+            }
     }
 }
 
@@ -155,7 +170,7 @@ private fun DrawScope.drawTable(document: DesignDocument, signs: List<Sign>, eye
 
 /** The shapes of the [things] in the hand with their colours. */
 private fun BoardPainting.coloured(things: Set<Int>, showing: Showing) =
-    shapes(things, showing).map { (colour, shape) -> Color(colour or OPAQUE) to pathOf(shape) }
+    shapes(things, showing).map { (coat, shape) -> Color(coat.colour or OPAQUE).copy(alpha = coat.opacity) to pathOf(shape) }
 
 /** The grid around the board, whose dots end where the board begins. */
 @Composable
@@ -168,6 +183,15 @@ private fun OpenBoard.shownFirst(): Extent =
 
 /** How much of an empty board is seen at first, 100 mm. */
 private const val ROOM = 100_000_000
+
+/** Draws the tracks that are not on the board yet: those of a route, or else those that follow what is carried or that a run has laid. */
+private fun DrawScope.drawPieces(document: DesignDocument, eye: FlatEye, isTrackInHand: Boolean) {
+    val (layer, showing) = document.sight.layer to document.sight.showing
+    val sketch = document.tools.route?.sketch
+    if (sketch != null) return draw(sketch.pieces, layer, eye, showing)
+    draw(document.tools.choice.tracks.first, layer, eye, showing, isTrackInHand)
+    draw((document.tools.job as? AutoJob)?.copper?.pieces.orEmpty(), layer, eye, showing, isInHand = false)
+}
 
 /** Draws what the tool in the hand and the job that is open have so far. */
 private fun DrawScope.drawUnderWay(tools: BoardTools, eye: FlatEye, accent: Color) {
@@ -218,6 +242,8 @@ private const val PAD_FILL = 0.6f
 
 /** How a connection that is missing is drawn. */
 private val LINK = Color(0xFFFFF01F)
+
+private const val HUNDRED = 100
 
 /** How strong the colour of a net group is on such a line. */
 private const val GROUP_LINK = 0.7f
