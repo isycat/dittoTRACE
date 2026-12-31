@@ -61,9 +61,7 @@ internal fun Layers(board: Board, sight: BoardSight) {
     )
 }
 
-private const val OPAQUE = 0xFF shl 24
-
-private fun nameOf(layer: Layer): String = when (layer) {
+internal fun nameOf(layer: Layer): String = when (layer) {
     Layer.FRONT_COPPER -> "Front copper"
     Layer.BACK_COPPER -> "Back copper"
     else -> "Inner ${layer.copperOrdinal}"

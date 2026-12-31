@@ -13,6 +13,9 @@ internal class Corners(private val painting: FlatPainting, private val units: Do
     private var numbers = FloatArray(1024)
     private var count = 0
 
+    /** How many numbers there are. */
+    val size: Int get() = count
+
     fun add(shape: PolygonSet) {
         for (mesh in shape.triangles) {
             for (number in 0 until mesh.size * IN_ONE) {

@@ -29,7 +29,8 @@ import org.w3c.dom.HTMLCanvasElement
  */
 @Composable
 internal actual fun RenderedPicture(picture: Picture, modifier: Modifier) {
-    val canvas = remember { CanvasBehind() }
+    val isOver = LocalIsOverPicture.current
+    val canvas = remember { CanvasBehind(isOver) }
     DisposableEffect(canvas) { onDispose { canvas.close() } }
     LaunchedEffect(canvas) { canvas.open() }
     if (canvas.state == CanvasBehind.State.FAILED) return NothingDrawn("the browser has no WebGPU", modifier)
@@ -47,7 +48,8 @@ internal actual fun RenderedPicture(picture: Picture, modifier: Modifier) {
     )
 }
 
-private class CanvasBehind : AutoCloseable {
+/** A canvas behind Compose's, and before the others there if it [isOver] them. */
+private class CanvasBehind(isOver: Boolean) : AutoCloseable {
     private val canvas = document.createElement("canvas") as HTMLCanvasElement
     private var renderer: Renderer? = null
     private var output: CanvasRenderer? = null
@@ -59,7 +61,7 @@ private class CanvasBehind : AutoCloseable {
     init {
         canvas.style.apply {
             position = "fixed"
-            zIndex = "-1"
+            zIndex = if (isOver) "-1" else "-2"
             setProperty("pointer-events", "none")
         }
         document.body?.prepend(canvas)

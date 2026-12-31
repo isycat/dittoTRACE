@@ -1,10 +1,13 @@
 package dittotrace.app
 
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,19 +22,31 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isAltPressed
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import com.isycat.compose.ditto.Ditto
+import com.isycat.compose.ditto.Menu
+import com.isycat.compose.ditto.MenuEntry
 import com.isycat.ditto3d.renderer.Background
 import com.isycat.ditto3d.renderer.Camera
 import com.isycat.ditto3d.renderer.Frame
@@ -51,28 +66,61 @@ internal open class FlatSight {
 /** The first look at something, which shows all of it in a view of so many pixels. */
 internal typealias FirstLook = (width: Int, height: Int) -> FlatEye
 
+/** What a view draws: a [painting] as those of its [triangles] that are shown. */
+internal class FlatPicture(val painting: FlatPainting, val triangles: OverlayVertices)
+
+/** A press of the main button: whether it [adds] to what is chosen, or goes on to the [next] thing under the pointer. */
+internal class Pressing(val adds: Boolean, val next: Boolean)
+
+/** What the main button does in a [FlatView]. A drag lifts first, is then carried along, and in the end let go. */
+internal interface FlatHand {
+    fun press(at: Point, how: Pressing)
+
+    fun hover(at: Point) = Unit
+
+    /** Whether a drag that begins at [at] is one for this hand. */
+    fun lift(at: Point): Boolean = false
+
+    fun carry(to: Point) = Unit
+
+    fun letGo(how: Pressing) = Unit
+
+    /** What a right press at [at] opens, or nothing. */
+    fun menu(at: Point): List<MenuEntry> = emptyList()
+}
+
 /**
- * [painting] seen straight on as its [triangles]. The wheel comes closer, and the middle or right button drags. [onPress] hears where
- * the main button was let go without a drag.
+ * [picture] seen straight on. The wheel comes closer, and the middle or right button drags. The main
+ * button is for the [hand], and [over] draws on top of the triangles.
  */
 @Composable
 internal fun FlatView(
-    painting: FlatPainting,
-    triangles: OverlayVertices,
+    picture: FlatPicture,
     sight: FlatSight,
     modifier: Modifier,
-    onPress: (Point) -> Unit = {},
+    hand: FlatHand,
+    over: DrawScope.(FlatEye) -> Unit = {},
     first: FirstLook,
 ) {
-    val press by rememberUpdatedState(onPress)
+    val holder by rememberUpdatedState(hand)
     var size by remember { mutableStateOf(IntSize.Zero) }
     Box(
         modifier.onSizeChanged { size = it }.pointerInput(sight) {
-            awaitPointerEventScope { while (true) sight.follow(awaitPointerEvent(), IntSize(this.size.width, this.size.height)) }
-        }.pointerInput(sight) {
-            detectTapGestures { at ->
-                sight.eye?.pointAt(at.x - this.size.width / 2.0, at.y - this.size.height / 2.0)?.let(press)
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val view = IntSize(this.size.width, this.size.height)
+                    sight.follow(event, view)
+                    val at = event.changes.firstOrNull()?.position ?: continue
+                    if (event.type ==
+                        PointerEventType.Move
+                    ) {
+                        sight.pointAt(at, view)?.let(holder::hover)
+                    }
+                }
             }
+        }.pointerInput(sight) {
+            handles(sight) { holder }
         },
     ) {
         if (size.width == 0 || size.height == 0) return@Box
@@ -82,12 +130,59 @@ internal fun FlatView(
         }
         val eye = sight.eye ?: return@Box
         val ground = Ditto.colors.surface
-        val picture = remember(eye, size, triangles, ground) {
-            Picture(frameOf(eye, size, painting, ground), Overlays(triangles))
+        val drawn = remember(eye, size, picture.triangles, ground) {
+            Picture(frameOf(eye, size, picture.painting, ground), Overlays(picture.triangles))
         }
-        RenderedPicture(picture, Modifier.fillMaxSize())
+        RenderedPicture(drawn, Modifier.fillMaxSize())
+        Canvas(Modifier.fillMaxSize()) { over(eye) }
+        MenuAt(sight, size) { holder }
     }
 }
+
+/** Tells the [hand] of what the main button or a finger does. */
+private suspend fun PointerInputScope.handles(sight: FlatSight, hand: () -> FlatHand) {
+    val lifts = LIFTS_AFTER.toPx()
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        if (down.type == PointerType.Mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
+        val how = currentEvent.keyboardModifiers.run { Pressing(isCtrlPressed || isMetaPressed || isShiftPressed, isAltPressed) }
+        val drag = Drag(sight, size, hand())
+        do {
+            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+            drag.follow(down.position, change.position, lifts)
+        } while (change.pressed)
+        drag.end(how)
+    }
+}
+
+/** What the main button does from where it goes down until it is let go. */
+private class Drag(private val sight: FlatSight, private val view: IntSize, private val hand: FlatHand) {
+    private enum class Kind { NONE, CARRIES, OTHER }
+
+    private var kind = Kind.NONE
+    private var at: Point? = null
+
+    fun follow(from: Offset, to: Offset, lifts: Float) {
+        at = sight.pointAt(to, view)
+        if (kind == Kind.NONE && (to - from).getDistance() > lifts) {
+            kind = if (sight.pointAt(from, view)?.let(hand::lift) == true) Kind.CARRIES else Kind.OTHER
+        }
+        if (kind == Kind.CARRIES) at?.let(hand::carry)
+    }
+
+    fun end(how: Pressing) {
+        if (kind == Kind.CARRIES) {
+            hand.letGo(how)
+        } else if (kind == Kind.NONE) {
+            at?.let { hand.press(it, how) }
+        }
+    }
+}
+
+/** How far the pointer goes before anything lifts. */
+private val LIFTS_AFTER = 8.dp
+
+private fun FlatSight.pointAt(place: Offset, size: IntSize): Point? = eye?.pointAt(place.x - size.width / 2.0, place.y - size.height / 2.0)
 
 private var versions = 0L
 
@@ -118,9 +213,16 @@ private val PANELS = 304.dp
 /** The most pixels a view has for which each is drawn as four. Larger ones are on screens whose own pixels are fine enough. */
 private const val MOST_SMOOTHED = 2_500_000
 
+/** The most pixels of a small view, where the lines of a whole sheet are thinner than one. */
+private const val SMALL = 300_000
+
 /** The renderer draws hard edges, so that thin lines break up. Drawn twice as large and shown at half the size, they are smooth. */
 private fun frameOf(eye: FlatEye, size: IntSize, painting: FlatPainting, ground: Color): Frame {
-    val finer = if (size.width * size.height <= MOST_SMOOTHED) 2 else 1
+    val finer = when (size.width * size.height) {
+        in 0..SMALL -> 3
+        in SMALL..MOST_SMOOTHED -> 2
+        else -> 1
+    }
     val plain = floatArrayOf(ground.red, ground.green, ground.blue, 1f)
     val camera = Camera(
         viewProjection = eye.projection(size.width, size.height, painting.fromX, painting.fromY),
@@ -160,4 +262,32 @@ internal fun Shade(modifier: Modifier) {
             )
         },
     )
+}
+
+/** The menu of the [hand] where the right button goes down and up without a drag, which moves the view instead. */
+@Composable
+private fun MenuAt(sight: FlatSight, size: IntSize, hand: () -> FlatHand) {
+    var open by remember { mutableStateOf<Pair<IntOffset, List<MenuEntry>>?>(null) }
+    Box(
+        Modifier.fillMaxSize().pointerInput(sight, size) {
+            awaitPointerEventScope {
+                var from: Offset? = null
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val at = event.changes.firstOrNull()?.position
+                    if (event.type == PointerEventType.Press) {
+                        from = at.takeIf { event.buttons.isSecondaryPressed && !event.buttons.isPrimaryPressed }
+                    } else if (event.type == PointerEventType.Release) {
+                        val still = from?.let { start -> at?.takeIf { (it - start).getDistance() <= LIFTS_AFTER.toPx() } }
+                        from = null
+                        val entries = still?.let { sight.pointAt(it, size) }?.let(hand()::menu).orEmpty()
+                        if (still != null && entries.isNotEmpty()) open = still.round() to entries
+                    }
+                }
+            }
+        },
+    ) {
+        val (at, entries) = open ?: return@Box
+        Box(Modifier.offset { at }) { Menu({ open = null }) { entries } }
+    }
 }

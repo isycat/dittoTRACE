@@ -3,6 +3,7 @@ package dittotrace.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dittotrace.board.snapping.SnapTargets
 import dittotrace.model.Layer
 import dittotrace.painting.Showing
 import toolkit.appshell.keys.KeyAction
@@ -14,6 +15,19 @@ import toolkit.appshell.keys.KeyContext
 internal class BoardSight : FlatSight() {
     var showing: Showing by mutableStateOf(Showing())
         private set
+
+    /** Which of the lines still to route are drawn. */
+    var links: LinksShown by mutableStateOf(LinksShown.ALL)
+
+    /** Whether the name of its net is written on a track that is wide enough in the view. */
+    var hasNetNames: Boolean by mutableStateOf(true)
+
+    /** What things come to when they are carried near it. */
+    var snaps: Snaps by mutableStateOf(Snaps())
+
+    fun change(showing: Showing) {
+        this.showing = showing
+    }
 
     val turnOver = KeyAction(
         id = "dittotrace.board.turn-over",
@@ -40,4 +54,18 @@ internal class BoardSight : FlatSight() {
         /** Where the keys of a board act. */
         val BOARD_KEYS = KeyContext("dittotrace.board", "Board")
     }
+}
+
+/** Which lines for connections that no copper makes yet are drawn. */
+internal enum class LinksShown { ALL, CHOSEN, NONE }
+
+/** What things come to when they are carried near it. */
+internal data class Snaps(
+    val grid: Boolean = true,
+    val pads: Boolean = true,
+    val tracks: Boolean = true,
+    val lines: Boolean = true,
+    val gaps: Boolean = false,
+) {
+    fun targets() = SnapTargets(pads = pads, tracks = tracks, graphics = false, curves = false, contacts = lines, layout = gaps)
 }

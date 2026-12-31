@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -31,15 +32,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** What is still being worked out ([isDone] false), or came to [value]. */
-private class Worked<T>(val isDone: Boolean, val value: T?)
+internal class Worked<T>(val isDone: Boolean, val value: T?)
 
-/** The schematic of [document] over the whole window, one sheet at a time, with what floats over it. */
+/** The schematic of [document], once it is read. */
 @Composable
-internal fun SchematicScreen(document: DesignDocument, modifier: Modifier) {
+internal fun openSchematic(document: DesignDocument): Worked<OpenSchematic> {
     val project = document.project
     val opened by produceState(Worked<OpenSchematic>(false, null), project) {
         value = Worked(true, withContext(Dispatchers.Default) { OpenSchematic.of(project) })
     }
+    return opened
+}
+
+/** The sheet that is in the view, or null where there is none. */
+internal fun OpenSchematic.placeShown(sights: SheetSights): SheetPlace? =
+    schematic.hierarchy.places.run { find { it.path == sights.path } ?: firstOrNull() }
+
+/** The schematic of [document] over the whole window, one sheet at a time, with what floats over it. */
+@Composable
+internal fun SchematicScreen(document: DesignDocument, modifier: Modifier) {
+    val opened = openSchematic(document)
     Box(modifier.fillMaxSize().background(Ditto.colors.surface)) {
         val open = opened.value
         when {
@@ -50,23 +62,31 @@ internal fun SchematicScreen(document: DesignDocument, modifier: Modifier) {
     }
 }
 
+/** The sheet at [place], seen by [eyes]. The part that is chosen on it is lit on the board. */
 @Composable
-private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
-    val places = open.schematic.hierarchy.places
-    val place = places.find { it.path == document.sheets.path } ?: places.firstOrNull() ?: return
+internal fun BoxScope.ShownSheet(open: OpenSchematic, place: SheetPlace, document: DesignDocument, eyes: FlatSight) {
+    // The sheet as it was stays until it is read again after an edit.
     val sheet by produceState<OpenSheet?>(null, open, place.path) {
-        value = null
         value = withContext(Dispatchers.Default) { open.sheet(place.path)?.also { it.painting.triangles() } }
     }
     val sight = document.sheets[place.path]
-    val shown = sheet
-    if (shown == null ||
-        shown.view.path != place.path
-    ) {
+    val shown = sheet?.takeIf { it.view.path == place.path }
+    if (shown == null) {
         LoadingMark(Modifier.align(Alignment.Center))
     } else {
-        FlatSheet(shown, sight, open.parts[place.path].orEmpty())
+        FlatSheet(shown, sight, open.parts[place.path].orEmpty(), eyes)
     }
+    val part = remember(open, sight.part) { sight.part?.let(open::part) }
+    LaunchedEffect(part) { document.sheets.lit = part }
+}
+
+@Composable
+private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
+    val places = open.schematic.hierarchy.places
+    val place = open.placeShown(document.sheets) ?: return
+    val sight = document.sheets[place.path]
+    ShownSheet(open, place, document, sight)
+    val part = remember(open, sight.part) { sight.part?.let(open::part) }
     StatusLine(
         listOf(
             Fact(
@@ -87,20 +107,21 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
         listOf(
             PanelSpec(SHEETS, "Sheets", onRename = null) { Sheets(open, document.sheets, place) },
             PanelSpec(NETS, "Nets", onRename = null) { Nets(open.netNames) },
-        ),
+        ) + listOfNotNull(part).map { PanelSpec(PART, it.reference, onRename = null) { PartPanel(it, document) } },
     )
 }
 
 /** A sheet seen straight on. A press chooses what is under the pointer, or nothing. */
 @Composable
-private fun FlatSheet(sheet: OpenSheet, sight: SheetSight, parts: List<SheetPart>) {
+private fun FlatSheet(sheet: OpenSheet, sight: SheetSight, parts: List<SheetPart>, eyes: FlatSight) {
     val triangles = remember(sheet, sight.chosen) { OverlayVertices(sheet.painting.triangles(sight.chosen), version = nextVersion()) }
     FlatView(
-        sheet.painting,
-        triangles,
-        sight,
+        FlatPicture(sheet.painting, triangles),
+        eyes,
         Modifier.fillMaxSize(),
-        onPress = { at -> sight.choose(sheet.at(at, sight.eye?.scale ?: 0.0), parts) },
+        hand = object : FlatHand {
+            override fun press(at: Point, how: Pressing) = sight.choose(sheet.at(at, eyes.eye?.scale ?: 0.0), parts)
+        },
     ) { width, height -> FlatEye.around(sheet.painting.box, width, height, units = FlatEye.SHEET_UNITS) }
 }
 

@@ -2,6 +2,7 @@ package dittotrace.painting
 
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
+import kotlin.math.roundToInt
 
 /**
  * Where a board or a sheet is looked at from: [x] and [y] in millimetres are in the middle of the view, and a pixel shows [scale]
@@ -14,6 +15,9 @@ data class FlatEye(val x: Double, val y: Double, val scale: Double, val isFromBa
     /** Where the pixel is that lies [right] and [down] from the middle of the view. */
     fun pointAt(right: Double, down: Double): Point = Point(((x + right * across) * units).toInt(), ((y + down * scale) * units).toInt())
 
+    /** How many pixels right and down from the middle of the view [point] is. */
+    fun placeOf(point: Point): Pair<Double, Double> = Pair((point.x / units - x) / across, (point.y / units - y) / scale)
+
     /** What is under the pointer stays there when all is dragged by so many pixels. */
     fun dragged(right: Double, down: Double): FlatEye = copy(x = x - right * across, y = y - down * scale)
 
@@ -22,6 +26,9 @@ data class FlatEye(val x: Double, val y: Double, val scale: Double, val isFromBa
         val closer = copy(scale = (scale / factor).coerceIn(CLOSEST, FARTHEST))
         return closer.copy(x = x + right * (across - closer.across), y = y + down * (scale - closer.scale))
     }
+
+    /** How large all is shown, in hundredths of its true size on a screen with 96 pixels in an inch. */
+    val percent: Int get() = (TRUE_SIZE / scale).roundToInt()
 
     fun turnedOver(): FlatEye = copy(isFromBack = !isFromBack)
 
@@ -38,6 +45,9 @@ data class FlatEye(val x: Double, val y: Double, val scale: Double, val isFromBa
     }
 
     companion object {
+        /** What a pixel shows at true size, in hundredths of a millimetre. */
+        private const val TRUE_SIZE = 25.4 / 96 * 100
+
         /** The units of boards in a millimetre. */
         const val BOARD_UNITS = 1_000_000.0
 
