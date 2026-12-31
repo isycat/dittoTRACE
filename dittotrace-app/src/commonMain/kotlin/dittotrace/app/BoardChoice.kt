@@ -170,6 +170,8 @@ internal class BoardChoice(private val document: DesignDocument) {
         this.items = items
         nets = emptySet()
         refusal = null
+        // Teardrops among them can have been made anew by the edit that put them there.
+        view?.board?.let(::keepIn)
     }
 
     /** Chooses what a right press at [at] is on, unless that is chosen already, as a copper area can be. Whether there is something. */
@@ -184,7 +186,7 @@ internal class BoardChoice(private val document: DesignDocument) {
         refusal = null
         if (board === view?.board) return
         document.openBoard?.let { document.change(name, it.with(it.rules.after(board))) }
-        keepIn(board)
+        keepIn(view?.board ?: board)
     }
 
     /** Lets go of what is not on [board], as after an undo. */

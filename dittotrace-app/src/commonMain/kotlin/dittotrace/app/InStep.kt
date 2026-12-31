@@ -171,7 +171,8 @@ internal class InStep(private val document: DesignDocument) {
         val source = steps[wanted.keys.firstOrNull()]?.source ?: return
         if (done == source to wanted) return
         val said = project.head.boards.filter { it.file in wanted }.associateWith { Said(made = joining.getValue(it.file)) }
-        val followed = withContext(Background) { follower(project, source).followed(said) }
+        val open = document.openBoard
+        val followed = withContext(Background) { follower(project, source).followed(said).withTeardropsSince(project, open) }
         if (document.project !== project) return
         done = source to wanted
         document.follow(followed)

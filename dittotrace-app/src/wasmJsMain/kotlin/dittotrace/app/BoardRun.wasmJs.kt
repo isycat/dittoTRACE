@@ -3,7 +3,6 @@ package dittotrace.app
 import dittotrace.board.Zone
 import dittotrace.board.checks.BoardReport
 import dittotrace.board.checks.BoardSurroundings
-import dittotrace.board.zones.ZoneFiller
 import dittotrace.work.Progress
 import dittotrace.work.StopSign
 import kotlinx.coroutines.CancellationException
@@ -58,7 +57,7 @@ internal fun workOnBoard(mail: Mail) {
     val open = BoardWire.readOrder(mail.text, checkNotNull(mail.design).toByteArray())
     val progress = Progress { answer(SO_FAR, it.toString(), null) }
     if (mail.kind == FILL) {
-        answer(DONE, "", BoardWire.copper(ZoneFiller(open.rules, progress = progress).fill().board).toInt8Array())
+        answer(DONE, "", BoardWire.copper(poured(open.rules, progress = progress)).toInt8Array())
     } else {
         answer(DONE, checkHere(open, BoardSurroundings(), null, StopSign.NEVER, progress).toText(), null)
     }

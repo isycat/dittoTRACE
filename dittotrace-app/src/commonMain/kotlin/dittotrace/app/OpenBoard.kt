@@ -7,7 +7,6 @@ import dittotrace.board.rules.RuleBook
 import dittotrace.board.tables.withTablesUpdated
 import dittotrace.board.view.BoardView
 import dittotrace.board.view.FootprintItem
-import dittotrace.board.zones.ZoneFiller
 import dittotrace.model.UuidPath
 import dittotrace.painting.BoardPainting
 import dittotrace.painting.SolidPainting
@@ -93,7 +92,7 @@ internal class OpenBoard private constructor(
     /** This with the copper of its areas and with what its tables say, or null where that is there. */
     fun filled(stop: StopSign = StopSign.NEVER, progress: Progress = Progress.NONE): OpenBoard? {
         if (project.hasCopper(board)) return null
-        return filledAs(ZoneFiller(rules, stop, progress).fill().board)
+        return filledAs(poured(rules, stop, progress))
     }
 
     /** This with its copper as [poured] has it, which is this board filled. */

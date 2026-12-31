@@ -92,9 +92,11 @@ class DesignDocument(
 
     /**
      * Puts [changed] in the place of the project, as one step that can be undone by that [name]. The classes that labels give to nets
-     * are a part of that step.
+     * are a part of that step, and so are the teardrops of boards that it changes.
      */
-    internal fun change(name: String, changed: Project) =
+    internal fun change(name: String, changed: Project) = perform(name, changed.withTeardropsSince(project, openBoard))
+
+    private fun perform(name: String, changed: Project) =
         undo.perform(DesignEdit(name, project, labelClasses.after(project, changed), last))
 
     /** Has the boards as [followed] says. That belongs to the edit it follows from, and is a step of its own where there was none. */
@@ -128,10 +130,11 @@ class DesignDocument(
     /** Takes on a board as [name] left it, as one step that can be undone. One that is locked stays as it is. */
     internal fun change(name: String, worked: OpenBoard) {
         if (board?.isLocked == true) return tools.choice.refuseLocked()
-        change(name, worked.project)
-        openBoard = worked
+        val now = openBoard?.let(worked::withTeardropsSince) ?: worked
+        perform(name, now.project)
+        openBoard = now
         // Where labels changed the classes of nets, the board is read again under its new rules.
-        if (project === worked.project) boardsBefore.keep(worked)
+        if (project === now.project) boardsBefore.keep(now)
     }
 
     /** Adds the first board, whose outline is drawn before anything else. */
