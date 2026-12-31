@@ -8,6 +8,8 @@ import dittotrace.schematic.NoConnect
 import dittotrace.schematic.Symbol
 import dittotrace.schematic.checks.Check
 import dittotrace.schematic.files.writeSymbolLibrary
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import toolkit.files.systemFiles
 import kotlin.test.Test
@@ -107,6 +109,11 @@ class SheetProblemsTest {
         val joins = document.sheetJoins
         joins.look(assertNotNull(joins.drag))
         assertEquals(setOf("GND", "+3V3"), joins.joined?.nets?.toSet())
+        // A next drag can be looked at while the look at the last one still goes on.
+        repeat(ROUNDS) {
+            coroutineScope { repeat(AT_ONCE) { launch { joins.look(assertNotNull(joins.drag)) } } }
+            assertEquals(setOf("GND", "+3V3"), joins.joined?.nets?.toSet())
+        }
         joins.takeBack()
         assertNull(joins.joined)
         val symbols = look().schematic.run { fileAt(hierarchy.places.first())!! }.items.items.filterIsInstance<Symbol>()
@@ -153,4 +160,9 @@ class SheetProblemsTest {
     }
 
     private fun at(x: Int, y: Int) = Point(x * PITCH, y * PITCH)
+
+    private companion object {
+        const val ROUNDS = 20
+        const val AT_ONCE = 8
+    }
 }

@@ -12,6 +12,8 @@ import com.isycat.compose.ditto.Prompt
 import dittotrace.schematic.Schematic
 import dittotrace.schematic.connectivity.NetForecast
 import dittotrace.schematic.connectivity.NetJoin
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** A drag of [what], which was [on] some nets, that made the second of [states] of the first by the [edit]. */
@@ -20,6 +22,9 @@ internal class NetDrag(val what: String, val on: Set<String>, val states: Pair<S
 /** Asks about nets that a drag on the sheet made one. */
 internal class SheetJoins(private val document: DesignDocument) {
     private val forecast = NetForecast(ComputerClock)
+
+    /** A drag right after another begins while the look at the last one still goes on, and the forecast is for one at a time. */
+    private val turn = Mutex()
 
     /** The last drag, until it is answered for. */
     var drag: NetDrag? by mutableStateOf(null)
@@ -47,7 +52,7 @@ internal class SheetJoins(private val document: DesignDocument) {
     /** Finds out what [drag] joined. */
     suspend fun look(drag: NetDrag) {
         joined = null
-        joined = withContext(Background) { forecast.joins(drag.states.first, drag.states.second).firstOrNull() }
+        joined = withContext(Background) { turn.withLock { forecast.joins(drag.states.first, drag.states.second).firstOrNull() } }
     }
 
     /** Leaves the nets joined. That is said for the boards too. */
