@@ -114,7 +114,8 @@ internal val BOARD_CHECKS = listOf(
         "Tracks and pairs",
         listOf(
             CheckRow.board("Width", "Tracks narrower or wider than their net may have", BoardCheck.TRACK_WIDTH),
-            CheckRow.board("Length", "Nets that are too short, too long, or not as long as each other", BoardCheck.LENGTH, BoardCheck.SKEW),
+            CheckRow.board("Length", "Nets that are too short or too long", BoardCheck.LENGTH),
+            CheckRow.board("Equal lengths", "Nets that are not as long as each other", BoardCheck.SKEW),
             CheckRow.board(
                 "Pair gap",
                 "The two tracks of a pair too close, or too far apart",

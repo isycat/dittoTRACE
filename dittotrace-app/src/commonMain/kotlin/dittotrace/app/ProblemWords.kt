@@ -47,6 +47,7 @@ private val PROBLEM_WORDS = mapOf(
     BoardCheck.NOT_IN_LIBRARY to "Not in the library",
     BoardCheck.DIFFERS_FROM_LIBRARY to "Other than in the library",
     BoardCheck.LENGTH to "Length",
+    BoardCheck.SKEW to "Lengths not equal",
     BoardCheck.PAIR_GAP to "Pair gap",
 )
 
@@ -55,6 +56,7 @@ internal val BoardCheck.isUnnamed: Boolean get() = this !in PROBLEM_WORDS
 
 /** What is at fault, as "Via on GND, track on +3V3" or "J3 and J2". */
 internal fun Violation.where(board: Board): String {
+    unequal?.let { return "${it.group}, ${it.apartInWords}" }
     val shown = items.distinct().take(2)
     val names = shown.map { board.nameOf(it, " on ") }.distinct()
     val areParts = shown.size == 2 && shown.all { board.items.find(it) is Footprint }
@@ -107,7 +109,7 @@ internal val Violation.shortfall: Shortfall? get() = LIMIT.find(text)?.destructu
 }
 
 /** The words that stand on the board beside the chosen problem. */
-internal val Violation.label: String get() = shortfall?.let { "${it.has} mm, needs ${it.needs}" } ?: check.words
+internal val Violation.label: String get() = unequal?.apartInWords ?: shortfall?.let { "${it.has} mm, needs ${it.needs}" } ?: check.words
 
 /** A limit in the text of a report, as `(netclass 'Power' clearance 0.2000 mm; actual 0.1200 mm)`. */
 private val LIMIT = Regex("""\(([^()]*?)(?: minimum| min| maximum| max)? ([\d.]+) mm; actual (-?[\d.]+) mm\)""")

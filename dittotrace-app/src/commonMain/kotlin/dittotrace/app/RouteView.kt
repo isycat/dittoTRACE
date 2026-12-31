@@ -66,7 +66,7 @@ private enum class Corners { MITERED, ROUND, FREE }
 
 /** What holds for the track under way: its layer and width, how it turns, and how far it has come. */
 @Composable
-internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, tools: BoardTools) = PropertyRows {
+internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, tools: BoardTools, equal: EqualSpan? = null) = PropertyRows {
     val onChange: (RoutingSettings) -> Unit = tools::change
     val settings = tool.settings
     PropertyRow("Layer") { Text(nameOf(sketch.layer)) }
@@ -100,6 +100,7 @@ internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, tools: BoardTools)
     }
     PropertyRow("So far") { Text(millimetres(sketch.length)) }
     sketch.left?.takeIf { tool.way != RouteWay.SEVERAL }?.let { PropertyRow("Left") { Text(millimetres(it)) } }
+    equal?.takeIf { tool.way != RouteWay.SEVERAL }?.let { EqualSpanRow(it) }
 }
 
 /** How the track turns. */

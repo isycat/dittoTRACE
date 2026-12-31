@@ -7,6 +7,7 @@ import dittotrace.autorouting.OpenJoint
 import dittotrace.board.Board
 import dittotrace.board.ItemKey
 import dittotrace.board.checks.Violation
+import dittotrace.board.lengths.EqualNet
 import dittotrace.board.rules.BoardCheck
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
@@ -128,6 +129,7 @@ internal object AutoWire {
                 it.text.replace('\n', ' '),
                 "${it.at.x} ${it.at.y} ${it.layer.id}",
                 it.items.joinToString(";", transform = ::idOf),
+                unequalWords(it.unequal),
             )
         }
         return (listOf(line(end.after.board.file, result.wanted, result.vias, joints.size)) + joints + faults).joinToString("\n")
@@ -168,7 +170,29 @@ internal object AutoWire {
         val (x, y, layer) = words.numbers()
         val items = words.next().split(';').filter { it.isNotEmpty() }.mapNotNull(key)
         val on = layersOf(listOf(layer)).firstOrNull() ?: Layer.UNDEFINED
-        return Violation(check, severity, text, items, items.map { board.items[it.handle].id }, Point(x, y), on)
+        val unequal = words.next().takeIf { it.isNotEmpty() }?.let { unequal(it, words, board) }
+        return Violation(check, severity, text, items, items.map { board.items[it.handle].id }, Point(x, y), on, unequal = unequal)
+    }
+
+    private fun unequalWords(fault: Violation.Unequal?): String = fault?.run {
+        line(group, within, longest.name, longest.there, shortest.name, shortest.there, isInTime, isInPair)
+    }.orEmpty()
+
+    private fun unequal(group: String, words: Words, board: Board): Violation.Unequal? {
+        val within = words.number()
+        val (longest, shortest) = List(2) {
+            val name = words.next()
+            val there = words.next().toDouble()
+            board.nets.find(name)?.let { EqualNet(it, name, there) }
+        }
+        return Violation.Unequal(
+            group,
+            within,
+            longest ?: return null,
+            shortest ?: return null,
+            words.next().toBoolean(),
+            words.next().toBoolean(),
+        )
     }
 
     private fun open(design: ByteArray, file: String): OpenBoard {

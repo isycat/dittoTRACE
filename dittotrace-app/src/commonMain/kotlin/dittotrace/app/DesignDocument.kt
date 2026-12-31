@@ -180,6 +180,7 @@ class DesignDocument(
     internal val sheetTools = SheetTools(this)
     internal val sheetProblems = SheetProblems(this)
     internal val sheetJoins = SheetJoins(this)
+    internal val equal = EqualGroups(this)
     internal val boardJoins = BoardJoins(this)
     internal val toPlace = WaitingParts(this)
     internal val footprintQuestion = FootprintQuestion(this)
@@ -192,6 +193,8 @@ class DesignDocument(
         PanelPlaces(
             listOf(VARIANTS, LAYERS, DRAWINGS, TO_PLACE, CLICKS, AREA_ORDER, UNCONNECTED, PROBLEMS, BOARD_NETS),
             listOf(LENGTHS, AUTO, ROUTE, GAP, PROBLEM, PAD, PLACE, SEVERAL, AREA, SHAPE, WORDS, TABLE, VARIANT),
+            emptySet(),
+            EqualWidth(equal),
         )
     internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE))
     internal val sheetPanels =
