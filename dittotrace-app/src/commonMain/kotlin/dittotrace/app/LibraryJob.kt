@@ -20,7 +20,6 @@ import com.isycat.compose.ditto.NoticeBar
 import com.isycat.compose.ditto.OneOffPanel
 import com.isycat.compose.ditto.Text
 import dittotrace.board.Footprint
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Holds the [parts] of [open] against what their libraries have by now, and takes that over: at once if it [isUpdate], or when asked. */
@@ -65,7 +64,7 @@ internal class LibraryJob(
         document.shelf.take(document.project)
         val libraries = document.shelf.newest
         val board = open.view.board
-        val all = withContext(Dispatchers.Default) {
+        val all = withContext(Background) {
             parts.map { (handle, part) ->
                 val library = libraries.footprints[part.source]
                 Found(handle, part, library, library?.let { NewerPart.changesOf(part, it, board) }.orEmpty())
@@ -73,7 +72,7 @@ internal class LibraryJob(
         }
         val new = all.filter { it.changes.isNotEmpty() }.associate { it.handle to checkNotNull(it.library) }
         if (new.isNotEmpty()) {
-            shown = withContext(Dispatchers.Default) { NewerPart.exchanged(board, new).let { open.with(open.rules.after(it)) } }
+            shown = withContext(Background) { NewerPart.exchanged(board, new).let { open.with(open.rules.after(it)) } }
         }
         found = all
         if (isUpdate) {

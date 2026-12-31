@@ -9,7 +9,6 @@ import dittotrace.export.ExportKind
 import dittotrace.export.ExportSettings
 import dittotrace.model.Severity
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import toolkit.files.FileKind
@@ -97,7 +96,7 @@ internal class Exporting(
         val board = design.board
         val project = design.project
         attempt {
-            val read = withContext(Dispatchers.Default) { Exportable.of(project, board, variant) }
+            val read = withContext(Background) { Exportable.of(project, board, variant) }
             exportable = read.withModels(files.modelsOf(read, design.directory))
             problem = null
             if (isForMaking && board != null && problems.asked == 0) {
@@ -113,7 +112,7 @@ internal class Exporting(
         val settings = choices.settings
         val kinds = kinds
         val isWholeSet = page == ExportPage.WHOLE_SET
-        val (made, full) = withContext(Dispatchers.Default) {
+        val (made, full) = withContext(Background) {
             exportable.plan(settings, kinds, isWholeSet) to
                 if (isWholeSet) {
                     exportable.plan(

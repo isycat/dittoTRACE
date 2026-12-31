@@ -20,7 +20,6 @@ import dittotrace.painting.FlatEye
 import dittotrace.painting.FlatPainting
 import dittotrace.painting.Showing
 import dittotrace.project.Project
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -36,7 +35,7 @@ internal object DesignPictures {
     private val turn = Mutex()
 
     /** That of the design in [file], or null where it can't be read or is empty. */
-    suspend fun of(files: FileStore, file: FilePath): ImageBitmap? = withContext(Dispatchers.Default) {
+    suspend fun of(files: FileStore, file: FilePath): ImageBitmap? = withContext(Background) {
         // One after the other, so that the page can be used meanwhile.
         turn.withLock {
             yield()

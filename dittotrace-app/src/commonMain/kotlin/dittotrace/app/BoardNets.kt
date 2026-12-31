@@ -21,7 +21,6 @@ import dittotrace.board.lengths.NetList
 import dittotrace.board.lengths.NetState
 import dittotrace.model.compareNatural
 import dittotrace.model.isGeneratedNetName
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToLong
 
@@ -38,7 +37,7 @@ internal fun BoardNets(document: DesignDocument, open: OpenBoard, left: StillToR
     var search by remember { mutableStateOf("") }
     var unfolded by remember { mutableStateOf(emptySet<NetRow>()) }
     // The last list stays until the next one is there, so that nothing flickers while a track is kept.
-    val list by produceState<NetList?>(null, open) { value = withContext(Dispatchers.Default) { open.nets } }
+    val list by produceState<NetList?>(null, open) { value = withContext(Background) { open.nets } }
     PanelChoice(listOf(Choice(NetsShown.UNROUTED, "Unrouted"), Choice(NetsShown.ALL, "All")), shown, { shown = it })
     SearchField(search, { search = it }, "Filter nets")
     val known = list?.nets ?: return LoadingMark()

@@ -30,7 +30,6 @@ import dittotrace.project.Project
 import dittotrace.project.ProjectBoard
 import dittotrace.project.scopeOf
 import dittotrace.project.updated
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -152,7 +151,7 @@ internal class InStep(private val document: DesignDocument) {
     suspend fun look(): Map<String, BoardStep> {
         val project = document.project
         settled = settled.mapValues { (_, all) -> all.filter { it.before !== project } }.filterValues { it.isNotEmpty() }
-        steps = withContext(Dispatchers.Default) {
+        steps = withContext(Background) {
             val source = document.toPlace.source() ?: return@withContext emptyMap()
             project.head.boards.filter { !it.isLocked }.associate { board ->
                 ensureActive()
@@ -172,7 +171,7 @@ internal class InStep(private val document: DesignDocument) {
         val source = steps[wanted.keys.firstOrNull()]?.source ?: return
         if (done == source to wanted) return
         val said = project.head.boards.filter { it.file in wanted }.associateWith { Said(made = joining.getValue(it.file)) }
-        val followed = withContext(Dispatchers.Default) { follower(project, source).followed(said) }
+        val followed = withContext(Background) { follower(project, source).followed(said) }
         if (document.project !== project) return
         done = source to wanted
         document.follow(followed)

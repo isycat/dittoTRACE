@@ -38,7 +38,6 @@ import com.isycat.compose.ditto.TreeItem
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
 import dittotrace.schematic.SheetPlace
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.key as keyed
@@ -52,7 +51,7 @@ internal class Worked<T>(val isDone: Boolean, val value: T?)
 internal fun openSchematic(document: DesignDocument): Worked<OpenSchematic> {
     val project = document.project
     val opened by produceState(Worked<OpenSchematic>(false, null), project) {
-        value = Worked(true, withContext(Dispatchers.Default) { OpenSchematic.of(project) })
+        value = Worked(true, withContext(Background) { OpenSchematic.of(project) })
     }
     return opened
 }
@@ -81,7 +80,7 @@ internal fun BoxScope.ShownSheet(open: OpenSchematic, place: SheetPlace, documen
     val sheets = document.sheets
     // The sheet as it was stays until it is read again after an edit.
     LaunchedEffect(open, place.path) {
-        val read = withContext(Dispatchers.Default) { open.sheet(place.path)?.also { it.painting.triangles() } }
+        val read = withContext(Background) { open.sheet(place.path)?.also { it.painting.triangles() } }
         sheets.nets = open
         sheets.read = read
         if (document.sheetTools.choice.carried == null) sheets.follow(document.project.loadSchematic())

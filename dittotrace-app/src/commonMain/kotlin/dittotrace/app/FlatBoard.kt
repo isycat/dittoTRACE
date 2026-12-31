@@ -42,7 +42,6 @@ import dittotrace.painting.FlatEye
 import dittotrace.painting.FlatMesh
 import dittotrace.painting.Showing
 import dittotrace.painting.ground
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dittotrace.geometry.Box as Extent
 
@@ -114,7 +113,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
 @Composable
 private fun OpenBoard.linksShown(sight: BoardSight, choice: BoardChoice, left: StillToRoute?): List<Pair<Color, List<Point>>> {
     // The last lines stay until the next ones are there, so that nothing flickers.
-    val missing by produceState(emptyList<MissingLink>(), this) { value = withContext(Dispatchers.Default) { this@linksShown.missing } }
+    val missing by produceState(emptyList<MissingLink>(), this) { value = withContext(Background) { this@linksShown.missing } }
     val links = left?.links ?: missing
     return remember(this, links, choice.items, choice.carrying, choice.carried, sight.links, sight.hasPowerLinks, sight.hasGroupColours) {
         links.shown(sight.links, choice.items)

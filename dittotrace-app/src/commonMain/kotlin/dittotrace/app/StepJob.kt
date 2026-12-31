@@ -22,7 +22,6 @@ import dittotrace.project.updated
 import dittotrace.project.withBoards
 import dittotrace.project.withMatched
 import dittotrace.project.withSchematic
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
@@ -121,9 +120,9 @@ internal class StepJob(private val document: DesignDocument) : BoardJob {
         steps = known
         snapshotFlow { wishes }.collectLatest { wishes ->
             if (wishes.isToBoards) {
-                made = withContext(Dispatchers.Default) { toBoards(wishes) }
+                made = withContext(Background) { toBoards(wishes) }
             } else {
-                val (rows, after) = withContext(Dispatchers.Default) { toSchematic(wishes) }
+                val (rows, after) = withContext(Background) { toSchematic(wishes) }
                 back = rows
                 made = after
             }

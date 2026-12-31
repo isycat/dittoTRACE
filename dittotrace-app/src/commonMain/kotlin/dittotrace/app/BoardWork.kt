@@ -19,7 +19,6 @@ import dittotrace.board.checks.BoardReport
 import dittotrace.board.checks.CheckStage
 import dittotrace.work.StopSign
 import dittotrace.work.Stopped
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -55,7 +54,7 @@ internal class BoardWork(
         reached = 0.0
         done = 0.0
         try {
-            return withContext(Dispatchers.Default) {
+            return withContext(Background) {
                 try {
                     // Several threads report at once, so one that is late may say less.
                     work({ isUnwanted || !isActive }) { now -> if (now > reached) done = now.also { reached = it } }

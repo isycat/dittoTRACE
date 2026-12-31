@@ -12,7 +12,6 @@ import com.isycat.compose.ditto.Prompt
 import dittotrace.schematic.Schematic
 import dittotrace.schematic.connectivity.NetForecast
 import dittotrace.schematic.connectivity.NetJoin
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** A drag of [what], which was [on] some nets, that made the second of [states] of the first by the [edit]. */
@@ -48,7 +47,7 @@ internal class SheetJoins(private val document: DesignDocument) {
     /** Finds out what [drag] joined. */
     suspend fun look(drag: NetDrag) {
         joined = null
-        joined = withContext(Dispatchers.Default) { forecast.joins(drag.states.first, drag.states.second).firstOrNull() }
+        joined = withContext(Background) { forecast.joins(drag.states.first, drag.states.second).firstOrNull() }
     }
 
     /** Leaves the nets joined. That is said for the boards too. */

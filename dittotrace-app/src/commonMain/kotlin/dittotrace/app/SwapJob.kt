@@ -9,7 +9,6 @@ import dittotrace.board.Footprint
 import dittotrace.board.ItemKey
 import dittotrace.geometry.Box
 import dittotrace.geometry.Point
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
@@ -75,7 +74,7 @@ internal class SwapJob(private val document: DesignDocument, private val open: O
 
     override suspend fun work() {
         val schematic = document.project.loadSchematic()
-        val (known, all) = withContext(Dispatchers.Default) {
+        val (known, all) = withContext(Background) {
             val units = schematic?.let(PartUnits::of) ?: PartUnits.NONE
             units to SwapSearch.partsOf(open, units)
         }
@@ -89,7 +88,7 @@ internal class SwapJob(private val document: DesignDocument, private val open: O
         swaps = null
         chosen = null
         refusal = null
-        val found = withContext(Dispatchers.Default) {
+        val found = withContext(Background) {
             val search = SwapSearch(open, part, units)
             val pairs = if (isOfGates) search.gates() else search.pins()
             pairs.mapNotNull { pair ->
