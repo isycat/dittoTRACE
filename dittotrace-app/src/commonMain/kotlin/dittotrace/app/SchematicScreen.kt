@@ -30,8 +30,10 @@ import com.isycat.compose.ditto.ActionBar
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
+import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.MenuLine
 import com.isycat.compose.ditto.PanelArea
+import com.isycat.compose.ditto.PanelEye
 import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.SearchField
 import com.isycat.compose.ditto.TreeItem
@@ -108,6 +110,15 @@ private fun sheetFacts(document: DesignDocument, sight: SheetSight, where: Strin
         listOfNotNull(sight.eye?.let { "${it.percent}%" })
 }
 
+/** What the heading of the list of sheets offers: a new sheet, and how the list is shown. */
+@Composable
+private fun SheetsActions(document: DesignDocument) {
+    IconButton(DittoIcons.Add, "Add a sheet", { document.sheetTools.take(SheetKind.SHEET) }, size = IconSize.Small, bare = true)
+    PanelEye {
+        with(document.wishes) { listOf(MenuItem("Group by type", checked = groupsByType) { groupsByType = !groupsByType }) }
+    }
+}
+
 @Composable
 private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val places = open.schematic.hierarchy.places
@@ -130,9 +141,7 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val scope = rememberCoroutineScope()
     val part = remember(open, sight.part) { sight.part?.let(open::part) }
     val panels = listOf(
-        PanelSpec(SHEETS, "Sheets", onRename = null, actions = {
-            IconButton(DittoIcons.Add, "Add a sheet", { tools.take(SheetKind.SHEET) }, size = IconSize.Small, bare = true)
-        }) {
+        PanelSpec(SHEETS, "Sheets", onRename = null, actions = { SheetsActions(document) }) {
             Sheets(document, open, place) { rows ->
                 val paths = rows.flatMapTo(HashSet()) { open.part(it)?.onBoard.orEmpty() }
                 document.sight.pointed = Kept(document.openBoard?.footprintsOf(paths).orEmpty())
