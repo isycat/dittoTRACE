@@ -1,0 +1,14 @@
+name: Chrome
+description: Has Chrome, which the web app is opened in before it goes live, on a machine that may not come with it
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        if ! command -v google-chrome > /dev/null; then
+          curl -sSfL --retry 5 -o "$RUNNER_TEMP/chrome.deb" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+          sudo apt-get update -q
+          # Named, because apt otherwise picks another package that stands in for Chrome's sound library and conflicts with it
+          sudo apt-get install -y -q --no-install-recommends libasound2t64 "$RUNNER_TEMP/chrome.deb"
+        fi

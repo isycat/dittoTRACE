@@ -1,0 +1,49 @@
+name: Tag a release
+
+# Run it with a version (1.2.0): it writes the tag release-1.2.0 on a commit of main whose build has passed, and starts
+# "Build" on that tag. It builds and deploys nothing itself. Pushing such a tag by hand does the same.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as 1.2.0
+        required: true
+        type: string
+      commit:
+        description: Full commit id on main (empty for the latest)
+        required: false
+        type: string
+
+permissions: {}
+
+concurrency: tag
+
+jobs:
+  tag:
+    if: ${{ github.ref == 'refs/heads/main' && !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # writes the tag
+      actions: write # reads the build's result and starts the release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: release-${{ inputs.version }}
+      COMMIT: ${{ inputs.commit || github.sha }}
+    steps:
+      - name: Check the version and the commit
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [[ "$TAG" =~ ^release-[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "The version must look like 1.2.0"
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || stop "The commit must be a full id of 40 characters"
+          tags=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')
+          ! grep -qx "refs/tags/$TAG" <<< "$tags" || stop "$TAG exists already"
+          [[ "$(gh api "repos/$GH_REPO/compare/$COMMIT...main" --jq .status)" =~ ^(ahead|identical)$ ]] || stop "The commit is not on main"
+          passed=$(gh api "repos/$GH_REPO/actions/workflows/build.yml/runs?head_sha=$COMMIT&branch=main&status=success" --jq .total_count)
+          [ "$passed" -gt 0 ] || stop "The build of this commit has not passed"
+      - name: Write the tag
+        run: gh api "repos/$GH_REPO/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$COMMIT" --jq .ref
+      # GitHub starts no workflow for a tag that a workflow wrote.
+      - name: Start the release
+        run: gh workflow run build.yml --ref "$TAG"

@@ -5,6 +5,44 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+apply(from = "third-party.gradle.kts")
+
+/** The version in gradle.properties, which a release's tag must name. */
+val programVersion: Provider<String> = providers.gradleProperty("dittotrace.version")
+
+/** Writes the version into the program, and with `-Prelease=true` that it is a released one, which looks for newer releases. */
+abstract class VersionSource : DefaultTask() {
+    @get:Input
+    abstract val version: Property<String>
+
+    @get:Input
+    abstract val released: Property<Boolean>
+
+    @get:OutputDirectory
+    abstract val sources: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        sources.file("Version.kt").get().asFile.writeText(
+            """
+            |package dittotrace.desktop
+            |
+            |internal const val VERSION = "${version.get()}"
+            |
+            |/** The number of a released program, and empty in any other build, which never updates itself. */
+            |internal const val RELEASED_VERSION = "${if (released.get()) version.get() else ""}"
+            |
+            """.trimMargin(),
+        )
+    }
+}
+
+val versionSource by tasks.registering(VersionSource::class) {
+    version = programVersion
+    released = providers.gradleProperty("release").map { it.toBoolean() }.orElse(false)
+    sources = layout.buildDirectory.dir("generated/version")
+}
+
 kotlin {
     targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
         binaries.executable {
@@ -22,6 +60,7 @@ kotlin {
         binaries.executable()
     }
     sourceSets {
+        commonMain { kotlin.srcDirs(tasks.named("thirdPartyLicences"), versionSource) }
         commonMain.dependencies {
             implementation(project(":dittotrace-app"))
         }
@@ -173,4 +212,121 @@ for (kind in listOf("Debug", "Release")) {
         "dittoTRACE",
         "dittoTRACE",
     )
+}
+
+// Signs a release's files for the updates of the programs people have, and writes its `update.json`. `-Prelease.dir` has a directory for
+// each system (windows-x64, linux-x64, macos-arm64) with its one file. The key is in RELEASE_KEY alone and goes to the tool on its input.
+tasks.register<JavaExec>("signRelease") {
+    group = "distribution"
+    description = "Signs a release for the program's own updates."
+    classpath = packer
+    mainClass.set("toolkit.packaging.Cli")
+    outputs.upToDateWhen { false }
+    val directory = rootProject.layout.projectDirectory.dir(providers.gradleProperty("release.dir"))
+    val version = programVersion
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            val systems = directory.get().asFile.listFiles().orEmpty().filter { it.isDirectory }.sortedBy { it.name }
+            val files = systems.map { system ->
+                val file = system.listFiles().orEmpty().singleOrNull() ?: throw GradleException("$system has more or less than one file")
+                "${system.name}=${file.absolutePath}"
+            }
+            val manifest = directory.get().file("update.json").asFile.path
+            listOf("sign-release", manifest, "--program", "dittotrace", "--version", version.get()) + files
+        },
+    )
+    val key = providers.environmentVariable("RELEASE_KEY")
+    doFirst {
+        val secret = key.orNull?.takeIf { it.isNotBlank() } ?: throw GradleException("There is no RELEASE_KEY to sign the release with")
+        (this as JavaExec).standardInput = secret.byteInputStream()
+    }
+}
+
+/** Makes `dittoTRACE.app` in a zip, on a Mac. Its signature has no certificate behind it, but Apple silicon starts nothing without one. */
+abstract class MacApp : DefaultTask() {
+    @get:InputDirectory
+    abstract val built: DirectoryProperty
+
+    @get:InputFile
+    abstract val icon: RegularFileProperty
+
+    @get:Input
+    abstract val version: Property<String>
+
+    @get:Internal
+    abstract val work: DirectoryProperty
+
+    @get:OutputFile
+    abstract val zip: RegularFileProperty
+
+    @get:javax.inject.Inject
+    abstract val processes: ExecOperations
+
+    private fun run(vararg command: String) {
+        processes.exec { commandLine(*command) }
+    }
+
+    @TaskAction
+    fun pack() {
+        val directory = work.get().asFile
+        directory.deleteRecursively()
+        val app = directory.resolve("dittoTRACE.app")
+        val programs = app.resolve("Contents/MacOS").apply { mkdirs() }
+        val resources = app.resolve("Contents/Resources").apply { mkdirs() }
+        // Signing takes only programs in MacOS. dittoTRACE looks for the rest beside itself, so links stand there.
+        for (source in built.get().asFile.listFiles().orEmpty().filterNot { it.name.endsWith(".dSYM") }) {
+            if (source.isFile && source.canExecute()) {
+                val program = programs.resolve(source.name.removeSuffix(".kexe"))
+                source.copyTo(program)
+                program.setExecutable(true, false)
+                run("codesign", "--force", "--sign", "-", program.path)
+            } else {
+                source.copyRecursively(resources.resolve(source.name))
+                run("ln", "-s", "../Resources/${source.name}", programs.resolve(source.name).path)
+            }
+        }
+        val icons = directory.resolve("dittoTRACE.iconset").apply { mkdirs() }
+        for (size in listOf(16, 32, 128, 256, 512)) {
+            for ((name, pixels) in listOf("${size}x$size" to size, "${size}x$size@2x" to size * 2)) {
+                run("sips", "-z", "$pixels", "$pixels", icon.get().asFile.path, "--out", icons.resolve("icon_$name.png").path)
+            }
+        }
+        run("iconutil", "-c", "icns", icons.path, "-o", resources.resolve("dittoTRACE.icns").path)
+        app.resolve("Contents/Info.plist").writeText(
+            """
+            |<?xml version="1.0" encoding="UTF-8"?>
+            |<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            |<plist version="1.0"><dict>
+            |  <key>CFBundleIdentifier</key><string>com.isycat.dittotrace</string>
+            |  <key>CFBundleName</key><string>dittoTRACE</string>
+            |  <key>CFBundleExecutable</key><string>dittoTRACE</string>
+            |  <key>CFBundleIconFile</key><string>dittoTRACE</string>
+            |  <key>CFBundlePackageType</key><string>APPL</string>
+            |  <key>CFBundleShortVersionString</key><string>${version.get()}</string>
+            |  <key>CFBundleVersion</key><string>${version.get()}</string>
+            |  <key>LSMinimumSystemVersion</key><string>12.0</string>
+            |  <key>NSHighResolutionCapable</key><true/>
+            |</dict></plist>
+            |
+            """.trimMargin(),
+        )
+        run("codesign", "--force", "--sign", "-", app.path)
+        // As the program checks its next version, which it takes only then.
+        run("codesign", "--verify", "--deep", "--strict", app.path)
+        val target = zip.get().asFile
+        target.parentFile.mkdirs()
+        target.delete()
+        run("ditto", "-c", "-k", "--keepParent", app.path, target.path)
+    }
+}
+
+tasks.register<MacApp>("appReleaseMacos") {
+    group = "distribution"
+    description = "Writes dittoTRACE.app for macOS, zipped. Only on a Mac."
+    dependsOn("filesForReleaseExecutableMacosArm64")
+    built = layout.buildDirectory.dir("bin/macosArm64/releaseExecutable")
+    icon = layout.projectDirectory.file("icons/dittotrace.png")
+    version = programVersion
+    work = layout.buildDirectory.dir("macosApp")
+    zip = layout.buildDirectory.file("distributions/releaseExecutable/dittoTRACE-macos-arm64.zip")
 }

@@ -1,0 +1,367 @@
+name: Build
+
+# A push to main tests its commit, builds the page and puts it on the preview site. A tag release-<version> (release-1.2.0) on a commit of
+# main, pushed or written by "Tag a release", makes a full release of it: dittoTRACE for Windows, macOS and Linux, signed, on the tag's
+# GitHub release, where every released dittoTRACE finds its next version, and then the page on the live site.
+#
+# No commit is built twice. A release takes the tests and the page of the push to main, if that has built them, and a push to main leaves a
+# commit to its release tag. The two wait for each other. The programs are built only for a release.
+#
+# Nothing runs while the repository is private. tools/deploy/release-web-setup.py makes the sign-in to Google and sets its secrets.
+on:
+  push:
+    branches: [main]
+    tags: ['release-[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch: # tag.yml starts it on the tag that it wrote
+
+permissions: {}
+
+concurrency:
+  group: build-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  commit:
+    name: What is to be built
+    if: ${{ !github.event.repository.private && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/release-')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # finds what main's build of this commit has made
+    outputs:
+      release: ${{ steps.commit.outputs.release }}
+      build: ${{ steps.commit.outputs.build }}
+      from: ${{ steps.commit.outputs.from }}
+      version: ${{ steps.commit.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: A release has all it needs
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
+          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          HOSTING_SITE: ${{ secrets.HOSTING_SITE }}
+        run: |
+          for name in RELEASE_KEY GCP_WORKLOAD_IDENTITY_PROVIDER GCP_SERVICE_ACCOUNT HOSTING_SITE; do
+            [ -n "${!name}" ] || { echo "::error::The repository has no secret $name"; exit 1; }
+          done
+      - name: The commit, and whether it is built already
+        id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+          version=$(sed -n 's/^dittotrace\.version=//p' gradle.properties)
+          release=false build=true from=
+          if [[ "$GITHUB_REF" = refs/tags/* ]]; then
+            [ "$GITHUB_REF_NAME" = "release-$version" ] || { echo "::error::$GITHUB_REF_NAME is not the version in gradle.properties, $version"; exit 1; }
+            release=true
+            for run in $(gh api "repos/$GH_REPO/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&branch=main&status=success" --jq '.workflow_runs[].id'); do
+              held=$(gh api "repos/$GH_REPO/actions/runs/$run/artifacts?name=web" --jq '[.artifacts[] | select(.expired | not)] | length')
+              if [ "$held" -gt 0 ]; then build=false from=$run; echo "::notice::Taking the tests and the page of run $run"; break; fi
+            done
+          elif git tag --points-at "$GITHUB_SHA" 'release-*' | grep -q .; then
+            build=false
+            echo "::notice::A release tag builds this commit"
+          fi
+          printf '%s\n' "release=$release" "build=$build" "from=$from" "version=$version" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: commit
+    if: needs.commit.outputs.build == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  web:
+    needs: commit
+    if: needs.commit.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - uses: ./.github/actions/chrome
+      - name: Build the page as it is hosted, and open it in a headless browser
+        run: ./gradlew -Dorg.gradle.priority=normal hostedStartCheck
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: web
+          path: build/hosted
+          if-no-files-found: error
+          retention-days: 30
+
+  preview:
+    needs: [commit, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: preview
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # signs in to Google for this job, without a stored key
+    env:
+      # Google lets only a push to main sign in as the preview's account, and only a release tag as the live site's, which may do both.
+      PROVIDER: ${{ needs.commit.outputs.release == 'true' && secrets.GCP_WORKLOAD_IDENTITY_PROVIDER || secrets.PREVIEW_WORKLOAD_IDENTITY_PROVIDER }}
+      ACCOUNT: ${{ needs.commit.outputs.release == 'true' && secrets.GCP_SERVICE_ACCOUNT || secrets.PREVIEW_SERVICE_ACCOUNT }}
+      SITE: ${{ secrets.PREVIEW_SITE }}
+    steps:
+      - name: Is there a preview site, and is this main's newest commit?
+        id: preview
+        run: |
+          if [ -z "$SITE" ]; then
+            echo "::notice::No preview site is set up: run tools/deploy/release-web-setup.py --preview once"
+          elif [ "$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]; then
+            echo "::notice::main has moved on: its newest commit gets the preview"
+          else
+            project="${ACCOUNT#*@}"
+            echo "::add-mask::${project%%.*}"
+            echo "ORG_GRADLE_PROJECT_googleProject=${project%%.*}" >> "$GITHUB_ENV"
+            echo "ORG_GRADLE_PROJECT_hostingSite=$SITE" >> "$GITHUB_ENV"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.preview.outputs.publish
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        if: steps.preview.outputs.publish
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: steps.preview.outputs.publish
+        with:
+          name: web
+          path: build/hosted
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        if: steps.preview.outputs.publish
+        with:
+          workload_identity_provider: ${{ env.PROVIDER }}
+          service_account: ${{ env.ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        if: steps.preview.outputs.publish
+      - name: Put it on the preview site
+        if: steps.preview.outputs.publish
+        run: ./gradlew deployApp -Phosted=ready
+
+  # The last link needs about 12 GB. GitHub's Linux machines have 16 for a public repository, and a Mac has 7 and swaps.
+  program:
+    name: ${{ matrix.system }}
+    needs: commit
+    if: needs.commit.outputs.release == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: linux
+            task: singleFileReleaseLinux
+            file: releaseExecutable/dittoTRACE
+          - system: windows
+            task: singleFileReleaseWindows
+            file: releaseShared/dittoTRACE.exe
+          - system: macos
+            task: appReleaseMacos -Pkotlin.native.disableCompilerDaemon=true
+            file: releaseExecutable/dittoTRACE-macos-arm64.zip
+    runs-on: ${{ matrix.system == 'macos' && 'macos-15' || 'ubuntu-24.04' }}
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      FILE: dittotrace-desktop/build/distributions/${{ matrix.file }}
+      VERSION: ${{ needs.commit.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - name: What the build and the program need of the system
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends binutils-mingw-w64-x86-64 zip libgl1 libegl1 libfontconfig1
+      - name: Build and pack
+        run: ./gradlew -Dorg.gradle.priority=normal -Prelease=true :dittotrace-desktop:${{ matrix.task }}
+      # As a program that updates itself asks its next version whether it starts.
+      - name: Start the packed program
+        if: matrix.system != 'windows'
+        timeout-minutes: 5
+        run: |
+          app="$RUNNER_TEMP/app"
+          mkdir -p "$app"
+          if [ "$RUNNER_OS" = macOS ]; then
+            ditto -x -k "$FILE" "$app"
+            codesign --verify --deep --strict "$app/dittoTRACE.app"
+            program="$app/dittoTRACE.app/Contents/MacOS/dittoTRACE"
+          else
+            program="$app/dittoTRACE"
+            cp "$FILE" "$program"
+            chmod +x "$program"
+          fi
+          TOOLKIT_UPDATE_TRIAL="$app/answer" "$program"
+          [ "$(cat "$app/answer")" = "dittotrace $VERSION" ]
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: program-${{ matrix.system }}
+          path: ${{ env.FILE }}
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  start-windows:
+    name: windows starts
+    needs: [commit, program]
+    runs-on: windows-2022
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: program-windows
+      - name: Start the packed program
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.commit.outputs.version }}
+        run: |
+          $env:TOOLKIT_UPDATE_TRIAL = "$pwd\answer"
+          $run = Start-Process ./dittoTRACE.exe -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "dittoTRACE ended with $($run.ExitCode)" }
+          if ((Get-Content -Raw answer) -ne "dittotrace $env:VERSION") { throw 'It did not say its version' }
+
+  # All three files are on the release and signed, or there is no release.
+  release:
+    needs: [commit, test, web, program, start-windows]
+    # The tests and the page are left out if main's build of this commit has passed.
+    if: ${{ !cancelled() && !failure() && needs.commit.outputs.release == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # publishes the GitHub release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: program-*
+          path: programs
+      # Each system's directory holds its one file, which is how they are signed.
+      - name: Gather the three files
+        run: |
+          mkdir release
+          mv programs/program-windows release/windows-x64
+          mv programs/program-macos release/macos-arm64
+          mv programs/program-linux release/linux-x64
+          for file in windows-x64/dittoTRACE.exe macos-arm64/dittoTRACE-macos-arm64.zip linux-x64/dittoTRACE; do
+            [ -s "release/$file" ] || { echo "::error::$file is missing"; exit 1; }
+          done
+      - name: Sign them
+        env:
+          RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
+        run: ./gradlew --no-daemon --no-configuration-cache :dittotrace-desktop:signRelease -Prelease.dir=release
+      # Nobody sees the draft, and no dittoTRACE takes it, until GitHub has every file whole.
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          files=(release/update.json release/windows-x64/dittoTRACE.exe release/macos-arm64/dittoTRACE-macos-arm64.zip release/linux-x64/dittoTRACE)
+          {
+            git log -1 --format=%s
+            echo
+            echo "| System | Download |"
+            echo "|---|---|"
+            echo "| Windows, x64 | dittoTRACE.exe |"
+            echo "| macOS, Apple silicon | dittoTRACE-macos-arm64.zip |"
+            echo "| Linux, x64 | dittoTRACE (make it executable first: \`chmod +x dittoTRACE\`) |"
+            echo
+            echo "dittoTRACE asks when there is a newer version, and installs it."
+            echo
+            echo "The source is this tag, with its [kernel](https://github.com/isycat/dittoTRACE-kernel/tree/$(git rev-parse HEAD:kernel))."
+            echo
+            echo "Windows and macOS may warn you, because the files have no code signing certificate. SHA-256:"
+            echo '```'
+            for file in "${files[@]:1}"; do echo "$(sha256sum "$file" | cut -d' ' -f1)  ${file##*/}"; done
+            echo '```'
+          } > notes.md
+          # What an earlier run of this left unfinished.
+          if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2> /dev/null)" = true ]; then
+            gh release delete "$GITHUB_REF_NAME" --yes
+          fi
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" --draft --verify-tag --title "dittoTRACE ${GITHUB_REF_NAME#release-}" --notes-file notes.md
+          gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[] | select(.state == "uploaded") | "\(.size) \(.name)"' | sort > held
+          for file in "${files[@]}"; do echo "$(stat -c %s "$file") ${file##*/}"; done | sort | diff - held
+          gh release edit "$GITHUB_REF_NAME" --draft=false
+
+  # After the programs are out, so the page never shows a version whose programs failed to build.
+  live:
+    needs: [commit, release]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: live
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read # takes the page from main's build
+      id-token: write # signs in to Google for this job, without a stored key
+    env:
+      ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      SITE: ${{ secrets.HOSTING_SITE }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: web
+          path: build/hosted
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.commit.outputs.from || github.run_id }}
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Put it on the live site
+        run: |
+          project="${ACCOUNT#*@}"
+          echo "::add-mask::${project%%.*}"
+          export ORG_GRADLE_PROJECT_googleProject="${project%%.*}" ORG_GRADLE_PROJECT_hostingSite="$SITE"
+          ./gradlew deployApp -Phosted=ready
