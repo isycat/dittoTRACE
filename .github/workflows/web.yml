@@ -1,0 +1,52 @@
+name: Web
+
+# Hands on the page as it is hosted, for release.yml and preview.yml, as the artifact web. A commit is built once: a release takes what the
+# push to main built, and builds only if that is gone.
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    # A release waits for main's build of the same commit, to use it.
+    concurrency:
+      group: web-${{ github.sha }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read # finds main's build
+    steps:
+      - name: What main has built already
+        id: main
+        uses: isycat/ditto-ci/main-build@e4a3c62e92ac81171132a6861bac3e591623d14d
+        with:
+          workflow: preview.yml
+          artifact: web
+          path: build/hosted
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: ${{ !steps.main.outputs.found }}
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        if: ${{ !steps.main.outputs.found }}
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        if: ${{ !steps.main.outputs.found }}
+      - uses: ./.github/actions/chrome
+        if: ${{ !steps.main.outputs.found }}
+      - name: Build the page as it is hosted, and open it in a headless browser
+        if: ${{ !steps.main.outputs.found }}
+        run: ./gradlew -Dorg.gradle.priority=normal hostedStartCheck
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: web
+          path: build/hosted
+          if-no-files-found: error
+          retention-days: 7

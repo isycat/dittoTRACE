@@ -1,7 +1,7 @@
 name: Tag a release
 
-# Run it with a version (1.2.0): it writes the tag release-1.2.0 on a commit of main whose build has passed, and starts
-# "Build" on that tag. It builds and deploys nothing itself. Pushing such a tag by hand does the same.
+# Run it with a version (1.2.0): it writes the tag release-1.2.0 on a commit of main whose CI has passed, and starts
+# "Release" on that tag. It builds and deploys nothing itself. Pushing such a tag by hand does the same.
 on:
   workflow_dispatch:
     inputs:
@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write # writes the tag
-      actions: write # reads the build's result and starts the release
+      actions: write # reads CI's result and starts the release
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -40,10 +40,10 @@ jobs:
           tags=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')
           ! grep -qx "refs/tags/$TAG" <<< "$tags" || stop "$TAG exists already"
           [[ "$(gh api "repos/$GH_REPO/compare/$COMMIT...main" --jq .status)" =~ ^(ahead|identical)$ ]] || stop "The commit is not on main"
-          passed=$(gh api "repos/$GH_REPO/actions/workflows/build.yml/runs?head_sha=$COMMIT&branch=main&status=success" --jq .total_count)
-          [ "$passed" -gt 0 ] || stop "The build of this commit has not passed"
+          passed=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$COMMIT&branch=main&event=push&status=success" --jq .total_count)
+          [ "$passed" -gt 0 ] || stop "CI has not passed on this commit"
       - name: Write the tag
         run: gh api "repos/$GH_REPO/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$COMMIT" --jq .ref
       # GitHub starts no workflow for a tag that a workflow wrote.
       - name: Start the release
-        run: gh workflow run build.yml --ref "$TAG"
+        run: gh workflow run release.yml --ref "$TAG"

@@ -1,0 +1,7 @@
+{
+  "headers": [
+    { "glob": "**", "headers": { "Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow" } },
+    { "glob": "**/*.mjs", "headers": { "Content-Type": "text/javascript" } },
+    { "glob": "**/*.wasm", "headers": { "Cache-Control": "public, max-age=31536000, immutable", "Content-Type": "application/wasm" } }
+  ]
+}

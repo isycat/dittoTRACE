@@ -1,56 +1,45 @@
-name: Build
+name: Release
 
-# A push to main tests its commit, builds the page and puts it on the preview site. A tag release-<version> (release-1.2.0) on a commit of
-# main, pushed or written by "Tag a release", makes a full release of it: dittoTRACE for Windows, macOS and Linux, signed, on the tag's
-# GitHub release, where every released dittoTRACE finds its next version, and then the page on the live site.
+# A tag release-<version> (release-1.2.0) on a commit of main, pushed or written by "Tag a release", makes a full release of it: dittoTRACE
+# for Windows, macOS and Linux, signed, on the tag's GitHub release, where every released dittoTRACE finds its next version, and then the
+# page on the live site. The tests and the page are main's, if its runs for this commit have made them.
 #
-# No commit is built twice. A release takes the tests and the page of the push to main, if that has built them, and a push to main leaves a
-# commit to its release tag. The two wait for each other. The programs are built only for a release.
-#
-# Nothing runs while the repository is private. tools/deploy/release-web-setup.py makes the sign-in to Google and sets its secrets.
+# Nothing runs while the repository is private.
 on:
   push:
-    branches: [main]
     tags: ['release-[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch: # tag.yml starts it on the tag that it wrote
 
 permissions: {}
 
+# A release is never cut short.
 concurrency:
-  group: build-${{ github.sha }}
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   commit:
-    name: What is to be built
-    if: ${{ !github.event.repository.private && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/release-')) }}
+    name: The commit is a release of main
+    if: ${{ !github.event.repository.private && startsWith(github.ref, 'refs/tags/release-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read # finds what main's build of this commit has made
+      actions: read # finds main's tests of this commit
     outputs:
-      release: ${{ steps.commit.outputs.release }}
-      build: ${{ steps.commit.outputs.build }}
-      from: ${{ steps.commit.outputs.from }}
+      tested: ${{ steps.commit.outputs.tested }}
       version: ${{ steps.commit.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: A release has all it needs
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: There is a key to sign with
         env:
-          RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
-          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
-          HOSTING_SITE: ${{ secrets.HOSTING_SITE }}
+          HELD: ${{ secrets.RELEASE_KEY != '' }}
         run: |
-          for name in RELEASE_KEY GCP_WORKLOAD_IDENTITY_PROVIDER GCP_SERVICE_ACCOUNT HOSTING_SITE; do
-            [ -n "${!name}" ] || { echo "::error::The repository has no secret $name"; exit 1; }
-          done
-      - name: The commit, and whether it is built already
+          [ "$HELD" = true ] || { echo "::error::The repository has no secret RELEASE_KEY"; exit 1; }
+      - name: The commit, and whether main has tested it already
         id: commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -58,115 +47,28 @@ jobs:
         run: |
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
           version=$(sed -n 's/^dittotrace\.version=//p' gradle.properties)
-          release=false build=true from=
-          if [[ "$GITHUB_REF" = refs/tags/* ]]; then
-            [ "$GITHUB_REF_NAME" = "release-$version" ] || { echo "::error::$GITHUB_REF_NAME is not the version in gradle.properties, $version"; exit 1; }
-            release=true
-            for run in $(gh api "repos/$GH_REPO/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&branch=main&status=success" --jq '.workflow_runs[].id'); do
-              held=$(gh api "repos/$GH_REPO/actions/runs/$run/artifacts?name=web" --jq '[.artifacts[] | select(.expired | not)] | length')
-              if [ "$held" -gt 0 ]; then build=false from=$run; echo "::notice::Taking the tests and the page of run $run"; break; fi
-            done
-          elif git tag --points-at "$GITHUB_SHA" 'release-*' | grep -q .; then
-            build=false
-            echo "::notice::A release tag builds this commit"
-          fi
-          printf '%s\n' "release=$release" "build=$build" "from=$from" "version=$version" >> "$GITHUB_OUTPUT"
+          [ "$GITHUB_REF_NAME" = "release-$version" ] || { echo "::error::$GITHUB_REF_NAME is not the version in gradle.properties, $version"; exit 1; }
+          passed=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push&status=success" --jq .total_count)
+          printf '%s\n' "tested=$([ "$passed" -gt 0 ] && echo true || echo false)" "version=$version" >> "$GITHUB_OUTPUT"
 
   test:
     needs: commit
-    if: needs.commit.outputs.build == 'true'
+    if: needs.commit.outputs.tested != 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
 
   web:
     needs: commit
-    if: needs.commit.outputs.build == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          submodules: recursive
-          persist-credentials: false
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
-      - uses: ./.github/actions/chrome
-      - name: Build the page as it is hosted, and open it in a headless browser
-        run: ./gradlew -Dorg.gradle.priority=normal hostedStartCheck
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: web
-          path: build/hosted
-          if-no-files-found: error
-          retention-days: 30
-
-  preview:
-    needs: [commit, web]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    concurrency:
-      group: preview
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      id-token: write # signs in to Google for this job, without a stored key
-    env:
-      # Google lets only a push to main sign in as the preview's account, and only a release tag as the live site's, which may do both.
-      PROVIDER: ${{ needs.commit.outputs.release == 'true' && secrets.GCP_WORKLOAD_IDENTITY_PROVIDER || secrets.PREVIEW_WORKLOAD_IDENTITY_PROVIDER }}
-      ACCOUNT: ${{ needs.commit.outputs.release == 'true' && secrets.GCP_SERVICE_ACCOUNT || secrets.PREVIEW_SERVICE_ACCOUNT }}
-      SITE: ${{ secrets.PREVIEW_SITE }}
-    steps:
-      - name: Is there a preview site, and is this main's newest commit?
-        id: preview
-        run: |
-          if [ -z "$SITE" ]; then
-            echo "::notice::No preview site is set up: run tools/deploy/release-web-setup.py --preview once"
-          elif [ "$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]; then
-            echo "::notice::main has moved on: its newest commit gets the preview"
-          else
-            project="${ACCOUNT#*@}"
-            echo "::add-mask::${project%%.*}"
-            echo "ORG_GRADLE_PROJECT_googleProject=${project%%.*}" >> "$GITHUB_ENV"
-            echo "ORG_GRADLE_PROJECT_hostingSite=$SITE" >> "$GITHUB_ENV"
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        if: steps.preview.outputs.publish
-        with:
-          submodules: recursive
-          persist-credentials: false
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
-        if: steps.preview.outputs.publish
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        if: steps.preview.outputs.publish
-        with:
-          name: web
-          path: build/hosted
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
-        if: steps.preview.outputs.publish
-        with:
-          workload_identity_provider: ${{ env.PROVIDER }}
-          service_account: ${{ env.ACCOUNT }}
-      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
-        if: steps.preview.outputs.publish
-      - name: Put it on the preview site
-        if: steps.preview.outputs.publish
-        run: ./gradlew deployApp -Phosted=ready
+      actions: read
+    uses: ./.github/workflows/web.yml
 
   # The last link needs about 12 GB. GitHub's Linux machines have 16 for a public repository, and a Mac has 7 and swaps.
   program:
     name: ${{ matrix.system }}
     needs: commit
-    if: needs.commit.outputs.release == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -256,8 +158,8 @@ jobs:
   # All three files are on the release and signed, or there is no release.
   release:
     needs: [commit, test, web, program, start-windows]
-    # The tests and the page are left out if main's build of this commit has passed.
-    if: ${{ !cancelled() && !failure() && needs.commit.outputs.release == 'true' }}
+    # The tests are left out if main's run of them has passed.
+    if: ${{ !cancelled() && !failure() && needs.program.result == 'success' && needs.start-windows.result == 'success' && needs.web.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -324,44 +226,21 @@ jobs:
           gh release edit "$GITHUB_REF_NAME" --draft=false
 
   # After the programs are out, so the page never shows a version whose programs failed to build.
-  live:
-    needs: [commit, release]
+  deploy:
+    needs: [web, release]
     if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     concurrency:
-      group: live
+      group: deploy-web
       cancel-in-progress: false
     permissions:
       contents: read
-      actions: read # takes the page from main's build
-      id-token: write # signs in to Google for this job, without a stored key
-    env:
-      ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
-      SITE: ${{ secrets.HOSTING_SITE }}
+      id-token: write # signs in to Google for a few minutes, without a stored key
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: isycat/ditto-ci/publish-site@e4a3c62e92ac81171132a6861bac3e591623d14d
         with:
-          submodules: recursive
-          persist-credentials: false
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: web
-          path: build/hosted
-          github-token: ${{ github.token }}
-          run-id: ${{ needs.commit.outputs.from || github.run_id }}
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
-        with:
-          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ env.ACCOUNT }}
-      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
-      - name: Put it on the live site
-        run: |
-          project="${ACCOUNT#*@}"
-          echo "::add-mask::${project%%.*}"
-          export ORG_GRADLE_PROJECT_googleProject="${project%%.*}" ORG_GRADLE_PROJECT_hostingSite="$SITE"
-          ./gradlew deployApp -Phosted=ready
+          config: hosting/hosting.json
+          provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          site: ${{ secrets.HOSTING_SITE }}
