@@ -201,7 +201,7 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
     @Composable
     override fun Panel() = AutoPanel(this)
 
-    override fun panels(): List<PanelSpec> = autoPanels(this)
+    override fun panels(): List<PanelSpec> = autoPanels(this, document.sight)
 
     /** Asked from the threads that trace. */
     private class Brake {

@@ -1,6 +1,7 @@
 package dittotrace.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import com.isycat.compose.ditto.Answer
 import com.isycat.compose.ditto.Choice
 import com.isycat.compose.ditto.CountBadge
@@ -14,6 +15,7 @@ import dittotrace.autorouting.OpenJoint
 import dittotrace.board.Via
 import dittotrace.board.checks.Violation
 import dittotrace.model.Severity
+import dittotrace.painting.Kept
 
 /** What is asked about what came of [job], or null before it is through. The last answer is the one that helps most. */
 internal fun questionOf(job: AutoJob): Question? {
@@ -83,13 +85,13 @@ private fun areOrIs(problems: List<Violation>) = if (problems.size == 1) "is" el
 private fun wereOrWas(problems: List<Violation>) = if (problems.size == 1) "was" else "were"
 
 /** What stands beside the question about [job]: what is left at the left, and at the right what can be set or looked at. */
-internal fun autoPanels(job: AutoJob): List<PanelSpec> {
+internal fun autoPanels(job: AutoJob, sight: BoardSight): List<PanelSpec> {
     val outcome = job.outcome.takeIf { !job.isShort } ?: return emptyList()
     val left = when (outcome) {
         AutoOutcome.DONE -> null
         AutoOutcome.FAULTS -> {
             val problems = job.problems
-            PanelSpec(PROBLEMS, "Problems", onRename = null, actions = { CountBadge(problems.size) }) { ProblemsLeft(job, problems) }
+            PanelSpec(PROBLEMS, "Problems", onRename = null, actions = { CountBadge(problems.size) }) { ProblemsLeft(job, problems, sight) }
         }
         else -> PanelSpec(UNCONNECTED, "Not connected", onRename = null, actions = { CountBadge(job.missing.size) }) { Missing(job) }
     }
@@ -115,7 +117,8 @@ private fun BeforeAndAfter(job: AutoJob) = PropertyRows {
 }
 
 @Composable
-private fun ProblemsLeft(job: AutoJob, problems: List<Violation>) {
+private fun ProblemsLeft(job: AutoJob, problems: List<Violation>, sight: BoardSight) {
+    DisposableEffect(Unit) { onDispose { sight.pointed = Kept.NOTHING } }
     val board = job.known.view.board
     val old = job.checked?.old.orEmpty()
     ItemList(
@@ -125,6 +128,7 @@ private fun ProblemsLeft(job: AutoJob, problems: List<Violation>) {
         },
         null,
         {},
+        onLight = { i -> sight.pointed = Kept(i?.let(problems::getOrNull)?.handles.orEmpty().toSet()) },
     )
 }
 
