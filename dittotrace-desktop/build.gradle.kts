@@ -10,6 +10,8 @@ kotlin {
         binaries.executable {
             entryPoint = "dittotrace.desktop.main"
             baseName = "dittoTRACE"
+            // On Windows no console window opens beside it, as with the other ditto programs.
+            if (konanTarget.family == org.jetbrains.kotlin.konan.target.Family.MINGW) linkerOpts("-Wl,--subsystem,windows")
         }
     }
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
@@ -48,6 +50,22 @@ dependencies {
     pageLibraries(libs.js.joda)
 }
 
+/** Skia for Windows, which a native program there loads from beside itself: in the version that the program is linked for. */
+val windowsLibraries by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+    shouldResolveConsistentlyWith(configurations["mingwX64CompileKlibraries"])
+}
+
+dependencies {
+    windowsLibraries(libs.skiko.windows.native) {
+        artifact {
+            classifier = "runtime"
+            type = "zip"
+        }
+    }
+}
+
 /** The page as a directory that any web server can serve, put together without Node or webpack. */
 fun registerPage(name: String, variant: String, binaries: String) = tasks.register<Sync>(name) {
     group = "build"
@@ -75,18 +93,21 @@ registerPage("page", "production", "optimized")
 registerPage("developmentPage", "development", "kotlin")
 
 // A native program reads the fonts of its interface from beside itself. Without them the letters are those of the system.
+// On Windows it doesn't start without Skia's library there.
 kotlin.targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
+    val forWindows = konanTarget.family == org.jetbrains.kotlin.konan.target.Family.MINGW
     binaries.configureEach {
         val program = this
         val archives = serviceOf<ArchiveOperations>()
-        val fonts = tasks.register<Copy>("fontsFor${linkTaskName.removePrefix("link")}") {
-            description = "Lays the fonts of the interface beside the program."
+        val beside = tasks.register<Copy>("filesFor${linkTaskName.removePrefix("link")}") {
+            description = "Lays the fonts of the interface beside the program, and on Windows Skia's library."
             from(pageLibraries.elements.map { files -> files.map { archives.zipTree(it.asFile) } }) {
                 include("fonts/**", "ditto-fonts/**")
                 includeEmptyDirs = false
             }
+            if (forWindows) from(windowsLibraries.elements.map { files -> files.map { archives.zipTree(it.asFile) } })
             into(program.outputDirectoryProperty)
         }
-        linkTaskProvider.configure { finalizedBy(fonts) }
+        linkTaskProvider.configure { finalizedBy(beside) }
     }
 }

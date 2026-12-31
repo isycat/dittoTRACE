@@ -3,13 +3,11 @@ package dittotrace.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -34,7 +33,6 @@ import com.isycat.compose.ditto.Menu
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.MenuItem
 import com.isycat.compose.ditto.MenuLine
-import com.isycat.compose.ditto.MenuPart
 import com.isycat.compose.ditto.Mode
 import com.isycat.compose.ditto.ModeSelector
 import com.isycat.compose.ditto.Text
@@ -43,15 +41,11 @@ import com.isycat.compose.ditto.opensMenu
 import com.isycat.compose.ditto.pressable
 import dittotrace.app.DesignDocument.Side
 import dittotrace.board.Board
-import dittotrace.board.BoardShape
-import dittotrace.drawing.box
-import dittotrace.model.Layer
 import dittotrace.project.ProjectBoard
 import dittotrace.project.withChanged
 import dittotrace.project.withoutBoard
 import toolkit.ui.OverWindow
 import kotlin.math.roundToInt
-import dittotrace.geometry.Box as Extent
 
 /** Goes between the schematic of [document] and its board, and between its boards where it has several. */
 @Composable
@@ -63,6 +57,7 @@ internal fun SideTabs(document: DesignDocument) {
         return ModeSelector(sides.map { Mode(it, it.words) }, side, { document.side = it })
     }
     var isOpen by remember { mutableStateOf(false) }
+    val warning = Ditto.colors.warning
     val removing = remember { mutableStateOf<ProjectBoard?>(null) }
     val naming = remember { mutableStateOf<ProjectBoard?>(null) }
     // The shared choice of modes has no menu in it, so this is drawn as that is.
@@ -75,7 +70,7 @@ internal fun SideTabs(document: DesignDocument) {
                 }
                 if (isOpen) {
                     Menu({ isOpen = false }, least = LIST) {
-                        boardList(document, naming::value::set, removing::value::set) {
+                        boardList(document, warning, naming::value::set, removing::value::set) {
                             isOpen =
                                 false
                         }
@@ -130,16 +125,15 @@ private fun Tab(word: String, isLit: Boolean, hasMenu: Boolean, onPress: () -> U
 /** The boards, and what can be done to the one in the view. */
 private fun boardList(
     document: DesignDocument,
+    warning: Color,
     onRename: (ProjectBoard?) -> Unit,
     onRemove: (ProjectBoard?) -> Unit,
     onClose: () -> Unit,
 ): List<MenuEntry> {
     val rows = document.project.head.boards.map { board ->
-        MenuPart {
-            BoardRow(document, board) {
-                onClose()
-                document.show(board)
-            }
+        document.rowOf(board, warning) {
+            onClose()
+            document.show(board)
         }
     }
     val shown = document.board ?: return rows
@@ -191,42 +185,30 @@ internal fun DesignDocument.addBoard() {
     tools.jobs.now = BoardAddJob(this)
 }
 
-/** A board with its size, and whether it is as the schematic says. */
-@Composable
-private fun BoardRow(document: DesignDocument, board: ProjectBoard, onPress: () -> Unit) {
-    val isShown = board.file == document.board?.file
-    val count = document.inStep.countOf(board)
-    val content = remember(document.project, board) { document.project.readBoard(board) }
-    val shape = RoundedCornerShape(4.dp)
-    val ground = if (isShown) Modifier.background(Ditto.colors.primaryContainer, shape) else Modifier
-    Row(
-        Modifier.fillMaxWidth().then(ground).heightIn(min = 44.dp).pressable(shape, onClick = onPress).padding(horizontal = 12.dp),
-        Arrangement.spacedBy(10.dp),
-        Alignment.CenterVertically,
-    ) {
-        Icon(StepIcons.Board, null, size = 16.dp)
-        Column(Modifier.weight(1f)) {
-            Text(board.name)
-            Text(content.sizeInWords, style = Ditto.type.caption, color = Ditto.quietInk)
-        }
-        val isBehind = !board.isLocked && count != null && count > 0
-        val ink = if (isBehind) Ditto.colors.warning else Ditto.quietInk
-        val state = when {
-            board.isLocked -> "as made"
-            count == null -> ""
-            isBehind -> many(count, "change")
-            else -> "in step"
-        }
-        Text(state, style = Ditto.type.small, color = ink)
-        val mark = if (board.isLocked) {
+/** A [board] with its size, and whether it is as the schematic says. */
+private fun DesignDocument.rowOf(board: ProjectBoard, warning: Color, onPress: () -> Unit): MenuItem {
+    val changes = inStep.countOf(board)
+    val isBehind = !board.isLocked && changes != null && changes > 0
+    val state = when {
+        board.isLocked -> "as made"
+        changes == null -> null
+        isBehind -> many(changes, "change")
+        else -> "in step"
+    }
+    return MenuItem(
+        board.name,
+        icon = if (board.isLocked) {
             DittoIcons.Lock
         } else if (isBehind) {
             RulesIcons.Update
         } else {
-            DittoIcons.Check
-        }
-        if (state.isNotEmpty()) Icon(mark, null, size = 14.dp, tint = ink)
-    }
+            StepIcons.Board
+        },
+        iconColor = if (isBehind) warning else Color.Unspecified,
+        checked = board.file == this.board?.file,
+        detail = listOfNotNull(project.readBoard(board).sizeInWords, state).joinToString(", "),
+        onClick = onPress,
+    )
 }
 
 /** How large a board is and how many layers it has, as "60 × 42 mm, 2 layers". */

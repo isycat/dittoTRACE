@@ -82,7 +82,7 @@ private object WholeDesign
 
 private fun OpenSchematic.rowsUnder(title: String, turned: Set<Any>, problems: Map<UuidPath, Int>): List<TreeItem<Any>> {
     val isOpen = WholeDesign !in turned
-    val row = TreeItem<Any>(WholeDesign, title, icon = SheetIcons.Sheet, open = isOpen)
+    val row = TreeItem<Any>(WholeDesign, title, icon = DittoIcons.AccountTree, open = isOpen)
     return listOf(row) + if (isOpen) sheetRows(turned, problems) else emptyList()
 }
 

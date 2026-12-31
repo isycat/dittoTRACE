@@ -16,7 +16,6 @@ import com.isycat.compose.ditto.NoticeBar
 import com.isycat.compose.ditto.OneOffPanel
 import com.isycat.compose.ditto.ScrollColumn
 import com.isycat.compose.ditto.Section
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.Tone
 
 /** What is other on the schematic and on its boards, and which of them is to follow. */
@@ -31,12 +30,10 @@ internal fun StepPanel(job: StepJob) = OneOffPanel(
     why = if (job.isReady) "Nothing to change is ticked" else "The two are still being compared",
 ) {
     if (!job.isReady) return@OneOffPanel LoadingMark()
-    SegmentedChoice(
+    PanelChoice(
         listOf(Choice(true, if (job.hasSeveral) "To the boards" else "To the board"), Choice(false, "To the schematic")),
         job.isToBoards,
         job::turn,
-        Modifier.fillMaxWidth(),
-        fill = true,
     )
     if (job.hasSeveral) {
         Section("Boards") { BoardsToMatch(job) }

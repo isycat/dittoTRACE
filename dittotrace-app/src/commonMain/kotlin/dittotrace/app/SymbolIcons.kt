@@ -26,9 +26,6 @@ internal object SymbolIcons {
     /** A pad of a footprint. */
     val Pad: ImageVector by lazy { DittoIcons.symbol(PAD_PATH) }
 
-    /** A bent line. */
-    val Arc: ImageVector by lazy { DittoIcons.symbol(ARC_PATH) }
-
     private const val PIN_PATH =
         "M170-390q-37.8 0-63.9-26.14t-26.1-64Q80-518 106.1-544t63.9-26q29.09 0 52.54 17Q246-536 255-510h595q12.75 0 21.38 8.6" +
             "8 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H255q-9 26-32.46 43-23.45 17-52.54 17Z"
@@ -61,7 +58,4 @@ internal object SymbolIcons {
     private const val PAD_PATH =
         "M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v" +
             "600Z"
-    private const val ARC_PATH =
-        "M760-160q-14 0-22-11t-9-25q-7-107-51-201T563-562.5Q492-634 398-678t-201-51q-14-1-25.5-9T160-760q0-14 12.5-22t28.5-7q" +
-            "118 7 222 56t182.5 127.5Q684-527 733-423t56 223q1 15-7 27.5T760-160Z"
 }

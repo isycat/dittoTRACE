@@ -2,7 +2,6 @@ package dittotrace.app
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,7 +27,6 @@ import com.isycat.compose.ditto.NumberField
 import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
-import com.isycat.compose.ditto.SegmentedChoice
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
@@ -119,7 +117,7 @@ private fun ColumnScope.TablePanel(document: DesignDocument, handle: Int, table:
     val source = table.source
     if (source is GeneratedTable.Holes) {
         PropertyRow("Holes") {
-            Segments(Holes.entries.map { Choice(it, it.words) }, source.filter.holes) { holes ->
+            PanelChoice(Holes.entries.map { Choice(it, it.words) }, source.filter.holes) { holes ->
                 val filter = source.filter.copy(plated = holes != Holes.BARE, unplated = holes != Holes.PLATED)
                 edits.change("Holes in the table") { it.copy(source = source.copy(filter = filter)) }
             }
@@ -127,7 +125,7 @@ private fun ColumnScope.TablePanel(document: DesignDocument, handle: Int, table:
     }
     PropertyRow("Sizes") {
         val units = listOf(Choice(TableUnit.MILLIMETRE, "mm"), Choice(TableUnit.INCH, "inch"))
-        Segments(units, table.unit) { unit -> edits.change("Unit of the table") { it.copy(unit = unit) } }
+        PanelChoice(units, table.unit) { unit -> edits.change("Unit of the table") { it.copy(unit = unit) } }
     }
     PropertyRow("Text") {
         val height = table.body.cells.first().box.content.format.size.y / FlatEye.BOARD_UNITS
@@ -145,10 +143,6 @@ private fun ColumnScope.TablePanel(document: DesignDocument, handle: Int, table:
         SwitchRow("Tolerances", table.columns.any { it.kind.word == TOLERANCE && it.isShown }, edits::showTolerances)
     }
 }
-
-@Composable
-private fun <T> RowScope.Segments(choices: List<Choice<T>>, chosen: T, onChoose: (T) -> Unit) =
-    SegmentedChoice(choices, chosen, { if (it != chosen) onChoose(it) }, Modifier.weight(1f), fill = true)
 
 private const val TOLERANCE = "tolerance"
 

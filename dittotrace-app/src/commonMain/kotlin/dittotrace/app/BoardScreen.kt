@@ -5,40 +5,25 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.ActionBar
-import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Edge
-import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.Fact
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
-import com.isycat.compose.ditto.LoadingMark
 import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.Side
-import com.isycat.compose.ditto.StatusLine
 import com.isycat.compose.ditto.Tone
-import com.isycat.compose.ditto.ViewEye
-import com.isycat.ditto3d.renderer.OverlayVertices
 import dittotrace.board.Barcode
 import dittotrace.board.Board
 import dittotrace.board.BoardShape
@@ -52,18 +37,13 @@ import dittotrace.board.Via
 import dittotrace.board.Zone
 import dittotrace.board.view.BoardView
 import dittotrace.drawing.Figure
-import dittotrace.geometry.Point
-import dittotrace.geometry.Polygon
 import dittotrace.model.Layer
-import dittotrace.painting.FlatEye
 import dittotrace.painting.copperLayers
 import dittotrace.project.ProjectBoard
 import dittotrace.routing.RouteMode
-import dittotrace.schematic.Symbol
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.key as keyed
-import dittotrace.geometry.Box as Extent
 
 /** 16 under the choice between the schematic and the board. */
 private val UNDER_THE_SIDES = 62.dp
@@ -97,7 +77,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
         ) {
             ViewLoading(Modifier.align(Alignment.Center))
         } else {
-            FlatBoard(document.tools.job?.shown ?: open, document, Modifier.fillMaxSize(), document.sight) { document.tools }
+            FlatBoard(document.boardShown(open), document, Modifier.fillMaxSize(), document.sight) { document.tools }
         }
         if (open != null) OnTheBoard(document)
         Shade(Modifier.align(Alignment.TopCenter))
@@ -124,6 +104,7 @@ internal fun BoardScreen(document: DesignDocument, modifier: Modifier) {
             val isAny = tools.isFree && tools.choice.items.isNotEmpty()
             ActionBar(ActionButtons.beside(tools.bar(), isAny, tools.edits::delete), document.tools.place, Modifier.fillMaxSize())
         }
+        NoProblems(document.problems, Modifier.align(Alignment.BottomCenter).padding(bottom = TOOLS_HIGH))
         // Over the panels, where a narrow window has no room beside them. One below the other, as work can go on while something is asked.
         Column(told, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
             TouchQuestion(document, Modifier)
@@ -151,7 +132,7 @@ private fun routePanels(document: DesignDocument, open: OpenBoard): List<PanelSp
 }
 
 /** The board as a job would leave it, or else the [open] one. */
-private fun DesignDocument.boardShown(open: OpenBoard): Board = (tools.job?.shown ?: open).view.board
+private fun DesignDocument.boardShown(open: OpenBoard): OpenBoard = tools.job?.shown ?: open
 
 /** Where the chosen [part] is, and what the variant that is looked at has other for it. */
 private fun placePanel(part: Footprint, document: DesignDocument) = PanelSpec(PLACE, part.title, onRename = null, icon = PartIcons.Part) {
@@ -165,10 +146,10 @@ private fun placePanel(part: Footprint, document: DesignDocument) = PanelSpec(PL
 /** The panels over a board, but for that of a job. */
 private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
     val panels = listOf(
-        PanelSpec(LAYERS, "Layers", onRename = null) { Layers(document.boardShown(open), document.sight) },
+        PanelSpec(LAYERS, "Layers", onRename = null) { Layers(document.boardShown(open).view.board, document.sight) },
         PanelSpec(BOARD_NETS, "Nets", onRename = null, actions = {
             IconButton(PartIcons.AutoTrace, "Auto trace all of these", { document.tools.jobs.auto(isOfChosen = false) })
-        }) { BoardNets(open, document.tools.choice, document.tools.menus::onNets) },
+        }) { BoardNets(document.boardShown(open), document.tools.choice, document.tools.menus::onNets) },
     )
     val route = document.tools.route
     val gap = gapPanels(document, open)

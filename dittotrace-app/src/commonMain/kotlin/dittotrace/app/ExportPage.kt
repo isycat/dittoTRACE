@@ -1,6 +1,7 @@
 package dittotrace.app
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.isycat.compose.ditto.DittoIcons
 import dittotrace.export.ExportKind
 import dittotrace.export.ExportSettings
 
@@ -38,7 +39,7 @@ internal enum class ExportPage(
         " drawing.pdf",
     ),
     PDF("PDF", "Schematic or layers", "Drawings", ExportIcons.Pdf, setOf(ExportKind.SCHEMATIC_PDF), " schematic.pdf", needsNoBoard = true),
-    MODEL("STEP", "Board with its parts", "3D", ExportIcons.Model, setOf(ExportKind.MODEL), ".step"),
+    MODEL("STEP", "Board with its parts", "3D", DittoIcons.ViewInAr, setOf(ExportKind.MODEL), ".step"),
     ;
 
     /** Whether its files always go into one ZIP file, however many they are. */

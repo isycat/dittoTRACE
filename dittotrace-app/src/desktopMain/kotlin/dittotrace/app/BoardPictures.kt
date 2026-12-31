@@ -9,5 +9,8 @@ internal expect class BoardPictures() : AutoCloseable {
 
     fun draw(picture: Picture): ImageBitmap?
 
+    /** Frees a picture from [draw] that is no longer shown. Garbage collection takes no account of its size, so it comes late. */
+    fun free(drawn: ImageBitmap)
+
     override fun close()
 }

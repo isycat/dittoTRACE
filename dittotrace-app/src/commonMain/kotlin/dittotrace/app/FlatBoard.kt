@@ -203,15 +203,19 @@ internal fun OpenBoard.tracksOn(nets: Set<Int>): Set<Int> = if (nets.isEmpty()) 
 
 internal val BoardItem.isTrackOrVia: Boolean get() = this is Track || this is TrackArc || this is Via
 
-/** [shape] in millimetres from where the painting has its middle. */
+/**
+ * [shape] in millimetres from where the painting has its middle. Outlines go round one way and holes the other, so that polygons
+ * lying over each other, as the lines of a print do, don't cut each other out.
+ */
 private fun BoardPainting.pathOf(shape: PolygonSet): Path = Path().also { path ->
-    path.fillType = PathFillType.EvenOdd
+    path.fillType = PathFillType.NonZero
     for (polygon in shape.polygons) {
-        for (line in polygon.contours) {
-            for (i in line.indices) {
+        polygon.contours.forEachIndexed { at, line ->
+            val isTurned = (line.signedArea >= 0) != (at == 0)
+            for (i in if (isTurned) line.indices.reversed() else line.indices) {
                 val x = (line[i].x / FlatEye.BOARD_UNITS - fromX).toFloat()
                 val y = (line[i].y / FlatEye.BOARD_UNITS - fromY).toFloat()
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                if (i == if (isTurned) line.indices.last else 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             path.close()
         }

@@ -5,24 +5,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.AnswerRow
 import com.isycat.compose.ditto.DialogFrame
 import com.isycat.compose.ditto.DialogWidth
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.Text
-import com.isycat.compose.ditto.pressable
+import com.isycat.compose.ditto.TextLink
 import toolkit.ui.OverWindow
 
 /** Asks once whether new designs are project directories or single files. Without an answer it asks again the next time. */
@@ -53,7 +48,7 @@ private fun GitEnjoyer(onExplain: () -> Unit, onPutAway: () -> Unit, onAnswer: (
             onCancel = { onAnswer(SaveKind.FILE) },
             cancel = "No",
             gap = 8.dp,
-            aside = { Link("What are git and GitHub?", onExplain) },
+            aside = { TextLink("What are git and GitHub?", onExplain) },
         )
     },
 ) {
@@ -66,13 +61,6 @@ private fun GitEnjoyer(onExplain: () -> Unit, onPutAway: () -> Unit, onAnswer: (
         )
     }
 }
-
-@Composable
-private fun Link(words: String, onPress: () -> Unit) = Text(
-    buildAnnotatedString { withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(words) } },
-    Modifier.pressable(RoundedCornerShape(4.dp), onClick = onPress).padding(2.dp),
-    color = Ditto.colors.primary,
-)
 
 @Composable
 private fun WhatGitIs(onBack: () -> Unit) = DialogFrame(

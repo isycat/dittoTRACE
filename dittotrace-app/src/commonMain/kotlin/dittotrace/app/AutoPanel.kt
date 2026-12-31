@@ -19,6 +19,7 @@ import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.ProgressBar
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
+import com.isycat.compose.ditto.Section
 import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Text
@@ -26,6 +27,7 @@ import com.isycat.compose.ditto.Tone
 import dittotrace.autorouting.AutoRouteOptions
 import dittotrace.autorouting.AutoRouteStatus
 import dittotrace.autorouting.OpenJoint
+import dittotrace.board.Via
 import dittotrace.model.LayerSet
 import dittotrace.model.Severity
 
@@ -68,17 +70,17 @@ private fun Bounds(job: AutoJob) = PropertyRows {
     }
     if (job.isInArea && job.area == null) Text("Draw the area on the board")
     LayersRow(job)
-    // Three choices with these names are too wide for a place beside their own name.
-    Text("Aim for", color = Ditto.colors.onSurfaceVariant)
-    PanelChoice(
-        listOf(
-            Choice(AutoRouteOptions.Aim.FEWER_VIAS, "Fewer vias"),
-            Choice(AutoRouteOptions.Aim.BALANCED, "Balanced"),
-            Choice(AutoRouteOptions.Aim.SHORTER_TRACKS, "Short"),
-        ),
-        options.aim,
-        { job.options = options.copy(aim = it) },
-    )
+    PropertyRow("Aim for") {
+        PanelChoice(
+            listOf(
+                Choice(AutoRouteOptions.Aim.FEWER_VIAS, "Fewer vias"),
+                Choice(AutoRouteOptions.Aim.BALANCED, "Balanced"),
+                Choice(AutoRouteOptions.Aim.SHORTER_TRACKS, "Short"),
+            ),
+            options.aim,
+            { job.options = options.copy(aim = it) },
+        )
+    }
     ViasRow(job)
     MoveSwitch(job)
     PropertyRow("Rules") {
@@ -175,7 +177,7 @@ private fun Done(job: AutoJob) = PropertyRows {
         PanelChoice(listOf(Choice(false, "Traced"), Choice(true, "Before")), job.showsBefore, { job.showsBefore = it })
     }
     PropertyRow("Nets") { Text("${job.connected} of ${job.netCount}") }
-    PropertyRow("Vias") { Text("${job.result?.vias ?: 0}") }
+    PropertyRow("Vias") { Text(job.viasInWords()) }
     PropertyRow("Tracks") { Text(tenths(job.traced)) }
     PropertyRow("Checked") {
         Icon(DittoIcons.Check, null, size = 14.dp, tint = Ditto.colors.success)
@@ -202,53 +204,52 @@ private fun NotDone(job: AutoJob, outcome: AutoOutcome) {
     }
     NoticeBar(title, tone = if (outcome == AutoOutcome.IMPOSSIBLE) Tone.Failed else Tone.Warning, about = about, inPanel = true)
     if (outcome == AutoOutcome.FAULTS) {
-        Heading("Problems")
-        val board = job.known.view.board
-        ItemList(
-            faults.mapIndexed { i, fault ->
-                ListItem(i, fault.check.words, about = fault.where(board), picture = { Mark(fault.severity == Severity.ERROR) })
-            },
-            null,
-            {},
-        )
+        Section("Problems") {
+            val board = job.known.view.board
+            ItemList(
+                faults.mapIndexed { i, fault ->
+                    ListItem(i, fault.check.words, about = fault.where(board), picture = { LevelIcon(fault.severity == Severity.ERROR) })
+                },
+                null,
+                {},
+            )
+        }
         return
     }
-    Heading("Not connected")
-    val joints = job.missing.take(MOST_ROWS)
-    ItemList(
-        joints.mapIndexed { i, joint ->
-            ListItem(i, job.nameOfNet(joint.net), about = joint.inWords(job), picture = {
-                Mark(joint.reason == OpenJoint.Reason.IMPOSSIBLE)
-            })
-        },
-        null,
-        { i -> i?.let(joints::getOrNull)?.let(job::lookAt) },
-    )
+    Section("Not connected") {
+        val joints = job.missing.take(MOST_ROWS)
+        ItemList(
+            joints.mapIndexed { i, joint ->
+                ListItem(i, job.nameOfNet(joint.net), about = joint.inWords(job), picture = {
+                    LevelIcon(joint.reason == OpenJoint.Reason.IMPOSSIBLE)
+                })
+            },
+            null,
+            { i -> i?.let(joints::getOrNull)?.let(job::lookAt) },
+        )
+    }
     if (outcome != AutoOutcome.IMPOSSIBLE) {
-        Heading("Trace again with")
-        PropertyRows {
-            LayersRow(job)
-            ViasRow(job)
-            MoveSwitch(job)
+        Section("Trace again with") {
+            PropertyRows {
+                LayersRow(job)
+                ViasRow(job)
+                MoveSwitch(job)
+            }
         }
     }
+}
+
+/** How many vias were put in, and how many there are now where some were there before. */
+private fun AutoJob.viasInWords(): String {
+    val new = result?.vias ?: 0
+    val all = known.view.board.all<Via>().size
+    return if (all == new) "$new" else "$new new, $all in all"
 }
 
 /** The one net that found no way, or null where there are more. */
 private fun AutoJob.stuckInWords(): String? = missing.map {
     it.net
 }.distinct().singleOrNull()?.let { "${nameOfNet(it)} found no way through." }
-
-@Composable
-private fun Heading(text: String) = Text(text, Modifier.padding(top = 8.dp, bottom = 4.dp), color = Ditto.colors.onSurfaceVariant)
-
-@Composable
-private fun Mark(isError: Boolean) = Icon(
-    if (isError) DittoIcons.Error else DittoIcons.Warning,
-    null,
-    size = 16.dp,
-    tint = if (isError) Ditto.colors.error else Ditto.colors.warning,
-)
 
 /** Between what it is missing, and why, as "U6 to J9, no room beside the others". */
 private fun OpenJoint.inWords(job: AutoJob): String {

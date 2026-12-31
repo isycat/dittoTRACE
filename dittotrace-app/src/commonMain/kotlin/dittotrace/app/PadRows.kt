@@ -97,14 +97,17 @@ internal class PadRows(private val document: PartDocument) {
 internal fun PadRowsRows(grid: PadGrid, rows: PadRows) = PropertyRows {
     PropertyRow("Across") { CountField(grid.columns, "Pads across") { rows.count(grid, it, grid.rows) } }
     PropertyRow("Down") { CountField(grid.rows, "Pads down") { rows.count(grid, grid.columns, it) } }
-    PropertyRow("Apart") {
-        if (grid.columns > 1) LengthField(grid.pitch.x, "Apart across") { rows.space(grid, Point(it, grid.pitch.y)) }
-        if (grid.rows > 1) LengthField(grid.pitch.y, "Apart down") { rows.space(grid, Point(grid.pitch.x, it)) }
+    when {
+        grid.rows == 1 -> PropertyRow("Apart") { LengthField(grid.pitch.x, "Apart") { rows.space(grid, Point(it, grid.pitch.y)) } }
+        grid.columns == 1 -> PropertyRow("Apart") { LengthField(grid.pitch.y, "Apart") { rows.space(grid, Point(grid.pitch.x, it)) } }
+        else -> PlaceRow("Apart", grid.pitch) { if (it.x > 0 && it.y > 0) rows.space(grid, it) }
     }
-    PropertyRow("Size") {
-        LengthField(grid.size.x, "Size across") { rows.size(grid, Point(it, grid.size.y)) }
-        LengthField(grid.size.y, "Size down") { rows.size(grid, Point(grid.size.x, it)) }
-    }
+    LengthsRow(
+        "Size",
+        WIDE_AND_HIGH,
+        length(grid.size.x) { rows.size(grid, Point(it, grid.size.y)) },
+        length(grid.size.y) { rows.size(grid, Point(grid.size.x, it)) },
+    )
 }
 
 @Composable
