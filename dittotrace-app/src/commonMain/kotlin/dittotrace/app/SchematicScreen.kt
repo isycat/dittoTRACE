@@ -52,7 +52,10 @@ internal class Worked<T>(val isDone: Boolean, val value: T?)
 internal fun openSchematic(document: DesignDocument): Worked<OpenSchematic> {
     val project = document.project
     val opened by produceState(Worked<OpenSchematic>(false, null), project) {
-        value = Worked(true, withContext(Background) { OpenSchematic.of(project) })
+        // An edit of the board leaves the sheets as they are, so they are neither read nor drawn again.
+        val before = value.value
+        val now = withContext(Background) { OpenSchematic.of(project, before) }
+        if (now == null || now !== before) value = Worked(true, now)
     }
     return opened
 }

@@ -64,11 +64,14 @@ internal class PartBlock(val id: LibraryId, private val files: Map<String, ByteA
         /** Whether the file at [path] is one of a block. */
         fun isOfBlock(path: String): Boolean = DIRECTORY in path
 
+        /** The path of the library that the block with the file at [path] is in. */
+        fun libraryOf(path: String): String = path.substringBefore(DIRECTORY).substringBeforeLast('/', "")
+
         /** The blocks in [files], by their paths, in the libraries that [nameOf] says for the directories they are in. */
         fun read(files: Map<String, ByteArray>, nameOf: (path: String) -> String): Map<LibraryId, PartBlock> = files.keys
             .filter(::isOfBlock).groupBy { it.substringBefore(DIRECTORY) }.entries
             .associate { (start, paths) ->
-                val id = LibraryId(nameOf(start.substringBeforeLast('/', "")), start.substringAfterLast('/'))
+                val id = LibraryId(nameOf(libraryOf(start)), start.substringAfterLast('/'))
                 id to PartBlock(id, paths.associate { it.substringAfter(DIRECTORY) to files.getValue(it) })
             }
 

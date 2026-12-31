@@ -78,8 +78,11 @@ internal class OpenSchematic private constructor(val schematic: Schematic, priva
     }
 
     companion object {
-        /** Null for a design without a schematic. */
-        fun of(project: Project): OpenSchematic? = project.loadSchematic()?.let(::of)
+        /** Null for a design without a schematic. It is the one of [before] where nothing on the sheets has changed since. */
+        fun of(project: Project, before: OpenSchematic? = null): OpenSchematic? {
+            val schematic = project.loadSchematic() ?: return null
+            return before?.takeIf { it.schematic === schematic } ?: of(schematic)
+        }
 
         fun of(schematic: Schematic): OpenSchematic = OpenSchematic(schematic, Connectivity(ComputerClock).update(schematic))
     }
