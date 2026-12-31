@@ -36,7 +36,10 @@ object TraceProgram {
         }
 
     /** What it is known by, in its own colours. */
-    val mark: Painter get() = TraceMark
+    val mark: Painter = TraceMark()
+
+    /** The same on its tile, as the icon of a window. */
+    val icon: Painter = TraceMark(tile = true)
 
     /** Its name as it writes it, large. */
     @Composable

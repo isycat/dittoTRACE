@@ -13,5 +13,5 @@ private const val LITTLE = 150L shl 20
 fun main(args: Array<String>) {
     GC.minHeapBytes = LITTLE
     Product.start(PRODUCT, COMPANY)
-    runEditor(trace, args, traceModules(), icon = TraceProgram.mark)
+    runEditor(trace, args, traceModules(), icon = TraceProgram.icon, titleBarIcon = TraceProgram.mark)
 }

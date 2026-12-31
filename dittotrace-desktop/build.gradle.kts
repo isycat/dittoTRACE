@@ -127,6 +127,7 @@ fun registerPage(name: String, variant: String, binaries: String) = tasks.regist
         includeEmptyDirs = false
     }
     from("page")
+    from("icons/dittotrace.ico") { rename { "favicon.ico" } }
     into(layout.buildDirectory.dir(name))
 }
 
