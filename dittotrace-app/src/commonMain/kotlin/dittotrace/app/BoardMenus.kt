@@ -173,7 +173,12 @@ internal class BoardMenus(private val document: DesignDocument) {
             MenuItem("Route by hand", TraceIcons.Tracks, tools.keysOf("route")) {
                 tools.takeRoute(if (count == 1) RouteWay.SINGLE else RouteWay.SEVERAL)
             },
-            MenuItem("Match lengths", PartIcons.Lengths, enabled = count > 1, why = "Select two or more nets first") {
+            MenuItem(
+                "Match lengths",
+                PartIcons.Lengths,
+                enabled = count > 1 || document.openBoard?.equalGroupOf(choice.nets) != null,
+                why = "Select two or more nets first",
+            ) {
                 tools.jobs.matchLengths()
             },
         ) + tools.grouping.menu(tools.keysOf("nets.group"), tools.keysOf("nets.ungroup")) + listOf(

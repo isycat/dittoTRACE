@@ -22,6 +22,9 @@ internal class RulesDocument(private val design: DesignDocument) : EditorDocumen
     /** The name of the net group whose settings are open. */
     var group: String? by mutableStateOf(null)
 
+    /** Whether the lengths among the settings of a group are unfolded. */
+    var showsLengths: Boolean by mutableStateOf(false)
+
     /** What the page of libraries shows. */
     val libraries = LibrariesSight()
 

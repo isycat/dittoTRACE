@@ -39,6 +39,7 @@ import com.isycat.compose.ditto.SettingsSection
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.TagField
 import com.isycat.compose.ditto.Text
+import dittotrace.board.lengths.EqualNets
 import dittotrace.nets.NetClass
 import dittotrace.nets.NetClassFinder
 import dittotrace.nets.NetClasses
@@ -81,7 +82,13 @@ internal fun netGroupsPage(design: DesignDocument): SettingsPage {
 }
 
 /** A [group] with the [nets] that are in it and the sizes that hold for them. */
-internal class NetGroup(val group: NetClass, val sizes: NetClass, val nets: List<String>) {
+internal class NetGroup(
+    val group: NetClass,
+    val sizes: NetClass,
+    val nets: List<String>,
+    /** How long its nets are, where they are to be equally long and that is shown. */
+    val equal: EqualNets? = null,
+) {
     val title: String get() = if (group.isDefault) "All other nets" else group.name
 }
 
@@ -217,6 +224,7 @@ private fun GroupSettings(design: DesignDocument, edits: RulesEdits, of: NetGrou
     }
     Section("Vias") { GroupVias(of, ::set) }
     if (group.isDefault) return
+    GroupLengths(design.rules, of) { set(group.copy(equalLengths = it)) }
     Section("Nets") { GroupNets(edits, of) }
 }
 

@@ -149,7 +149,7 @@ private fun routePanels(document: DesignDocument, open: OpenBoard): List<PanelSp
     val sketch = route.sketch ?: return emptyList()
     return listOf(
         PanelSpec(ROUTE, headingOf(sketch, open.view.board), onRename = null, icon = TraceIcons.Route) {
-            RoutePanel(route, sketch, document.tools)
+            RoutePanel(route, sketch, document.tools, document.equal.spanFor(sketch, open))
         },
     )
 }
@@ -167,7 +167,11 @@ private fun placePanel(part: Footprint, document: DesignDocument) = PanelSpec(PL
 }
 
 /** The panels over a board, but for that of a job. */
-private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> = boardPanels(document, open, listPanels(document, open))
+private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
+    val lengths = equalPanels(document)
+    val hidden = if (lengths.isEmpty() && document.tools.job !is EqualJob) emptySet() else setOf(PROBLEM, VARIANT)
+    return boardPanels(document, open, listPanels(document, open)).filter { it.key !in hidden } + lengths
+}
 
 private fun listPanels(document: DesignDocument, open: OpenBoard) = listOf(
     PanelSpec(LAYERS, "Layers", onRename = null) { Layers(document.boardShown(open).view.board, document.sight) },
@@ -280,6 +284,7 @@ internal fun ReadBoard(document: DesignDocument, board: ProjectBoard) {
         }
         document.filling.run { stop, progress -> fillBeside(read, stop, progress) }?.let { document.take(it, project) }
     }
+    LaunchedEffect(document.openBoard) { document.openBoard?.let { document.equal.read(it) } }
     val rules = document.openBoard?.rules ?: return
     LaunchedEffect(rules) { document.tools.route?.sync(rules) }
     LaunchedEffect(document.openBoard, document.problems.asked) { document.openBoard?.let { document.problems.checkOn(it) } }
@@ -310,7 +315,7 @@ private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?, end: 
     EyeBeside(document.boardPanels) { listOf(document.frameKey.item(), MenuLine) + viewMenu(document) }
     val layers = view?.board?.layers?.copperCount ?: return
     ViewStatus(
-        Fact(boardFacts(document, layers).joinToString(" · "), state = Tone.Failed.takeIf { document.problems.errors > 0 }),
+        Fact(boardFacts(document, layers).joinToString(" · "), state = toneOf(document)),
         Modifier.align(Alignment.BottomStart),
     )
 }
@@ -351,6 +356,7 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
     }
     val pointed = document.tools.pointing.over?.let { nameOf(document, setOf(it)) }
     val open = document.openBoard
+    val equal = equalInWords(document)
     val job = document.tools.job
     val what = when {
         job != null -> job.status
@@ -359,6 +365,7 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
             open?.missingKnown?.let { "$it lines left to route" }.takeIf { " · " !in routing },
         )
         carried != null -> carried
+        equal != null -> listOf(equal)
         document.problems.isChecking -> listOf("Checking the board")
         chosen == null && pointed != null -> listOf("$pointed under the pointer")
         chosen == null && document.leftovers.all.isNotEmpty() ->
@@ -406,6 +413,19 @@ private fun leftOf(document: DesignDocument, nets: Set<Int>): String? =
 private fun layersInWords(sight: BoardSight, count: Int): String {
     val shown = copperLayers(count).count { it !in sight.showing.hidden }
     return "${nameOf(sight.layer)} in front \u00b7 $shown of $count layers shown"
+}
+
+/** The nets that are chosen and how many of their group are as long as they are to be, or null where they aren't to be equal. */
+private fun equalInWords(document: DesignDocument): String? {
+    val equal = document.equal.shown?.let { document.equal.of(it.name) } ?: return null
+    val nets = document.tools.choice.nets
+    return "${if (nets.size < equal.nets.size) netsInWords(document, nets) else equal.group} \u00b7 ${equal.countInWords}"
+}
+
+/** The colour of the dot before what is said, or null where there is none. */
+private fun toneOf(document: DesignDocument): Tone? {
+    val equal = document.equal.shown?.let { document.equal.of(it.name) }
+    return if (equal?.areEqual == false) Tone.Warning else Tone.Failed.takeIf { document.problems.errors > 0 }
 }
 
 private fun netsInWords(document: DesignDocument, nets: Set<Int>): String {

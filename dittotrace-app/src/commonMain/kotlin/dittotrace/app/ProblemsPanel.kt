@@ -35,6 +35,7 @@ import com.isycat.compose.ditto.Text
 import com.isycat.compose.ditto.ViewLabel
 import com.isycat.compose.ditto.ViewLabelKind
 import dittotrace.board.checks.Violation
+import dittotrace.board.rules.BoardCheck
 import dittotrace.geometry.Point
 import dittotrace.model.Severity
 import dittotrace.painting.FlatEye
@@ -88,12 +89,13 @@ private fun ProblemPanel(problem: Violation, document: DesignDocument, open: Ope
     val board = open.view.board
     Column {
         PropertyRows {
+            problem.unequal?.let { return@PropertyRows UnequalRows(it, document) }
             val shortfall = problem.shortfall
             if (shortfall == null) {
-                if (problem.check.isUnnamed) Text(problem.text, Modifier.padding(bottom = 4.dp))
+                if (problem.check.isUnnamed || problem.check == BoardCheck.SKEW) Text(problem.text, Modifier.padding(bottom = 4.dp))
             } else {
                 PropertyRow("Gap".takeIf { problem.span != null } ?: "Now") {
-                    Text("${shortfall.has} mm", style = Ditto.type.body.copy(color = Ditto.colors.error, fontWeight = FontWeight.SemiBold))
+                    Text("${shortfall.has} mm", style = Ditto.type.body.copy(fontWeight = FontWeight.SemiBold), color = Ditto.colors.error)
                 }
                 PropertyRow("Needs") { Text("${shortfall.needs} mm") }
                 PropertyRow("Rule") { Text(shortfall.rule, Modifier.weight(1f)) }
@@ -131,6 +133,7 @@ internal fun BoxScope.OnTheBoard(document: DesignDocument) {
         for ((at, text, isOn) in job.labels()) LabelAt(at, eye, text, if (isOn) ViewLabelKind.Target else ViewLabelKind.Name, 0.dp)
     }
     if (job is LengthJob) for ((at, text) in job.labels()) LabelAt(at, eye, text, ViewLabelKind.Target)
+    if (job is EqualJob) for ((at, text) in job.labels()) LabelAt(at, eye, text, ViewLabelKind.Target, OVER_WAVES)
 }
 
 /** The ring around the chosen problem on the board, with what is wrong above it. */
@@ -162,3 +165,4 @@ internal fun BoardProblems.inWords(): String? = listOf(errors to "error", all.si
 
 private val RING = 46.dp
 private val OVER_THE_RING = 63.dp
+private val OVER_WAVES = 20.dp

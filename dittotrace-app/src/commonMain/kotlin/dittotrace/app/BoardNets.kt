@@ -11,13 +11,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.isycat.compose.ditto.Choice
+import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.EmptyState
 import com.isycat.compose.ditto.LoadingMark
 import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.SearchField
+import com.isycat.compose.ditto.Text
 import com.isycat.compose.ditto.Tree
 import com.isycat.compose.ditto.TreeItem
 import dittotrace.board.editing.Alike
+import dittotrace.board.lengths.EqualNets
 import dittotrace.board.lengths.NetList
 import dittotrace.board.lengths.NetState
 import dittotrace.model.compareNatural
@@ -44,8 +47,11 @@ internal fun BoardNets(document: DesignDocument, open: OpenBoard, left: StillToR
     SearchField(search, { search = it }, "Filter nets")
     val known = list?.nets ?: return LoadingMark()
     val nets = remember(known, left) { left?.netsOf(open) ?: known }
-    val groups = remember(nets, document.project, document.board) {
-        NetGroups.of(RulesEdits(document).classes, nets.map { it.name }).filter { !it.group.isDefault }
+    val equal = document.equal.all.takeIf { shown == NetsShown.ALL && left == null }.orEmpty()
+    val groups = remember(nets, document.project, document.board, equal) {
+        NetGroups.of(RulesEdits(document).classes, nets.map { it.name }).filter { !it.group.isDefault }.map { of ->
+            NetGroup(of.group, of.sizes, of.nets, equal.find { it.group == of.group.name })
+        }
     }
     val rows = remember(nets, groups, shown, search, unfolded) {
         netRows(nets, shown == NetsShown.UNROUTED, search.trim(), unfolded, groups)
@@ -164,19 +170,17 @@ internal fun netRows(
 
     fun inWords(members: List<NetState>) = if (toRoute) lines(members.sumOf { it.missing }) else many(members.size, "net")
 
-    fun row(net: NetState, level: Int) = TreeItem<NetRow>(
-        NetRow.One(net.name),
-        net.name.removePrefix("/"),
-        level,
-        detail = if (toRoute) {
-            lines(net.missing)
-        } else if (net.isWhole) {
-            tenths(net.length.total)
-        } else {
-            "to route"
-        },
-        icon = TraceIcons.Tracks,
-    )
+    fun row(net: NetState, level: Int): TreeItem<NetRow> {
+        val end = groups.firstNotNullOfOrNull { it.equal?.endOf(net.net) } ?: RowEnd(net.inWords(toRoute))
+        return TreeItem(
+            NetRow.One(net.name),
+            net.name.removePrefix("/"),
+            level,
+            detail = end.detail,
+            icon = TraceIcons.Tracks,
+            trail = end.trail,
+        )
+    }
 
     fun group(key: NetRow, title: String, members: List<NetState>): List<TreeItem<NetRow>> {
         val isOpen = key in unfolded || search.isNotEmpty()
@@ -215,10 +219,35 @@ internal fun <N> groupRows(
         if (found.isEmpty()) return@flatMap emptyList()
         val key = NetRow.OfRules(of.group.name)
         val isOpen = key in sought.unfolded || search.isNotEmpty()
-        listOf(TreeItem<NetRow>(key, of.title, detail = inWords(found), open = isOpen, color = of.group.ink)) +
+        val end = of.equal?.end ?: RowEnd(inWords(found))
+        listOf(TreeItem<NetRow>(key, of.title, detail = end.detail, open = isOpen, color = of.group.ink, trail = end.trail)) +
             if (isOpen) found.map { row(it, 1) } else emptyList()
     }
 }
+
+/** What stands at the end of a row: [words], in the colour of a warning where they are one. */
+internal class RowEnd(val words: String, val isWarning: Boolean = false) {
+    val detail: String get() = if (isWarning) "" else words
+    val trail: (@Composable () -> Unit)?
+        get() = if (isWarning) ({ Text(words, style = Ditto.type.caption, color = Ditto.colors.warning) }) else null
+}
+
+/** What is still to be done for this net, or how long it is where that is not asked for. */
+private fun NetState.inWords(toRoute: Boolean) = when {
+    toRoute -> lines(missing)
+    isWhole -> tenths(length.total)
+    else -> "to route"
+}
+
+/** What the row of the group says of these nets, or null while there aren't two of them to compare. */
+private val EqualNets.end: RowEnd?
+    get() = when {
+        nets.count { it.isWhole } < 2 -> null
+        areEqual -> RowEnd("equal")
+        else -> RowEnd("${words(apart)} apart", isWarning = true)
+    }
+
+private fun EqualNets.endOf(net: Int): RowEnd? = nets.find { it.net == net }?.let { RowEnd(lengthOf(it), isShort(it)) }
 
 /** Whether it is the net of a pin that the schematic joins to nothing. Such a pin can still have several pads. */
 private val NetState.isOfOnePin: Boolean get() = shortName.startsWith("unconnected-(")

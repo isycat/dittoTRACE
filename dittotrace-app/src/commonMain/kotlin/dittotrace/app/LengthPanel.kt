@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,9 +53,6 @@ internal fun LengthPanel(job: LengthJob) = OneOffPanel(
     PropertyRows {
         val wishes = job.wishes
         val waves = wishes.waves
-        fun wave(change: MeanderSettings.() -> MeanderSettings) {
-            job.wishes = wishes.copy(waves = waves.change())
-        }
         if (job.hasPairs) {
             PropertyRow("Tune") {
                 PanelChoice(
@@ -69,24 +67,31 @@ internal fun LengthPanel(job: LengthJob) = OneOffPanel(
             SwitchRow("Follow through resistors", wishes.followsResistors, { job.wishes = wishes.copy(followsResistors = it) })
         }
         PropertyRow("Within") { LengthField("Within", wishes.within) { job.wishes = wishes.copy(within = it) } }
-        PropertyRow("Wave height") {
-            LengthField("Wave height", waves.mostAmplitude) { wave { copy(mostAmplitude = maxOf(it, leastAmplitude)) } }
+        WaveRows(waves) { job.wishes = wishes.copy(waves = it) }
+    }
+}
+
+/** How the [waves] look that make a track longer. */
+@Composable
+internal fun WaveRows(waves: MeanderSettings, onChange: (MeanderSettings) -> Unit) {
+    fun wave(change: MeanderSettings.() -> MeanderSettings) = onChange(waves.change())
+    PropertyRow("Wave height") {
+        LengthField("Wave height", waves.mostAmplitude) { wave { copy(mostAmplitude = maxOf(it, leastAmplitude)) } }
+    }
+    PropertyRow("Gap") { LengthField("Gap", waves.spacing) { wave { copy(spacing = it) } } }
+    PropertyRow("Corners") {
+        PanelChoice(listOf(Choice(true, "Round"), Choice(false, "45°")), waves.isRounded, { wave { copy(isRounded = it) } })
+    }
+    PropertyRow("Side") {
+        val side = when {
+            !waves.isSingleSided -> WaveSide.BOTH
+            waves.firstSide == MeanderSettings.Side.LEFT -> WaveSide.LEFT
+            else -> WaveSide.RIGHT
         }
-        PropertyRow("Gap") { LengthField("Gap", waves.spacing) { wave { copy(spacing = it) } } }
-        PropertyRow("Corners") {
-            PanelChoice(listOf(Choice(true, "Round"), Choice(false, "45°")), waves.isRounded, { wave { copy(isRounded = it) } })
-        }
-        PropertyRow("Side") {
-            val side = when {
-                !waves.isSingleSided -> WaveSide.BOTH
-                waves.firstSide == MeanderSettings.Side.LEFT -> WaveSide.LEFT
-                else -> WaveSide.RIGHT
-            }
-            PanelChoice(listOf(Choice(WaveSide.BOTH, "Both"), Choice(WaveSide.LEFT, "Left"), Choice(WaveSide.RIGHT, "Right")), side, {
-                val first = if (it == WaveSide.RIGHT) MeanderSettings.Side.RIGHT else MeanderSettings.Side.LEFT
-                wave { copy(isSingleSided = it != WaveSide.BOTH, firstSide = first) }
-            })
-        }
+        PanelChoice(listOf(Choice(WaveSide.BOTH, "Both"), Choice(WaveSide.LEFT, "Left"), Choice(WaveSide.RIGHT, "Right")), side, {
+            val first = if (it == WaveSide.RIGHT) MeanderSettings.Side.RIGHT else MeanderSettings.Side.LEFT
+            wave { copy(isSingleSided = it != WaveSide.BOTH, firstSide = first) }
+        })
     }
 }
 
@@ -122,15 +127,11 @@ private const val LENGTH_STEP = 0.05
 internal fun LengthRows(job: LengthJob, document: DesignDocument) {
     val most = job.rows.maxOf { maxOf(it.now, it.wanted) } / FULL
     for (row in job.rows) {
-        Row(Modifier.fillMaxWidth().height(ROW), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(LENGTH_ROW), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Text(row.name.shortIn(job), Modifier.width(64.dp))
             LengthBar((row.now / most).toFloat(), (row.wanted / most).toFloat(), Modifier.weight(1f))
             Text(tenths(row.now), Modifier.width(58.dp), align = TextAlign.End)
-            if (row.matches) {
-                Icon(DittoIcons.Check, "Matches", size = MARK, tint = Ditto.colors.success)
-            } else {
-                Icon(DittoIcons.Remove, "Too short", size = MARK)
-            }
+            LengthMark(row.matches, "Too short")
         }
     }
     job.rows.filter { !it.matches }.maxByOrNull { it.missing }?.let { row ->
@@ -143,13 +144,22 @@ internal fun LengthRows(job: LengthJob, document: DesignDocument) {
     }
 }
 
+/** Says that a net matches, or [why] it doesn't yet. */
 @Composable
-private fun LengthBar(share: Float, wanted: Float, modifier: Modifier) = Box(modifier.height(BAR + 8.dp), Alignment.CenterStart) {
-    val round = RoundedCornerShape(BAR / 2)
-    Box(Modifier.fillMaxWidth().height(BAR).background(Ditto.colors.well, round))
-    Box(Modifier.fillMaxWidth(share).height(BAR).background(Ditto.colors.outline, round))
-    Box(Modifier.width(2.dp).fillMaxHeight().atShare(wanted).background(Ditto.colors.onSurface))
+internal fun LengthMark(matches: Boolean, why: String) = if (matches) {
+    Icon(DittoIcons.Check, "Matches", size = MARK, tint = Ditto.colors.success)
+} else {
+    Icon(DittoIcons.Remove, why, size = MARK)
 }
+
+@Composable
+internal fun LengthBar(share: Float, wanted: Float, modifier: Modifier, colour: Color = Ditto.colors.outline) =
+    Box(modifier.height(BAR + 8.dp), Alignment.CenterStart) {
+        val round = RoundedCornerShape(BAR / 2)
+        Box(Modifier.fillMaxWidth().height(BAR).background(Ditto.colors.well, round))
+        Box(Modifier.fillMaxWidth(share).height(BAR).background(colour, round))
+        Box(Modifier.fillMaxHeight().atShare(wanted).width(2.dp).background(Ditto.colors.onSurface))
+    }
 
 /** Stands at [share] of the width around it. */
 private fun Modifier.atShare(share: Float) = layout { measurable, limits ->
@@ -165,12 +175,12 @@ internal fun LengthJob.labels(): List<Pair<Point, String>> = rows.filter { it.ad
     placeOf(row)?.let { it to "+${tenths(row.added)}" }
 }
 
-private val ROW = 28.dp
+internal val LENGTH_ROW = 28.dp
 private val BAR = 6.dp
 private val MARK = 14.dp
 
 /** So much of the bar is what is wanted or the longest net. */
-private const val FULL = 0.97
+internal const val FULL = 0.97
 
 /** Under this, in nanometres, nothing is said of what was added. */
 private const val LEAST_ADDED = 50_000.0

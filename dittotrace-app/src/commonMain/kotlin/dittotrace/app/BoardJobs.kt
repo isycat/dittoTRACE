@@ -33,7 +33,7 @@ internal class BoardJobs(private val document: DesignDocument, private val tools
             Tool("Inside an area", ToolIcons.Area) { auto(isOfChosen = false, isInArea = true) },
         )
 
-    val lengthTool: Tool get() = Tool("Match lengths", PartIcons.Lengths, on = now is LengthJob) { matchLengths() }
+    val lengthTool: Tool get() = Tool("Match lengths", PartIcons.Lengths, on = now is LengthJob || now is EqualJob) { matchLengths() }
 
     /** Opens the panel that traces nets by itself, those that are chosen where there are any. */
     fun auto(isOfChosen: Boolean = true, isInArea: Boolean = false) {
@@ -44,9 +44,10 @@ internal class BoardJobs(private val document: DesignDocument, private val tools
         now = AutoJob(document, open, nets).also { it.isInArea = isInArea }
     }
 
-    /** Opens the panel that gives the chosen nets the same length. */
+    /** Opens the panel that gives the chosen nets the same length, or that which the rule of their group asks. */
     fun matchLengths() {
         val open = document.openBoard ?: return
+        if (open.equalGroupOf(tools.edits.nets) != null) return document.matchEqual(tools.edits.nets)
         val nets = tools.edits.nets.toList()
         tools.putAway()
         if (nets.size < 2) {

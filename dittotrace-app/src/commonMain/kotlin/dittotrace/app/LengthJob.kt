@@ -130,28 +130,7 @@ internal class LengthJob(private val document: DesignDocument, private val open:
     override fun cancel() = document.tools.jobs.leave(this)
 
     /** The middle of the waves that [row] got, or else of its longest track. */
-    fun placeOf(row: LengthRow): Point? {
-        val old = open.view.board
-        val new = (shown ?: open).view.board
-        return new.placesOf(row.net, old).ifEmpty { new.placesOf(row.net, null) }.middle()
-    }
-
-    private fun Board.placesOf(net: Int, without: Board?): List<Point> = buildList {
-        items.forEach { handle, item ->
-            if (without != null && without.items.find(handle) === item) return@forEach
-            when (item) {
-                is TrackSegment -> if (item.net == net) add(Point((item.start.x + item.end.x) / 2, (item.start.y + item.end.y) / 2))
-                is TrackArc -> if (item.net == net) add(item.mid)
-                else -> Unit
-            }
-        }
-    }
-
-    private fun List<Point>.middle(): Point? = if (isEmpty()) {
-        null
-    } else {
-        Point((minOf { it.x } + maxOf { it.x }) / 2, (minOf { it.y } + maxOf { it.y }) / 2)
-    }
+    fun placeOf(row: LengthRow): Point? = (shown ?: open).view.board.middleOf(row.net, open.view.board)
 
     override fun panels(): List<PanelSpec> = if (rows.isEmpty()) {
         emptyList()
@@ -161,4 +140,34 @@ internal class LengthJob(private val document: DesignDocument, private val open:
 
     @Composable
     override fun Panel() = LengthPanel(this)
+}
+
+/** The middle of the tracks of [net] that weren't there [before], or else of all of them. */
+internal fun Board.middleOf(net: Int, before: Board): Point? = placesOf(net, before).ifEmpty { placesOf(net, null) }.middle()
+
+/** The highest place of the tracks of [net] that weren't there [before], in the middle of all that are as high. */
+internal fun Board.topOf(net: Int, before: Board): Point? {
+    val places = placesOf(net, before).ifEmpty { placesOf(net, null) }
+    val top = places.minOfOrNull { it.y } ?: return null
+    return places.filter { it.y - top < AS_HIGH }.middle()
+}
+
+/** Places of a board that differ by less than this, in nanometres, are as high as each other. */
+private const val AS_HIGH = 10_000
+
+private fun Board.placesOf(net: Int, without: Board?): List<Point> = buildList {
+    items.forEach { handle, item ->
+        if (without != null && without.items.find(handle) === item) return@forEach
+        when (item) {
+            is TrackSegment -> if (item.net == net) add(Point((item.start.x + item.end.x) / 2, (item.start.y + item.end.y) / 2))
+            is TrackArc -> if (item.net == net) add(item.mid)
+            else -> Unit
+        }
+    }
+}
+
+private fun List<Point>.middle(): Point? = if (isEmpty()) {
+    null
+} else {
+    Point((minOf { it.x } + maxOf { it.x }) / 2, (minOf { it.y } + maxOf { it.y }) / 2)
 }
