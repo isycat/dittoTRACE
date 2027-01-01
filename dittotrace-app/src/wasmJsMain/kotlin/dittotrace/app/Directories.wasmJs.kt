@@ -2,6 +2,7 @@ package dittotrace.app
 
 import androidx.compose.runtime.Composable
 import com.isycat.editormodule.frame.BrowserComputerFiles
+import com.isycat.editormodule.frame.DirectoriesOpen
 import com.isycat.editormodule.host.HostDocuments
 import com.isycat.editormodule.host.systemHost
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -12,6 +13,8 @@ import kotlinx.coroutines.launch
 /** The browser asks, and lets the program use the directory where it lies or gives it a copy. */
 @Composable
 internal actual fun directoryAsked(): AskForDirectory = { _ -> BrowserComputerFiles(systemHost).pickDirectory() }
+
+internal actual val writesDirectories: Boolean get() = BrowserComputerFiles(systemHost).directories == DirectoriesOpen.IN_PLACE
 
 @Composable
 internal actual fun fileToSaveAsked(): AskForFile? = null

@@ -63,13 +63,14 @@ private val ROW_NAMES = 120.dp
 
 /** Rows of a dialog under a [name], which don't fold. */
 @Composable
-private fun RowsSection(name: String, rows: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+internal fun RowsSection(name: String, rows: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
     Box(Modifier.heightIn(min = 24.dp), Alignment.CenterStart) { Text(name, style = Ditto.type.heading) }
     Column(Modifier.padding(top = Ditto.sizes.gap), Arrangement.spacedBy(Ditto.sizes.gap), content = rows)
 }
 
 /** Whether the layers of the board are looked at beside the settings. */
-private fun ExportPage.hasLayers(asked: Exporting) = asked.exportable?.hasBoard == true && (this != ExportPage.PDF || asked.showsLayers)
+private fun ExportPage.hasLayers(asked: Exporting) = asked.exportable?.hasBoard == true && this != ExportPage.KICAD &&
+    (this != ExportPage.PDF || asked.showsLayers)
 
 @Composable
 private fun ColumnScope.Rows(asked: Exporting) = when (asked.page) {
@@ -81,10 +82,11 @@ private fun ColumnScope.Rows(asked: Exporting) = when (asked.page) {
     ExportPage.DRAWING -> DrawingRows(asked)
     ExportPage.PDF -> PdfRows(asked)
     ExportPage.MODEL -> ModelRows(asked)
+    ExportPage.KICAD -> KicadRows(asked)
 }
 
 @Composable
-private fun FileRow(asked: Exporting) {
+internal fun FileRow(asked: Exporting) {
     val scope = rememberCoroutineScope()
     val askForFile = fileToSaveAsked()
     PropertyRow("File", tip = if (systemHost.downloads) "" else asked.file.target.toString()) {

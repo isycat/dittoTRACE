@@ -10,6 +10,8 @@ internal actual fun directoryAsked(): AskForDirectory {
     return { title -> dialogs.chooseDirectory(title, null) }
 }
 
+internal actual val writesDirectories: Boolean get() = true
+
 @Composable
 internal actual fun fileToSaveAsked(): AskForFile? {
     val dialogs = LocalFileDialogs.current

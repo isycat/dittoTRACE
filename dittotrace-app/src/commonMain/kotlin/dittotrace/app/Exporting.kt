@@ -57,6 +57,13 @@ internal class Exporting(
     /** The file it goes to. */
     val file = ExportFile(this)
 
+    /** What KiCad gets, where that is what is asked for. */
+    val kicad = KicadExporting(design) { files }
+
+    /** How many files would be replaced. */
+    var there: Int by mutableStateOf(0)
+        private set
+
     /** What is asked before the files are made. */
     var question: Question? by mutableStateOf(null)
     private var answers: Set<Question> = emptySet()
@@ -108,6 +115,7 @@ internal class Exporting(
 
     /** Works out which files there will be. */
     suspend fun lookAhead() {
+        if (page == ExportPage.KICAD) return kicad.lookAhead()
         val exportable = exportable ?: return
         val settings = choices.settings
         val kinds = kinds
@@ -130,28 +138,45 @@ internal class Exporting(
 
     /** Begins to make the files, or asks first about what is not in [answered] and worth asking. */
     suspend fun begin(answered: Set<Question> = emptySet()) {
-        val plan = plan
-        if (isWaiting || plan == null) return
+        if (isWaiting) return
         isWaiting = true
         try {
-            val open = questions(plan).firstOrNull { it !in answered }
+            if (page == ExportPage.KICAD) {
+                if (!kicad.isPacked) kicad.place.check()
+                if (kicad.whyNotThere != null) return
+            }
+            // Looks at the files first, as those that are there are asked about.
+            val run = run() ?: return
+            val open = questions().firstOrNull { it !in answered }
             answers = answered
             question = open
             if (open != null) return
             design.exporting = null
-            ExportRun(design, plan.set, ToFile(files, file.target, page.isPacked || plan.files.size > 1)).start()
+            run.start()
         } finally {
             isWaiting = false
         }
     }
 
-    private suspend fun questions(plan: ExportPlan): List<Question> {
+    private fun run(): ExportRun? {
+        if (page == ExportPage.KICAD) return kicad.run(file.target)
+        val plan = plan ?: return null
+        return ExportRun(design, Making(plan.set), ToFile(files, file.target, page.isPacked || plan.files.size > 1))
+    }
+
+    private suspend fun questions(): List<Question> {
         snapshotFlow { problems.isChecking }.first { !it }
+        val isOfKicad = page == ExportPage.KICAD
         val isAsked = file.isChosen || systemHost.downloads
+        there = when {
+            isOfKicad -> kicad.countThere()
+            !isAsked && files.kind(file.target) == FileKind.FILE -> 1
+            else -> 0
+        }
         return listOfNotNull(
             Question.ERRORS.takeIf { exportable?.hasBoard == true && problems.errors > 0 },
-            Question.FONTS.takeIf { plan.set.missingFonts.isNotEmpty() },
-            Question.REPLACE.takeIf { !isAsked && files.kind(file.target) == FileKind.FILE },
+            Question.FONTS.takeIf { !isOfKicad && plan?.set?.missingFonts.orEmpty().isNotEmpty() },
+            Question.REPLACE.takeIf { there > 0 },
         )
     }
 
