@@ -2,6 +2,7 @@ package dittotrace.app
 
 import dittotrace.board.Board
 import dittotrace.board.Footprint
+import dittotrace.board.Nets
 import dittotrace.board.Via
 import dittotrace.board.Zone
 import dittotrace.board.checks.BoardReport
@@ -67,5 +68,13 @@ internal object BoardWire {
     )
 
     /** [open] with the [copper] that a worker gave. */
-    fun readCopper(open: OpenBoard, copper: ByteArray): OpenBoard = open.filledAs(open.view.board.withCopperOf(readBoard(copper).value))
+    fun readCopper(open: OpenBoard, copper: ByteArray): OpenBoard {
+        val board = open.view.board
+        val poured = readBoard(copper).value
+        val teardrops = poured.all<Zone>().filter { it.teardrop != null && it.id !in board.handles }.toList()
+        val filled = board.withCopperOf(poured).edited {
+            for (teardrop in teardrops) add(teardrop.copy(net = board.nets.find(poured.nets.name(teardrop.net)) ?: Nets.NONE))
+        }
+        return open.filledAs(filled)
+    }
 }
