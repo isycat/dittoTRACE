@@ -115,8 +115,6 @@ jobs:
         run: |
           files=(release/update.json release/windows-x64/dittoTRACE.exe release/macos-arm64/dittoTRACE-macos-arm64.zip release/linux-x64/dittoTRACE)
           {
-            git log -1 --format=%s
-            echo
             echo "| System | Download |"
             echo "|---|---|"
             echo "| Windows, x64 | dittoTRACE.exe |"
