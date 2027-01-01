@@ -91,6 +91,7 @@ kotlin {
             implementation("dittoTRACE-kernel:dittotrace-schematic-editing")
             implementation("dittoTRACE-kernel:dittotrace-schematic-files")
             implementation("dittoTRACE-kernel:dittotrace-solver")
+            implementation("dittoTRACE-kernel:dittotrace-yaml")
             implementation(project(":dittotrace-painting"))
             implementation(libs.renderer)
         }
