@@ -90,7 +90,8 @@ internal fun NetTree(
     /** Hears which nets the row under the pointer stands for. */
     onLight: (Set<String>) -> Unit = {},
 ) {
-    val lit = rows.map { it.key }.filterTo(HashSet()) { row -> picks.of(row).let { it.isNotEmpty() && picks.lit.containsAll(it) } }
+    var pressed by remember { mutableStateOf(emptySet<NetRow>()) }
+    val lit = litRows(rows, picks, pressed)
     // The row of a name is another one, so it comes once the keyboard is back with the list.
     var named by remember { mutableStateOf<Pair<NetRow.OfRules, String>?>(null) }
     LaunchedEffect(named) {
@@ -104,7 +105,10 @@ internal fun NetTree(
         Tree(
             items = rows,
             chosen = lit,
-            onChoose = { keys -> picks.choose(keys.flatMapTo(HashSet()) { picks.of(it) }) },
+            onChoose = { keys ->
+                pressed = keys
+                picks.choose(keys.flatMapTo(HashSet()) { picks.of(it) })
+            },
             onOpen = onOpen,
             // Only groups of the rules have a name to type.
             onRename = { row: NetRow, name: String ->
@@ -120,6 +124,25 @@ internal fun NetTree(
             onLight = { row -> onLight(row?.let(picks.of).orEmpty()) },
         )
     }
+}
+
+/**
+ * Which of [rows] are lit: those [pressed], while they still stand for what is chosen, or else all whose nets are. A group that is lit
+ * stands for its nets, which are not lit besides.
+ */
+internal fun litRows(rows: List<TreeItem<NetRow>>, picks: NetPicks, pressed: Set<NetRow>): Set<NetRow> {
+    val there = rows.map { it.key }.filterTo(LinkedHashSet()) { it in pressed }
+    if (there.isNotEmpty() && there.flatMapTo(HashSet()) { picks.of(it) } == picks.lit) return there
+    val lit = HashSet<NetRow>()
+    var isInLitGroup = false
+    for (row in rows) {
+        if (row.level == 0) isInLitGroup = false
+        val nets = picks.of(row.key)
+        if (isInLitGroup || nets.isEmpty() || !picks.lit.containsAll(nets)) continue
+        lit += row.key
+        isInLitGroup = row.open != null
+    }
+    return lit
 }
 
 /** The names of the nets that [row] stands for, where [groups] are those of the rules. */

@@ -68,14 +68,14 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val table = document.drawings.table
     val signs = remember(open, hidden) { open.signs(hidden) }
     val asked = document.leftovers.litOn(open)
-    val triangles = remember(painting, sight.showing, lit, asked, choice.items, choice.pad, choice.nets, gone, moving != null) {
-        val standsOut =
-            asked + open.footprintsOf(lit?.onBoard.orEmpty()) +
-                if (table == null && choice.pad == null) choice.lit(open) else emptySet()
-        painting.triangles(sight.showing.copy(hasFace = moving == null), standsOut, gone)
+    val (litNets, clearNets) = document.equal.run { litOf(choice.nets) to clear }
+    val triangles = remember(painting, sight.showing, lit, asked, choice.items, choice.pad, litNets, clearNets, gone, moving != null) {
+        val chosen = if (table == null && choice.pad == null) choice.items + open.tracksOn(litNets) else emptySet()
+        val standsOut = asked + open.footprintsOf(lit?.onBoard.orEmpty()) + chosen
+        painting.triangles(sight.showing.copy(hasFace = moving == null), standsOut, gone, clearNets)
     }
     val areas = remember(open, choice.items, choice.pad, asked) { open.edgesOf(choice) + open.edgesOfAreas(asked) }
-    val pads = remember(open, choice.nets) { open.padsOn(choice.nets) }
+    val pads = remember(open, litNets) { open.padsOn(litNets) }
     val carried = remember(painting, sight.showing, whole) { painting.coloured(whole, sight.showing) }
     val isTrackInHand = remember(open, choice.items) { choice.items.any { open.view.board.items.find(it)?.isTrackOrVia == true } }
     val links = open.linksShown(document, run?.left)
@@ -263,9 +263,6 @@ private fun OpenBoard.tracksOf(ids: Set<Uuid>): Set<Int> = if (ids.isEmpty()) {
         view.board.items.forEach { handle, item -> if (item.isTrackOrVia && item.id in ids) add(handle) }
     }
 }
-
-/** The handles of what stands out on [open], as it is chosen itself or its net is. */
-private fun BoardChoice.lit(open: OpenBoard): Set<Int> = items + open.tracksOn(nets)
 
 /** The handles of the tracks and vias of [nets]. */
 internal fun OpenBoard.tracksOn(nets: Set<Int>): Set<Int> = if (nets.isEmpty()) {

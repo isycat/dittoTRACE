@@ -3,13 +3,12 @@ package dittotrace.app
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Button
 import com.isycat.compose.ditto.ButtonKind
@@ -22,14 +21,18 @@ import com.isycat.compose.ditto.PanelSpec
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
 import com.isycat.compose.ditto.Text
-import com.isycat.compose.ditto.pressable
 import dittotrace.board.lengths.EqualNet
 import dittotrace.board.lengths.EqualNets
 import dittotrace.nets.NetClass
 
-/** The panel of a [group] with how long its nets are, and [content] for them. */
-internal fun equalPanel(group: NetClass, content: @Composable () -> Unit) =
-    PanelSpec(LENGTHS, group.name, onRename = null, icon = TraceIcons.Swatch, iconColor = group.ink) { content() }
+/** The panel of a [group] with how long its nets are, and [content] for them: by its colour, or by the [icon] of the tool it is there for. */
+internal fun equalPanel(group: NetClass, icon: ImageVector? = null, content: @Composable () -> Unit) = PanelSpec(
+    LENGTHS,
+    group.name,
+    onRename = null,
+    icon = icon ?: TraceIcons.Swatch,
+    iconColor = if (icon == null) group.ink else Color.Unspecified,
+) { content() }
 
 /** What the right column holds while nets of a group are chosen that are to be equally long. */
 internal fun equalPanels(document: DesignDocument): List<PanelSpec> {
@@ -60,30 +63,21 @@ internal fun DesignDocument.menuOfNet(net: Int): List<MenuEntry> {
 @Composable
 internal fun EqualRows(equal: EqualNets, chosen: Set<Int>, menu: (EqualNet) -> List<MenuEntry>, onChoose: ((EqualNet) -> Unit)?) {
     val most = (equal.longest?.amount ?: 0.0) / FULL
-    for (net in equal.nets) {
-        ContextMenu({ menu(net) }) {
-            val pressed = onChoose?.let { Modifier.pressable(RoundedCornerShape(4.dp)) { it(net) } } ?: Modifier
-            Row(pressed.fillMaxWidth().height(LENGTH_ROW), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Text(net.title, Modifier.width(84.dp))
-                val amount = net.amount
+    fun shareOf(length: Double) = if (most > 0) (length / most).coerceAtLeast(0.0).toFloat() else 0f
+    LengthList {
+        for (net in equal.nets) {
+            ContextMenu({ menu(net) }) {
                 val isShort = equal.isShort(net)
-                if (amount == null || most <= 0) {
-                    Text("", Modifier.weight(1f))
-                } else {
-                    val colour = when {
-                        net.net in chosen -> Ditto.colors.primary
-                        isShort -> Ditto.colors.warning
-                        else -> Ditto.colors.outline
-                    }
-                    LengthBar(
-                        (amount / most).toFloat(),
-                        ((equal.least ?: 0.0) / most).coerceAtLeast(0.0).toFloat(),
-                        Modifier.weight(1f),
-                        colour,
-                    )
-                }
-                Text(equal.lengthOf(net), Modifier.width(58.dp), align = TextAlign.End)
-                LengthMark(amount != null && !isShort, if (amount == null) "Unrouted" else "Too short")
+                LengthListRow(
+                    net.title,
+                    equal.lengthOf(net),
+                    shares = net.amount?.let { shareOf(it) to shareOf(equal.least ?: 0.0) },
+                    isOn = net.net in chosen,
+                    isShort = isShort,
+                    mark = { LengthMark(net.amount != null && !isShort, if (net.amount == null) "Unrouted" else "Too short") },
+                    nameWidth = 84.dp,
+                    onPress = onChoose?.let { { it(net) } },
+                )
             }
         }
     }
@@ -100,9 +94,9 @@ internal fun EqualRuleRow(document: DesignDocument, group: String, within: Int, 
 @Composable
 private fun ShortestRow(document: DesignDocument, equal: EqualNets) {
     val net = equal.shortest?.takeIf(equal::isShort) ?: return
-    Row(Modifier.fillMaxWidth().height(LENGTH_ROW), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, end = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Icon(DittoIcons.Warning, null, size = 16.dp, tint = Ditto.colors.warning)
-        Text("${net.title} is ${equal.words(equal.shortageOf(net))} short", Modifier.weight(1f))
+        Text("${net.title} is ${equal.words(equal.shortageOf(net))} short", Modifier.weight(1f), Ditto.type.small)
         Button("Match lengths", { document.matchEqual(setOf(net.net)) }, kind = ButtonKind.Text)
     }
 }

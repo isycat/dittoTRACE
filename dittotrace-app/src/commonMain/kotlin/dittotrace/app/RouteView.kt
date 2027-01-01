@@ -98,8 +98,8 @@ internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, tools: BoardTools,
     if (tool.way != RouteWay.SEVERAL) {
         SwitchRow("Tidy loops", settings.removesLoops, { onChange(settings.copy(removesLoops = it)) })
     }
-    PropertyRow("So far") { Text(millimetres(sketch.length)) }
-    sketch.left?.takeIf { tool.way != RouteWay.SEVERAL }?.let { PropertyRow("Left") { Text(millimetres(it)) } }
+    PropertyRow("So far") { MeasuredText(millimetres(sketch.length)) }
+    sketch.left?.takeIf { tool.way != RouteWay.SEVERAL }?.let { PropertyRow("Left") { MeasuredText(millimetres(it)) } }
     equal?.takeIf { tool.way != RouteWay.SEVERAL }?.let { EqualSpanRow(it) }
 }
 

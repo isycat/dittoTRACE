@@ -135,7 +135,7 @@ internal class LengthJob(private val document: DesignDocument, private val open:
     override fun panels(): List<PanelSpec> = if (rows.isEmpty()) {
         emptyList()
     } else {
-        listOf(PanelSpec(LENGTHS, title, onRename = null, icon = TraceIcons.Net) { LengthRows(this@LengthJob, document) })
+        listOf(PanelSpec(LENGTHS, title, onRename = null, icon = PartIcons.Lengths) { LengthRows(this@LengthJob, document) })
     }
 
     @Composable

@@ -6,10 +6,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import com.isycat.compose.ditto.PanelSpec
+import dittotrace.board.Generator
+import dittotrace.board.ItemKey
+import dittotrace.board.Track
+import dittotrace.board.TrackSegment
 import dittotrace.board.generators.withEqualLengths
 import dittotrace.board.lengths.EqualNets
 import dittotrace.board.rules.partner
+import dittotrace.geometry.Box
 import dittotrace.geometry.Point
+import dittotrace.geometry.Segment
 import dittotrace.nets.NetClass
 import dittotrace.routing.MeanderSettings
 import dittotrace.routing.TuneMode
@@ -42,6 +48,14 @@ internal class EqualJob(
     override var shown: OpenBoard? by mutableStateOf(null)
         private set
 
+    /** The nets that got waves, each with the room that these take. */
+    private var waved: Map<Int, Box> by mutableStateOf(emptyMap())
+
+    override val outlines: List<Box> get() = waved.values.toList()
+
+    /** The nets that this is about: some of the group, or those of it that got waves. */
+    val lit: Set<Int> get() = nets.takeIf { it.size < (after?.nets?.size ?: 0) } ?: waved.keys
+
     /** What a net may differ by from those that it is compared with. */
     val within: Int?
         get() = group.equalLengths.run { if (mode == TuneMode.SKEW) withinPairs ?: within else within }
@@ -65,9 +79,30 @@ internal class EqualJob(
             val match = open.rules.withEqualLengths(nets.toList(), waves, mode)
             (if (match.board === open.view.board) null else open.with(open.rules.after(match.board)).also { it.equalNets() }) to match
         }
+        waved = withContext(Background) { next?.let(::wavesOn).orEmpty() }
         shown = next
         after = withContext(Background) { (next ?: open).equalNets().find { it.group == group.name } }
         short = match.short
+    }
+
+    /** Whether [track] is a piece of one that was there before, as between the waves. */
+    private fun isStraightOn(track: Track): Boolean = track is TrackSegment && before.any {
+        it.net == track.net && it.layer == track.layer && it.isNear(track.start) && it.isNear(track.end)
+    }
+
+    private val before: List<TrackSegment> by lazy { open.view.board.all<TrackSegment>().filter { it.net in nets } }
+
+    private fun wavesOn(next: OpenBoard): Map<Int, Box> {
+        val (then, now) = open.view.board to next.view.board
+        return now.all<Generator>()
+            .filter { made -> then.handles[made.id]?.let(then.items::get) != made }
+            .flatMap { it.members }
+            .mapNotNull { id ->
+                now.handles[id]?.let { handle -> (now.items[handle] as? Track)?.let { it to next.view[ItemKey(handle)]?.box } }
+            }
+            .filter { (track, box) -> box != null && !isStraightOn(track) }
+            .groupBy({ (track, _) -> track.net }) { (_, box) -> box ?: Box.EMPTY }
+            .mapValues { (_, boxes) -> boxes.reduce(Box::merged) }
     }
 
     fun apply() {
@@ -84,7 +119,10 @@ internal class EqualJob(
         return now.nets.mapNotNull { net ->
             val added = (net.amount ?: return@mapNotNull null) - (before[net.net]?.amount ?: return@mapNotNull null)
             if (!now.words.tells(added)) return@mapNotNull null
-            (shown ?: open).view.board.topOf(net.net, open.view.board)?.let { it to "+${now.words(added)}" }
+            (waved[net.net]?.let { Point(it.center.x, it.top) } ?: (shown ?: open).view.board.topOf(net.net, open.view.board))?.let {
+                it to
+                    "+${now.words(added)}"
+            }
         }
     }
 
@@ -94,7 +132,7 @@ internal class EqualJob(
     override fun panels(): List<PanelSpec> {
         val equal = after ?: return emptyList()
         return listOf(
-            equalPanel(group) {
+            equalPanel(group, PartIcons.Lengths) {
                 EqualRows(equal, nets.takeIf { it.size < equal.nets.size }.orEmpty(), { document.menuOfNet(it.net) }, null)
             },
         )
@@ -103,6 +141,12 @@ internal class EqualJob(
     @Composable
     override fun Panel() = EqualToolPanel(this, document)
 }
+
+/** Whether [point] lies on the middle line of this. */
+private fun TrackSegment.isNear(point: Point): Boolean = Segment(start, end).distanceTo(point) <= ON_IT
+
+/** So near, in nanometres, is on a line. */
+private const val ON_IT = 1_000
 
 /** Opens the panel that makes [nets] as long as the rule of their group asks. */
 internal fun DesignDocument.matchEqual(nets: Set<Int>, mode: TuneMode? = null) {

@@ -3,19 +3,29 @@ package dittotrace.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Choice
 import com.isycat.compose.ditto.Ditto
@@ -33,6 +43,7 @@ import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Text
 import com.isycat.compose.ditto.Tone
+import com.isycat.compose.ditto.pressable
 import dittotrace.geometry.Point
 import dittotrace.painting.FlatEye
 import dittotrace.routing.MeanderSettings
@@ -126,12 +137,14 @@ private const val LENGTH_STEP = 0.05
 @Composable
 internal fun LengthRows(job: LengthJob, document: DesignDocument) {
     val most = job.rows.maxOf { maxOf(it.now, it.wanted) } / FULL
-    for (row in job.rows) {
-        Row(Modifier.fillMaxWidth().height(LENGTH_ROW), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            Text(row.name.shortIn(job), Modifier.width(64.dp))
-            LengthBar((row.now / most).toFloat(), (row.wanted / most).toFloat(), Modifier.weight(1f))
-            Text(tenths(row.now), Modifier.width(58.dp), align = TextAlign.End)
-            LengthMark(row.matches, "Too short")
+    LengthList {
+        for (row in job.rows) {
+            LengthListRow(
+                row.name.shortIn(job),
+                tenths(row.now),
+                shares = (row.now / most).toFloat() to (row.wanted / most).toFloat(),
+                mark = { LengthMark(row.matches, "Too short") },
+            )
         }
     }
     job.rows.filter { !it.matches }.maxByOrNull { it.missing }?.let { row ->
@@ -144,10 +157,89 @@ internal fun LengthRows(job: LengthJob, document: DesignDocument) {
     }
 }
 
+/** Rows that say how long nets are, one under the other. */
+@Composable
+internal fun LengthList(rows: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(1.dp)) { rows() }
+
+/**
+ * The row of a net that is so long, in [words]. Its bar has the [shares] of the longest that it comes to and that it is to have, and is
+ * left out without them.
+ */
+@Composable
+internal fun LengthListRow(
+    name: String,
+    words: String,
+    shares: Pair<Float, Float>?,
+    mark: @Composable () -> Unit,
+    isOn: Boolean = false,
+    isShort: Boolean = false,
+    nameWidth: Dp = 64.dp,
+    onPress: (() -> Unit)? = null,
+) {
+    val colors = Ditto.colors
+    val shape = RoundedCornerShape(8.dp)
+    val ink = if (isOn) colors.onSecondaryContainer else colors.onSurface
+    Row(
+        Modifier.fillMaxWidth().height(32.dp).clip(shape)
+            .then(if (isOn) Modifier.background(colors.secondaryContainer) else Modifier)
+            .then(if (onPress != null) Modifier.pressable(shape) { onPress() } else Modifier)
+            .padding(start = 6.dp, end = 4.dp),
+        Arrangement.spacedBy(6.dp),
+        Alignment.CenterVertically,
+    ) {
+        Text(name, Modifier.width(nameWidth), color = ink)
+        val bar = Modifier.weight(1f)
+        if (shares == null) {
+            Spacer(bar)
+        } else {
+            val colour = if (isOn) {
+                colors.primary
+            } else if (isShort) {
+                colors.warning
+            } else {
+                colors.outline
+            }
+            LengthBar(shares.first, shares.second, bar, colour)
+        }
+        MeasuredText(words, Modifier.width(58.dp), color = if (isShort && !isOn) colors.warning else ink, align = TextAlign.End)
+        mark()
+    }
+}
+
+/** What was measured, as "14.2 mm", with its unit as fields have it: close to the number, smaller and quiet. */
+@Composable
+internal fun MeasuredText(
+    words: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = Ditto.type.body,
+    color: Color = Ditto.colors.onSurface,
+    align: TextAlign = TextAlign.Unspecified,
+) {
+    val quiet = Ditto.colors.onSurfaceVariant
+    val number = words.substringBeforeLast(' ')
+    val unit = words.removePrefix(number).trim()
+    if (unit.isEmpty()) return Text(words, modifier, style, color, align = align)
+    val small = style.fontSize * UNIT_SIZE
+    Text(
+        buildAnnotatedString {
+            append(number.dropLast(1))
+            withStyle(SpanStyle(letterSpacing = small * UNIT_GAP)) { append(number.takeLast(1)) }
+            withStyle(SpanStyle(color = quiet, fontSize = small, fontWeight = FontWeight.Normal)) { append(unit) }
+        },
+        modifier,
+        style,
+        color,
+        align = align,
+    )
+}
+
+private const val UNIT_SIZE = 0.9f
+private const val UNIT_GAP = 0.13f
+
 /** Says that a net matches, or [why] it doesn't yet. */
 @Composable
 internal fun LengthMark(matches: Boolean, why: String) = if (matches) {
-    Icon(DittoIcons.Check, "Matches", size = MARK, tint = Ditto.colors.success)
+    Icon(DittoIcons.CheckCircle, "Matches", size = MARK, tint = Ditto.colors.success)
 } else {
     Icon(DittoIcons.Remove, why, size = MARK)
 }
@@ -175,7 +267,6 @@ internal fun LengthJob.labels(): List<Pair<Point, String>> = rows.filter { it.ad
     placeOf(row)?.let { it to "+${tenths(row.added)}" }
 }
 
-internal val LENGTH_ROW = 28.dp
 private val BAR = 6.dp
 private val MARK = 14.dp
 

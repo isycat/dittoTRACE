@@ -362,7 +362,7 @@ private fun boardFacts(document: DesignDocument, layers: Int): List<String> {
         job != null -> job.status
         routing != null -> listOfNotNull(
             routing,
-            open?.missingKnown?.let { "$it lines left to route" }.takeIf { " · " !in routing },
+            open?.missingKnown?.let { "${many(it, "line")} left to route" }.takeIf { " · " !in routing },
         )
         carried != null -> carried
         equal != null -> listOf(equal)
@@ -424,8 +424,11 @@ private fun equalInWords(document: DesignDocument): String? {
 
 /** The colour of the dot before what is said, or null where there is none. */
 private fun toneOf(document: DesignDocument): Tone? {
-    val equal = document.equal.shown?.let { document.equal.of(it.name) }
-    return if (equal?.areEqual == false) Tone.Warning else Tone.Failed.takeIf { document.problems.errors > 0 }
+    val equal = (document.tools.job as? EqualJob)?.after ?: document.equal.shown?.let { document.equal.of(it.name) }
+    return when {
+        equal != null -> if (equal.areEqual) Tone.Good else Tone.Warning
+        else -> Tone.Failed.takeIf { document.problems.errors > 0 }
+    }
 }
 
 private fun netsInWords(document: DesignDocument, nets: Set<Int>): String {

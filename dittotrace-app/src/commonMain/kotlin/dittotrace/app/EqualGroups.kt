@@ -37,9 +37,38 @@ internal class EqualGroups(private val document: DesignDocument) {
             return document.openBoard?.equalGroupOf(nets)?.takeIf { it.equalLengths.within != null }
         }
 
-    /** Whether the right column shows such a group, a problem of one, or the tool for it. */
+    /** Whether the right column shows such a group, a problem of one, the tool for it, or what a track of it may come to. */
     val isWide: Boolean
-        get() = document.tools.run { job is EqualJob || (job == null && (shown != null || document.problems.chosen?.unequal != null)) }
+        get() = document.tools.run {
+            val sketch = route?.sketch
+            job is EqualJob || (sketch != null && sketch.count == 1 && ofNet(sketch.net) != null) ||
+                (job == null && (shown != null || document.problems.chosen?.unequal != null))
+        }
+
+    /** The group that is looked at as a whole: all of it is chosen. */
+    private val whole: EqualNets?
+        get() = shown?.let { of(it.name) }?.takeIf { group -> document.tools.choice.nets.containsAll(group.nets.map { it.net }) }
+
+    /** The nets that keep the colours of their layers while all else is darker: those of the group that is looked at. */
+    val clear: Set<Int>
+        get() {
+            val job = document.tools.job
+            val fault = document.problems.chosen?.unequal
+            val group = when {
+                job is EqualJob -> of(job.group.name)
+                job != null -> null
+                fault != null && shown == null && document.tools.route == null -> of(fault.group)
+                    ?: return setOf(fault.longest.net, fault.shortest.net)
+                else -> whole
+            }
+            return group?.nets?.mapTo(HashSet()) { it.net }.orEmpty()
+        }
+
+    /** Which nets are lit where [chosen] are: those that get waves, and none where the whole group stands out by itself. */
+    fun litOf(chosen: Set<Int>): Set<Int> {
+        val job = document.tools.job
+        return if (job is EqualJob) job.lit else chosen.takeIf { whole == null || !document.sight.showing.dims }.orEmpty()
+    }
 
     fun of(name: String): EqualNets? = all.find { it.group == name }
 
