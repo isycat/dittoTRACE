@@ -27,8 +27,8 @@ import dittotrace.routing.Router
 import dittotrace.routing.RoutingSettings
 import dittotrace.routing.itemOf
 import dittotrace.routing.startSpreading
+import dittotrace.work.StopSign
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -55,7 +55,7 @@ internal class SpreadJob(private val document: DesignDocument, private val open:
 
     override suspend fun work() = snapshotFlow { apart }.collectLatest { apart ->
         val already = open.view.board.isSpread(apart)
-        val after = if (already) null else withContext(Background) { spread(apart) }
+        val after = if (already) null else beside { stop -> spread(apart, stop) }
         shown = after
         isApart = already
         hasNoRoom = !already && after == null
@@ -65,12 +65,15 @@ internal class SpreadJob(private val document: DesignDocument, private val open:
      * The board with the tracks so far [apart], or null where one can't go there. Tracks that end beside each other, as at pads, need some
      * way to come apart, so the first and last of it are left out where all of it can't be, and as little of it as will do.
      */
-    private fun spread(apart: Int): OpenBoard? {
+    private fun spread(apart: Int, stop: StopSign): OpenBoard? {
         val others = tracks.filter { it.net != stays.net }
         val step = others.map { it.net }.distinct().size * (apart + others.maxOf { it.widthOfTrack })
         val part = tracks.filter { it.net == stays.net }.maxOf { max(it.box.width, it.box.height).toInt() } / PARTS
         val ways = (0..TRIES).map { it * step } + (1..PARTS / 2).map { it * part }
-        return ways.distinct().sorted().firstNotNullOfOrNull { spread(apart, others, it) }
+        return ways.distinct().sorted().firstNotNullOfOrNull {
+            stop.check()
+            spread(apart, others, it)
+        }
     }
 
     /** The one in the middle, which stays. */

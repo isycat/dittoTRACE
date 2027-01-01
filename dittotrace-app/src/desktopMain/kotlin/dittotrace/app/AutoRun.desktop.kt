@@ -3,6 +3,7 @@ package dittotrace.app
 import dittotrace.autorouting.AutoRouteOptions
 import dittotrace.autorouting.AutoRouteStatus
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -19,7 +20,8 @@ internal actual suspend fun traceBeside(
         for (status in told) hear(reporter.news(status))
     }
     try {
-        traceHere(open, options, isStopped) { told.trySend(it) }
+        // The router waits for nothing, so it has to be told too when nobody wants it any more, as when the design is closed.
+        traceHere(open, options, { !isActive || isStopped() }) { told.trySend(it) }
     } finally {
         told.close()
     }
