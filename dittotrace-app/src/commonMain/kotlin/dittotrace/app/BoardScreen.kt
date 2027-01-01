@@ -170,7 +170,7 @@ private fun placePanel(part: Footprint, document: DesignDocument) = PanelSpec(PL
 private fun panelsOf(document: DesignDocument, open: OpenBoard): List<PanelSpec> {
     val lengths = equalPanels(document)
     val hidden = if (lengths.isEmpty() && document.tools.job !is EqualJob) emptySet() else setOf(PROBLEM, VARIANT)
-    return boardPanels(document, open, listPanels(document, open)).filter { it.key !in hidden } + lengths
+    return boardPanels(document, open, listPanels(document, open)).filter { it.key !in hidden } + lengths + TraceProgram.git.panel(document)
 }
 
 private fun listPanels(document: DesignDocument, open: OpenBoard) = listOf(

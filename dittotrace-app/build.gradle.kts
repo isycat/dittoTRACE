@@ -94,6 +94,7 @@ kotlin {
             implementation("dittoTRACE-kernel:dittotrace-yaml")
             implementation(project(":dittotrace-painting"))
             implementation(libs.renderer)
+            implementation("com.isycat:ditto-components-github")
         }
         commonTest.dependencies {
             implementation(libs.coroutines.test)

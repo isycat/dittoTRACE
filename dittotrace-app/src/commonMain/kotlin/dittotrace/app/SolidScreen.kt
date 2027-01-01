@@ -34,7 +34,7 @@ internal fun SolidScreen(document: DesignDocument, modifier: Modifier) {
         val body = solid?.parts?.find { it.handle in tools.choice.items }
         PanelArea(
             document.solidPanels,
-            listOf(PanelSpec(PARTS, "Parts", onRename = null) { PartsPanel(open, document) }) +
+            listOf(PanelSpec(PARTS, "Parts", onRename = null) { PartsPanel(open, document) }) + TraceProgram.git.panel(document) +
                 listOfNotNull(part).map {
                     PanelSpec(PLACE, it.reference, onRename = null, icon = PartIcons.Part) { SolidPartPanel(it, body, tools) }
                 },

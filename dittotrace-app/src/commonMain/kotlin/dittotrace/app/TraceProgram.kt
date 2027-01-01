@@ -10,6 +10,8 @@ import com.isycat.compose.ditto.Setting
 import com.isycat.compose.ditto.SettingsSection
 import com.isycat.compose.ditto.Tool
 import com.isycat.compose.ditto.asSettingWide
+import com.isycat.ditto.github.ui.GitExtension
+import com.isycat.editormodule.extension.EditorExtension
 import com.isycat.editormodule.host.ActionBarPiece
 import com.isycat.editormodule.host.EditorProgram
 import com.isycat.editormodule.host.HostDocuments
@@ -24,6 +26,12 @@ import toolkit.ui.SearchResult
 
 /** What dittoTRACE shows as a program of its own, beside what its module brings. */
 object TraceProgram {
+    /** Git for the projects that are open. */
+    internal val git = TraceGit(gitHere())
+
+    /** What the program has beside its module. */
+    val extensions: List<EditorExtension> = listOf(GitExtension(git.controller, "dittotrace.git"))
+
     /** A piece of the bar over a board, by which the person is asked how many buttons there should be. */
     val actionBar: ActionBarPiece
         get() {
@@ -63,11 +71,12 @@ object TraceProgram {
         if (!state.settings.interfaceSettings.asksActionBar) GitQuestion(SaveWish.OF_COMPUTER)
     }
 
-    /** Has the bars filled as the person chose. */
+    /** Has the bars filled as the person chose, and git at work. */
     @Composable
     fun KeepBars(state: HostDocuments) {
         val fill = state.settings.actionBar
         SideEffect { ActionButtons.fill = fill }
+        git.Layer(state)
     }
 }
 

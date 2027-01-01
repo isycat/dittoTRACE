@@ -157,7 +157,7 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     val job = document.tools.job?.takeIf { it.isOfDesign }
     PanelArea(
         document.sheetPanels,
-        panels +
+        panels + TraceProgram.git.panel(document) +
             listOfNotNull(
                 problem?.let {
                     problemPanel(open, problems, it)

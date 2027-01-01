@@ -64,7 +64,13 @@ class DesignDocument(
 
     var project: Project by mutableStateOf(project)
         private set
-    private var saved by mutableStateOf(project)
+
+    /** The project as it is where it is kept, or null where that place was let go of. */
+    private var saved: Project? by mutableStateOf(project)
+
+    /** Counts how often it was saved since it is open. */
+    internal var timesSaved: Int by mutableStateOf(0)
+        private set
 
     /** The board in the view, or null where the design has none. */
     var board: ProjectBoard? by mutableStateOf(project.head.boards.firstOrNull())
@@ -194,14 +200,23 @@ class DesignDocument(
     internal val variants = Variants(this)
     internal val boardPanels =
         PanelPlaces(
-            listOf(VARIANTS, LAYERS, DRAWINGS, TO_PLACE, CLICKS, AREA_ORDER, UNCONNECTED, PROBLEMS, BOARD_NETS),
+            listOf(VARIANTS, LAYERS, DRAWINGS, TO_PLACE, CLICKS, AREA_ORDER, UNCONNECTED, PROBLEMS, BOARD_NETS, GIT),
             listOf(LENGTHS, AUTO, ROUTE, GAP, PROBLEM, PAD, PLACE, SEVERAL, AREA, SHAPE, WORDS, TABLE, VARIANT),
             emptySet(),
             EqualWidth(equal),
+            AT_FOOT,
+            null,
         )
-    internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE))
+    internal val solidPanels = PanelPlaces(listOf(PARTS, GIT), listOf(PLACE), emptySet(), emptyMap(), AT_FOOT, null)
     internal val sheetPanels =
-        PanelPlaces(listOf(SHEETS, NETS, PROBLEMS), listOf(PROBLEM, PART, SEVERAL, POWER, SHEET_WORDS), setOf(NETS))
+        PanelPlaces(
+            listOf(SHEETS, NETS, PROBLEMS, GIT),
+            listOf(PROBLEM, PART, SEVERAL, POWER, SHEET_WORDS),
+            setOf(NETS),
+            emptyMap(),
+            AT_FOOT,
+            null,
+        )
 
     override val title: String get() = if (isProjectPlace(file)) file.name else file.nameWithoutExtension
 
@@ -282,6 +297,34 @@ class DesignDocument(
         file = written
         untitled = false
         saved = taken
+        timesSaved++
+    }
+
+    /** What git does to it: it changes the files under it, or lets go of them. */
+    internal val kept = Kept()
+
+    internal inner class Kept {
+        /** Has [read] in place of the project, as its files were changed. The steps before led to something else, so they go. */
+        fun replaceBy(read: Project) {
+            tools.putAway()
+            tools.jobs.drop()
+            tools.choice.choose(emptySet())
+            boardJoins.leave()
+            undo.clear()
+            last = null
+            leftBehindOnPurpose = null
+            openBoard = null
+            project = read
+            saved = read
+            board = board?.let { read.head.board(it.file) } ?: read.head.boards.firstOrNull()
+        }
+
+        /** Forgets where it is kept. It stays open, with all of it unsaved. */
+        fun letGo() {
+            file = placeOfNew(title)
+            untitled = true
+            saved = null
+        }
     }
 
     /** What did not come along from KiCad, until the person was told. */
@@ -470,3 +513,7 @@ internal const val PIN = "pin"
 internal const val PADS = "pads"
 internal const val FOOTPRINT = "footprint"
 internal const val SHEET_WORDS = "sheet-words"
+internal const val GIT = "git"
+
+/** Those that stand at the foot of their side. */
+private val AT_FOOT = setOf(GIT)

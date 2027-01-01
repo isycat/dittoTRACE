@@ -29,7 +29,7 @@ internal val trace: EditorProgram = EditorProgram(
     start = { TraceProgram.Start(it, trace) },
 )
 
-internal fun traceModules() = listOf(TraceModule())
+internal fun traceModules() = listOf(TraceModule()) + TraceProgram.extensions
 
 /** Names the directory in the person's home where their choices are kept. */
 internal const val PRODUCT = "dittotrace"

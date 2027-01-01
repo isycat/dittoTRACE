@@ -11,6 +11,7 @@ import com.isycat.compose.ditto.Preset
 import com.isycat.compose.ditto.PresetGroup
 import com.isycat.compose.ditto.RecentDocument
 import com.isycat.compose.ditto.StartAction
+import com.isycat.ditto.github.ui.GitHubActions
 import com.isycat.editormodule.Command
 import com.isycat.editormodule.frame.HostStart
 import com.isycat.editormodule.frame.recentMenu
@@ -26,6 +27,7 @@ import toolkit.appshell.keys.KeyDeclaration
 import toolkit.appshell.keys.chordOf
 import toolkit.files.FilePath
 import toolkit.files.shown
+import toolkit.text.loc
 import toolkit.ui.MenuItem
 import toolkit.ui.keyCaps
 
@@ -34,9 +36,14 @@ import toolkit.ui.keyCaps
 internal fun StartScreen(state: HostDocuments, program: EditorProgram) {
     val keymap = state.settings.keymap
     val bringIn = KeyAction(BRING_IN) { state.askKicad() }
-    val actions = listOf(
+    val git = TraceProgram.git
+    val fromGitHub = GitHubActions.Open.takeIf { it.available(git.controller) }?.let { action ->
+        StartAction(action.title.loc, "A project in a repository", action.icon) { action.run(git.controller) }
+    }
+    val actions = listOfNotNull(
         StartAction("New design", "A schematic and a board", DittoIcons.Add, keyCaps(keymap.label(Command.NEW))) { state.newDocument() },
         StartAction("Open", "A design saved before", DittoIcons.FolderOpen, keyCaps(keymap.label(Command.OPEN))) { state.chooseFile() },
+        fromGitHub,
         StartAction(BRING_IN_TITLE, "Schematic and board", ExportIcons.BringIn, keyCaps(keymap.label(BRING_IN))) { state.askKicad() },
     )
     val samples = Sample.entries.map { Preset(it.title, it.drawing, it.about) { state.show(it.open(state.moduleContext), DesignType) } }
@@ -91,13 +98,17 @@ internal fun traceMenu(state: HostDocuments, rows: HostMenu): List<MenuItem> {
         tip = refusal,
         searchAs = DrawingFile.TITLE,
     ) { state.bringInDrawing() }
+    val git = TraceProgram.git
     return listOf(
-        listOf(
+        listOfNotNull(
             rows.new.shownAs("New", DittoIcons.NoteAdd),
             rows.open.shownAs(icon = DittoIcons.FolderOpen),
+            git.entry(GitHubActions.Open),
             rows.recent.shownAs("Recent", DittoIcons.History),
         ),
-        listOf(rows.save, rows.saveAs.shownAs(icon = ExportIcons.SaveAs)) + saving +
+        listOf(rows.save, rows.saveAs.shownAs(icon = ExportIcons.SaveAs)) + saving.filter { it.label == SAVE_AS_PROJECT } +
+            listOfNotNull(git.entry(GitHubActions.Connect), git.entry(GitHubActions.Disconnect)) +
+            saving.filter { it.label != SAVE_AS_PROJECT } +
             MenuItem("Import", icon = DittoIcons.Download, children = listOf(kicad, drawing)) + printing,
         others,
         listOfNotNull(rows.preferences, rows.about, rows.quit?.shownAs(icon = DittoIcons.Close)),

@@ -18,8 +18,10 @@ internal class DesignSnapshot(
     private val onSaved: (FilePath, Project) -> Unit,
 ) : DocumentSnapshot {
     override suspend fun write(files: FileStore, file: FilePath) {
+        val known = before?.takeIf { file == home }
+        onGitHub(file)?.let { return TraceProgram.git.filesOf(it).writeProject(it.directoryPath(), taken, known) }
         if (!isProjectPlace(file)) return writeAlone(files, file)
-        for (step in taken.savingSteps(before?.takeIf { file == home })) {
+        for (step in taken.savingSteps(known)) {
             val path = step.path.split('/').fold(file, FilePath::resolve)
             when (step) {
                 is SavingStep.Write -> files.write(path, step.content)
