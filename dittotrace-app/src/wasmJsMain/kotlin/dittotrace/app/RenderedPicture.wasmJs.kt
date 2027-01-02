@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import com.isycat.compose.ditto.Ditto
 import com.isycat.ditto3d.renderer.CanvasRenderer
 import com.isycat.ditto3d.renderer.MemoryView
@@ -24,6 +23,7 @@ import com.isycat.ditto3d.renderer.Renderer
 import com.isycat.ditto3d.renderer.open
 import dittotrace.painting.SolidMesh
 import kotlinx.browser.document
+import kotlinx.browser.window
 import org.khronos.webgl.Int32Array
 import org.khronos.webgl.Uint8Array
 import org.khronos.webgl.set
@@ -44,7 +44,6 @@ internal actual fun RenderedPicture(picture: Picture, modifier: Modifier) {
     DisposableEffect(canvas) { onDispose { canvas.close() } }
     LaunchedEffect(canvas) { canvas.open() }
     if (canvas.state == CanvasBehind.State.FAILED) return NothingDrawn("the browser has no WebGPU", modifier)
-    val density = LocalDensity.current.density
     val ground = Ditto.colors.surface
     val isReady = canvas.state == CanvasBehind.State.READY
     DisposableEffect(isReady, picture) {
@@ -52,7 +51,7 @@ internal actual fun RenderedPicture(picture: Picture, modifier: Modifier) {
         onDispose {}
     }
     Box(
-        modifier.onGloballyPositioned { canvas.place(it.boundsInWindow(), density) }.drawBehind {
+        modifier.onGloballyPositioned { canvas.place(it.boundsInWindow()) }.drawBehind {
             if (isReady) drawRect(Color.Transparent, blendMode = BlendMode.Clear) else drawRect(ground)
         },
     )
@@ -126,11 +125,13 @@ private class CanvasBehind(isOver: Boolean, private val isSolid: Boolean) : Auto
         style.height = "100%"
     }
 
-    fun place(bounds: Rect, density: Float) = with(place.style) {
-        left = "${bounds.left / density}px"
-        top = "${bounds.top / density}px"
-        width = "${bounds.width / density}px"
-        height = "${bounds.height / density}px"
+    /** Puts it where [bounds] are, in pixels of the screen. Those of the page are larger by its own ratio, whatever size the interface has. */
+    fun place(bounds: Rect) = with(place.style) {
+        val ratio = window.devicePixelRatio
+        left = "${bounds.left / ratio}px"
+        top = "${bounds.top / ratio}px"
+        width = "${bounds.width / ratio}px"
+        height = "${bounds.height / ratio}px"
     }
 
     override fun close() {
