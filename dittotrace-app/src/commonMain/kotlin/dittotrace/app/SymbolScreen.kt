@@ -26,7 +26,6 @@ import com.isycat.compose.ditto.ActionBar
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Edge
-import com.isycat.compose.ditto.Fact
 import com.isycat.compose.ditto.FloatingMenus
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
@@ -73,7 +72,7 @@ private fun BoxScope.SymbolScreen(document: PartDocument) {
     FlatSymbol(tools)
     EyeBeside(document.panels) { tools.menus.view() }
     val facts = listOfNotNull(chosenInWords(document), "grid ${millimetres(tools.step)}", tools.sight.eye?.let { "${it.percent}%" })
-    ViewStatus(Fact(facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
+    ViewStatus(facts.joinToString(" \u00b7 "), Modifier.align(Alignment.BottomStart))
     Panels(document)
     ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
 }

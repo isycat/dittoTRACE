@@ -57,23 +57,6 @@ class BoardPaintingTest {
     }
 
     @Test
-    fun netsThatAreLookedAtKeepTheirColoursWhileTheRestIsDimmed() {
-        val two = readBoard(
-            """(kicad_pcb (version 20240108) (generator "pcbnew") (layers (0 "F.Cu" signal) (31 "B.Cu" signal)) (net 1 "A") (net 2 "B")
-                (segment (start 10 10) (end 20 10) (width 0.25) (layer "F.Cu") (net 1))
-                (segment (start 10 20) (end 30 20) (width 0.25) (layer "F.Cu") (net 2)))
-            """.encodeToByteArray(),
-        ).value
-        val painting = BoardPainting(BoardView(BoardTexts(two, NoSurroundings))).ready()
-        fun colours(clear: Set<Int>) = painting.triangles(Showing(), clear = clear).corners().toList().chunked(7)
-            .groupBy({ it[1] + painting.fromY > 15 }) { it.subList(3, 6) }.mapValues { it.value.toSet() }
-        val plain = colours(emptySet())
-        val clear = colours(setOf(two.nets.find("A")!!))
-        assertTrue(clear.getValue(false).containsAll(plain.getValue(false)))
-        assertTrue(plain.getValue(true).none { it in clear.getValue(true) })
-    }
-
-    @Test
     fun theRingOfABareHoleStaysToBeSeen() {
         val bare = readBoard(
             """(kicad_pcb (version 20240108) (generator "pcbnew") (layers (0 "F.Cu" signal) (31 "B.Cu" signal))

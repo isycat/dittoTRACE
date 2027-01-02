@@ -21,6 +21,7 @@ import com.isycat.compose.ditto.MenuEntry
 import com.isycat.compose.ditto.PanelPlaces
 import com.isycat.compose.ditto.Scheme
 import com.isycat.compose.ditto.StatusLine
+import com.isycat.compose.ditto.Tone
 import com.isycat.compose.ditto.ViewEye
 import toolkit.ui.interfaceFonts
 
@@ -36,15 +37,18 @@ private fun OnTheView(modifier: Modifier, content: @Composable () -> Unit) = Box
     DittoTheme(Scheme.Dark, Ditto.touch, interfaceFonts, reduceMotion = Ditto.motion.reduced, words = Ditto.words, content = content)
 }
 
-/** The status text at the bottom left. Where it would reach under the tools at the middle, it stands over them. */
+/**
+ * The status text at the bottom left, [words] after a dot that says by its [state] whether anything is wrong. Where it would reach under the tools at the middle, it stands over
+ * them.
+ */
 @Composable
-internal fun ViewStatus(fact: Fact, modifier: Modifier) {
+internal fun ViewStatus(words: String, modifier: Modifier, state: Tone = Tone.Good) {
     val aboveTools = Modifier.layout { measurable, constraints ->
         val text = measurable.measure(constraints)
         val isLong = text.width > (constraints.maxWidth - TOOLS_WIDE.roundToPx()) / 2
         layout(text.width, text.height + if (isLong) TOOLS_HIGH.roundToPx() else 0) { text.place(0, 0) }
     }
-    OnTheView(modifier.then(aboveTools)) { StatusLine(listOf(fact), emptyList(), onView = true) }
+    OnTheView(modifier.then(aboveTools)) { StatusLine(listOf(Fact(words, state = state)), emptyList(), onView = true) }
 }
 
 /** The room that the bar with the tools takes at the bottom of a view. */

@@ -196,8 +196,6 @@ class DesignDocument(
         PanelPlaces(
             listOf(VARIANTS, LAYERS, DRAWINGS, TO_PLACE, CLICKS, AREA_ORDER, UNCONNECTED, PROBLEMS, BOARD_NETS),
             listOf(LENGTHS, AUTO, ROUTE, GAP, PROBLEM, PAD, PLACE, SEVERAL, AREA, SHAPE, WORDS, TABLE, VARIANT),
-            emptySet(),
-            EqualWidth(equal),
         )
     internal val solidPanels = PanelPlaces(listOf(PARTS), listOf(PLACE))
     internal val sheetPanels =

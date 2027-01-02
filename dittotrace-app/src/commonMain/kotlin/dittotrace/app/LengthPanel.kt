@@ -264,7 +264,7 @@ private fun String.shortIn(job: LengthJob): String = removePrefix(job.title).tri
 
 /** Where on the board how much was added, for the labels there. */
 internal fun LengthJob.labels(): List<Pair<Point, String>> = rows.filter { it.added > LEAST_ADDED }.mapNotNull { row ->
-    placeOf(row)?.let { it to "+${tenths(row.added)}" }
+    (frames[row.net]?.top ?: placeOf(row))?.let { it to "+${tenths(row.added)}" }
 }
 
 private val BAR = 6.dp

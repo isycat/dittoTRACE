@@ -72,6 +72,12 @@ internal class BoardSight(val tints: LayerTints = LayerTints(), private val chos
     /** The layer that is worked on. */
     var layer: Layer by mutableStateOf(Layer.FRONT_COPPER)
 
+    /** Goes on to work on [layer], which is then to be seen. */
+    fun workOn(layer: Layer) {
+        if (layer != this.layer) show(listOf(layer), isShown = true)
+        this.layer = layer
+    }
+
     fun show(layers: Collection<Layer>, isShown: Boolean) {
         shown = shown.copy(hidden = if (isShown) shown.hidden - layers.toSet() else shown.hidden + layers)
     }

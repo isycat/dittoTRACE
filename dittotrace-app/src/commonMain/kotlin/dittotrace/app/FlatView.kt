@@ -79,6 +79,12 @@ internal open class FlatSight {
     /** How far off a thing on a board the pointer still finds it. */
     val reach: Int get() = (REACH * (eye?.run { scale * units } ?: 0.0)).toInt()
 
+    /** How many pixels are one of those that sizes are given in, as the view has it. */
+    var density: Float = 1f
+
+    /** How far frames stay off what they are around. */
+    val roomAround: Double get() = ROOM * density * (eye?.run { scale * units } ?: 0.0)
+
     /** Brings [at] into the middle, large enough to see what is there. */
     fun lookAt(at: Point) {
         eye = eye?.run { copy(x = at.x / units, y = at.y / units, scale = minOf(scale, NEAR)) }
@@ -90,6 +96,7 @@ internal open class FlatSight {
 
         /** The same in pixels. */
         const val REACH = 6
+        const val ROOM = 6
     }
 }
 
@@ -191,7 +198,11 @@ internal fun FlatView(
             }
             free.map { it.look(size, look) }.minBy { it.scale }
         }
-        SideEffect { sight.framing = framing }
+        val density = LocalDensity.current.density
+        SideEffect {
+            sight.framing = framing
+            sight.density = density
+        }
         LaunchedEffect(sight, size, sight.eye == null) {
             if (sight.eye == null) sight.eye = framing(null)
         }
