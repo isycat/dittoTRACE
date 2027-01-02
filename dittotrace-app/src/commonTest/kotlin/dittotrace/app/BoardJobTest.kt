@@ -22,7 +22,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class BoardJobTest {
@@ -114,6 +116,34 @@ class BoardJobTest {
         val back = AutoWire.readEnd(AutoWire.end(end), end.after.project.toFile())
         assertTrue(back.result.isComplete)
         assertTrue(back.after.view.board.tracedSince(board) > 0)
+    }
+
+    /** The work on a job ends with the view and begins again with it, as where another tab is in front for a while. */
+    @Test
+    fun aFinishedRunIsNotDoneAgainWhenTheViewComesBack() {
+        val job = traceAll()
+        val (result, traced) = job.result to board
+        runTest {
+            val work = async { job.work() }
+            withContext(Dispatchers.Default) { delay(LONG_ENOUGH) }
+            yield()
+            work.cancel()
+        }
+        assertSame(result, job.result)
+        assertSame(traced, board)
+        document.undo.undo()
+        assertNull(document.undo.nextUndo, "There is one step")
+        assertTrue(tracks().none())
+    }
+
+    @Test
+    fun aFinishedRunCanBeAskedForAgain() {
+        val job = traceAll()
+        val result = job.result
+        job.start()
+        workOn(job) { job.result != null }
+        assertNotSame(result, job.result)
+        assertTrue(tracks().any())
     }
 
     @Test
@@ -299,6 +329,9 @@ class BoardJobTest {
     private companion object {
         const val TRIES = 200
         const val PAUSE = 50L
+
+        /** More than a run on the small board takes, in milliseconds. */
+        const val LONG_ENOUGH = 2_000L
         const val LITTLE = 10_000
         const val WANTED = 500_000
         const val FAR = 100_000_000

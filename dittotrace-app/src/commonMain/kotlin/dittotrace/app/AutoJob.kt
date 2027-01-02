@@ -127,7 +127,8 @@ internal class AutoJob(private val document: DesignDocument, val open: OpenBoard
     }
 
     override suspend fun work() = snapshotFlow { run }.collectLatest { run ->
-        if (run == 0) return@collectLatest
+        // This begins anew when the tab comes back to the front. A run that is done by then isn't done again.
+        if (run == 0 || result != null) return@collectLatest
         // The panel says that it runs before a design is packed for the worker of a page.
         delay(FIRST_FRAME)
         val wanted = options.copy(
