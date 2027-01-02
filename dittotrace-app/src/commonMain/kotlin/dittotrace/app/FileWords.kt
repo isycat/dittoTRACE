@@ -10,8 +10,8 @@ internal object FileWords {
 
     /** What a [text] at [key] says. */
     fun value(key: String, text: String): String = when (text) {
-        "true" -> if (key in OPPOSITES) NO else YES
-        "false" -> if (key in OPPOSITES) YES else NO
+        "true" -> if (key in OPPOSITES) OFF else YES
+        "false" -> if (key in OPPOSITES) ON else NO
         else -> when (key) {
             "footprint" -> text.withoutMark()
             "thickness" -> measured(key, text)
@@ -26,8 +26,21 @@ internal object FileWords {
     const val YES = "Yes"
     const val NO = "No"
 
+    /** How a switch on a part stands. */
+    const val ON = "On"
+    const val OFF = "Off"
+
+    /** What a part can be left out of, by its name in files, and the switch for that, which is on where nothing is said. */
+    val LEFT_OUT = mapOf(
+        "parts list" to "In the parts list",
+        "board" to "On the board",
+        "placement" to "In the placement file",
+        "schematic" to "In the schematic",
+        "simulation" to "In the simulation",
+    )
+
     /** Said of what is left out, where the app says what is there. */
-    private val OPPOSITES = setOf("not fitted")
+    val OPPOSITES = setOf("not fitted", "not in parts list", "not on board", "not in placement", "not in simulation")
 
     /** One of them, and several or the value itself. */
     private val NAMES: Map<String, Pair<String, String>> = mapOf(
@@ -62,7 +75,10 @@ internal object FileWords {
         "back" to ("Side" to "Side"),
         "from" to ("Symbol" to "Symbol"),
         "not fitted" to ("Fitted" to "Fitted"),
-        "leaves out" to ("Excluded from" to "Excluded from"),
+        "not in parts list" to ("In the parts list" to "In the parts list"),
+        "not on board" to ("On the board" to "On the board"),
+        "not in placement" to ("In the placement file" to "In the placement file"),
+        "not in simulation" to ("In the simulation" to "In the simulation"),
         "joins" to ("Pads" to "Pads"),
         "as" to ("Fill" to "Fill"),
         "hole" to ("Drill" to "Drill"),

@@ -58,6 +58,8 @@ private class ChangeRows {
             key == "pads" -> named(before, after) { pad, old, new -> say(owner, "Pin $pad", netOf(old), netOf(new)) }
             key == "outline" || key == "holes" -> corners(owner, FileWords.of(key), before.items, after.items)
             before != null && after != null && before::class != after::class -> sum(key, before, after)
+            key == "leaves out" -> leftOut(owner, before.texts, after.texts)
+            key in FileWords.OPPOSITES && owner != null -> switch(owner, key, before, after)
             some is Items -> list(owner, key, before.items, after.items)
             some is Entries -> entries(owner, key, before, after)
             key in LINES -> line(owner ?: FileWords.of(key), FileWords.of(key), before?.first, after?.first)
@@ -76,6 +78,20 @@ private class ChangeRows {
         fun of(corners: List<FileContent>) = if (corners.isEmpty()) null else many(corners.size, "corner")
         if (before.size != after.size) return say(owner, name, of(before), of(after))
         say(owner, name, null, "${before.indices.count { before[it] != after[it] }} of ${of(after)} moved")
+    }
+
+    private fun switch(owner: String, key: String, before: FileContent?, after: FileContent?) {
+        fun of(side: FileContent?) = side?.let { FileWords.value(key, it.first) } ?: FileWords.ON
+        say(owner, FileWords.of(key), of(before), of(after))
+    }
+
+    /** What a part is left out of, each as the switch it is. A board names the parts themselves, which are only counted. */
+    private fun leftOut(owner: String?, before: Set<String>, after: Set<String>) {
+        val differing = (before + after).filter { it in before != it in after }
+        fun of(side: Set<String>, one: String) = if (one in side) FileWords.OFF else FileWords.ON
+        for (one in differing) FileWords.LEFT_OUT[one]?.let { say(owner, it, of(before, one), of(after, one)) }
+        val parts = differing.count { it !in FileWords.LEFT_OUT }
+        if (parts > 0) say(owner, FileWords.of("parts"), null, "$parts changed")
     }
 
     private fun changedOf(owner: String, key: String, before: FileContent?, after: FileContent?) {
@@ -114,7 +130,7 @@ private class ChangeRows {
             return say(owner, FileWords.of(key), joined(Items(before), key), joined(Items(after), key))
         }
         val pairs = pairs(before, after, IDENTITIES)
-        if (pairs.size > MANY) return say(owner, FileWords.of(key), null, "${pairs.size} changed")
+        if (pairs.size > MANY) return say(owner, FileWords.of(key), null, "${pairs.size} ${whatHappened(pairs)}")
         for ((old, new) in pairs) item(owner, key, old, new)
     }
 
@@ -212,11 +228,25 @@ private class ChangeRows {
 
 private val FileContent?.items: List<FileContent> get() = (this as? Items)?.items.orEmpty()
 
+private val FileContent?.texts: Set<String>
+    get() = when (this) {
+        null -> emptySet()
+        is Items -> items.mapTo(LinkedHashSet()) { it.first }
+        else -> setOf(first)
+    }
+
+/** What is said of many things at once, in the words of the git panel. */
+private fun whatHappened(pairs: List<Pair<FileContent?, FileContent?>>): String = when {
+    pairs.all { it.first == null } -> "added"
+    pairs.all { it.second == null } -> "deleted"
+    else -> "changed"
+}
+
 /** A list of entries of one key each as one, by these keys. */
 private fun byName(items: List<FileContent>) = Entries(items.filterIsInstance<Entries>().fold(emptyMap()) { all, one -> all + one.entries })
 
 private fun joined(content: FileContent, key: String = ""): String? = content.items.takeIf { it.isNotEmpty() }?.joinToString(", ") {
-    if (key == "leaves out" || key == "keeps out") FileWords.plain(it.first) else layerWords(it.first) ?: it.first
+    if (key == "keeps out") FileWords.plain(it.first) else layerWords(it.first) ?: it.first
 }
 
 private fun netOf(pad: FileContent?): String? = (if (pad is Words) pad.text else pad.words("net"))?.removePrefix("/")

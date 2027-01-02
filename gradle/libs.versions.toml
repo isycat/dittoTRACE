@@ -9,7 +9,7 @@ ktlint = "1.8.0"
 detekt = "1.23.8"
 
 # The window, documents, tabs, saving and Preferences, as every ditto app has them, and the parts of the design standard, which it brings.
-editorHost = "0.68.0"
+editorHost = "0.71.0"
 renderer = "0.1.0-SNAPSHOT"
 skiko = "0.156.1"
 jsJoda = "3.2.0"

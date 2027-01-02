@@ -46,6 +46,29 @@ class FileChangesTest {
     }
 
     @Test
+    fun whatAPartIsLeftOutOfIsToldAsItsSwitches() {
+        fun part(more: String) = "parts:\n  - part: C1\n    at: 1,2\n$more"
+        fun told(before: String, after: String) =
+            fileChanges(board, part(before), part(after)).map { "${it.name}: ${it.before} > ${it.after}" }
+        assertEquals(listOf("C1: Fitted: On > Off"), told("", "    not fitted: true\n"))
+        assertEquals(listOf("C1: In the parts list: On > Off"), told("", "    leaves out: [parts list]\n"))
+        assertEquals(
+            listOf("C1: In the placement file: Off > On", "C1: On the board: On > Off"),
+            told("    leaves out: [parts list, placement]\n", "    leaves out: [parts list, board]\n"),
+        )
+        assertEquals(listOf("C1: In the parts list: Off > On"), told("    not in parts list: true\n", ""))
+    }
+
+    @Test
+    fun manyAtOnceAreCountedByWhatHappened() {
+        val none = "parts: []\n"
+        val many = (1..101).joinToString("", "parts:\n") { "  - part: C$it\n    at: $it,2\n" }
+        assertEquals(listOf(ValueChange("Parts", null, "101 added")), fileChanges(board, none, many))
+        assertEquals(listOf(ValueChange("Parts", null, "101 deleted")), fileChanges(board, many, none))
+        assertEquals(listOf(ValueChange("Parts", null, "101 changed")), fileChanges(board, many, many.replace(",2", ",3")))
+    }
+
+    @Test
     fun whatIsNewOrGoneSaysWhatItIs() {
         val (start, end) = boardText.indexOf("  - part: D1") to boardText.indexOf("  - part: J1")
         val without = boardText.removeRange(start, end)

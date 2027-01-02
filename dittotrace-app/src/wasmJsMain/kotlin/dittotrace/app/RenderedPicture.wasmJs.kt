@@ -30,6 +30,7 @@ import org.khronos.webgl.set
 import org.w3c.dom.CanvasRenderingContext2D
 import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLElement
+import toolkit.ui.PagePictures
 
 /**
  * In a page the renderer draws only onto a canvas of its own. That one lies behind Compose's, which is cleared where the picture is, so
@@ -69,6 +70,13 @@ private class CanvasBehind(isOver: Boolean, private val isSolid: Boolean) : Auto
     private var output: CanvasRenderer? = null
     private var isClosed = false
 
+    /** What is on the [canvas], which a browser empties once it is shown: a picture of the page, as feedback has, draws it again. */
+    private var shown: Picture? = null
+    private val noLongerPictured = PagePictures.canvas({ canvas.takeIf { shown != null && it.style.display != "none" } }) { drawn ->
+        shown?.let(::draw)
+        drawn()
+    }
+
     var state by mutableStateOf(State.OPENING)
         private set
 
@@ -96,6 +104,7 @@ private class CanvasBehind(isOver: Boolean, private val isSolid: Boolean) : Auto
     }
 
     fun draw(picture: Picture) {
+        shown = picture
         output?.render(picture.frame, shelf?.draws(picture.solids).orEmpty(), picture.overlays)
         val isHalved = output != null && picture.finer > 2
         if (isHalved) halve()
@@ -126,6 +135,7 @@ private class CanvasBehind(isOver: Boolean, private val isSolid: Boolean) : Auto
 
     override fun close() {
         isClosed = true
+        noLongerPictured()
         output?.close()
         renderer?.close()
         place.remove()
