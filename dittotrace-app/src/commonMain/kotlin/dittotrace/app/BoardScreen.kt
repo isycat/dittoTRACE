@@ -19,7 +19,6 @@ import com.isycat.compose.ditto.ActionBar
 import com.isycat.compose.ditto.BesidePanels
 import com.isycat.compose.ditto.DittoIcons
 import com.isycat.compose.ditto.Edge
-import com.isycat.compose.ditto.Fact
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
 import com.isycat.compose.ditto.MenuLine
@@ -149,7 +148,7 @@ private fun routePanels(document: DesignDocument, open: OpenBoard): List<PanelSp
     val sketch = route.sketch ?: return emptyList()
     return listOf(
         PanelSpec(ROUTE, headingOf(sketch, open.view.board), onRename = null, icon = TraceIcons.Route) {
-            RoutePanel(route, sketch, document.tools, document.equal.spanFor(sketch, open))
+            RoutePanel(route, sketch, document, document.equal.spanFor(sketch, open))
         },
     )
 }
@@ -315,8 +314,9 @@ private fun BoxScope.OverBoard(document: DesignDocument, view: BoardView?, end: 
     EyeBeside(document.boardPanels) { listOf(document.frameKey.item(), MenuLine) + viewMenu(document) }
     val layers = view?.board?.layers?.copperCount ?: return
     ViewStatus(
-        Fact(boardFacts(document, layers).joinToString(" · "), state = toneOf(document)),
+        boardFacts(document, layers).joinToString(" · "),
         Modifier.align(Alignment.BottomStart),
+        toneOf(document),
     )
 }
 
@@ -422,12 +422,14 @@ private fun equalInWords(document: DesignDocument): String? {
     return "${if (nets.size < equal.nets.size) netsInWords(document, nets) else equal.group} \u00b7 ${equal.countInWords}"
 }
 
-/** The colour of the dot before what is said, or null where there is none. */
-private fun toneOf(document: DesignDocument): Tone? {
+/** The colour of the dot before what is said: whether the nets that are looked at are equal, or else the worst that is known of the board. */
+internal fun toneOf(document: DesignDocument): Tone {
     val equal = (document.tools.job as? EqualJob)?.after ?: document.equal.shown?.let { document.equal.of(it.name) }
     return when {
         equal != null -> if (equal.areEqual) Tone.Good else Tone.Warning
-        else -> Tone.Failed.takeIf { document.problems.errors > 0 }
+        document.problems.errors > 0 -> Tone.Failed
+        document.problems.all.isNotEmpty() || document.leftovers.all.isNotEmpty() || refused(document) != null -> Tone.Warning
+        else -> Tone.Good
     }
 }
 

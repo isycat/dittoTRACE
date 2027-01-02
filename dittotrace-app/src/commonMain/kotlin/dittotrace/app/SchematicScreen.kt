@@ -138,7 +138,8 @@ private fun BoxScope.Schematic(open: OpenSchematic, document: DesignDocument) {
     LookForProblems(open, problems, document.project.head.accepted, document.shelf.known)
     val problem = problems.chosen?.takeIf { problems.isOn && it.sheet == place.path }
     sight.eye?.let { eye -> if (problem != null) ProblemMark(open, problem, eye) }
-    ViewStatus(withProblems(problems, facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
+    val (words, state) = withProblems(problems, facts.joinToString(" \u00b7 "))
+    ViewStatus(words, Modifier.align(Alignment.BottomStart), state)
     JoinQuestion(document, Modifier.align(Alignment.TopCenter).padding(top = BELOW_BAR).underNotices())
     LeftoversAsked(document, Modifier.align(Alignment.TopCenter).padding(top = BELOW_BAR).underNotices())
     val scope = rememberCoroutineScope()

@@ -15,9 +15,11 @@ import dittotrace.board.lengths.NetList
 import dittotrace.board.rules.RuleBook
 import dittotrace.board.rules.partner
 import dittotrace.geometry.Point
+import dittotrace.geometry.Segment
 import dittotrace.routing.MeanderSettings
 import dittotrace.work.StopSign
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.withContext
 
 /** What the lengths of nets are matched to and how the waves look that make tracks longer. */
 internal data class LengthWishes(
@@ -31,6 +33,9 @@ internal data class LengthWishes(
     /** Lengths that differ by no more than this match. */
     val within: Int = WITHIN,
     val waves: MeanderSettings = MeanderSettings(),
+
+    /** Where the waves of a net go whose frame was pulled. */
+    val places: Map<Int, Segment> = emptyMap(),
 ) {
     private companion object {
         const val WITHIN = 500_000
@@ -45,8 +50,22 @@ internal class LengthRow(val net: Int, val name: String, val before: Double, val
 }
 
 /** Gives [nets] of [open] the same length, with waves in the tracks of those that are shorter. */
-internal class LengthJob(private val document: DesignDocument, private val open: OpenBoard, private val nets: List<Int>) : BoardJob {
+internal class LengthJob(private val document: DesignDocument, private val open: OpenBoard, private val nets: List<Int>) : WaveJob {
     var wishes: LengthWishes by mutableStateOf(LengthWishes(isInsidePairs = nets.size == 2 && open.rules.facts.partner(nets[0]) == nets[1]))
+
+    override var waves: MeanderSettings
+        get() = wishes.waves
+        set(value) {
+            wishes = wishes.copy(waves = value)
+        }
+    override var places: Map<Int, Segment>
+        get() = wishes.places
+        set(value) {
+            wishes = wishes.copy(places = value)
+        }
+
+    override var frames: Map<Int, WaveFrame> by mutableStateOf(emptyMap())
+        private set
 
     var rows: List<LengthRow> by mutableStateOf(emptyList())
         private set
@@ -75,8 +94,11 @@ internal class LengthJob(private val document: DesignDocument, private val open:
             )
         }
 
-    override suspend fun work() = snapshotFlow { wishes }.collectLatest { wishes ->
+    // While a frame is pulled, the waves come after it as fast as they can be laid.
+    override suspend fun work() = snapshotFlow { wishes }.conflate().collect { wishes ->
         val (after, found) = beside { stop -> matched(open.rules, wishes, stop) }
+        val laid = after.facts.board
+        frames = withContext(Background) { laid.waveFrames(open.view.board, wishes.places) }.keeping(frames, wishes.places)
         shown = if (after === open.rules) null else open.with(after)
         rows = found
     }
@@ -92,7 +114,7 @@ internal class LengthJob(private val document: DesignDocument, private val open:
             if (goal - has <= wishes.within) continue
             // The kernel counts what comes after a resistor. Where that is not asked for, it is asked to reach so much more.
             val behind = lengths(open.nets, wishes.copy(followsResistors = true)).getValue(net) - has
-            val match = book.withMatchedLengths(listOf(net), (goal + behind).toLong(), wishes.waves)
+            val match = book.withMatchedLengths(listOf(net), (goal + behind).toLong(), wishes.waves, places = wishes.places)
             if (match.short.isEmpty()) book = book.after(match.board)
         }
         val now = if (book === rules) before else lengths(open.nets.after(book.facts), wishes)

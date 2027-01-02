@@ -3,9 +3,6 @@ package dittotrace.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import com.isycat.compose.ditto.Edge
 import dittotrace.board.lengths.EqualNet
 import dittotrace.board.lengths.EqualNets
 import dittotrace.board.lengths.equalNets
@@ -37,51 +34,9 @@ internal class EqualGroups(private val document: DesignDocument) {
             return document.openBoard?.equalGroupOf(nets)?.takeIf { it.equalLengths.within != null }
         }
 
-    /** Whether the right column shows such a group, a problem of one, the tool for it, or what a track of it may come to. */
-    val isWide: Boolean
-        get() = document.tools.run {
-            val sketch = route?.sketch
-            job is EqualJob || (sketch != null && sketch.count == 1 && ofNet(sketch.net) != null) ||
-                (job == null && (shown != null || document.problems.chosen?.unequal != null))
-        }
-
-    /** The group that is looked at as a whole: all of it is chosen. */
-    private val whole: EqualNets?
-        get() = shown?.let { of(it.name) }?.takeIf { group -> document.tools.choice.nets.containsAll(group.nets.map { it.net }) }
-
-    /** The nets that keep the colours of their layers while all else is darker: those of the group that is looked at. */
-    val clear: Set<Int>
-        get() {
-            val job = document.tools.job
-            val fault = document.problems.chosen?.unequal
-            val group = when {
-                job is EqualJob -> of(job.group.name)
-                job != null -> null
-                fault != null && shown == null && document.tools.route == null -> of(fault.group)
-                    ?: return setOf(fault.longest.net, fault.shortest.net)
-                else -> whole
-            }
-            return group?.nets?.mapTo(HashSet()) { it.net }.orEmpty()
-        }
-
-    /** Which nets are lit where [chosen] are: those that get waves, and none where the whole group stands out by itself. */
-    fun litOf(chosen: Set<Int>): Set<Int> {
-        val job = document.tools.job
-        return if (job is EqualJob) job.lit else chosen.takeIf { whole == null || !document.sight.showing.dims }.orEmpty()
-    }
-
     fun of(name: String): EqualNets? = all.find { it.group == name }
 
     fun ofNet(net: Int): EqualNets? = all.find { group -> group.nets.any { it.net == net } }
-}
-
-/** The right column is wider while it is about lengths that are to be equal, unless the person has sized it. */
-internal class EqualWidth(private val groups: EqualGroups) : AbstractMap<Edge, Dp>() {
-    override val entries: Set<Map.Entry<Edge, Dp>> get() = if (groups.isWide) WIDE.entries else emptySet()
-
-    private companion object {
-        val WIDE = mapOf(Edge.Right to 320.dp)
-    }
 }
 
 internal fun OpenBoard.equalNets(): List<EqualNets> = nets.equalNets(rules.facts)
@@ -138,8 +93,8 @@ internal val EqualLengths.summary: String
         }
     }
 
-/** The rule of a group in a row, as "QSPI, within 0.5 mm". */
-internal fun ruleInWords(group: String, within: Int, isInTime: Boolean) = "$group, within ${EqualWords(within, isInTime).allowed}"
+/** The rule of a group in a row, as "Within 0.5 mm". */
+internal fun ruleInWords(within: Int, isInTime: Boolean) = "Within ${EqualWords(within, isInTime).allowed}"
 
 /** How long [net] is, or that it isn't routed yet. */
 internal fun EqualNets.lengthOf(net: EqualNet): String = net.amount?.let { words(it) } ?: "unrouted"

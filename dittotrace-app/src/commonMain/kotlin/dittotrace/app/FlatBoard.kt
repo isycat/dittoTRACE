@@ -68,11 +68,11 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
     val table = document.drawings.table
     val signs = remember(open, hidden) { open.signs(hidden) }
     val asked = document.leftovers.litOn(open)
-    val (litNets, clearNets) = document.equal.run { litOf(choice.nets) to clear }
-    val triangles = remember(painting, sight.showing, lit, asked, choice.items, choice.pad, litNets, clearNets, gone, moving != null) {
+    val litNets = (document.tools.job as? EqualJob)?.lit ?: choice.nets
+    val triangles = remember(painting, sight.showing, lit, asked, choice.items, choice.pad, litNets, gone, moving != null) {
         val chosen = if (table == null && choice.pad == null) choice.items + open.tracksOn(litNets) else emptySet()
         val standsOut = asked + open.footprintsOf(lit?.onBoard.orEmpty()) + chosen
-        painting.triangles(sight.showing.copy(hasFace = moving == null), standsOut, gone, clearNets)
+        painting.triangles(sight.showing.copy(hasFace = moving == null), standsOut, gone)
     }
     val areas = remember(open, choice.items, choice.pad, asked) { open.edgesOf(choice) + open.edgesOfAreas(asked) }
     val pads = remember(open, litNets) { open.padsOn(litNets) }
@@ -101,7 +101,7 @@ internal fun FlatBoard(open: OpenBoard, document: DesignDocument, modifier: Modi
             }
             drawEdges(areas, way, eye, accent, isFilled = choice.pad != null)
             drawEdges(pads, Point.ZERO, eye, accent, isFilled = true)
-            drawUnderWay(document.tools, eye, accent)
+            drawUnderWay(document.tools, sight.roomAround, eye, accent)
             drawPointed(document.tools.pointing, eye, writer, words)
             choice.frame?.let { (from, to) -> drawFrame(at(from, eye), at(to, eye), accent) }
         },
@@ -194,9 +194,10 @@ private fun DrawScope.drawPieces(document: DesignDocument, eye: FlatEye, isTrack
 }
 
 /** Draws what the tool in the hand and the job that is open have so far. */
-private fun DrawScope.drawUnderWay(tools: BoardTools, eye: FlatEye, accent: Color) {
+private fun DrawScope.drawUnderWay(tools: BoardTools, room: Double, eye: FlatEye, accent: Color) {
     drawMeasured(tools, eye)
     (tools.job as? AutoJob)?.let { drawAuto(it, eye, accent) }
+    (tools.job as? WaveJob)?.frames?.values?.forEach { drawWaveFrame(it, room, eye, accent) }
     tools.job?.outlines.orEmpty().forEach { drawOutline(it, eye, accent) }
 }
 

@@ -118,13 +118,12 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
     /**
      * What [showing] asks for as triangles that lie one over the other. The
      * items with the handles in [lit] stand out, footprints with their pads and print. An area does not, because it would hide the board.
-     * Those with the handles in [gone] are left out, but for areas. The copper of the nets in [clear] keeps its own colour while the
-     * rest is dimmed.
+     * Those with the handles in [gone] are left out, but for areas.
      */
-    fun triangles(showing: Showing, lit: Set<Int> = emptySet(), gone: Set<Int> = emptySet(), clear: Set<Int> = emptySet()): FlatMesh {
+    fun triangles(showing: Showing, lit: Set<Int> = emptySet(), gone: Set<Int> = emptySet()): FlatMesh {
         val (below, above) = showing.order()
 
-        val isDimmed = showing.dims && (lit.isNotEmpty() || clear.isNotEmpty())
+        val isDimmed = showing.dims && lit.isNotEmpty()
         val wanted = Wanted(showing.hiddenTypes, showing.kept + Kept(lit), gone)
 
         // What is dimmed twice isn't darker than by the stronger of the two.
@@ -140,7 +139,6 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         } else {
             layers.flatMap { listOf(Sheet.Of(it), Sheet.NamesOn(it)) }.map { flat(it).only(lit - gone) to Coat(SheetColours.CHOSEN) }
         }
-
         fun plain(sheet: Sheet, colour: Coat) = flat(sheet).only(wanted) to colour
 
         fun parts(side: PartSide): List<Pair<List<Cut>, Coat>> = showing.partsOn(side).flatMap { (sheet, colour) ->
@@ -165,23 +163,12 @@ class BoardPainting(private val view: BoardView, before: BoardPainting? = null) 
         val notes = listOfNotNull(
             plain(Sheet.PartNotes, shown(showing.colours[Layer.DRAWINGS])).takeIf { showing.hasPartNotes && Layer.DRAWINGS in above },
         )
-        val copper = showing.full().order().first.filter { it.isCopper }
-        val clearCopper = if (isDimmed) copperOf(clear, showing, lit + gone) else emptyList()
         return FlatMesh(
-            face + all(below) + rings + clearCopper + chosen(copper) + all(openings) + hole + parts(far) +
+            face + all(below) + rings + chosen(showing.full().order().first.filter { it.isCopper }) + all(openings) + hole + parts(far) +
                 parts(near) +
                 notes +
                 all(above - openings) + chosen(above - Layer.EDGE_CUTS),
         )
-    }
-
-    /** The copper of [nets] in its own colours, but that of the things with the handles in [without]. */
-    private fun copperOf(nets: Set<Int>, showing: Showing, without: Set<Int>): List<Pair<List<Cut>, Coat>> {
-        if (nets.isEmpty()) return emptyList()
-        fun own(sheet: Sheet, coat: Coat) = flat(sheet).ofNets(nets, without) to coat
-        return showing.full().order().first.filter { it.isCopper }
-            .map { own(Sheet.Of(it), Coat(showing.colours[it], LayerColours.opacityOf(it))) } +
-            own(Sheet.Plated(showing.isFromBack), Coat(LayerColours.RING))
     }
 
     /** The board itself where it covers [area] moved by [way], while its edge is pulled or carried. */
@@ -449,10 +436,6 @@ private class Flat(private val all: List<Piece>, private val type: BoardType?) {
     private val Piece.type: BoardType? get() = this@Flat.type ?: item.type
 
     fun only(handles: Set<Int>): List<Cut> = all.filter { it.item !is ZoneItem && it.item.key.handle in handles }.map { it.cut }
-
-    /** Those of [nets] but the ones with the handles in [without]. */
-    fun ofNets(nets: Set<Int>, without: Set<Int>): List<Cut> =
-        all.filter { it.item !is ZoneItem && it.item.net > 0 && it.item.net in nets && it.item.key.handle !in without }.map { it.cut }
 
     /** Areas stay also where they are gone. */
     fun only(wanted: Wanted): List<Cut> = when {

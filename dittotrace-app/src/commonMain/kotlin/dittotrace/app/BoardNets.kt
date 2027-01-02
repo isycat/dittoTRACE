@@ -243,7 +243,17 @@ internal fun <N> groupRows(
         val key = NetRow.OfRules(of.group.name)
         val isOpen = key in sought.unfolded || search.isNotEmpty()
         val end = of.equal?.end ?: RowEnd(inWords(found))
-        listOf(TreeItem<NetRow>(key, of.title, detail = end.detail, open = isOpen, color = of.group.ink, trail = end.trail)) +
+        listOf(
+            TreeItem<NetRow>(
+                key,
+                of.title,
+                detail = end.detail,
+                open = isOpen,
+                icon = TraceIcons.Swatch,
+                color = of.group.ink,
+                trail = end.trail,
+            ),
+        ) +
             if (isOpen) found.map { row(it, 1) } else emptyList()
     }
 }

@@ -203,7 +203,7 @@ class DesignDocument(
             listOf(VARIANTS, LAYERS, DRAWINGS, TO_PLACE, CLICKS, AREA_ORDER, UNCONNECTED, PROBLEMS, BOARD_NETS, GIT),
             listOf(LENGTHS, AUTO, ROUTE, GAP, PROBLEM, PAD, PLACE, SEVERAL, AREA, SHAPE, WORDS, TABLE, VARIANT),
             emptySet(),
-            EqualWidth(equal),
+            emptyMap(),
             AT_FOOT,
             null,
         )

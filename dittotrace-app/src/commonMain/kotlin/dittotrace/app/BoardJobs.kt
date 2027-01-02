@@ -15,6 +15,9 @@ internal class BoardJobs(private val document: DesignDocument, private val tools
     /** Where the area for a job began that is being drawn, or null while none is. */
     private var from: Point? = null
 
+    /** The pull at a frame around waves, or null while there is none. */
+    private var pull: WavePull? = null
+
     val autoTool: Tool
         get() = Tool(
             "Auto trace",
@@ -94,20 +97,29 @@ internal class BoardJobs(private val document: DesignDocument, private val tools
         if (now === done) now = null
     }
 
-    /** Begins an area at [at], where one is asked for. */
+    /** Begins to pull a frame around waves at [at], or an area, where one is asked for. */
     fun lift(at: Point): Boolean {
+        pull = (now as? WaveJob)?.pullAt(at, document.sight.roomAround)
+        if (pull != null) return true
         from = at.takeIf { (now as? AutoJob)?.takesArea == true }
         return from != null
     }
 
-    /** Whether an area is being drawn, on to [to]. */
+    /** Whether a frame is being pulled or an area drawn, on to [to]. */
     fun carry(to: Point): Boolean {
+        pull?.let {
+            it.carry(to)
+            return true
+        }
         val from = from ?: return false
         (now as? AutoJob)?.drawArea(from, to)
         return true
     }
 
-    fun letGo(): Boolean = (from != null).also { from = null }
+    fun letGo(): Boolean = (from != null || pull != null).also {
+        from = null
+        pull = null
+    }
 
     companion object {
         const val TWO_TRACKS = "Select tracks of two or more nets first"
