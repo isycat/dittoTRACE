@@ -278,7 +278,9 @@ class DesignDocument(
         last = null
     }
 
-    override fun snapshot(): DocumentSnapshot = DesignSnapshot(project, saved.takeUnless { untitled }, file) { written, taken ->
+    private val unfinished = UnfinishedSaves()
+
+    override fun snapshot(): DocumentSnapshot = DesignSnapshot(project, saved.takeUnless { untitled }, file, unfinished) { written, taken ->
         file = written
         untitled = false
         saved = taken
