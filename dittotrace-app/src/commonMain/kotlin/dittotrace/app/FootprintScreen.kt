@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.ActionBar
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
-import com.isycat.compose.ditto.Fact
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.IconSize
 import com.isycat.compose.ditto.PanelArea
@@ -45,7 +44,7 @@ internal fun BoxScope.FootprintScreen(document: PartDocument) {
     val measured = tools.measure.length?.let { millimetres(it.roundToInt(), FlatEye.BOARD_UNITS) }
     val grid = "grid ${millimetres(tools.step, FlatEye.BOARD_UNITS)}"
     val facts = listOfNotNull(measured ?: tools.chosenInWords(), grid, tools.sight.eye?.let { "${it.percent}%" })
-    ViewStatus(Fact(facts.joinToString(" \u00b7 ")), Modifier.align(Alignment.BottomStart))
+    ViewStatus(facts.joinToString(" \u00b7 "), Modifier.align(Alignment.BottomStart))
     PanelArea(document.footprintPanels, panelsOf(document), margins = marginsOf(document))
     ActionBar(tools.bar(), tools.place, Modifier.fillMaxSize())
 }

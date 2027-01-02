@@ -28,6 +28,7 @@ import dittotrace.routing.Solid
 import dittotrace.routing.ViaLine
 import dittotrace.routing.bundleStarts
 import dittotrace.routing.changes
+import dittotrace.routing.endsInVia
 import dittotrace.routing.near
 import dittotrace.routing.sizes
 import dittotrace.routing.startPair
@@ -107,6 +108,12 @@ internal class RouteTool(
     var together: Together by mutableStateOf(Together())
         private set
 
+    /** The layer that the track goes on on from the via that its end has now, or null where it stays on its own. */
+    private var next: Layer? by mutableStateOf(null)
+
+    /** The layer that was chosen for what comes next of the track. */
+    val layer: Layer get() = next ?: router.layer
+
     /** What the net has that the track isn't joined to yet. */
     private var goals: List<Point> = emptyList()
     var hasFixed = false
@@ -146,8 +153,8 @@ internal class RouteTool(
 
     fun choose(choices: SizeChoices) {
         this.choices = choices
-        val start = start ?: return
-        router.resize(router.sizes(choices, start.item, router.layer, start.at))
+        if (start == null) return
+        resize()
         follow()
     }
 
@@ -168,6 +175,7 @@ internal class RouteTool(
         hasFixed = true
         pointer = place
         if (isDone) return finish()
+        if (!router.endsInVia) goOnOnNext()
         sketch = sketched()
         return null
     }
@@ -197,13 +205,41 @@ internal class RouteTool(
         return wasRouting
     }
 
-    /** Puts a via at the end of the track, or takes it back. The track goes on from it on [layer] once it is fixed. */
+    /** Puts a via at the end of the track, or takes it back. */
     fun putVia() {
         router.toggleVia()
+        next = null
         follow()
     }
 
-    fun goOnOn(layer: Layer): Boolean = router.isRouting && router.switchLayer(layer).also { follow() }
+    /**
+     * Has the track go on on [layer]: at once where what it goes on from is there too, as a via, and else from a via that its end gets. That
+     * comes with the pointer and stays where the next press is.
+     */
+    fun goOnOn(layer: Layer) {
+        if (!router.isRouting || layer == this.layer) return
+        val isSwitched = !router.endsInVia && router.switchLayer(layer)
+        if (isSwitched) {
+            resize()
+        } else {
+            next = layer.takeIf { it != router.layer }
+            if (router.endsInVia != (next != null)) router.toggleVia()
+        }
+        follow()
+    }
+
+    /** Goes on on the layer that was chosen, from the via that was just fixed. */
+    private fun goOnOnNext() {
+        val layer = next ?: return
+        next = null
+        if (router.switchLayer(layer)) resize()
+    }
+
+    /** Asks again for the sizes, which are others on another layer. */
+    private fun resize() {
+        val start = start ?: return
+        router.resize(router.sizes(choices, start.item, router.layer, start.at))
+    }
 
     private fun begin(at: Point, reach: Int, layer: Layer) {
         if (way == RouteWay.SEVERAL) return beginSeveral(at, layer)
@@ -242,6 +278,7 @@ internal class RouteTool(
 
     private fun end() {
         lastMove = null
+        next = null
         sketch = null
         start = null
         goals = emptyList()
@@ -300,6 +337,14 @@ internal class RouteTool(
             RouteRefusal.NOT_POSSIBLE -> "No track can start there"
         }
     }
+}
+
+/** Has the track under way go on on [layer], which is then to be seen. */
+internal fun DesignDocument.routeOn(layer: Layer) {
+    val tool = tools.route ?: return
+    tool.goOnOn(layer)
+    sight.show(listOf(layer), isShown = true)
+    tool.sketch?.let { sight.workOn(it.layer) }
 }
 
 /** What the view draws of this, on [router], or null where that is nothing. */

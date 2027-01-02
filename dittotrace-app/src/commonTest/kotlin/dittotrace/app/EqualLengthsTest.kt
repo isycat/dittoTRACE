@@ -1,8 +1,10 @@
 package dittotrace.app
 
+import androidx.compose.runtime.snapshots.Snapshot
 import dittotrace.board.checks.Violation
 import dittotrace.board.lengths.EqualNet
 import dittotrace.board.rules.BoardCheck
+import dittotrace.geometry.Point
 import dittotrace.model.Severity
 import dittotrace.nets.EqualLengths
 import dittotrace.nets.NetClass
@@ -13,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -84,11 +87,10 @@ class EqualLengthsTest {
         assertEquals(listOf("Q1", "3 of 4 equal"), job.status)
         assertEquals(listOf("+1.3 mm"), job.labels().map { it.second })
         assertEquals(emptyList(), job.short)
-        // Only the net that gets waves is lit, in the middle over them is how much that adds, and the others keep their colours.
-        assertEquals(setOf(net("Q1")), document.equal.litOf(tools.choice.nets))
-        assertEquals(4, document.equal.clear.size)
-        val waves = job.outlines.single()
-        assertEquals(waves.center.x to waves.top, job.labels().single().first.let { it.x to it.y })
+        // Only the net that gets waves is lit, and in the middle over them is how much that adds.
+        assertEquals(setOf(net("Q1")), job.lit)
+        assertEquals(setOf(net("Q1")), job.frames.keys)
+        assertEquals(job.frames.values.single().top, job.labels().single().first)
         job.apply()
         assertNull(tools.job)
         document.equal.read(open)
@@ -96,19 +98,45 @@ class EqualLengthsTest {
     }
 
     @Test
-    fun aGroupThatIsLookedAtKeepsItsColours() = runTest {
+    fun theFrameAroundWavesIsPulledByItsCorners() = runTest {
         group()
-        val all = setOf("Q0", "Q1", "Q2", "Q3").mapTo(HashSet(), ::net)
-        tools.choice.nets = all
-        assertEquals(all to emptySet(), document.equal.run { clear to litOf(all) })
-        // Where nothing is dimmed, its colours alone wouldn't tell that it is chosen.
-        document.sight.change(document.sight.showing.copy(dims = false))
-        assertEquals(all, document.equal.litOf(all))
-        document.sight.change(document.sight.showing.copy(dims = true))
         tools.choice.nets = setOf(net("Q1"))
-        assertEquals(emptySet<Int>() to setOf(net("Q1")), document.equal.run { clear to litOf(tools.choice.nets) })
-        tools.choice.nets = setOf(net("X"))
-        assertEquals(emptySet<Int>() to setOf(net("X")), document.equal.run { clear to litOf(tools.choice.nets) })
+        tools.jobs.matchLengths()
+        val job = assertIs<EqualJob>(tools.job)
+        val work = async { job.work() }
+        suspend fun until(isDone: () -> Boolean) {
+            Snapshot.sendApplyNotifications()
+            withContext(Background) { repeat(300) { if (!isDone()) delay(20) } }
+            yield()
+            assertTrue(isDone())
+        }
+        until { job.frames.isNotEmpty() }
+        val first = job.frames.values.single().corners()[WaveCorner.END_RIGHT.ordinal]
+        assertNotNull(job.pullAt(first, ROOM)).carry(first + Point(2 * MM, 0))
+        until { job.frames.values.single().corners()[WaveCorner.END_RIGHT.ordinal].x > first.x + MM }
+        val frame = job.frames.values.single()
+        val (from, height) = frame.corners()[WaveCorner.START_LEFT.ordinal] to job.waves.mostAmplitude
+        assertNull(job.pullAt(from + Point(MM, MM), ROOM))
+        // Along the track the waves begin later, and stay as high as they may be.
+        assertNotNull(job.pullAt(from, ROOM)).carry(from + Point(MM, 0))
+        assertEquals(height, job.waves.mostAmplitude)
+        until { job.frames.values.single() != frame }
+        val later = job.frames.values.single()
+        assertTrue(abs(from.x + MM - later.corners().first().x) <= 2)
+        assertEquals("3 of 4 equal", job.status.last())
+        // Across it they get another height, which the field shows.
+        val corner = later.corners().first()
+        assertNotNull(job.pullAt(corner, ROOM)).carry(corner + Point(0, MM / 5))
+        assertTrue(job.waves.mostAmplitude < height)
+        until { job.frames.values.single().across.start > later.across.start }
+        assertEquals("3 of 4 equal", job.status.last())
+        // Where there is no room, the frame stays there to be pulled back.
+        val lower = job.frames.values.single()
+        val end = lower.corners()[WaveCorner.END_RIGHT.ordinal]
+        assertNotNull(job.pullAt(end, ROOM)).carry(Point(corner.x, end.y))
+        until { job.short.isNotEmpty() }
+        assertEquals(setOf(net("Q1")), job.frames.keys)
+        work.cancel()
     }
 
     @Test
@@ -144,7 +172,6 @@ class EqualLengthsTest {
         assertEquals("1.8 mm apart", problem.label)
         assertEquals(Severity.ERROR, problem.severity)
         problems.choose(problem)
-        assertEquals(4, document.equal.clear.size)
         // Choosing one of its nets leaves its panel there, the whole group doesn't.
         document.chooseNet(net("Q1"))
         assertNull(document.equal.shown)
@@ -171,6 +198,8 @@ class EqualLengthsTest {
     }
 
     private companion object {
+        const val MM = 1_000_000
+        const val ROOM = 200_000.0
         val EQUAL = EqualLengths(EqualLengths.Limit(500_000, 3_000_000, isOn = true))
         val LAYER = dittotrace.model.Layer.FRONT_COPPER
 

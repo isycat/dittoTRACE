@@ -26,18 +26,18 @@ internal fun UnequalRows(fault: Violation.Unequal, document: DesignDocument) {
     }
     PropertyRow("Allowed") { MeasuredText(words.allowed) }
     PropertyRow("Rule") {
-        Text("${fault.group}, equal lengths", Modifier.weight(1f))
+        Text(fault.group, Modifier.weight(1f))
         Button("Rules", { document.showEqualRule(fault.group) }, kind = ButtonKind.Text)
     }
     @Composable
     fun NetRow(name: String, net: EqualNet) = PropertyRow(name) {
-        Text("${net.title}, ${words(net.there)}", Modifier.weight(1f))
+        Text(net.title, Modifier.weight(1f))
         Button("Select", { document.chooseNet(net.net) }, kind = ButtonKind.Text)
     }
     NetRow("Longest", fault.longest)
     NetRow("Shortest", fault.shortest)
     PropertyRow("Fix") {
-        Text("Add ${words(fault.apart - fault.within)}", Modifier.weight(1f))
+        MeasuredText("+${words(fault.apart - fault.within)}", Modifier.weight(1f))
         Button("Match lengths", {
             document.matchEqual(setOf(fault.shortest.net), TuneMode.SKEW.takeIf { fault.isInPair })
         }, kind = ButtonKind.Text)

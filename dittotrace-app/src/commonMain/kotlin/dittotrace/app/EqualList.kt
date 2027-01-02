@@ -86,7 +86,7 @@ internal fun EqualRows(equal: EqualNets, chosen: Set<Int>, menu: (EqualNet) -> L
 /** The rule that the lengths go by, with the way to it. */
 @Composable
 internal fun EqualRuleRow(document: DesignDocument, group: String, within: Int, isInTime: Boolean) = PropertyRow("Rule") {
-    Text(ruleInWords(group, within, isInTime), Modifier.weight(1f))
+    Text(ruleInWords(within, isInTime), Modifier.weight(1f))
     Button("Rules", { document.showEqualRule(group) }, kind = ButtonKind.Text)
 }
 
@@ -96,7 +96,7 @@ private fun ShortestRow(document: DesignDocument, equal: EqualNets) {
     val net = equal.shortest?.takeIf(equal::isShort) ?: return
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, end = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Icon(DittoIcons.Warning, null, size = 16.dp, tint = Ditto.colors.warning)
-        Text("${net.title} is ${equal.words(equal.shortageOf(net))} short", Modifier.weight(1f), Ditto.type.small)
+        Text("${net.title} is ${equal.words(equal.shortageOf(net))} short", Modifier.weight(1f), Ditto.type.small, lines = 2)
         Button("Match lengths", { document.matchEqual(setOf(net.net)) }, kind = ButtonKind.Text)
     }
 }

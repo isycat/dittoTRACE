@@ -234,6 +234,7 @@ class BoardJobTest {
         val row = assertNotNull(job.rows.find { it.name == "B" })
         assertTrue(row.added > DIFFERENCE - job.wishes.within)
         assertEquals(1, job.labels().size)
+        assertEquals(setOf(tracks[1].net), job.frames.keys)
         job.apply()
         assertNull(tools.job)
         assertTrue(board.all<Track>().toList().size > tracks.size)

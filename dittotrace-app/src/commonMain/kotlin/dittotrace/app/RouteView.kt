@@ -15,8 +15,10 @@ import androidx.compose.ui.unit.dp
 import com.isycat.compose.ditto.Choice
 import com.isycat.compose.ditto.Measure
 import com.isycat.compose.ditto.NumberField
+import com.isycat.compose.ditto.Option
 import com.isycat.compose.ditto.PropertyRow
 import com.isycat.compose.ditto.PropertyRows
+import com.isycat.compose.ditto.SelectField
 import com.isycat.compose.ditto.SwitchRow
 import com.isycat.compose.ditto.Text
 import dittotrace.board.Track
@@ -26,6 +28,7 @@ import dittotrace.model.Layer
 import dittotrace.painting.FlatEye
 import dittotrace.painting.LayerColours
 import dittotrace.painting.Showing
+import dittotrace.painting.copperLayers
 import dittotrace.routing.RouteMode
 import dittotrace.routing.RoutingSettings
 import dittotrace.routing.SizeChoices
@@ -66,10 +69,11 @@ private enum class Corners { MITERED, ROUND, FREE }
 
 /** What holds for the track under way: its layer and width, how it turns, and how far it has come. */
 @Composable
-internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, tools: BoardTools, equal: EqualSpan? = null) = PropertyRows {
+internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, document: DesignDocument, equal: EqualSpan?) = PropertyRows {
+    val tools = document.tools
     val onChange: (RoutingSettings) -> Unit = tools::change
     val settings = tool.settings
-    PropertyRow("Layer") { Text(nameOf(sketch.layer)) }
+    PropertyRow("Layer") { LayerField(tool, document) }
     val choices = tool.choices
     val sizes = tool.sizes
     PropertyRow("Width") {
@@ -101,6 +105,20 @@ internal fun RoutePanel(tool: RouteTool, sketch: RouteSketch, tools: BoardTools,
     PropertyRow("So far") { MeasuredText(millimetres(sketch.length)) }
     sketch.left?.takeIf { tool.way != RouteWay.SEVERAL }?.let { PropertyRow("Left") { MeasuredText(millimetres(it)) } }
     equal?.takeIf { tool.way != RouteWay.SEVERAL }?.let { EqualSpanRow(it) }
+}
+
+/** The layer of what comes next of the track. Another one than now takes a via. */
+@Composable
+private fun RowScope.LayerField(tool: RouteTool, document: DesignDocument) {
+    val colours = document.sight.showing.colours
+    val layers = copperLayers(tool.rules.facts.board.layers.copperCount)
+    SelectField(
+        layers.map { Option(it, nameOf(it), TraceIcons.Swatch, iconColor = Color(colours[it] or OPAQUE)) },
+        tool.layer,
+        document::routeOn,
+        "Layer",
+        Modifier.weight(1f),
+    )
 }
 
 /** How the track turns. */

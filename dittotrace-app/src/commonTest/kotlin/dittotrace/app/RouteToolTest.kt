@@ -137,6 +137,30 @@ class RouteToolTest {
     }
 
     @Test
+    fun anotherLayerTakesAVia() {
+        press(left)
+        tool.move(above, REACH)
+        tool.goOnOn(Layer.BACK_COPPER)
+        assertEquals(Layer.BACK_COPPER, tool.layer)
+        assertEquals(Layer.FRONT_COPPER, tool.sketch?.layer)
+        fun vias() = tool.sketch?.pieces.orEmpty().count { it.layer == null }
+        assertEquals(1, vias())
+        // Back on its own layer it needs none.
+        tool.goOnOn(Layer.FRONT_COPPER)
+        assertEquals(0, vias())
+        tool.goOnOn(Layer.BACK_COPPER)
+        press(above)
+        assertEquals(Layer.BACK_COPPER, tool.sketch?.layer)
+        tool.move(right, REACH)
+        assertEquals(1, vias())
+        assertTrue(assertNotNull(tool.sketch).pieces.any { it.layer == Layer.BACK_COPPER })
+        // From the via itself it can go on anywhere.
+        tool.goOnOn(Layer.FRONT_COPPER)
+        assertEquals(Layer.FRONT_COPPER, tool.sketch?.layer)
+        assertEquals(1, vias())
+    }
+
+    @Test
     fun whatIsLeftIsTheWayToTheOtherPad() {
         press(left)
         val far = assertNotNull(assertNotNull(tool.sketch).left)

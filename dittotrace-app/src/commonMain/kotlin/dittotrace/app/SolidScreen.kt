@@ -8,7 +8,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.isycat.compose.ditto.ActionBar
-import com.isycat.compose.ditto.Fact
 import com.isycat.compose.ditto.PanelArea
 import com.isycat.compose.ditto.PanelSpec
 import dittotrace.painting.SolidPainting
@@ -57,7 +56,7 @@ internal fun SolidScreen(document: DesignDocument, modifier: Modifier) {
             solid?.let(::sizeOf),
             "${open.view.board.layers.copperCount} layers",
         )
-        ViewStatus(Fact(facts.joinToString(" · ")), Modifier.align(Alignment.BottomStart))
+        ViewStatus(facts.joinToString(" · "), Modifier.align(Alignment.BottomStart), toneOf(document))
     }
 }
 

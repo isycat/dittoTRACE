@@ -385,10 +385,7 @@ internal class BoardTools(private val document: DesignDocument) : FlatHand {
             return
         }
         val made = tool.press(at, reach, document.sight.layer)
-        tool.sketch?.let {
-            if (it.layer != document.sight.layer) document.sight.show(listOf(it.layer), isShown = true)
-            document.sight.layer = it.layer
-        }
+        tool.sketch?.let { document.sight.workOn(it.layer) }
         if (made == null) return
         keep(made)
         letGoOfNets(tool)

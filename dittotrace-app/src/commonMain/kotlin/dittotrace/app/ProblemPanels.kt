@@ -21,7 +21,6 @@ import com.isycat.compose.ditto.Button
 import com.isycat.compose.ditto.CountBadge
 import com.isycat.compose.ditto.Ditto
 import com.isycat.compose.ditto.DittoIcons
-import com.isycat.compose.ditto.Fact
 import com.isycat.compose.ditto.Icon
 import com.isycat.compose.ditto.IconButton
 import com.isycat.compose.ditto.ItemList
@@ -124,8 +123,8 @@ private val RING = 14.dp
 private val LABEL_OFF = 16.dp
 
 /** The status text [about] what is seen, after how many errors and warnings there are and a dot in the colour of the worst. */
-internal fun withProblems(problems: SheetProblems, about: String): Fact {
-    if (!problems.isOn) return Fact(about)
+internal fun withProblems(problems: SheetProblems, about: String): Pair<String, Tone> {
+    if (!problems.isOn) return about to Tone.Good
     val errors = problems.errors
     val counts = listOfNotNull(counted(errors, "error"), counted(problems.found.size - errors, "warning"))
     val worst = if (errors > 0) {
@@ -135,7 +134,7 @@ internal fun withProblems(problems: SheetProblems, about: String): Fact {
     } else {
         Tone.Warning
     }
-    return Fact("${counts.joinToString(", ").ifEmpty { "No problems" }} \u00b7 $about", state = worst)
+    return "${counts.joinToString(", ").ifEmpty { "No problems" }} \u00b7 $about" to worst
 }
 
 private fun counted(number: Int, one: String): String? = if (number == 0) {
