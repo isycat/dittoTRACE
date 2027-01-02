@@ -22,9 +22,9 @@ internal val Violation.Unequal.apartInWords: String get() = "${words(apart)} apa
 internal fun UnequalRows(fault: Violation.Unequal, document: DesignDocument) {
     val words = fault.words
     PropertyRow("Apart") {
-        Text(words(fault.apart), style = Ditto.type.body.copy(fontWeight = FontWeight.SemiBold), color = Ditto.colors.error)
+        MeasuredText(words(fault.apart), style = Ditto.type.body.copy(fontWeight = FontWeight.SemiBold), color = Ditto.colors.error)
     }
-    PropertyRow("Allowed") { Text(words.allowed) }
+    PropertyRow("Allowed") { MeasuredText(words.allowed) }
     PropertyRow("Rule") {
         Text("${fault.group}, equal lengths", Modifier.weight(1f))
         Button("Rules", { document.showEqualRule(fault.group) }, kind = ButtonKind.Text)

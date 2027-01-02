@@ -95,9 +95,13 @@ private fun ProblemPanel(problem: Violation, document: DesignDocument, open: Ope
                 if (problem.check.isUnnamed || problem.check == BoardCheck.SKEW) Text(problem.text, Modifier.padding(bottom = 4.dp))
             } else {
                 PropertyRow("Gap".takeIf { problem.span != null } ?: "Now") {
-                    Text("${shortfall.has} mm", style = Ditto.type.body.copy(fontWeight = FontWeight.SemiBold), color = Ditto.colors.error)
+                    MeasuredText(
+                        "${shortfall.has} mm",
+                        style = Ditto.type.body.copy(fontWeight = FontWeight.SemiBold),
+                        color = Ditto.colors.error,
+                    )
                 }
-                PropertyRow("Needs") { Text("${shortfall.needs} mm") }
+                PropertyRow("Needs") { MeasuredText("${shortfall.needs} mm") }
                 PropertyRow("Rule") { Text(shortfall.rule, Modifier.weight(1f)) }
             }
             problem.items.distinct().take(2).forEachIndexed { i, key ->
@@ -165,4 +169,4 @@ internal fun BoardProblems.inWords(): String? = listOf(errors to "error", all.si
 
 private val RING = 46.dp
 private val OVER_THE_RING = 63.dp
-private val OVER_WAVES = 20.dp
+private val OVER_WAVES = 32.dp

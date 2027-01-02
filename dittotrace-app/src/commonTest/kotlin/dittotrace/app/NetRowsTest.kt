@@ -56,6 +56,24 @@ class NetRowsTest {
     }
 
     @Test
+    fun aGroupThatIsLitStandsForItsNets() {
+        val nets = listOf(net("/SD0"), net("/SD1"), net("GND"))
+        val data = NetRow.OfRules("Data")
+        val (sd0, sd1) = NetRow.One("/SD0") to NetRow.One("/SD1")
+        val rows = netRows(nets, false, "", setOf(data), listOf(NetGroup(NetClass("Data"), NetClass("Data"), listOf("/SD0", "/SD1"))))
+        fun lit(chosen: Set<String>, pressed: Set<NetRow> = emptySet()) = litRows(
+            rows,
+            NetPicks(chosen, chosen, { row -> if (row is NetRow.One) setOf(row.name) else setOf("/SD0", "/SD1") }) {},
+            pressed,
+        )
+        assertEquals(setOf<NetRow>(data, NetRow.One("GND")), lit(setOf("/SD0", "/SD1", "GND")))
+        assertEquals(setOf<NetRow>(sd1), lit(setOf("/SD1"), pressed = setOf(data)))
+        // Each pressed by itself, they are lit by themselves.
+        assertEquals(setOf<NetRow>(sd0, sd1), lit(setOf("/SD0", "/SD1"), pressed = setOf(sd0, sd1)))
+        assertEquals(emptySet(), lit(emptySet(), pressed = setOf(data)))
+    }
+
+    @Test
     fun aGroupIsFoundByItsNameWithAllItsNets() {
         val groups = listOf(NetGroup(NetClass("Data"), NetClass("Data"), listOf("/SD0", "/SD1")))
         fun rows(search: String) = netRows(listOf("/SD0", "/SD1", "GND"), search, emptySet(), groups).map { it.name }

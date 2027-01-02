@@ -16,8 +16,8 @@ import dittotrace.board.rules.RuleBook
 import dittotrace.board.rules.partner
 import dittotrace.geometry.Point
 import dittotrace.routing.MeanderSettings
+import dittotrace.work.StopSign
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.withContext
 
 /** What the lengths of nets are matched to and how the waves look that make tracks longer. */
 internal data class LengthWishes(
@@ -76,16 +76,17 @@ internal class LengthJob(private val document: DesignDocument, private val open:
         }
 
     override suspend fun work() = snapshotFlow { wishes }.collectLatest { wishes ->
-        val (after, found) = withContext(Background) { matched(open.rules, wishes) }
+        val (after, found) = beside { stop -> matched(open.rules, wishes, stop) }
         shown = if (after === open.rules) null else open.with(after)
         rows = found
     }
 
-    private fun matched(rules: RuleBook, wishes: LengthWishes): Pair<RuleBook, List<LengthRow>> {
+    private fun matched(rules: RuleBook, wishes: LengthWishes, stop: StopSign): Pair<RuleBook, List<LengthRow>> {
         val before = lengths(open.nets, wishes)
         val wanted = goals(before, wishes)
         var book = rules
         for (net in nets) {
+            stop.check()
             val has = before.getValue(net)
             val goal = wanted.getValue(net)
             if (goal - has <= wishes.within) continue
@@ -135,7 +136,7 @@ internal class LengthJob(private val document: DesignDocument, private val open:
     override fun panels(): List<PanelSpec> = if (rows.isEmpty()) {
         emptyList()
     } else {
-        listOf(PanelSpec(LENGTHS, title, onRename = null, icon = TraceIcons.Net) { LengthRows(this@LengthJob, document) })
+        listOf(PanelSpec(LENGTHS, title, onRename = null, icon = PartIcons.Lengths) { LengthRows(this@LengthJob, document) })
     }
 
     @Composable

@@ -84,10 +84,31 @@ class EqualLengthsTest {
         assertEquals(listOf("Q1", "3 of 4 equal"), job.status)
         assertEquals(listOf("+1.3 mm"), job.labels().map { it.second })
         assertEquals(emptyList(), job.short)
+        // Only the net that gets waves is lit, in the middle over them is how much that adds, and the others keep their colours.
+        assertEquals(setOf(net("Q1")), document.equal.litOf(tools.choice.nets))
+        assertEquals(4, document.equal.clear.size)
+        val waves = job.outlines.single()
+        assertEquals(waves.center.x to waves.top, job.labels().single().first.let { it.x to it.y })
         job.apply()
         assertNull(tools.job)
         document.equal.read(open)
         assertTrue(assertNotNull(document.equal.of("QSPI")).areEqual)
+    }
+
+    @Test
+    fun aGroupThatIsLookedAtKeepsItsColours() = runTest {
+        group()
+        val all = setOf("Q0", "Q1", "Q2", "Q3").mapTo(HashSet(), ::net)
+        tools.choice.nets = all
+        assertEquals(all to emptySet(), document.equal.run { clear to litOf(all) })
+        // Where nothing is dimmed, its colours alone wouldn't tell that it is chosen.
+        document.sight.change(document.sight.showing.copy(dims = false))
+        assertEquals(all, document.equal.litOf(all))
+        document.sight.change(document.sight.showing.copy(dims = true))
+        tools.choice.nets = setOf(net("Q1"))
+        assertEquals(emptySet<Int>() to setOf(net("Q1")), document.equal.run { clear to litOf(tools.choice.nets) })
+        tools.choice.nets = setOf(net("X"))
+        assertEquals(emptySet<Int>() to setOf(net("X")), document.equal.run { clear to litOf(tools.choice.nets) })
     }
 
     @Test
@@ -123,6 +144,7 @@ class EqualLengthsTest {
         assertEquals("1.8 mm apart", problem.label)
         assertEquals(Severity.ERROR, problem.severity)
         problems.choose(problem)
+        assertEquals(4, document.equal.clear.size)
         // Choosing one of its nets leaves its panel there, the whole group doesn't.
         document.chooseNet(net("Q1"))
         assertNull(document.equal.shown)

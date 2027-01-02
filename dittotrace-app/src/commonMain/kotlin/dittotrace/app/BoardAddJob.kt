@@ -85,7 +85,7 @@ internal class BoardAddJob(private val document: DesignDocument) : BoardJob {
             OpenBoard.of(changed, changed.head.boards.last())
         }
         shown = open
-        withContext(Background) { open.filled() }?.let { shown = it }
+        beside { stop -> open.filled(stop) }?.let { shown = it }
     }
 
     private fun freeName() = generateSequence(1) {

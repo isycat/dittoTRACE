@@ -1,6 +1,7 @@
 package dittotrace.app
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -37,7 +38,9 @@ internal fun EqualGroups.spanFor(sketch: RouteSketch, open: OpenBoard): EqualSpa
 
 @Composable
 internal fun EqualSpanRow(span: EqualSpan) = PropertyRow("Equal at") {
-    Text(span.words)
+    MeasuredText(span.words)
     Spacer(Modifier.weight(1f))
-    span.miss?.let { miss -> Tooltip(miss) { Icon(DittoIcons.Warning, miss, size = 16.dp, tint = Ditto.colors.warning) } }
+    span.miss?.let { miss ->
+        Tooltip(miss) { Icon(DittoIcons.Warning, miss, modifier = Modifier.padding(end = 4.dp), size = 16.dp, tint = Ditto.colors.warning) }
+    }
 }
