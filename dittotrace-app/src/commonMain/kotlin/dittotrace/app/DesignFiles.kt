@@ -1,15 +1,22 @@
 package dittotrace.app
 
 import dittotrace.project.ImportedProject
+import dittotrace.project.OpenedProject
 import dittotrace.project.Project
 import dittotrace.project.ProjectDirectory
+import dittotrace.project.ProjectError
 import dittotrace.project.ProjectHead
+import dittotrace.project.SAVE_FILE
+import dittotrace.project.SaveMark
 import dittotrace.project.importKicadProject
 import dittotrace.project.isHeadFile
 import dittotrace.project.openProject
+import dittotrace.project.openWholeProject
+import dittotrace.project.watchedFiles
 import dittotrace.project.withUnmatchedMarked
 import toolkit.files.FileKind
 import toolkit.files.FilePath
+import toolkit.files.FileProblem
 import toolkit.files.FileStore
 
 /** The ending of a design in one file, and of the file that a design in a directory starts from. */
@@ -36,6 +43,28 @@ internal suspend fun readDesign(files: FileStore, file: FilePath): Project {
     if (files.kind(file) == FileKind.DIRECTORY) return openProject(ReadDirectory.of(files, file)).project
     val own = files.read(file)
     return if (isHeadFile(own)) openProject(directoryOf(files, file)).project else Project.read(own)
+}
+
+/**
+ * Reads the project in [directory] as one save left it, for other programs than the one that saves it. Gives null where a save is under
+ * way, was broken off, or came in between: then it is to be read again later. Stops with a [ProjectError] where one of its sheets or
+ * boards is not there. [SAVE_FILE] in the directory changes whenever a save is complete, and [watchedFiles] has all that can change.
+ */
+suspend fun readSavedProject(files: FileStore, directory: FilePath): OpenedProject? {
+    suspend fun mark(): ByteArray? {
+        val file = SAVE_FILE.split('/').fold(directory, FilePath::resolve)
+        return if (files.kind(file) == null) null else files.read(file)
+    }
+    val before = mark()
+    if (!SaveMark.isComplete(before)) return null
+    val read = try {
+        ReadDirectory.of(files, directory)
+    } catch (problem: FileProblem) {
+        // A save can take a file away that was listed just before.
+        if (mark().contentEquals(before)) throw problem
+        return null
+    }
+    return if (mark().contentEquals(before)) openWholeProject(read) else null
 }
 
 internal suspend fun readKicad(files: FileStore, file: FilePath): ImportedProject {

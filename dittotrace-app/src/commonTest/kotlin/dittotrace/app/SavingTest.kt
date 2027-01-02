@@ -44,6 +44,25 @@ class SavingTest {
     }
 
     @Test
+    fun aProjectIsReadByOthersOnlyAsASaveLeftIt() = runTest {
+        val design = saved("small")
+        assertNotNull(readSavedProject(files, design.file))
+        design.change("Start the board", design.project.withNewBoard("Board"))
+        // The disk is full as the project's own file is written, after the board.
+        val full = object : FileStore by files {
+            override suspend fun write(file: FilePath, bytes: ByteArray) =
+                if (file.name == ProjectHead.FILE) throw FileProblem("The disk is full") else files.write(file, bytes)
+        }
+        assertFailsWith<FileProblem> { design.snapshot().write(full, design.file) }
+        assertNull(readSavedProject(files, design.file))
+
+        design.undo.undo()
+        design.snapshot().write(files, design.file)
+        val read = assertNotNull(readSavedProject(files, design.file)).project
+        assertEquals(design.project.toDirectory().keys, read.toDirectory().keys.filterNot { it == ".cache/.gitignore" }.toSet())
+    }
+
+    @Test
     fun theHostHearsOfADesignThatBecameAProject() = runTest {
         val told = Told()
         val design = saved("small", told)
